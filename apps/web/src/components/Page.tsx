@@ -7,7 +7,7 @@ import { useOnline, useRefreshFailed } from "../api/query-client";
 import { cn } from "@/lib/utils";
 import { Actions, type BarAction } from "./Actions";
 import { backOr, useLeftAt } from "./history-trail";
-import { SectionDescription, SidePanelContext } from "./page-parts";
+import { SectionDescription, WithSidePanel } from "./page-parts";
 import { IconButton } from "./IconButton";
 import { PageNav, type PageNavProps, plainClick } from "./PageNav";
 import { configScrollerProps, dashboardScrollerProps, recordMainScrollerProps, recordPanelScrollerProps, useInnerScrollsPage } from "./page-scroller";
@@ -31,6 +31,7 @@ export interface PageParent {
 
 type PageProps = PageLayout & {
   title: string;
+  subtitle?: string;
   documentTitle?: readonly string[];
   parent?: PageParent;
   actions?: readonly BarAction[];
@@ -51,24 +52,36 @@ const pageTitle = "min-w-0 truncate text-page-title";
 
 const home: PageParent = { to: "/", label: "" };
 
-export function Page({ title, documentTitle, parent, actions = [], children, ...layout }: PageProps) {
+export function Page({ title, subtitle, documentTitle, parent, actions = [], children, ...layout }: PageProps) {
   const parentLabel = parent?.label;
   const back = parent ?? (layout.layout === "config" ? home : undefined);
   const tab = copy.app.tabTitle(documentTitle ?? [title, parentLabel ?? ""].filter(Boolean));
   const { middle, end } = useContext(PageBarContext);
+  const [header, setHeader] = useState<HTMLElement | null>(null);
+  const crowded = useCrowdedBar(header);
   useEffect(() => {
     document.title = tab;
   }, [tab]);
   return (
     <>
-      <header data-action-row="" className="sticky top-0 z-20 flex h-bar-clear shrink-0 items-center gap-buttons border-b bg-background px-edge pt-safe-top">
+      <header
+        ref={setHeader}
+        data-action-row=""
+        data-crowded={crowded || undefined}
+        className="group/bar sticky top-0 z-20 flex h-bar-clear shrink-0 items-center gap-buttons border-b bg-background px-edge pt-safe-top"
+      >
         <div data-slot="bar-lead" className="flex min-w-0 flex-1 items-center gap-buttons">
           <div data-slot="bar-title" className="flex min-w-0 items-center gap-buttons">
             {back && <BackButton parent={back} />}
-            {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={pageTitle}>{title}</h1>}
+            {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={cn(pageTitle, subtitle && "shrink-0")}>{title}</h1>}
+            {subtitle && (
+              <p aria-live="polite" className="min-w-0 truncate text-page-subtitle text-muted-foreground">
+                {subtitle}
+              </p>
+            )}
           </div>
           {middle && (
-            <div data-slot="bar-middle" className="ms-auto hidden min-w-bar-search-min max-w-bar-search flex-1 @bar-search/main:flex">
+            <div data-slot="bar-middle" className="ms-auto hidden min-w-bar-search-min max-w-bar-search flex-1 @bar-search/main:flex @bar-search/main:group-data-[crowded]/bar:hidden">
               {middle}
             </div>
           )}
@@ -87,14 +100,38 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
       ) : layout.layout === "dashboard" ? (
         <DashboardFrame onContentWidth={layout.onContentWidth}>{children}</DashboardFrame>
       ) : layout.layout === "fill" ? (
-        <WithSidePanel>
-          <div className="flex min-w-0 flex-1 flex-col">{children}</div>
-        </WithSidePanel>
+        <div className="flex w-full min-w-0 flex-1 flex-col md:min-h-0">{children}</div>
       ) : (
         <div className={cn(collection, "flex-1 md:min-h-0")}>{children}</div>
       )}
     </>
   );
+}
+
+function useCrowdedBar(header: HTMLElement | null) {
+  const [crowded, setCrowded] = useState(false);
+  useLayoutEffect(() => {
+    const title = header?.querySelector("h1");
+    const middle = header?.querySelector<HTMLElement>("[data-slot=bar-middle]");
+    if (!header || !title || !middle) return;
+    let roomAt = Number.POSITIVE_INFINITY;
+    const update = () => {
+      const cut = title.scrollWidth - title.clientWidth;
+      if (getComputedStyle(middle).display !== "none" && cut > 0.5) {
+        roomAt = header.clientWidth + cut;
+        setCrowded(true);
+      } else if (header.clientWidth >= roomAt) {
+        roomAt = Number.POSITIVE_INFINITY;
+        setCrowded(false);
+      }
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(header);
+    observer.observe(title);
+    return () => observer.disconnect();
+  }, [header]);
+  return crowded;
 }
 
 function RecordColumns({ panel, children }: { panel?: ReactNode; children: ReactNode }) {
@@ -154,16 +191,6 @@ function DashboardFrame({ onContentWidth, children }: { onContentWidth: (width: 
         </div>
       </div>
     </WithSidePanel>
-  );
-}
-
-function WithSidePanel({ slot, frame, children }: { slot?: string; frame?: (element: HTMLElement | null) => void; children: ReactNode }) {
-  const [panel, setPanel] = useState<HTMLElement | null>(null);
-  return (
-    <div ref={frame} data-slot={slot} className="flex w-full flex-1 md:min-h-0">
-      <SidePanelContext.Provider value={panel}>{children}</SidePanelContext.Provider>
-      <div ref={setPanel} data-slot="side-panel-slot" className="relative flex shrink-0 flex-col empty:hidden" />
-    </div>
   );
 }
 

@@ -53,6 +53,7 @@ export const server = {
   links: {
     recordGoneError: `A chosen ${record.sentence.one} doesn’t exist. ${reload}`,
     alreadyLinkedError: "It’s already added.",
+    selfLinkError: (type: Noun) => `${article(type.sentence.one, { start: true })} ${type.sentence.one} can’t link to itself.`,
     oneSideError: (sides: readonly string[]) =>
       `Name either ${joined(
         sides.map((name) => `${article(name)} ${name}`),
@@ -85,6 +86,7 @@ export const server = {
     deletedError: "That day was deleted.",
     repeatError: `The repeat can’t change on one ${terms.block.sentence.one} alone.`,
     pastError: "A past day can change only on its own.",
+    wholeError: (label: string) => `${label} belong to every day of a repeating ${terms.block.sentence.one}, not one day alone.`,
   },
 
   followUps: {

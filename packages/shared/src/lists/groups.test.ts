@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { copy } from "../copy/index.js";
 import { applicationType } from "../entities/applications.js";
 import { contactType } from "../entities/contacts.js";
+import { taskType } from "../entities/tasks.js";
 import { organizationType } from "../entities/organizations.js";
 import { type CustomFieldDefinition, type CustomFieldSettings, resolveEntityType } from "../fields/custom-fields.js";
 import type { EntityRecord } from "../fields/entity-values.js";
@@ -112,10 +113,10 @@ test("single and multi selects, checkboxes, dates and relations group; other kin
 
 test("a card dropped in a column takes that column's value; a multi select has none", () => {
   const dropValue = (key: string) => fields.find((field) => field.key === key)?.grouping?.dropValue ?? null;
-  expect(dropValue("kind")?.(employer)).toBe(employer);
-  expect(dropValue("kind")?.(null)).toBeNull();
-  expect(dropValue("remote")?.("checked")).toBe(true);
-  expect(dropValue("remote")?.(null)).toBe(false);
+  expect(dropValue("kind")?.(employer, null, context)).toBe(employer);
+  expect(dropValue("kind")?.(null, null, context)).toBeNull();
+  expect(dropValue("remote")?.("checked", null, context)).toBe(true);
+  expect(dropValue("remote")?.(null, null, context)).toBe(false);
   expect(dropValue("sectors")).toBeNull();
 });
 
@@ -169,11 +170,11 @@ describe("a multi select", () => {
 test("a group by a field that is gone, changed to a kind that cannot group, or cannot group shows one ungrouped list", () => {
   const changed = fieldsWith([custom("remote", { kind: "number", min: null, max: null })]);
   for (const group of ["gone", "score", "name"]) {
-    expect(resolveListState(state({ group }), fields, context).group, group).toBeNull();
+    expect(resolveListState(state({ group }), fields, context, today).group, group).toBeNull();
     expect(grouped(records, { group }), group).toEqual([{ key: null, label: null, names: ["Acme", "Globex", "Hooli", "Initech", "Umbrella"] }]);
   }
-  expect(resolveListState(state({ group: "remote" }), fields, context).group).toBe("remote");
-  expect(resolveListState(state({ group: "remote" }), changed, context).group).toBeNull();
+  expect(resolveListState(state({ group: "remote" }), fields, context, today).group).toBe("remote");
+  expect(resolveListState(state({ group: "remote" }), changed, context, today).group).toBeNull();
 });
 
 test("option fields list their options in list order; other fields have none", () => {
@@ -186,119 +187,174 @@ test("option fields list their options in list order; other fields have none", (
 
 describe("a date", () => {
   const dated = fieldsWith([custom("founded", { kind: "date", time: false }), custom("met", { kind: "date", time: true })]);
-  const byMonth = (rows: readonly EntityRecord[], patch: Partial<ListState>, list = dated, base = state({})) =>
-    applyListState(rows, { ...base, ...patch }, list, context, today).groups.map((group) => ({
+  const byDay = (rows: readonly EntityRecord[], patch: Partial<ListState>, list = dated, base = state({}), read = context) =>
+    applyListState(rows, { ...base, ...patch }, list, read, today).groups.map((group) => ({
       key: group.key,
       label: group.label,
       names: group.rows.map((row) => row.values.role ?? row.values.name),
     }));
+  const board = (patch: Partial<ListState>) => ({ group: "founded", viewType: "kanban" as const, ...patch });
 
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  test("groups a day-only date by month, newest month first across a year end, with no date last", () => {
+  test("groups a day-only date by day, newest first, named Today, Tomorrow and Yesterday near today and by date further off, with no date last", () => {
     const rows = [
-      record("Acme", { founded: "2025-12-31" }),
-      record("Globex", { founded: "2026-01-01" }),
-      record("Hooli", { founded: "2025-12-05" }),
+      record("Acme", { founded: "2024-01-31" }),
+      record("Globex", { founded: "2024-02-02" }),
+      record("Hooli", { founded: "2024-02-01" }),
       record("Initech"),
-      record("Umbrella", { founded: "2026-11-23" }),
-      record("Wayne", { founded: null }),
+      record("Umbrella", { founded: "2023-12-24" }),
+      record("Wayne", { founded: "2024-02-01" }),
     ];
-    expect(byMonth(rows, { group: "founded" })).toEqual([
-      { key: "2026-11", label: "November 2026", names: ["Umbrella"] },
-      { key: "2026-01", label: "January 2026", names: ["Globex"] },
-      { key: "2025-12", label: "December 2025", names: ["Acme", "Hooli"] },
-      { key: null, label: copy.lists.state.noValue("founded"), names: ["Initech", "Wayne"] },
+    expect(byDay(rows, { group: "founded" })).toEqual([
+      { key: "2024-02-02", label: copy.common.when.tomorrow, names: ["Globex"] },
+      { key: "2024-02-01", label: copy.common.when.today, names: ["Hooli", "Wayne"] },
+      { key: "2024-01-31", label: copy.common.when.yesterday, names: ["Acme"] },
+      { key: "2023-12-24", label: "Dec 24, 2023", names: ["Umbrella"] },
+      { key: null, label: copy.lists.state.noValue("founded"), names: ["Initech"] },
     ]);
   });
 
-  test("runs the months the way the list is sorted by that date, and newest first under any other sort", () => {
-    const rows = [record("Acme", { founded: "2026-01-20" }), record("Hooli", { founded: "2026-01-02" }), record("Globex", { founded: "2025-12-31" })];
-    const none = { key: null, label: copy.lists.state.noValue("founded"), names: [] };
-    expect(byMonth(rows, { group: "founded", sort: { field: "founded", direction: "asc" } })).toEqual([
-      { key: "2025-12", label: "December 2025", names: ["Globex"] },
-      { key: "2026-01", label: "January 2026", names: ["Hooli", "Acme"] },
-      none,
-    ]);
-    expect(byMonth(rows, { group: "founded", sort: { field: "founded", direction: "desc" } }).map((group) => group.key)).toEqual(["2026-01", "2025-12", null]);
-    expect(byMonth(rows, { group: "founded", sort: { field: "name", direction: "asc" } })).toEqual([
-      { key: "2026-01", label: "January 2026", names: ["Acme", "Hooli"] },
-      { key: "2025-12", label: "December 2025", names: ["Globex"] },
-      none,
+  test("runs the days the way the list is sorted by that date, and newest first under any other sort", () => {
+    const rows = [record("Acme", { founded: "2024-01-20" }), record("Hooli", { founded: "2024-01-02" }), record("Globex", { founded: "2024-01-20" })];
+    expect(byDay(rows, { group: "founded", sort: { field: "founded", direction: "asc" } }).map((group) => group.key)).toEqual(["2024-01-02", "2024-01-20", null]);
+    expect(byDay(rows, { group: "founded", sort: { field: "founded", direction: "desc" } }).map((group) => group.key)).toEqual(["2024-01-20", "2024-01-02", null]);
+    expect(byDay(rows, { group: "founded", sort: { field: "name", direction: "asc" } })).toEqual([
+      { key: "2024-01-20", label: "Jan 20", names: ["Acme", "Globex"] },
+      { key: "2024-01-02", label: "Jan 2", names: ["Hooli"] },
+      { key: null, label: copy.lists.state.noValue("founded"), names: [] },
     ]);
   });
 
-  test("groups by when a record was last updated, by month", () => {
+  test("groups by when a record was last updated, by day", () => {
     vi.stubEnv("TZ", "UTC");
     const touched = (name: string, updatedAt: string): EntityRecord => ({ ...record(name), updatedAt });
-    const rows = [touched("Acme", "2026-10-30T09:00:00.000Z"), touched("Globex", "2026-11-02T09:00:00.000Z")];
-    expect(fields.find((field) => field.key === "updatedAt")?.grouping).not.toBeNull();
-    expect(byMonth(rows, { group: "updatedAt" }, fields).map(({ key, names }) => ({ key, names }))).toEqual([
-      { key: "2026-11", names: ["Globex"] },
-      { key: "2026-10", names: ["Acme"] },
+    const rows = [touched("Acme", "2024-01-30T09:00:00.000Z"), touched("Globex", "2024-01-30T21:00:00.000Z"), touched("Hooli", "2024-02-01T09:00:00.000Z")];
+    expect(byDay(rows, { group: "updatedAt" }, fields).map(({ key, names }) => ({ key, names }))).toEqual([
+      { key: "2024-02-01", names: ["Hooli"] },
+      { key: "2024-01-30", names: ["Acme", "Globex"] },
       { key: null, names: [] },
     ]);
   });
 
   test.each([
-    [
-      "America/New_York",
-      [
-        { key: "2026-01", label: "January 2026", names: ["Late"] },
-        { key: "2025-12", label: "December 2025", names: ["Early", "Edge"] },
-      ],
-    ],
-    ["Asia/Tokyo", [{ key: "2026-01", label: "January 2026", names: ["Early", "Edge", "Late"] }]],
-  ])("groups a date and time by its month in the local zone (%s)", (zone, months) => {
-    vi.stubEnv("TZ", zone);
-    const rows = [
-      record("Early", { met: "2025-12-31T20:00:00.000Z" }),
-      record("Edge", { met: "2026-01-01T03:00:00.000Z" }),
-      record("Late", { met: "2026-01-01T12:00:00.000Z" }),
-      record("Never", { met: "not a date" }),
-    ];
-    expect(byMonth(rows, { group: "met" })).toEqual([...months, { key: null, label: copy.lists.state.noValue("met"), names: ["Never"] }]);
-  });
-
-  test.each([
-    ["America/New_York", ["2026-01", "2025-12", "2025-12"]],
-    ["Asia/Tokyo", ["2026-01", "2026-01", "2026-01"]],
-  ])("groups a date and time by its month in the list's time zone (%s), not the zone the code runs in", (timeZone, months) => {
+    ["America/New_York", ["2023-12-31", "2023-12-31", "2024-01-01"]],
+    ["Asia/Tokyo", ["2024-01-01", "2024-01-01", "2024-01-01"]],
+  ])("groups a date and time by its day in the list's time zone (%s), not the zone the code runs in", (timeZone, days) => {
     vi.stubEnv("TZ", "UTC");
-    const rows = [record("Early", { met: "2025-12-31T20:00:00.000Z" }), record("Edge", { met: "2026-01-01T03:00:00.000Z" }), record("Late", { met: "2026-01-01T12:00:00.000Z" })];
+    const rows = [record("Early", { met: "2023-12-31T20:00:00.000Z" }), record("Edge", { met: "2024-01-01T03:00:00.000Z" }), record("Late", { met: "2024-01-01T12:00:00.000Z" })];
     const groups = applyListState(rows, { ...state({}), group: "met" }, dated, { ...context, timeZone }, today).groups;
-    const monthOf = (name: string) => groups.find((group) => group.rows.some((row) => row.values.name === name))?.key;
-    expect(["Late", "Edge", "Early"].map(monthOf)).toEqual(months);
+    const dayOf = (name: string) => groups.find((group) => group.rows.some((row) => row.values.name === name))?.key;
+    expect(["Early", "Edge", "Late"].map(dayOf)).toEqual(days);
   });
 
-  test("groups the computed Applied and Last Contact by month; Applied's no-date group reads as on the record", () => {
+  test("groups the computed Applied by day, and it is never a board's column field since nothing can be dropped on it", () => {
     vi.stubEnv("TZ", "UTC");
     const applications = listFieldsOf(resolveEntityType(applicationType, []));
-    const rows = [record("x", { role: "Designer", applied: "2026-11-02T09:00:00.000Z", lastContact: "2026-10-30T09:00:00.000Z" }), record("x", { role: "Engineer", applied: null, lastContact: null })];
-    const base = defaultListState(applicationType);
-    expect(byMonth(rows, { group: "applied" }, applications, base)).toEqual([
-      { key: "2026-11", label: "November 2026", names: ["Designer"] },
+    const rows = [record("x", { role: "Designer", applied: "2024-01-31T09:00:00.000Z" }), record("x", { role: "Engineer", applied: null })];
+    expect(byDay(rows, { group: "applied" }, applications, defaultListState(applicationType))).toEqual([
+      { key: "2024-01-31", label: copy.common.when.yesterday, names: ["Designer"] },
       { key: null, label: copy.records.applied.none, names: ["Engineer"] },
     ]);
-    expect(byMonth(rows, { group: "lastContact" }, applications, base).map((group) => group.label)).toEqual(["October 2026", copy.lists.state.noValue(copy.terms.lastContact.title)]);
-    const contacts = listFieldsOf(resolveEntityType(contactType, []));
-    expect(contacts.find((field) => field.key === "lastContact")?.grouping).not.toBeNull();
+    expect(boardFields(applications).map((field) => field.key)).not.toContain("applied");
+    const kanban = { ...defaultListState(applicationType), viewType: "kanban" as const, group: "applied" };
+    expect(resolveListState(kanban, applications, context, today).group).toBe("stage");
   });
 
   test("a group by a date survives a saved view's round trip", () => {
     const stored = JSON.parse(JSON.stringify({ ...state({}), group: "founded" }));
     const read = readStoredState(stored, organizationType);
-    expect(resolveListState(read, dated, context).group).toBe("founded");
-    expect(byMonth([record("Acme", { founded: "2026-03-01" })], read).map((group) => group.label)).toEqual(["March 2026", copy.lists.state.noValue("founded")]);
+    expect(resolveListState(read, dated, context, today).group).toBe("founded");
+    expect(byDay([record("Acme", { founded: "2024-02-01" })], read).map((group) => group.label)).toEqual([copy.common.when.today, copy.lists.state.noValue("founded")]);
   });
 
-  test("is never a board's column field, so a kanban grouped by one falls back", () => {
-    expect(boardFields(dated).map((field) => field.key)).not.toContain("founded");
-    expect(boardFields(listFieldsOf(resolveEntityType(applicationType, []))).map((field) => field.key)).not.toContain("applied");
-    const kanban = { ...defaultListState(applicationType), viewType: "kanban" as const, group: "applied" };
-    expect(resolveListState(kanban, listFieldsOf(resolveEntityType(applicationType, [])), context).group).toBe("stage");
+  test("a day reads Today, Tomorrow or Yesterday, else its date, never a weekday", () => {
+    const rows = ["2024-01-31", "2024-02-01", "2024-02-02", "2024-02-03", "2024-02-06", "2025-02-03"].map((day) => record(day, { founded: day }));
+    expect(byDay(rows, { group: "founded", sort: { field: "founded", direction: "asc" } }).map((group) => group.label)).toEqual([
+      copy.common.when.yesterday,
+      copy.common.when.today,
+      copy.common.when.tomorrow,
+      "Feb 3",
+      "Feb 6",
+      "Feb 3, 2025",
+      copy.lists.state.noValue("founded"),
+    ]);
+  });
+
+  test("on a board, columns run from three days before today to three after, each shown when empty, between a Before and an After column that hold the rest, then no date", () => {
+    const rows = [
+      record("Ancient", { founded: "2023-06-01" }),
+      record("Edge", { founded: "2024-01-29" }),
+      record("Now", { founded: "2024-02-01" }),
+      record("Last", { founded: "2024-02-04" }),
+      record("Later", { founded: "2024-02-05" }),
+      record("Never"),
+    ];
+    expect(byDay(rows, board({}))).toEqual([
+      { key: "~before", label: "Before Jan 29", names: ["Ancient"] },
+      { key: "2024-01-29", label: "Jan 29", names: ["Edge"] },
+      { key: "2024-01-30", label: "Jan 30", names: [] },
+      { key: "2024-01-31", label: copy.common.when.yesterday, names: [] },
+      { key: "2024-02-01", label: copy.common.when.today, names: ["Now"] },
+      { key: "2024-02-02", label: copy.common.when.tomorrow, names: [] },
+      { key: "2024-02-03", label: "Feb 3", names: [] },
+      { key: "2024-02-04", label: "Feb 4", names: ["Last"] },
+      { key: "~after", label: "After Feb 4", names: ["Later"] },
+      { key: null, label: copy.lists.state.noValue("founded"), names: ["Never"] },
+    ]);
+  });
+
+  test("on a board, only the Before and After columns refuse drops, the board opens at today, and a column hidden on a board stays hidden", () => {
+    const result = applyListState([], { ...state({}), ...board({}) }, dated, context, today);
+    expect(result.groups.filter((group) => group.refusesDrops).map((group) => group.key)).toEqual(["~before", "~after"]);
+    expect(result.groups.filter((group) => group.opensAt).map((group) => group.key)).toEqual(["2024-02-01"]);
+    expect(resolveListState({ ...state({}), ...board({ hiddenColumns: ["~before", "2024-02-02", "2020-01-01"] }) }, dated, context, today).hiddenColumns).toEqual(["~before", "2024-02-02"]);
+  });
+
+  test("a stored date is a board's column field, and a table grouped by it keeps one group per day", () => {
+    expect(boardFields(dated).map((field) => field.key)).toEqual(expect.arrayContaining(["founded", "met"]));
+    expect(byDay([record("Old", { founded: "2023-06-01" })], { group: "founded" }).map((group) => group.key)).toEqual(["2023-06-01", null]);
+  });
+});
+
+describe("a card dropped on a day", () => {
+  const drop = (list: ReturnType<typeof listFieldsOf>, key: string) => {
+    const found = list.find((field) => field.key === key)?.grouping?.dropValue;
+    if (!found) throw new Error(`no drop on ${key}`);
+    return (day: string | null, was: unknown) => found(day, was, { ...context, timeZone: "America/New_York" });
+  };
+  const dated = fieldsWith([custom("founded", { kind: "date", time: false }), custom("met", { kind: "date", time: true })]);
+
+  test("a day-only date takes that day, and No Date clears it", () => {
+    expect(drop(dated, "founded")("2024-02-03", "2024-01-01")).toBe("2024-02-03");
+    expect(drop(dated, "founded")(null, "2024-01-01")).toBeNull();
+  });
+
+  test("a date and time keeps its clock in the list's time zone, and one with none starts at midnight there", () => {
+    expect(drop(dated, "met")("2024-02-03", "2024-01-10T14:30:00.000Z")).toBe("2024-02-03T14:30:00.000Z");
+    expect(drop(dated, "met")("2024-07-03", "2024-01-10T14:30:00.000Z")).toBe("2024-07-03T13:30:00.000Z");
+    expect(drop(dated, "met")("2024-02-03", null)).toBe("2024-02-03T05:00:00.000Z");
+  });
+
+  test("a drop changes only the day: seconds and milliseconds stay", () => {
+    expect(drop(dated, "met")("2024-02-03", "2024-01-10T14:31:02.103Z")).toBe("2024-02-03T14:31:02.103Z");
+    const contacts = listFieldsOf(resolveEntityType(contactType, []));
+    expect(drop(contacts, "followUp")("2024-02-03", { at: "2024-01-10T14:31:02.103Z", timed: true })).toEqual({ at: "2024-02-03T14:31:02.103Z", timed: true });
+  });
+
+  test("a follow-up keeps its time and its note", () => {
+    const contacts = listFieldsOf(resolveEntityType(contactType, []));
+    expect(drop(contacts, "followUp")("2024-02-03", { at: "2024-01-10T14:30:00.000Z", timed: true, note: "Call" })).toEqual({ at: "2024-02-03T14:30:00.000Z", timed: true, note: "Call" });
+    expect(drop(contacts, "followUp")("2024-02-03", null)).toEqual({ at: "2024-02-03T00:00:00.000Z", timed: false });
+  });
+
+  test("a Task's day keeps its repeat, moving a weekly repeat's weekdays with it", () => {
+    const tasks = listFieldsOf(resolveEntityType(taskType, []));
+    const weekly = { at: "2024-01-29T00:00:00.000Z", timed: false, repeat: "weekly", days: [1, 3], anchor: null };
+    expect(drop(tasks, "day")("2024-01-30", weekly)).toEqual({ ...weekly, at: "2024-01-30T00:00:00.000Z", days: [2, 4] });
+    expect(drop(tasks, "day")("2024-01-30", null)).toEqual({ at: "2024-01-30T00:00:00.000Z", timed: false, repeat: "never", days: [], anchor: null });
   });
 });
 
@@ -357,7 +413,7 @@ describe("a relation", () => {
     expect(boardFields(linked).map((field) => field.key)).not.toContain("people");
     expect(boardFields(linked).map((field) => field.key)).not.toContain("contact");
     const kanban = { ...defaultListState(organizationType), viewType: "kanban" as const, group: "contact" };
-    expect(resolveListState(kanban, linked, context).group).toBe("kind");
+    expect(resolveListState(kanban, linked, context, today).group).toBe("kind");
   });
 
   test("a group by a field that holds several values keeps its column, so a row shows its other links; one value hides it", () => {
@@ -369,6 +425,6 @@ describe("a relation", () => {
   });
 
   test("a table keeps a relation group", () => {
-    expect(resolveListState(state({ group: "people" }), linked, context).group).toBe("people");
+    expect(resolveListState(state({ group: "people" }), linked, context, today).group).toBe("people");
   });
 });

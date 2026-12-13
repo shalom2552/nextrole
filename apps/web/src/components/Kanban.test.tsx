@@ -1,6 +1,6 @@
 import { copy } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { InboxIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -153,6 +153,32 @@ test("on a phone a picked-up card stops the board snapping, so a column shown be
   }
 });
 
+test("a board opens with the column marked to open at at its start; a board with none stays at its first column", async () => {
+  const scrolled = new Map<Element, number>();
+  Object.defineProperty(HTMLElement.prototype, "scrollLeft", {
+    configurable: true,
+    get(this: HTMLElement) {
+      return scrolled.get(this) ?? 0;
+    },
+    set(this: HTMLElement, value: number) {
+      scrolled.set(this, value);
+    },
+  });
+  placeBoard();
+  try {
+    renderBoard({ columns: loaded(board.map((column) => (column.key === "done" ? { ...column, opensAt: true as const } : column))) });
+    await screen.findByRole("link", { name: "Paint the fence" });
+    expect(scrolled.get(document.querySelector("[data-slot=kanban]") as Element)).toBe(600);
+    cleanup();
+    scrolled.clear();
+    renderBoard();
+    await screen.findByRole("link", { name: "Paint the fence" });
+    expect(scrolled.get(document.querySelector("[data-slot=kanban]") as Element) ?? 0).toBe(0);
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, "scrollLeft");
+  }
+});
+
 test("a sideways swipe past the board's last column stays on the board and never goes Back", async () => {
   renderBoard();
   const frame = (await screen.findAllByRole("list"))[0]?.closest("[data-slot=kanban]") as HTMLElement;
@@ -190,6 +216,45 @@ test("after Escape the card has focus in its own column, which is brought back i
   const card = within(screen.getByRole("list", { name: "Todo 2" })).getByRole("link", { name: "Paint the fence" });
   expect(document.activeElement).toBe(card);
   expect(scrolled.at(-1)).toBe(card.closest("[data-slot=kanban-column]"));
+});
+
+test("a card held past the last column fully in view turns the board a column after a pause, and again while held; held over a column in view it turns nothing", async () => {
+  renderBoard();
+  const card = await screen.findByRole("link", { name: "Paint the fence" });
+  const frame = document.querySelector<HTMLElement>("[data-slot=kanban]") as HTMLElement;
+  const placed = placeBoard();
+  const columnBox = placed.getMockImplementation() as (this: Element) => DOMRect;
+  placed.mockImplementation(function (this: Element) {
+    return this === frame ? ({ x: 0, y: 0, left: 0, top: 0, right: 700, bottom: columnHeight, width: 700, height: columnHeight, toJSON: () => ({}) } as DOMRect) : columnBox.call(this);
+  });
+  Object.defineProperty(frame, "clientWidth", { configurable: true, value: 700 });
+  Object.defineProperty(document.querySelector("[data-slot=kanban-column]"), "offsetWidth", { configurable: true, value: 288 });
+  const turns: number[] = [];
+  frame.scrollBy = ((options: ScrollToOptions) => turns.push(options.left ?? 0)) as typeof frame.scrollBy;
+  vi.useFakeTimers();
+  try {
+    const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+    fireEvent.mouseDown(card, { button: 0, clientX: 100, clientY: 70 });
+    fireEvent.mouseMove(document, { clientX: 110, clientY: 70 });
+    await wait(0);
+    fireEvent.mouseMove(document, { clientX: 450, clientY: 70 });
+    await wait(3000);
+    expect(turns).toEqual([]);
+
+    fireEvent.mouseMove(document, { clientX: 650, clientY: 70 });
+    await wait(500);
+    expect(turns).toEqual([]);
+    await wait(500);
+    expect(turns).toEqual([288]);
+    await wait(1000);
+    expect(turns).toEqual([288, 288]);
+
+    fireEvent.mouseUp(document, { clientX: 650, clientY: 70 });
+    await wait(3000);
+    expect(turns).toEqual([288, 288]);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("a column that takes no drops is skipped by the keyboard", async () => {

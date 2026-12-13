@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { appParts, buildApp } from "../../apps/api/src/app.ts";
 import { createDatabase } from "../../apps/api/src/db/database.ts";
-import { datedQuery, daysAfter, openTasksQuery, remindersQuery, settingDefaults, todayQuery, undatedPath } from "../../packages/shared/src/index.ts";
+import { datedQuery, daysAfter, openTasksQuery, remindersQuery, settingDefaults, todayQuery } from "../../packages/shared/src/index.ts";
 import { config, measuredName, reset, sizeArg, withClient } from "./db.mjs";
 import { waitForApi } from "./wait.mjs";
 
@@ -175,15 +175,14 @@ await measure("GET /api/dated", "week", datedAround(3, 3));
 await measure("GET /api/dated", "month (42 days)", datedAround(20, 21));
 await measure("GET /api/today", "Show 5", get(todayQuery({ show: 5, today, timeZone: "UTC", weekStart: settingDefaults.weekStart })));
 await measure("GET /api/today", "Show 20", get(todayQuery({ show: 20, today, timeZone: "UTC", weekStart: settingDefaults.weekStart })));
-await measure("GET /api/tasks/undated", "", get(undatedPath));
 await measure("GET /api/tasks/open", "", get(openTasksQuery("UTC")));
-const mostTasks = (field) => {
+const mostTasks = (type) => {
   const counts = new Map();
-  for (const task of lists.tasks) if (task.values?.[field]) counts.set(task.values[field], (counts.get(task.values[field]) ?? 0) + 1);
-  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? lists[`${field}s`][0].id;
+  for (const task of lists.tasks) for (const link of task.values?.links ?? []) if (link.type === type) counts.set(link.id, (counts.get(link.id) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? lists[type][0].id;
 };
-await measure("GET /api/entities/applications/:id/tasks", "most Tasks", get(`/api/entities/applications/${mostTasks("application")}/tasks`));
-await measure("GET /api/entities/contacts/:id/tasks", "most Tasks", get(`/api/entities/contacts/${mostTasks("contact")}/tasks`));
+await measure("GET /api/entities/applications/:id/tasks", "most Tasks", get(`/api/entities/applications/${mostTasks("applications")}/tasks`));
+await measure("GET /api/entities/contacts/:id/tasks", "most Tasks", get(`/api/entities/contacts/${mostTasks("contacts")}/tasks`));
 await measure("GET /api/entities/:slug/:id/references", "organization with most applications", get(`/api/entities/organizations/${picks.bigOrg}/references`));
 await measure("GET /api/entities/organizations/:id/applications", "organization with most applications", get(`/api/entities/organizations/${picks.bigOrg}/applications`));
 await measure("GET /api/entities/:slug/:id/references", "contact", get(`/api/entities/contacts/${picks.busyContact}/references`));

@@ -365,16 +365,16 @@ describe("Organizations list settings", () => {
     expect(screen.getByText(count(3))).toBeDefined();
   });
 
-  test("grouping by a date bands the rows by month, newest first, keeps the date's column, and sort and filters work inside the months", async () => {
+  test("grouping by a date bands the rows by day, newest first, keeps the date's column, and sort and filters work inside the days", async () => {
     await openTypeList(`group=${json(founded.id)}&cols=${json([founded.id, score.id])}`);
 
-    await waitFor(() => expect(bands()).toEqual(["February 20241", "January 20241", `${copy.lists.state.noValue("Founded")}1`]));
+    await waitFor(() => expect(bands()).toEqual(["Feb 1, 20241", "Jan 10, 20241", `${copy.lists.state.noValue("Founded")}1`]));
     expect(headers()).toContain("Founded");
     expect(titles()).toEqual(["Beta Labs", "Alpha Works", "Gamma Labs"]);
 
     cleanup();
     await openTypeList(`group=${json(met.id)}&filters=${json([{ field: score.id, type: "number", op: "gt", value: 20 }])}`);
-    await waitFor(() => expect(bands()).toEqual(["March 20241"]));
+    await waitFor(() => expect(bands()).toEqual(["Mar 15, 20241"]));
     expect(titles()).toEqual(["Beta Labs"]);
   });
 

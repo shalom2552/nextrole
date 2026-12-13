@@ -358,6 +358,31 @@ test("a row's check marks it read and then unread again, and the bell and tabs f
   expect(document.querySelector("[data-sonner-toast]")).toBeNull();
 });
 
+test("a row's check shows it read and counts it at once, before the server answers", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  const panel = await openInboxOnContacts(2);
+  const lena = words.followUpDue.title("Lena Hartmann");
+  await within(panel).findByText(lena);
+  const served = globalThis.fetch;
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === "/api/notifications/state") await answered;
+    return served(url, init);
+  });
+
+  fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.markRead }));
+
+  expect(await within(rowOf(panel, lena)).findByRole("button", { name: words.markUnread })).toBeDefined();
+  expect(within(panel).getByRole("radio", { name: words.unreadTab(1) })).toBeDefined();
+  expect(stateWrites()).toEqual([]);
+  await act(async () => answer());
+  await waitFor(() => expect(stateWrites()).toHaveLength(1));
+  expect(within(rowOf(panel, lena)).getByRole("button", { name: words.markUnread })).toBeDefined();
+});
+
 test("Mark All Read marks every Notification on the server, then waits for something unread", async () => {
   serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
   const panel = await openInboxOnContacts(2);
@@ -726,7 +751,7 @@ test("the popover keeps the tallest height it reached while open", async () => {
     const panel = await openInboxOnContacts(2);
     await within(panel).findByText(words.followUpDue.title("Lena Hartmann"));
     let height = 420;
-    Object.defineProperty(panel, "offsetHeight", { configurable: true, get: () => height });
+    panel.getBoundingClientRect = () => new DOMRect(0, 0, 0, height);
     const resized = () => {
       for (const callback of observed) callback([]);
     };

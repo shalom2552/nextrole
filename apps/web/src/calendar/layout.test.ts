@@ -1,6 +1,6 @@
 import { type DatedItem, daysAfter } from "@nextrole/shared";
 import { expect, test } from "vitest";
-import { clickSpan, dayAt, grabOf, minutesAt, moveTimes, nextHourSpan, packAllDay, type Placed, placeTimed, rangeSpan, resizeTimes, snapTo, spanOf, spanTimes } from "./layout";
+import { clickSpan, dayAt, grabOf, minutesAt, moveTimes, headDays, nextHourSpan, type Placed, placeTimed, rangeSpan, resizeTimes, snapTo, spanOf, spanTimes } from "./layout";
 
 const shortest = 30;
 
@@ -149,9 +149,9 @@ test("items are ordered by start, then title A to Z, whatever order they come in
   const placed = placeTimed(items, days, "UTC", shortest);
   expect(shape(placed.get("2026-12-07"))).toEqual([
     ["Zed", 540, 570, 0, 1, false],
-    ["Alpha", 600, 630, 0, 3, false],
-    ["Alpha", 600, 630, 1, 3, false],
-    ["beta", 600, 660, 2, 3, false],
+    ["Alpha", 600, 630, 0, 1, false],
+    ["Alpha", 600, 630, 0, 1, false],
+    ["beta", 600, 660, 0, 1, false],
   ]);
   expect(placeTimed(items.toReversed(), days, "UTC", shortest)).toEqual(placed);
   expect(items.map((item) => item.title)).toEqual(["beta", "Alpha", "Zed", "Alpha"]);
@@ -177,16 +177,34 @@ test("lanes go by drawn height: an item shorter than the shortest drawn length s
     ["Sweep", 0, 1],
     ["Next", 0, 1],
   ]);
-  const call = chip("Call", "2026-12-07T10:00:00.000Z");
-  expect(lanesAfter(call, 0)).toEqual([
-    ["Call", 0, 2],
-    ["Next", 1, 2],
-  ]);
-  expect(lanesAfter(call, 15)).toEqual([
-    ["Call", 0, 1],
-    ["Next", 0, 1],
-  ]);
   expect(shape(placeTimed([sweep], days, "UTC", shortest).get("2026-12-07"))).toEqual([["Sweep", 600, 615, 0, 1, false]]);
+});
+
+test("a one-line item takes no lane from a Block: Blocks share the column only with each other, and a one-line item that meets one is pinned to its top corner, after the ones before it", () => {
+  const at = (time: string) => `2026-12-07T${time}:00.000Z`;
+  const placed = placeTimed(
+    [block("Applications", at("10:00"), at("12:00")), chip("Call", at("10:10")), chip("Ping", at("10:15")), chip("Later", at("12:00")), chip("Before", at("09:40"))],
+    daysFrom("2026-12-07"),
+    "UTC",
+    shortest,
+  ).get("2026-12-07");
+  expect((placed ?? []).map(({ item, lane, lanes, pin, guests }) => [item.title, lane, lanes, pin, guests])).toEqual([
+    ["Before", 0, 1, { top: 600, slot: 0 }, 0],
+    ["Applications", 0, 1, null, 3],
+    ["Call", 0, 1, { top: 600, slot: 1 }, 0],
+    ["Ping", 0, 1, { top: 600, slot: 2 }, 0],
+    ["Later", 0, 1, null, 0],
+  ]);
+});
+
+test("a one-line item meeting Blocks side by side is pinned to the one furthest along", () => {
+  const at = (time: string) => `2026-12-07T${time}:00.000Z`;
+  const placed = placeTimed([block("Left", at("10:00"), at("12:00")), block("Right", at("10:30"), at("11:30")), chip("Call", at("11:00"))], daysFrom("2026-12-07"), "UTC", shortest).get("2026-12-07");
+  expect((placed ?? []).map(({ item, lane, lanes, pin, guests }) => [item.title, lane, lanes, pin, guests])).toEqual([
+    ["Left", 0, 2, null, 0],
+    ["Right", 1, 2, null, 1],
+    ["Call", 1, 2, { top: 630, slot: 0 }, 0],
+  ]);
 });
 
 test("day-only items are left to the all-day row", () => {
@@ -206,9 +224,9 @@ test("on New York's 23-hour day the missing hour stays empty and items keep thei
     shortest,
   );
   expect(shape(placed.get("2026-03-08"))).toEqual([
-    ["Whole day", 0, 1440, 0, 3, false],
-    ["Across the gap", 90, 210, 1, 3, false],
-    ["After the gap", 180, 210, 2, 3, false],
+    ["Whole day", 0, 1440, 0, 2, false],
+    ["Across the gap", 90, 210, 1, 2, false],
+    ["After the gap", 180, 210, 1, 2, false],
   ]);
   expect(shape(placed.get("2026-03-09"))).toEqual([]);
 });
@@ -256,36 +274,6 @@ test("an Asia/Jerusalem week places items by Jerusalem's wall clock, over midnig
   expect(shape(autumn.get("2026-10-25"))).toEqual([["Repeat", 90, 150, 0, 1, false]]);
 });
 
-test("the all-day row shows the first rows items A to Z per day and counts the rest as folded", () => {
-  const days = daysFrom("2026-12-07");
-  const { shown, folded } = packAllDay(
-    [
-      allDay("Echo", "2026-12-07"),
-      allDay("delta", "2026-12-07"),
-      allDay("Charlie", "2026-12-07"),
-      allDay("bravo", "2026-12-07"),
-      allDay("Alpha", "2026-12-07"),
-      allDay("Solo", "2026-12-08"),
-      allDay("One", "2026-12-09"),
-      allDay("Two", "2026-12-09"),
-      allDay("Three", "2026-12-09"),
-      allDay("Outside", "2026-12-14"),
-      chip("Timed", "2026-12-08T10:00:00.000Z"),
-    ],
-    days,
-    3,
-    "UTC",
-  );
-  expect([...shown.keys()]).toEqual(days);
-  expect([...folded.keys()]).toEqual(days);
-  expect(shown.get("2026-12-07")?.map((item) => item.title)).toEqual(["Alpha", "bravo", "Charlie"]);
-  expect(folded.get("2026-12-07")).toBe(2);
-  expect(shown.get("2026-12-08")?.map((item) => item.title)).toEqual(["Solo"]);
-  expect(shown.get("2026-12-09")?.map((item) => item.title)).toEqual(["One", "Three", "Two"]);
-  expect(days.slice(1).map((day) => folded.get(day))).toEqual(days.slice(1).map(() => 0));
-  expect(shown.get("2026-12-13")).toEqual([]);
-});
-
 const task = (title: string, day: string, at: string | null, more: Partial<DatedItem> = {}): DatedItem => ({
   type: "tasks",
   id: `t-${title}`,
@@ -299,22 +287,44 @@ const task = (title: string, day: string, at: string | null, more: Partial<Dated
   ...more,
 });
 
-test("a Task sits in the all-day row with or without a time, never in the hour grid; today shows overdue ones first, then the To Do order, done ones last", () => {
+test("the head lists each shown day's all-day items A to Z, Tasks apart from the rest, and leaves out timed items and days not shown", () => {
+  const days = daysFrom("2026-12-07");
+  const head = headDays(
+    [
+      allDay("Echo", "2026-12-07"),
+      allDay("delta", "2026-12-07"),
+      allDay("Charlie", "2026-12-07"),
+      allDay("bravo", "2026-12-07"),
+      allDay("Alpha", "2026-12-07"),
+      allDay("Solo", "2026-12-08"),
+      task("Pack", "2026-12-08", null),
+      allDay("Outside", "2026-12-14"),
+      chip("Timed", "2026-12-08T10:00:00.000Z"),
+    ],
+    days,
+    "UTC",
+  );
+  expect([...head.keys()]).toEqual(days);
+  expect(head.get("2026-12-07")?.chips.map((item) => item.title)).toEqual(["Alpha", "bravo", "Charlie", "delta", "Echo"]);
+  expect(head.get("2026-12-08")?.chips.map((item) => item.title)).toEqual(["Solo"]);
+  expect(head.get("2026-12-08")?.tasks.map((item) => item.title)).toEqual(["Pack"]);
+  expect(head.get("2026-12-13")).toEqual({ chips: [], tasks: [] });
+});
+
+test("a Task sits in the head with or without a time, never in the hour grid, in the To Do order with done ones last", () => {
   const days = daysFrom("2026-12-07");
   const items = [
     task("Done", "2026-12-09", null, { done: true }),
     task("Evening", "2026-12-09", "2026-12-09T18:00:00.000Z"),
     allDay("Deadline", "2026-12-09"),
     task("Untimed", "2026-12-09", null),
-    task("Old timed", "2026-12-09", "2026-12-08T09:00:00.000Z", { overdue: "2026-12-08" }),
     task("Morning", "2026-12-09", "2026-12-09T08:00:00.000Z"),
-    task("Oldest", "2026-12-09", null, { overdue: "2026-12-01" }),
     chip("Call", "2026-12-09T10:00:00.000Z"),
   ];
-  const { shown, folded } = packAllDay(items, days, Number.POSITIVE_INFINITY, "UTC");
+  const head = headDays(items, days, "UTC").get("2026-12-09");
 
-  expect(shown.get("2026-12-09")?.map((item) => item.title)).toEqual(["Oldest", "Old timed", "Deadline", "Untimed", "Morning", "Evening", "Done"]);
-  expect(folded.get("2026-12-09")).toBe(0);
+  expect(head?.tasks.map((item) => item.title)).toEqual(["Untimed", "Morning", "Evening", "Done"]);
+  expect(head?.chips.map((item) => item.title)).toEqual(["Deadline"]);
   expect(shape(placeTimed(items, days, "UTC", shortest).get("2026-12-09"))).toEqual([["Call", 600, 630, 0, 1, false]]);
 });
 

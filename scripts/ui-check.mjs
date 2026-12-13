@@ -7,6 +7,11 @@ const ALL_WIDTHS = [360, 412, 768, 1024, 1440];
 const MD = 768;
 const TALL = 900;
 const SHORT = 600;
+const WORKERS = 6;
+const CHUNK = 8;
+const QUIET = 200;
+const STILL = 3000;
+const LOADING_CAP = 60000;
 
 const args = process.argv.slice(2);
 const pathFilters = args.filter((a) => a.startsWith("/"));
@@ -41,13 +46,13 @@ async function firstId(path) {
   return (await getJson(path))[0]?.id;
 }
 
-async function dueNoteId() {
-  const notes = await getJson("/api/entities/notes");
-  return (notes.find((note) => note.values.reminder && note.values.state === "open") ?? notes[0])?.id;
-}
+const dueNote = (notes) => notes.find((note) => note.values.reminder && note.values.state === "open") ?? notes[0];
+
+const nameOf = (record) => [record.values.name, record.values.title, record.related?.[record.values.organization]?.title].find((text) => typeof text === "string") ?? "";
 
 async function railLinks(browser, path, prefix) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  trackRequests(page);
   let hrefs = [];
   try {
     await page.goto(BASE + path);
@@ -74,9 +79,12 @@ async function targets(browser) {
   for (const type of TYPES) {
     list.push({ path: `/${type}` });
     if (!NO_BOARD.has(type)) list.push({ path: `/${type}?type=kanban`, label: `/${type} (kanban)` });
-    const id = linked?.[type]?.[0] ?? (type === "notes" ? await dueNoteId() : await firstId(`/api/entities/${type}`));
+    const records = await getJson(`/api/entities/${type}`);
+    const id = linked?.[type]?.[0] ?? (type === "notes" ? dueNote(records) : records[0])?.id;
     if (id) list.push({ path: `/${type}/${id}`, label: `/${type}/:id` });
     else console.log(`note: no ${type} record, record page not checked`);
+    const longest = records.toSorted((a, b) => nameOf(b).length - nameOf(a).length)[0];
+    if (longest) list.push({ path: `/${type}/${longest.id}`, label: `/${type}/:id (longest name, lengthened)`, long: true });
     list.push({ path: `/${type}/new` });
   }
   for (const show of ["notes", "reminders"]) list.push({ path: `/notes?show=${show}`, label: `/notes (${show})` });
@@ -98,7 +106,7 @@ async function targets(browser) {
   ]) {
     list.push({ path, label: `${path} (${menu} menu)`, menu });
   }
-  list.push({ path: "/applications", label: "/applications (Set Field menu)", menu: "Set Field", select: true });
+  list.push({ path: "/applications?type=table", label: "/applications (Set Field menu)", menu: "Set Field", select: true });
   for (const path of await railLinks(browser, "/settings", "/settings/")) list.push({ path });
   for (const path of await railLinks(browser, "/fields", "/fields/")) list.push({ path });
   const listId = await firstId("/api/option-lists");
@@ -436,7 +444,43 @@ function measure(viewport) {
     if (!visible(name) || name === document.activeElement) continue;
     const s = getComputedStyle(name);
     const lines = (name.clientHeight - Number.parseFloat(s.paddingTop) - Number.parseFloat(s.paddingBottom)) / Number.parseFloat(s.lineHeight);
-    if (lines > 3.05) add("name-lines", `record name "${(name.value ?? name.textContent).slice(0, 30)}" shows ${tenths(lines)} lines at rest, more than 3`);
+    const text = (name.value ?? name.textContent).slice(0, 30);
+    if (lines > 3.05) add("name-lines", `record name "${text}" shows ${tenths(lines)} lines at rest, more than 3`);
+    else if (lines < 2.95 && !name.matches("button") && name.scrollHeight > name.clientHeight + 1)
+      add("name-lines", `record name "${text}" is cut at ${tenths(lines)} lines, its text needs ${tenths(name.scrollHeight)}px`);
+  }
+
+  const clipperOf = new Map();
+  const clipper = (e) => {
+    if (!e || e === document.body) return null;
+    if (!clipperOf.has(e)) {
+      const s = getComputedStyle(e);
+      clipperOf.set(e, s.overflowY === "visible" ? clipper(e.parentElement) : /(auto|scroll)/.test(s.overflowY) ? null : e);
+    }
+    return clipperOf.get(e);
+  };
+  const cutText = new Set();
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent.trim() ? 1 : 2) });
+  for (let n = texts.nextNode(); n; n = texts.nextNode()) {
+    const owner = n.parentElement;
+    const box = clipper(owner);
+    if (!box || cutText.has(box) || !visible(owner) || !visible(box)) continue;
+    const r = box.getBoundingClientRect();
+    const [top, bottom] = [r.top + box.clientTop, r.top + box.clientTop + box.clientHeight];
+    const leading = Number.parseFloat(getComputedStyle(owner).lineHeight) || owner.getBoundingClientRect().height;
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    for (const line of range.getClientRects()) {
+      if (line.width < 0.5) continue;
+      const middle = (line.top + line.bottom) / 2;
+      const [from, to] = [Math.max(line.top, middle - leading / 2), Math.min(line.bottom, middle + leading / 2)];
+      if (to <= top + 0.5 || from >= bottom - 0.5) continue;
+      const over = Math.max(to - bottom, top - from);
+      if (over <= 0.5) continue;
+      add("text-cut", `"${n.textContent.trim().slice(0, 30)}" in ${desc(box)}: its line is cut by ${tenths(over)}px, the box is shorter than the text`);
+      cutText.add(box);
+      break;
+    }
   }
 
   for (const surface of document.querySelectorAll("[role=dialog], [data-slot=side-panel]")) {
@@ -588,6 +632,99 @@ function measureContrast() {
   }));
 }
 
+function pointerBoxes(phase) {
+  const GROWTH = 8;
+  const TIGHT = "[data-slot=calendar-day-cell]";
+  const root = getComputedStyle(document.documentElement);
+  const floor = Number.parseFloat(root.getPropertyValue("--spacing-button-hit")) * Number.parseFloat(root.fontSize);
+  const CONTROL = "button, a[data-variant], input, textarea, [role=checkbox], [role=switch], [role=tab]";
+  const tenths = (n) => Math.round(n * 10) / 10;
+  const visible = (e) => {
+    const r = e.getBoundingClientRect();
+    const s = getComputedStyle(e);
+    return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && !e.closest("[hidden], [data-beside], .sr-only, [data-slot=sidebar], [data-slot=tab-bar]");
+  };
+  const textBoxes = new Set();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent.trim() ? 1 : 2) });
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    let owner = n.parentElement;
+    while (owner.parentElement && getComputedStyle(owner).display === "inline") owner = owner.parentElement;
+    textBoxes.add(owner);
+  }
+  for (const e of document.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=hidden]), textarea")) if (e.value.trim()) textBoxes.add(e);
+  const boxes = new Map();
+  for (const e of new Set([...document.querySelectorAll("body *"), ...textBoxes])) {
+    if (!visible(e)) continue;
+    const s = getComputedStyle(e);
+    const cutY = s.overflowY !== "visible" && e.scrollHeight > e.clientHeight + 1;
+    const cutX = s.overflowX !== "visible" && e.scrollWidth > e.clientWidth + 1;
+    const r = e.getBoundingClientRect();
+    boxes.set(e, { height: r.height, top: r.top, bottom: r.bottom, text: textBoxes.has(e), cut: cutY ? "height" : cutX ? "width" : "" });
+  }
+  window.__pointerBoxes ??= {};
+  window.__pointerBoxes[phase] = boxes;
+  if (phase !== "fine") return [];
+  const coarse = window.__pointerBoxes.coarse;
+  const fine = boxes;
+  const name = (e) => (e.getAttribute("aria-label") || e.value || e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 30);
+  const desc = (e) => `${e.dataset.slot ?? e.getAttribute("role") ?? e.tagName.toLowerCase()} "${name(e)}"`;
+  const issues = [];
+  const depth = (e) => {
+    let d = 0;
+    for (let p = e.parentElement; p; p = p.parentElement) d++;
+    return d;
+  };
+  const growth = new Map();
+  for (const [e, touch] of coarse) if (fine.has(e) && e.isConnected) growth.set(e, touch.height - fine.get(e).height);
+  const stacked = (pieces) => {
+    let sum = 0;
+    let band = null;
+    for (const p of pieces.toSorted((a, b) => a.top - b.top)) {
+      if (band && p.top < band.bottom - 0.5) [band.bottom, band.grew] = [Math.max(band.bottom, p.bottom), Math.max(band.grew, p.grew)];
+      else {
+        sum += band?.grew ?? 0;
+        band = { ...p };
+      }
+    }
+    return sum + (band?.grew ?? 0);
+  };
+  const grown = new Map();
+  const flagged = new Set();
+  for (const e of [...growth.keys()].sort((a, b) => depth(b) - depth(a))) {
+    const [touch, mouse, grew] = [coarse.get(e), fine.get(e), growth.get(e)];
+    if (touch.text && grew < -1) issues.push({ rule: "touch-text", what: `${desc(e)} is ${tenths(touch.height)}px tall on touch, ${tenths(mouse.height)}px with a mouse` });
+    else if (touch.text && touch.cut && !mouse.cut) issues.push({ rule: "touch-text", what: `${desc(e)} cuts its text's ${touch.cut} on touch, not with a mouse` });
+    const inner = grown.get(e) ?? [];
+    const explained = stacked(inner);
+    const vetted = e.dataset.slot || e.matches(`${CONTROL}, fieldset`);
+    if (e.dataset.slot && !e.matches(CONTROL) && !flagged.has(e) && touch.height > floor + 0.5 && grew - explained > GROWTH) {
+      const why = e.matches(TIGHT) ? "the design keeps its rows tight, so nothing in it may grow" : `the pieces inside it explain ${tenths(explained)}px`;
+      issues.push({ rule: "touch-grow", what: `${desc(e)} grows ${tenths(mouse.height)} to ${tenths(touch.height)}px on touch; ${why}` });
+      flagged.add(e);
+    }
+    let up = e.parentElement;
+    while (up && !growth.has(up)) up = up.parentElement;
+    if (!up) continue;
+    const counts = grew > 0.5 && !e.closest(TIGHT) && (vetted || Math.abs(touch.height - floor) <= 0.5 || grew - explained <= GROWTH);
+    grown.set(up, [...(grown.get(up) ?? []), ...(counts ? [{ top: touch.top, bottom: touch.bottom, grew }] : inner)]);
+    if (flagged.has(e)) flagged.add(up);
+  }
+  return issues;
+}
+
+async function comparePointers(page) {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await page.evaluate(pointerBoxes, "coarse");
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await settle(page);
+    return await page.evaluate(pointerBoxes, "fine");
+  } finally {
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    await cdp.detach();
+  }
+}
+
 function measureMenu() {
   const panel = [...document.querySelectorAll("[role=dialog][data-state=open]")].at(-1);
   if (!panel) return null;
@@ -690,58 +827,84 @@ async function startPicking(page) {
   await page.locator("[data-slot=bulk-bar]").waitFor();
 }
 
+const quiet = new WeakMap();
+
+function trackRequests(page) {
+  const open = new Set();
+  let last = Date.now();
+  page.on("request", (req) => {
+    open.add(req);
+    last = Date.now();
+  });
+  const done = (req) => {
+    if (open.delete(req)) last = Date.now();
+  };
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
+  quiet.set(page, (since) => (open.size ? 0 : Date.now() - Math.max(last, since)));
+}
+
 async function settle(page) {
-  await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+  const quietFor = quiet.get(page);
+  const since = Date.now();
+  while (quietFor(since) < QUIET && Date.now() < since + 5000) await page.waitForTimeout(25);
+  const loaded = () => ![...document.querySelectorAll("[data-slot$=-loading], [data-slot=skeleton], [aria-busy=true]")].some((e) => e.checkVisibility());
+  while (!(await page.evaluate(loaded))) {
+    if (quietFor(since) >= STILL) throw new Error("still loading 3 s after its last request");
+    if (Date.now() > since + LOADING_CAP) throw new Error("still loading after 60 s of requests");
+    await page.waitForTimeout(50);
+  }
   await page
     .waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.timeline !== document.timeline || a.effect?.getTiming().iterations === Infinity), null, {
       timeout: 3000,
     })
-    .catch(() => {});
+    .catch(() => {
+      throw new Error("an animation still runs after 3 s");
+    });
   await page.waitForTimeout(150);
 }
 
-const browser = await chromium.launch();
-const started = Date.now();
-const failed = [];
-const pages = await targets(browser);
-const found = [];
-const blocked = new Set();
-for (const [theme, width, height] of themes.flatMap((theme) =>
-  widths.flatMap((width) => [
-    [theme, width, TALL],
-    [theme, width, SHORT],
-  ]),
-)) {
+async function runJob({ theme, width, shown }) {
   const phone = width < MD;
-  const shown = pages.filter((target) => height === TALL || target.menu);
-  if (shown.length === 0) continue;
-  const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
+  const found = [];
+  let lengthenNow = false;
+  const context = await browser.newContext({ viewport: { width, height: TALL }, isMobile: phone, hasTouch: phone });
   await context.addInitScript((choice) => localStorage.setItem("theme", choice), theme);
-  await context.route(
-    (url) => url.pathname.startsWith("/api/"),
-    async (route) => {
-      const req = route.request();
-      if (req.method() !== "GET") {
-        blocked.add(`${req.method()} ${new URL(req.url()).pathname}`);
-        return route.abort();
-      }
-      const path = new URL(req.url()).pathname;
-      const lengthen = LONG && /^\/api\/(entities|option-lists)\//.test(path);
-      if (path !== "/api/settings" && !lengthen) return route.continue();
-      const response = await route.fetch().catch(() => null);
-      if (!response) return route.abort();
-      if (lengthen) return route.fulfill({ response, json: lengthened(await response.json().catch(() => null)) });
-      const settings = response.ok ? await response.json().catch(() => null) : null;
-      return route.fulfill(settings ? { response, json: { ...settings, theme } } : { response });
-    },
-  );
   const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  const answer = async ({ requestId, request, responseStatusCode, responseHeaders }) => {
+    const path = new URL(request.url).pathname;
+    if (!path.startsWith("/api/")) return cdp.send("Fetch.continueRequest", { requestId });
+    if (request.method !== "GET") {
+      blocked.add(`${request.method} ${path}`);
+      return cdp.send("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" });
+    }
+    const lengthen = (LONG || lengthenNow) && /^\/api\/(entities|option-lists)\//.test(path);
+    if (path !== "/api/settings" && !lengthen) return cdp.send("Fetch.continueRequest", { requestId });
+    if (responseStatusCode === undefined) return cdp.send("Fetch.continueRequest", { requestId, interceptResponse: true });
+    const { body, base64Encoded } = await cdp.send("Fetch.getResponseBody", { requestId });
+    let json = null;
+    try {
+      json = JSON.parse(base64Encoded ? Buffer.from(body, "base64").toString() : body);
+    } catch {}
+    if (json === null || responseStatusCode >= 400) return cdp.send("Fetch.continueResponse", { requestId });
+    const changed = lengthen ? lengthened(json) : { ...json, theme };
+    return cdp.send("Fetch.fulfillRequest", {
+      requestId,
+      responseCode: responseStatusCode,
+      responseHeaders: responseHeaders.filter((h) => !/^content-(length|encoding)$/i.test(h.name)),
+      body: Buffer.from(JSON.stringify(changed)).toString("base64"),
+    });
+  };
+  cdp.on("Fetch.requestPaused", (event) => answer(event).catch(() => {}));
+  await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*/api/*" }] });
+  trackRequests(page);
   page.setDefaultTimeout(5000);
   for (const target of shown) {
     const label = target.label ?? target.path;
-    const size = height === TALL ? width : `${width}x${height}`;
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
+        lengthenNow = target.long === true;
         await page.goto(BASE + target.path);
         await settle(page);
         const applied = await page.evaluate(() => (document.documentElement.classList.contains("dark") ? "dark" : "light"));
@@ -768,17 +931,53 @@ for (const [theme, width, height] of themes.flatMap((theme) =>
               .hover()
               .catch(() => {});
         }
-        const issues = target.menu ? await walkMenu(page, target, height === TALL) : [...(await page.evaluate(measure, width)), ...(await page.evaluate(measureContrast))];
-        for (const issue of issues) found.push({ label, width: size, theme, ...issue });
+        const issues = target.menu ? await walkMenu(page, target, true) : [...(await page.evaluate(measure, width)), ...(await page.evaluate(measureContrast))];
+        if (phone && !target.menu && theme === themes[0]) issues.push(...(await comparePointers(page)));
+        const short = [];
+        if (target.menu) {
+          if (target.select) {
+            await page.goto(BASE + target.path);
+            await settle(page);
+          }
+          await page.setViewportSize({ width, height: SHORT });
+          short.push(...(await walkMenu(page, target, false)));
+          await page.setViewportSize({ width, height: TALL });
+        }
+        for (const issue of issues) found.push({ label, width, theme, ...issue });
+        for (const issue of short) found.push({ label, width: `${width}x${SHORT}`, theme, ...issue });
         break;
       } catch (error) {
-        if (attempt === 2) failed.push(`${label} @${size} ${theme}: ${error.message.split("\n")[0]}`);
+        if (attempt === 2) failed.push(`${label} @${width} ${theme}: ${error.message.split("\n")[0]}`);
       }
     }
   }
   await context.close();
-  console.error(`checked ${shown.length} pages @${height === TALL ? width : `${width}x${height}`} ${theme}, ${found.length} issues so far`);
+  checked += shown.length;
+  console.error(`checked ${checked} of ${total} pages, last ${shown.length} @${width} ${theme}`);
+  return found;
 }
+
+const browser = await chromium.launch();
+const started = Date.now();
+const failed = [];
+const pages = await targets(browser);
+const blocked = new Set();
+const jobs = themes.flatMap((theme) =>
+  widths.flatMap((width) => Array.from({ length: Math.ceil(pages.length / CHUNK) }, (_, i) => ({ theme, width, shown: pages.slice(i * CHUNK, (i + 1) * CHUNK) }))),
+);
+const total = jobs.reduce((n, job) => n + job.shown.length, 0);
+let checked = 0;
+const results = [];
+let next = 0;
+await Promise.all(
+  Array.from({ length: WORKERS }, async () => {
+    while (next < jobs.length) {
+      const at = next++;
+      results[at] = await runJob(jobs[at]);
+    }
+  }),
+);
+const found = results.flat();
 await browser.close();
 
 for (const i of found) console.log(`${i.label} @${i.width} ${i.theme} ${i.rule}: ${i.what}`);

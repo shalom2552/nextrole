@@ -1,7 +1,7 @@
-import { changeLabel, copy, type CustomFieldDefinition, type EntityRecord, type SavedView, taskType, type UndatedCut, undatedMax, undatedPath } from "@nextrole/shared";
+import { changeLabel, copy, type CustomFieldDefinition, type EntityRecord, type SavedView, taskType } from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { applications, contacts, mentions, organizations, tasks } from "../db/schema.js";
+import { applications, contacts, mentions, organizations, recordLinks, tasks } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { countStatements, createTestApp, type TestApp } from "../test-app.js";
 import { installBuiltInViews } from "../views/built-in.js";
@@ -21,6 +21,7 @@ beforeEach(async () => {
   await withoutJournal(testApp.database.db, async (tx) => {
     await tx.delete(tasks);
     await tx.delete(mentions);
+    await tx.delete(recordLinks);
     await tx.delete(applications);
     await tx.delete(contacts);
     await tx.delete(organizations);
@@ -93,31 +94,24 @@ test("marking 3 Tasks done at once is one change, worded as a tick is, and one u
   expect(named.json().change.label).toBe(changeLabel.editedCount(3, taskType.labels));
 });
 
-test("a Task links to one Application and one Contact through fields of its own, adds no custom fields, and its notes take mentions", async () => {
+test("a Task's Links hold records of any linkable type in order, it adds no custom fields, and its notes take mentions", async () => {
   expect((await request("GET", "/api/custom-fields?entityType=tasks")).json<CustomFieldDefinition[]>()).toEqual([]);
   const acme = await create("organizations", { name: "Acme" });
   const application = await create("applications", { organization: acme.id });
   const dana = await create("contacts", { name: "Dana Levi" });
   const notes = { type: "doc", content: [{ type: "paragraph", content: [{ type: "mention", attrs: { type: "contacts", id: dana.id, label: "Dana Levi" } }] }] };
-  const task = await create("tasks", { title: "Follow up", application: application.id, contact: dana.id, notes });
+  const links = [
+    { type: "contacts", id: dana.id },
+    { type: "applications", id: application.id },
+    { type: "organizations", id: acme.id },
+  ];
+  const task = await create("tasks", { title: "Follow up", links, notes });
 
-  expect(task.values).toMatchObject({ application: application.id, contact: dana.id });
-  expect((await create("tasks", { title: "Alone" })).values).toMatchObject({ application: null, contact: null });
+  expect(task.values.links).toEqual(links);
+  expect(Object.keys(task.related ?? {}).toSorted()).toEqual([dana.id, application.id, acme.id].toSorted());
+  expect((await create("tasks", { title: "Alone" })).values.links).toEqual([]);
   const mentioned = (await request("GET", `/api/mentions?to=${dana.id}`)).json<{ type: string; id: string }[]>();
   expect(JSON.stringify(mentioned)).toContain(task.id);
-});
-
-test("deleting a Task's Application leaves the Task without it, and undo links it again", async () => {
-  const acme = await create("organizations", { name: "Acme" });
-  const application = await create("applications", { organization: acme.id });
-  const task = await create("tasks", { title: "Send the take-home", application: application.id });
-
-  const deleted = await request("DELETE", `/api/entities/applications/${application.id}`);
-  expect(deleted.statusCode, deleted.body).toBe(200);
-  expect((await get(task.id)).values.application).toBeNull();
-
-  expect((await request("POST", `/api/changes/${deleted.json().change.id}/undo`, {})).statusCode).toBe(200);
-  expect((await get(task.id)).values.application).toBe(application.id);
 });
 
 test("archived Tasks leave the list and come back on restore; Search finds a Task by its notes", async () => {
@@ -154,21 +148,23 @@ const tasksOf = (slug: string, id: string) => request("GET", `/api/entities/${sl
 
 const ids = (response: { json: () => unknown }) => (response.json() as EntityRecord[]).map((record) => record.id).toSorted();
 
-test("an Application's and a Contact's Tasks are the ones whose Application or Contact it is, archived left out", async () => {
+test("a record's Tasks are the ones whose Links hold it, for any linkable type, archived left out", async () => {
   const acme = await create("organizations", { name: "Acme" });
   const [backend, frontend] = [await create("applications", { organization: acme.id }), await create("applications", { organization: acme.id })];
   const dana = await create("contacts", { name: "Dana Levi" });
+  const link = (record: EntityRecord, type: string) => ({ type, id: record.id });
 
-  const forBackend = await create("tasks", { title: "Send the take-home", application: backend.id, contact: dana.id });
-  const forDana = await create("tasks", { title: "Thank Dana", contact: dana.id, state: "done" });
-  await create("tasks", { title: "Other one", application: frontend.id });
-  const archived = await create("tasks", { title: "Old one", application: backend.id });
+  const forBackend = await create("tasks", { title: "Send the take-home", links: [link(backend, "applications"), link(dana, "contacts")] });
+  const forDana = await create("tasks", { title: "Thank Dana", links: [link(dana, "contacts")], state: "done" });
+  const forAcme = await create("tasks", { title: "Read about Acme", links: [link(frontend, "applications"), link(acme, "organizations")] });
+  const archived = await create("tasks", { title: "Old one", links: [link(backend, "applications")] });
   await request("POST", `/api/entities/tasks/${archived.id}/archive`, {});
 
   const backendTasks = await tasksOf("applications", backend.id);
   expect(backendTasks.statusCode).toBe(200);
   expect(ids(backendTasks)).toEqual([forBackend.id]);
   expect(ids(await tasksOf("contacts", dana.id))).toEqual([forBackend.id, forDana.id].toSorted());
+  expect(ids(await tasksOf("organizations", acme.id))).toEqual([forAcme.id]);
   expect((await tasksOf("applications", backend.id)).json()).toEqual([await get(forBackend.id)]);
   expect((await tasksOf("applications", "00000000-0000-4000-8000-000000000000")).statusCode).toBe(404);
 });
@@ -176,47 +172,12 @@ test("an Application's and a Contact's Tasks are the ones whose Application or C
 test("an Application's Tasks take the same statements for 2 as for 20", async () => {
   const acme = await create("organizations", { name: "Acme" });
   const backend = await create("applications", { organization: acme.id });
-  for (const _ of [1, 2]) await create("tasks", { title: "One", application: backend.id });
+  const links = [{ type: "applications", id: backend.id }];
+  for (const _ of [1, 2]) await create("tasks", { title: "One", links });
   const few = await countStatements(() => tasksOf("applications", backend.id));
 
-  for (const _ of Array.from({ length: 18 })) await create("tasks", { title: "More", application: backend.id });
+  for (const _ of Array.from({ length: 18 })) await create("tasks", { title: "More", links });
   expect((await tasksOf("applications", backend.id)).json()).toHaveLength(20);
 
   expect(await countStatements(() => tasksOf("applications", backend.id))).toBe(few);
-});
-
-const undated = () => request("GET", undatedPath);
-
-test("Tasks with no day are the open ones, oldest first, archived left out, cut to the newest with the older rest counted, so a Task just added shows", async () => {
-  const first = await create("tasks", { title: "Zebra first" });
-  const second = await create("tasks", { title: "Apple second" });
-  await create("tasks", { title: "Done one", state: "done" });
-  await create("tasks", { title: "Dated", day: day("2026-12-10T00:00:00.000Z") });
-  const archived = await create("tasks", { title: "Archived" });
-  await request("POST", `/api/entities/tasks/${archived.id}/archive`, {});
-
-  const answer = await undated();
-  expect(answer.statusCode, answer.body).toBe(200);
-  expect(answer.json()).toEqual({
-    items: [
-      { type: "tasks", id: first.id, title: "Zebra first" },
-      { type: "tasks", id: second.id, title: "Apple second" },
-    ],
-    total: 2,
-  });
-
-  const few = await countStatements(undated);
-  for (const at of Array.from({ length: undatedMax }, (_, index) => index)) await create("tasks", { title: `More ${at}` });
-  const added = await create("tasks", { title: "Just added" });
-  const cut = (await undated()).json() as UndatedCut;
-  expect(cut.items).toHaveLength(undatedMax);
-  expect(cut.items.map((item) => item.title)).toEqual([...Array.from({ length: undatedMax - 1 }, (_, at) => `More ${at + 1}`), "Just added"]);
-  expect(cut.items.at(-1)?.id).toBe(added.id);
-  expect(cut.items.some((item) => item.id === first.id)).toBe(false);
-  expect(cut.total).toBe(undatedMax + 3);
-  expect(await countStatements(undated)).toBe(few);
-});
-
-test("no Task with no day answers an empty cut", async () => {
-  expect((await undated()).json()).toEqual({ items: [], total: 0 });
 });

@@ -605,7 +605,24 @@ async function main() {
   const thirtyFirst = (back: number) => monthDay(thisYear, thisMonth - 1 - back, 31);
   let monthsBack = 0;
   while (lastDateOf(thisYear, thisMonth - 1 - monthsBack) !== 31 || thirtyFirst(monthsBack) > today) monthsBack++;
-  const outreach = await addBlock({ name: "Outreach", ...repeating(daysAfter(monday, -21), "09:00", "10:00", "weekly", [1, 2, 3, 4, 5]), color: null });
+  const outreach = await addBlock({
+    name: "Outreach",
+    ...repeating(daysAfter(monday, -21), "09:00", "10:00", "weekly", [1, 2, 3, 4, 5]),
+    color: null,
+    links: [{ type: "notes", id: ownNoteIds[1] }],
+    notes: note(paragraph(text("Three messages before ten. Warm intros first, then the shortlist."))),
+  });
+  await addBlock({
+    name: "Brightwave Prep",
+    ...blockValues(blockTimes(daysAfter(monday, 1), "15:00", "16:00")),
+    color: blockColors.prep,
+    links: [
+      { type: "applications", id: applicationIds[0] },
+      { type: "contacts", id: contactIds[0] },
+      { type: "organizations", id: orgIds[0] },
+    ],
+    notes: note(paragraph(text("Questions for "), mention("contacts", contactIds[0] as string, contacts[0]?.[0] as string), text(": team size, on-call, the platform roadmap."))),
+  });
   await addBlock({ name: "Follow-Ups", ...repeating(daysAfter(monday, -14), "16:00", "17:00", "weekly", [1, 3, 5]), color: blockColors.followUps });
   await addBlock({ name: "Monthly Review", ...repeating(thirtyFirst(monthsBack), "17:00", "18:00", "monthly") });
   await addBlock({ name: "Late Reading", ...repeating(daysAfter(monday, -7), "23:00", "00:30", "daily") });
@@ -647,30 +664,32 @@ async function main() {
   while (lastDateOf(thisYear, thisMonth - 1 + monthsAhead) !== 31 || monthDay(thisYear, thisMonth - 1 + monthsAhead, 31) < today) monthsAhead++;
   const ownTasks: Json[] = [
     { title: "Sort the bookmarks folder" },
-    { title: "Read the Cobalt engineering blog", application: applicationNamed("Cobalt Robotics", "Embedded Development") },
-    { title: "Update the LinkedIn headline", day: taskDay(0) },
-    { title: "Prepare questions for the Brightwave call", day: todayTimed(Date.now() + 2 * 60 * 60_000), application: applicationIds[0] },
-    { title: "Reply to the recruiter", day: todayTimed(Date.now() - 60 * 60_000), contact: contactNamed("Maya Collins") },
+    { title: "Read the Cobalt engineering blog", links: [{ type: "applications", id: applicationNamed("Cobalt Robotics", "Embedded Development") }] },
+    { title: "Update the LinkedIn headline", day: taskDay(0), links: [{ type: "notes", id: ownNoteIds[2] }] },
+    { title: "Prepare questions for the Brightwave call", day: todayTimed(Date.now() + 2 * 60 * 60_000), links: [{ type: "applications", id: applicationIds[0] }] },
+    { title: "Reply to the recruiter", day: todayTimed(Date.now() - 60 * 60_000), links: [{ type: "contacts", id: contactNamed("Maya Collins") }] },
     { title: "Renew the portfolio certificate", day: taskDay(-3) },
     {
       title: "Send the take-home to Northpeak",
-      day: { at: wallInstant(daysFromNow(-1), 15 * 60, zone), timed: true },
-      application: applicationNamed("Northpeak Software", "Platform Engineering"),
+      day: { at: wallInstant(daysFromNow(-2), 15 * 60, zone), timed: true },
+      links: [{ type: "applications", id: applicationNamed("Northpeak Software", "Platform Engineering") }],
     },
-    { title: "Plan next week's outreach", day: taskDay(7) },
-    { title: "Check the job boards", day: { ...taskDay(-1), repeat: "daily", every: 3 } },
+    { title: "Plan next week's outreach", day: taskDay(7), links: [{ type: "organizations", id: orgIds[1] }] },
+    { title: "Check the job boards", day: { ...taskDay(-2), repeat: "daily", every: 3 } },
     { title: "Scan the new job alerts", day: { ...taskDay(0), repeat: "daily" } },
     { title: "Practice a coding problem", day: { ...taskDay(-3), repeat: "daily" } },
     { title: "Log the week's applications", day: { at: wallInstant(friday, 17 * 60, zone), timed: true, repeat: "weekly", days: [5] } },
     { title: "Update the salary research sheet", day: { at: `${monthDay(thisYear, thisMonth - 1 + monthsAhead, 31)}T00:00:00.000Z`, timed: false, repeat: "monthly" } },
     { title: "Send Priya the weekly update", day: { ...taskDay(0), repeat: "weekly", until: daysFromNow(7) } },
-    { title: "Thank Daniel for the referral", day: taskDay(-1), state: "done", contact: contactNamed("Daniel Ross") },
+    { title: "Thank Daniel for the referral", day: taskDay(-1), state: "done", links: [{ type: "contacts", id: contactNamed("Daniel Ross") }] },
     { title: "Print the interview notes", day: taskDay(0), state: "done" },
     {
       title: "Ask Nora about the platform team before the onsite, and bring the notes on the payments migration",
       day: taskDay(2),
-      application: applicationIds[0],
-      contact: contactNamed("Nora Kent"),
+      links: [
+        { type: "applications", id: applicationIds[0] },
+        { type: "contacts", id: contactNamed("Nora Kent") },
+      ],
       notes: note(paragraph(text("Check with "), c(2), text(" what "), o(0), text(" asks in round two."))),
     },
     { title: "Old: order business cards", day: taskDay(-20) },

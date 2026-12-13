@@ -197,6 +197,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
           <EntityKanban
             type={data?.type}
             field={boardField}
+            context={data?.context}
             columns={columnsQuery}
             rowLink={rowLink}
             name={name}

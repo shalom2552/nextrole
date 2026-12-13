@@ -50,6 +50,8 @@ export const blockType = defineEntityType({
     { key: "start", label: words.start, kind: "reminder", role: "start", required: true, calendarNoun: terms.block },
     { key: "end", label: words.end, kind: "date", time: true, role: "end", required: true },
     { key: "color", label: words.color, kind: "singleOption", list: "palette", placeholder: optionLists.colors.none },
+    { key: "links", label: records.fields.links, kind: "recordLinks" },
+    { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },
     { key: "series", label: words.series, kind: "relation", target: "blocks", several: false, cascade: true, internal: true },
     { key: "seriesDay", label: words.seriesDay, kind: "date", internal: true },
     { key: "skipped", label: words.skipped, kind: "checkbox", internal: true },
@@ -57,6 +59,6 @@ export const blockType = defineEntityType({
   searchable: ["name"],
   recordPage: { facts: ["start", "end", "color"], hidden: ["series", "seriesDay", "skipped"] },
   capabilities: { taggable: false, linkable: false, inNav: false, savedViews: false },
-  series: { link: "series", day: "seriesDay", skipped: "skipped" },
+  series: { link: "series", day: "seriesDay", skipped: "skipped", whole: ["notes", "links"] },
   editLabel,
 });

@@ -7,6 +7,7 @@ import { holds, stripped } from "../custom-fields/values-sql.js";
 import { inIdOrder } from "../db/lock-order.js";
 import { anyOf, staying } from "../db/references.js";
 import type { JournalReader, JournalTx, NamedRows } from "../journal/journal.js";
+import { createRecordLinks, type RecordLinks } from "../record-links/store.js";
 import { type EntityRegistration, recordLockOrder, recordsTable, registrationOf, relatedRecords } from "./registration.js";
 
 type RelationField = CustomFieldDefinition & { kind: "relation" };
@@ -24,6 +25,7 @@ export interface Relations {
   holding: (db: JournalReader, target: string, id: string) => Promise<{ type: EntitySlug; id: string; field: string }[]>;
   strip: (tx: JournalTx, fields: readonly RelationField[], ids: readonly string[]) => Promise<void>;
   named: NamedRows;
+  links: RecordLinks;
 }
 
 const definitionsTable = getTableConfig(customFieldDefinitions).name;
@@ -31,6 +33,7 @@ const definitionsTable = getTableConfig(customFieldDefinitions).name;
 export function createRelations(entities: readonly EntityRegistration[]): Relations {
   const registration = (slug: string) => registrationOf(entities, slug);
   const lockOrder = recordLockOrder(entities);
+  const links = createRecordLinks(entities);
 
   async function holders(db: JournalReader, target: string, ids: readonly string[], select: SQL, going: readonly PgColumn[] = []) {
     const fields = (await readDefinitions(db)).filter((field): field is RelationField => field.kind === "relation" && field.target === target);
@@ -68,12 +71,13 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
 
     async count(db, target, ids, going = []) {
       const found = await holders(db, target, ids, sql`count(*)::int AS n`, going);
-      return found.reduce((total, { rows }) => total + Number((rows[0] as { n: number }).n), 0);
+      const cascaded = going.map((column) => sql`(SELECT id FROM ${column.table} WHERE ${column} IN ${anyOf(ids)})`);
+      return found.reduce((total, { rows }) => total + Number((rows[0] as { n: number }).n), await links.count(db, ids, cascaded));
     },
 
     async holding(db, target, id) {
       const found = await holders(db, target, [id], sql`id`);
-      return found.flatMap(({ type, field, rows }) => (rows as { id: string }[]).map((row) => ({ type, id: row.id, field: field.label })));
+      return [...found.flatMap(({ type, field, rows }) => (rows as { id: string }[]).map((row) => ({ type, id: row.id, field: field.label }))), ...(await links.holding(db, id))];
     },
 
     async named(db, rows) {
@@ -84,7 +88,8 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
         else definitions.set(rowId, { id: rowId, entityType: state.entity_type, kind: state.kind, ...(isRecord(state.settings) ? state.settings : {}) } as CustomFieldDefinition);
       }
       const fields = [...definitions.values()].filter((field): field is RelationField => field.kind === "relation");
-      return rows.flatMap(({ tableName, state }) => {
+      const linked = await links.named(db, rows);
+      const named = rows.flatMap(({ tableName, state }) => {
         const owner = entities.find((entity) => getTableConfig(entity.table).name === tableName);
         const custom = state?.custom;
         if (!owner || !isRecord(custom)) return [];
@@ -95,6 +100,7 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
             return ids.length > 0 ? [{ tableName: getTableConfig(registration(field.target).table).name, ids }] : [];
           });
       });
+      return [...named, ...linked];
     },
 
     async strip(tx, fields, ids) {
@@ -104,5 +110,7 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
         await tx.execute(sql`UPDATE ${records} SET custom = ${stripped(field.id, ids)} WHERE ${inIdOrder(records, holds(field.id, ids))}`);
       }
     },
+
+    links,
   };
 }

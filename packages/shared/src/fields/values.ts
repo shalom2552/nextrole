@@ -8,6 +8,7 @@ import { parseRichText } from "../rich-text/rich-text.js";
 import type { DayTime } from "./day-time.js";
 import type { FollowUp } from "./follow-up.js";
 import { endsInTime, everyMax, isEvery, isMonthDay, isRepeat, isWeekday, type Reminder, reminderOf } from "./reminder.js";
+import { isRecordLink, readRecordLinks } from "./record-links.js";
 import { parseSalary } from "./salary.js";
 
 export { datePattern, isCalendarDay } from "../days.js";
@@ -18,7 +19,9 @@ export function isEmptyValue(value: unknown): boolean {
   return value === undefined || emptyValues.some((empty) => (Array.isArray(empty) ? Array.isArray(value) && value.length === 0 : value === empty));
 }
 
-export const idsOf = (value: unknown): string[] => (isEmptyValue(value) ? [] : Array.isArray(value) ? value : [value]).filter((id) => typeof id === "string");
+const idOf = (held: unknown) => (isRecord(held) ? held.id : held);
+
+export const idsOf = (value: unknown): string[] => (isEmptyValue(value) ? [] : Array.isArray(value) ? value : [value]).map(idOf).filter((id) => typeof id === "string");
 
 export const fieldTextLimits = { text: 500, longText: 20000, richText: 50000, url: 2000, email: 254, phone: 40 } as const;
 
@@ -168,6 +171,13 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
     if (!Array.isArray(input) || !input.every(isUuid)) return fail(copy.fields.value.recordList(field.label));
     if (new Set(input).size !== input.length) return fail(copy.fields.value.recordTwice(field.label));
     return ok(input);
+  },
+  recordLinks: (field, input) => {
+    if (input === undefined || input === null) return ok([]);
+    if (!Array.isArray(input) || !input.every(isRecordLink)) return fail(copy.fields.value.recordList(field.label));
+    const links = readRecordLinks(input);
+    if (new Set(links.map((link) => link.id)).size !== links.length) return fail(copy.fields.value.recordTwice(field.label));
+    return ok(links);
   },
   salary: (field, input) => parseSalary(field.label, input),
   followUp: (field, input) => parseFollowUp(field.label, input),

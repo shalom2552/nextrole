@@ -1,7 +1,7 @@
 import type { EntityRecord } from "../fields/entity-values.js";
 import { fixedListOf } from "../fixed-lists.js";
 import { columnFields } from "./columns.js";
-import { boardGroup, canBeBoard, type ListField, openingSort } from "./fields.js";
+import { boardGroup, canBeBoard, groupingFor, type ListField, openingSort } from "./fields.js";
 import { filterMatcher, type ListFilter } from "./filters.js";
 import { groupRecords, type ListGroup, noneGroupKey } from "./groups.js";
 import { inOrder } from "./keys.js";
@@ -122,7 +122,7 @@ function cleanFilter(filter: ListFilter, field: ListField | undefined, context: 
   return ids.length > 0 || filter.empty ? { ...filter, ids } : null;
 }
 
-export function resolveListState(state: ListState, fields: readonly ListField[], context: ListContext): ListState {
+export function resolveListState(state: ListState, fields: readonly ListField[], context: ListContext, today: string): ListState {
   const fieldOf = (key: string) => fields.find((field) => field.key === key);
   const cleaned = state.filters.flatMap((filter) => cleanFilter(filter, fieldOf(filter.field), context) ?? []);
   const filters = cleaned.length === state.filters.length && cleaned.every((filter, index) => filter === state.filters[index]) ? state.filters : cleaned;
@@ -132,8 +132,8 @@ export function resolveListState(state: ListState, fields: readonly ListField[],
   const group = viewType === "kanban" ? boardGroup(fields, state.group) : state.group !== null && fieldOf(state.group)?.grouping ? state.group : null;
   const fieldOrder = columnFields(fields).map((field) => field.key);
   const columns = state.columns && inOrder(state.columns, fieldOrder);
-  const grouping = group === null || (state.group !== null && group !== state.group) ? null : fieldOf(group)?.grouping;
-  const groupOrder = grouping ? [...grouping.groups(context, [], null).map((one) => one.key), noneGroupKey] : [];
+  const grouping = group === null || (state.group !== null && group !== state.group) ? null : groupingFor(fieldOf(group), viewType);
+  const groupOrder = grouping ? [...grouping.groups(context, [], null, today).map((one) => one.key), noneGroupKey] : [];
   const hiddenColumns = inOrder(state.hiddenColumns, groupOrder);
   const cardFields = state.cardFields && inOrder(state.cardFields, fieldOrder);
   if (
@@ -150,9 +150,15 @@ export function resolveListState(state: ListState, fields: readonly ListField[],
 }
 
 export function applyListState(records: readonly EntityRecord[], state: ListState, fields: readonly ListField[], context: ListContext, today: string): ListResult {
-  const { search, filters, sort, group } = resolveListState(state, fields, context);
+  const { search, filters, sort, group, viewType } = resolveListState(state, fields, context, today);
   const shown = sorted(filtered(searched(records, search, fields, context), filters, fields, context, today), sort, fields, context);
-  const grouping = group === null ? null : (fields.find((field) => field.key === group)?.grouping ?? null);
-  const groups = groupRecords(shown, grouping, context, sort.field === group ? sort.direction : null);
+  const grouping =
+    group === null
+      ? null
+      : groupingFor(
+          fields.find((field) => field.key === group),
+          viewType,
+        );
+  const groups = groupRecords(shown, grouping, context, sort.field === group ? sort.direction : null, today);
   return { total: records.length, records: grouping ? [...new Set(groups.flatMap((one) => one.rows))] : shown, groups };
 }

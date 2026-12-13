@@ -74,7 +74,7 @@ const desktopBar: BarParts = {
   middle: <MenuOpener look="bar" />,
   end: (
     <>
-      <MenuOpener look="icon" className="@bar-search/main:hidden" />
+      <MenuOpener look="icon" className="@bar-search/main:hidden @bar-search/main:group-data-[crowded]/bar:inline-flex" />
       {bell}
     </>
   ),

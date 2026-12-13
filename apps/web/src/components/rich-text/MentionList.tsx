@@ -1,17 +1,20 @@
 import { type EntityType, linkableTypeOf, linkableTypes, copy, type RecordHit } from "@nextrole/shared";
 import type { MentionNodeAttrs } from "@tiptap/extension-mention";
-import type { SuggestionOptions, SuggestionProps } from "@tiptap/suggestion";
+import { exitSuggestion, type SuggestionOptions, type SuggestionProps } from "@tiptap/suggestion";
+import { PluginKey } from "@tiptap/pm/state";
 import { ReactRenderer } from "@tiptap/react";
-import { type Ref, useImperativeHandle, useRef } from "react";
+import { type Ref, useEffect, useEffectEvent, useImperativeHandle, useRef } from "react";
 import { Command, CommandList } from "@/components/ui/command";
 import { useBelow } from "../../hooks/use-below";
 import { useRecordIdentity } from "../../entities/use-record-identity";
 import { useRecordSearch } from "../../search/api";
 import { HitRow, hitValue } from "../../search/HitRow";
 import { loadFailure } from "../../api/query-client";
+import { useBackCloses } from "../history-layers";
 import { PickerError } from "../picker/PickerMenu";
 import { usePickerHighlight } from "../picker/picker-highlight";
 import { pageGutter } from "../page-gutter";
+import { scrollerOf } from "../page-scroller";
 
 interface MentionListHandle {
   onKeyDown: (event: KeyboardEvent) => boolean;
@@ -21,13 +24,14 @@ interface MentionListProps {
   query: string;
   exclude: string | undefined;
   command: (attrs: MentionNodeAttrs) => void;
+  onClose: () => void;
   ref?: Ref<MentionListHandle>;
 }
 
 const typeOf = (hit: RecordHit) => linkableTypeOf(hit.type) as EntityType;
 const mentionGap = 4;
 
-function MentionList({ query, exclude, command, ref }: MentionListProps) {
+function MentionList({ query, exclude, command, onClose, ref }: MentionListProps) {
   const touch = useBelow("md");
   const identify = useRecordIdentity();
   const found = useRecordSearch({ q: query, types: linkableTypes });
@@ -64,7 +68,21 @@ function MentionList({ query, exclude, command, ref }: MentionListProps) {
   }));
 
   const failure = found.current ? null : loadFailure(found);
-  if (hits.length === 0 && !failure) return null;
+  const shown = hits.length > 0 || failure !== null;
+  useBackCloses(shown ? 1 : 0, onClose);
+  const closeOnEscape = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    onClose();
+  });
+  useEffect(() => {
+    if (!shown) return;
+    const listening = new AbortController();
+    window.addEventListener("keydown", (event) => closeOnEscape(event), { capture: true, signal: listening.signal });
+    return () => listening.abort();
+  }, [shown]);
+  if (!shown) return null;
   return (
     <Command
       ref={box}
@@ -111,39 +129,54 @@ export function placeMention({ caret, view, natural, width, gutter, gap }: Menti
   return { top, left, room };
 }
 
-function visibleArea(): Area {
+function visibleArea(scroller: Element): Area {
   const view = window.visualViewport;
-  return view ? { left: view.offsetLeft, top: view.offsetTop, width: view.width, height: view.height } : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+  const screen = view ? { left: view.offsetLeft, top: view.offsetTop, width: view.width, height: view.height } : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+  if (scroller === document.documentElement) return screen;
+  const box = scroller.getBoundingClientRect();
+  const top = Math.max(screen.top, box.top);
+  return { ...screen, top, height: Math.max(0, Math.min(screen.top + screen.height, box.bottom) - top) };
 }
 
-function place(element: HTMLElement, caret: DOMRect | null | undefined) {
+function place(element: HTMLElement, scroller: Element, caret: DOMRect | null | undefined) {
   if (!caret) return;
   element.style.removeProperty("--mention-room");
-  const { top, left, room } = placeMention({ caret, view: visibleArea(), natural: element.offsetHeight, width: element.offsetWidth, gutter: pageGutter(), gap: mentionGap });
+  const { top, left, room } = placeMention({ caret, view: visibleArea(scroller), natural: element.offsetHeight, width: element.offsetWidth, gutter: pageGutter(), gap: mentionGap });
   element.style.setProperty("--mention-room", `${room}px`);
   Object.assign(element.style, { left: `${left}px`, top: `${top}px`, visibility: "" });
 }
 
 export function mentionSuggestion(exclude: () => string | undefined): Omit<SuggestionOptions<RecordHit, MentionNodeAttrs>, "editor"> {
+  const pluginKey = new PluginKey("mention");
   return {
+    pluginKey,
     allowSpaces: true,
+    shouldShow: ({ editor, transaction }) => (transaction.docChanged && transaction.getMeta("preventUpdate") !== true) || pluginKey.getState(editor.state)?.active === true,
     floatingUi: { strategy: "fixed" },
     render: () => {
       let renderer: ReactRenderer<MentionListHandle, MentionListProps> | undefined;
       let unmount: (() => void) | undefined;
       let caret: (() => DOMRect | null) | null | undefined;
-      const view = new AbortController();
-      const listProps = (props: SuggestionProps<RecordHit, MentionNodeAttrs>) => ({ query: props.query, exclude: exclude(), command: props.command });
+      let listening: AbortController | undefined;
+      const listProps = (props: SuggestionProps<RecordHit, MentionNodeAttrs>) => ({
+        query: props.query,
+        exclude: exclude(),
+        command: props.command,
+        onClose: () => exitSuggestion(props.editor.view, pluginKey),
+      });
       return {
         onStart(props) {
-          renderer = new ReactRenderer(MentionList, { props: listProps(props), editor: props.editor, className: "z-50" });
+          listening = new AbortController();
+          const { signal } = listening;
+          renderer = new ReactRenderer(MentionList, { props: listProps(props), editor: props.editor, className: "pointer-events-auto z-50" });
           const element = renderer.element;
           Object.assign(element.style, { position: "fixed", left: "0", top: "0", visibility: "hidden" });
           caret = props.clientRect;
-          const update = () => place(element, caret?.());
+          const scroller = scrollerOf(props.editor.view.dom);
+          const update = () => place(element, scroller, caret?.());
           unmount = props.mount(element, { onPosition: update });
-          window.visualViewport?.addEventListener("resize", update, { signal: view.signal });
-          window.visualViewport?.addEventListener("scroll", update, { signal: view.signal });
+          window.visualViewport?.addEventListener("resize", update, { signal });
+          window.visualViewport?.addEventListener("scroll", update, { signal });
         },
         onUpdate(props) {
           caret = props.clientRect;
@@ -153,7 +186,7 @@ export function mentionSuggestion(exclude: () => string | undefined): Omit<Sugge
           return renderer?.ref?.onKeyDown(event) ?? false;
         },
         onExit() {
-          view.abort();
+          listening?.abort();
           unmount?.();
           renderer?.destroy();
         },

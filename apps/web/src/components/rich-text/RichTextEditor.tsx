@@ -12,6 +12,7 @@ import { mentionSuggestion } from "./MentionList";
 import { MentionView } from "./MentionView";
 import { RichTextFrame, richTextEditorContent, richTextSize } from "./RichTextFrame";
 import { RichTextToolbar } from "./RichTextToolbar";
+import { scrollerOf, shownSpan } from "../page-scroller";
 import { showsValue } from "./shows-value";
 
 interface RichTextEditorProps {
@@ -64,13 +65,6 @@ function webExtensions(recordId: () => string | undefined) {
   );
 }
 
-function scrollerOf(node: Element): Element {
-  for (let at = node.parentElement; at && at !== document.body; at = at.parentElement) {
-    if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at;
-  }
-  return document.documentElement;
-}
-
 const edgeKeys = Extension.create({
   name: "edgeKeys",
   addKeyboardShortcuts() {
@@ -81,9 +75,8 @@ const edgeKeys = Extension.create({
       const target = end ? scroller.scrollHeight - scroller.clientHeight : 0;
       const shift = target - scroller.scrollTop;
       const caret = editor.view.coordsAtPos(editor.state.selection.head);
-      const style = getComputedStyle(scroller);
-      const frame = scroller === document.documentElement ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect();
-      const shows = caret.top - shift >= frame.top + (Number.parseFloat(style.scrollPaddingTop) || 0) && caret.bottom - shift <= frame.bottom - (Number.parseFloat(style.scrollPaddingBottom) || 0);
+      const frame = shownSpan(scroller);
+      const shows = caret.top - shift >= frame.top && caret.bottom - shift <= frame.bottom;
       if (shows) scroller.scrollTop = target;
       else editor.commands.scrollIntoView();
       return true;

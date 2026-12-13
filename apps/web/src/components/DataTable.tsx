@@ -119,8 +119,6 @@ const stackedRow = "flex items-start gap-x-stacked-gap border-b px-edge py-stack
 
 const stackedLine = "h-stacked-line truncate leading-(--spacing-stacked-line)";
 
-const stackedSecondLine = "h-stacked-line line-clamp-1 text-ellipsis leading-(--spacing-stacked-line) [overflow-wrap:anywhere]";
-
 const features = tableFeatures({});
 
 type ItemKind = "band" | "row";
@@ -771,7 +769,7 @@ const StackedRow = memo(function StackedRow<Row>({
             </div>
           )}
           {(second || day) && (
-            <div data-slot="stacked-fact" className={cn("text-caption text-muted-foreground", stackedSecondLine)}>
+            <div data-slot="stacked-fact" className={cn("text-caption text-muted-foreground", stackedLine)}>
               {second}
             </div>
           )}

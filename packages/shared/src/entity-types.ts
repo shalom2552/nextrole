@@ -15,6 +15,7 @@ export type FieldKind =
   | "singleOption"
   | "multiOption"
   | "relation"
+  | "recordLinks"
   | "salary"
   | "followUp"
   | "reminder"
@@ -111,6 +112,7 @@ export interface SeriesFields<Key extends string = string> {
   link: Key;
   day: Key;
   skipped: Key;
+  whole: readonly Key[];
 }
 
 export const doneOf = (rule: DoneRule | undefined) => rule && ((record: { values: Readonly<Record<string, unknown>> }) => rule.is(record.values));

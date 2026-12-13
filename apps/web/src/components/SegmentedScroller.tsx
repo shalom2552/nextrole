@@ -30,7 +30,7 @@ function useCurrentShown(ref: RefObject<HTMLDivElement | null>, current: string 
     reveal();
     const observer = new ResizeObserver(reveal);
     observer.observe(box);
-    for (const child of box.children) observer.observe(child);
+    for (const child of [...box.children, box.querySelector(currentChoice)]) if (child) observer.observe(child);
     return () => observer.disconnect();
   }, [ref, current]);
 }

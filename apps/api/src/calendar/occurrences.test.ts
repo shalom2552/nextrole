@@ -1,7 +1,7 @@
 import { blockValues, changeLabel, copy, type DatedAnswer, datedQuery, daysAfter, type EntityRecord, occurrenceDeletePath, occurrencePath, type Reminder, reminderOf } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { blocks } from "../db/schema.js";
+import { blocks, contacts, mentions } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { countStatements, createTestApp, type TestApp, whileHeld } from "../test-app.js";
 
@@ -29,6 +29,8 @@ afterAll(async () => {
 beforeEach(async () => {
   await withoutJournal(testApp.database.db, async (tx) => {
     await tx.delete(blocks);
+    await tx.delete(mentions);
+    await tx.delete(contacts);
   });
 });
 
@@ -36,8 +38,8 @@ function request(method: "GET" | "POST" | "PATCH" | "DELETE", url: string, paylo
   return testApp.app.inject({ method, url, payload });
 }
 
-async function create(values: object): Promise<EntityRecord> {
-  const response = await request("POST", "/api/entities/blocks", values);
+async function create(values: object, slug = "blocks"): Promise<EntityRecord> {
+  const response = await request("POST", `/api/entities/${slug}`, values);
   expect(response.statusCode, response.body).toBe(200);
   return response.json().data;
 }
@@ -63,6 +65,15 @@ async function week(from: string, to = daysAfter(from, 6)) {
   const answer: DatedAnswer = (await request("GET", datedQuery({ from, to, timeZone: "UTC", weekStart: "monday" }))).json();
   return answer.items.map((item) => `${item.day} ${item.at?.slice(11, 16)} ${item.title}`);
 }
+
+const notes = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+
+const mentioning = async (name: string) => {
+  const contact = await create({ name }, "contacts");
+  return { contact, doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "mention", attrs: { type: "contacts", id: contact.id, label: name } }] }] } };
+};
+
+const mentionedBy = async (id: string) => (await request("GET", `/api/mentions?to=${id}`)).json<{ id: string }[]>().map((row) => row.id);
 
 const outreachWeek = ["2026-11-23 09:00 Outreach", "2026-11-24 09:00 Outreach", "2026-11-25 09:00 Outreach", "2026-11-26 09:00 Outreach", "2026-11-27 09:00 Outreach"];
 
@@ -144,6 +155,20 @@ describe("only this day", () => {
     expect(again.change).toBeNull();
   });
 
+  test("a changed day stores no notes: it shows the series' notes, notes sent for it alone are refused, and a mention lists the Block once", async () => {
+    const { contact, doc } = await mentioning("Dana Levi");
+    const series = await create({ name: "Outreach", notes: doc, ...times("2026-11-16", "09:00", "10:00", rule("weekly", weekdays)) });
+    const { data: part } = await written(await change(series.id, "2026-11-24", "day", { name: "Calls" }));
+    const { data: deleted } = await written(await remove(series.id, "2026-11-25", "day"));
+    expect(part.values.notes).toBeNull();
+    expect(deleted.values.notes).toBeNull();
+
+    const refused = await change(series.id, "2026-11-26", "day", { notes: notes("Only today") });
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json().message).toBe(words.wholeError(copy.terms.notes.title));
+    expect(await mentionedBy(contact.id)).toEqual([series.id]);
+  });
+
   test("a new repeat is refused: it changes only from this day on", async () => {
     const series = await outreach();
     const daily = await change(series.id, "2026-11-24", "day", times("2026-11-24", "09:00", "10:00", rule("daily")));
@@ -176,6 +201,15 @@ describe("this and following", () => {
     const series = await outreach();
     await written(await change(series.id, "2026-11-25", "after", { name: "Calls" }));
     expect(await week("2026-11-23")).toEqual(["2026-11-23 09:00 Outreach", "2026-11-24 09:00 Outreach", "2026-11-25 09:00 Calls", "2026-11-26 09:00 Calls", "2026-11-27 09:00 Calls"]);
+  });
+
+  test("the new series takes the series' notes, or the new ones sent, and the old series keeps its own", async () => {
+    const series = await create({ name: "Outreach", notes: notes("Old"), ...times("2026-11-16", "09:00", "10:00", rule("weekly", weekdays)) });
+    const { data: kept } = await written(await change(series.id, "2026-11-24", "after", { name: "Calls" }));
+    expect(kept.values.notes).toEqual(notes("Old"));
+    const { data: fresh } = await written(await change(kept.id, "2026-11-26", "after", { notes: notes("New") }));
+    expect(fresh.values.notes).toEqual(notes("New"));
+    expect((await request("GET", `/api/entities/blocks/${kept.id}`)).json().values.notes).toEqual(notes("Old"));
   });
 
   test("a new repeat starts on the day, and Never leaves one Block on it", async () => {
@@ -329,12 +363,45 @@ describe("all days", () => {
     expect(await rows()).toEqual(before);
   });
 
-  test("a new time moves the series' time of day from its first day, and changed days keep their own times", async () => {
+  test("new notes go on the series alone, from any day, and its changed days still store none", async () => {
+    const series = await outreach();
+    const { data: part } = await written(await change(series.id, "2026-11-24", "day", { name: "Calls" }));
+
+    const { data } = await written(await change(part.id, "2026-11-24", "all", { notes: notes("Ask about referrals") }));
+    expect(data.id).toBe(series.id);
+    expect(data.values.notes).toEqual(notes("Ask about referrals"));
+    expect((await request("GET", `/api/entities/blocks/${part.id}`)).json().values).toMatchObject({ name: "Calls", notes: null });
+  });
+
+  test("a new time moves the series' time of day from its first day, a day that changed only its name moves with it, a day with its own time keeps it; one Undo restores the exact rows", async () => {
     const series = await outreach();
     await written(await change(series.id, "2026-11-24", "day", times("2026-11-24", "15:00", "16:00")));
-    const { data } = await written(await change(series.id, "2026-11-25", "all", times("2026-11-25", "10:00", "11:30", rule("weekly", weekdays))));
+    await written(await change(series.id, "2026-11-26", "day", { name: "Calls" }));
+    const before = await rows();
+    const { data, change: made } = await written(await change(series.id, "2026-11-25", "all", times("2026-11-25", "10:00", "11:30", rule("weekly", weekdays))));
     expect(data.values).toMatchObject(times("2026-11-16", "10:00", "11:30", rule("weekly", weekdays)));
-    expect(await week("2026-11-23")).toEqual(outreachWeek.map((line) => line.replace("09:00", "10:00")).with(1, "2026-11-24 15:00 Outreach"));
+    expect(await week("2026-11-23")).toEqual(
+      outreachWeek
+        .map((line) => line.replace("09:00", "10:00"))
+        .with(1, "2026-11-24 15:00 Outreach")
+        .with(3, "2026-11-26 10:00 Calls"),
+    );
+    const renamed = (await request("GET", datedQuery({ from: "2026-11-26", to: "2026-11-26", timeZone: "UTC", weekStart: "monday" }))).json<DatedAnswer>().items[0];
+    expect([renamed?.at, renamed?.end]).toEqual([at("2026-11-26", "10:00"), at("2026-11-26", "11:30")]);
+
+    await undo(made.id);
+    expect(await rows()).toEqual(before);
+  });
+
+  test("a new length alone moves the end of days that kept the series' time, and not of days with their own", async () => {
+    const series = await outreach();
+    await written(await change(series.id, "2026-11-24", "day", { name: "Calls" }));
+    await written(await change(series.id, "2026-11-25", "day", { end: at("2026-11-25", "09:30") }));
+    await written(await change(series.id, "2026-11-23", "all", { end: at("2026-11-23", "11:00") }));
+    const ends = (await request("GET", datedQuery({ from: "2026-11-23", to: "2026-11-25", timeZone: "UTC", weekStart: "monday" })))
+      .json<DatedAnswer>()
+      .items.map((item) => `${item.title} ${item.end?.slice(11, 16)}`);
+    expect(ends).toEqual(["Outreach 11:00", "Calls 11:00", "Outreach 09:30"]);
   });
 
   test("a move to another weekday moves the series' weekdays", async () => {
@@ -349,6 +416,15 @@ describe("all days", () => {
     await written(await change(daily.id, "2026-11-24", "all", times("2026-11-24", "09:00", "10:00", rule("daily", [], "2026-11-25"))));
     expect(await week("2026-11-23", "2026-11-30")).toEqual(["2026-11-23 09:00 Outreach", "2026-11-24 09:00 Outreach", "2026-11-25 09:00 Outreach"]);
     expect(await rows()).toHaveLength(1);
+  });
+
+  test("on a renamed day a change to all days is journaled by the series' name, and one to that day by the day's", async () => {
+    const series = await outreach();
+    await written(await change(series.id, "2026-11-24", "day", { name: "Calls" }));
+    const { change: all } = await written(await change(series.id, "2026-11-24", "all", { name: "Morning" }));
+    expect(all.label).toBe("All blocks “Outreach” changed");
+    const { change: day } = await written(await change(series.id, "2026-11-24", "day", times("2026-11-24", "11:00", "12:00")));
+    expect(day.label).toBe("Block “Calls” on Nov 24 changed");
   });
 
   test("a past day may change all days, and a delete deletes the series with its days; one Undo restores the exact rows", async () => {

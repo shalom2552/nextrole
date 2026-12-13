@@ -8,6 +8,7 @@ import {
   type ListContext,
   type ListField,
   type ListState,
+  linkableTypes,
   linkedRecordsOf,
   listDefinitionOf,
   listFieldsOf,
@@ -77,17 +78,22 @@ export async function optionsOf(db: JournalReader, type: ResolvedEntityType): Pr
 async function withUnlinkedChoices(db: Db, registrations: readonly EntityRegistration[], state: ListState, fields: readonly ListField[], context: ListContext) {
   const asks = state.filters.flatMap((filter) => {
     const field = filter.type === "options" ? fields.find((candidate) => candidate.key === filter.field)?.field : undefined;
-    if (filter.type !== "options" || field?.kind !== "relation") return [];
+    const targets = field?.kind === "relation" ? [field.target] : field?.kind === "recordLinks" ? linkableTypes.map((type) => type.slug) : [];
+    if (filter.type !== "options" || !field || targets.length === 0) return [];
     const linked = new Set(context.linked(field.key).map((choice) => choice.id));
     const ids = filter.ids.filter((id) => !linked.has(id));
-    return ids.length > 0 ? [{ field: field.key, target: field.target, ids }] : [];
+    return ids.length > 0 ? [{ field: field.key, targets, ids }] : [];
   });
   if (asks.length === 0) return context;
   const found = await Promise.all(
-    asks.map(async ({ field, target, ids }): Promise<[string, ChosenRecords]> => {
-      const { table } = registrationOf(registrations, target);
-      const rows = await inBatches(ids, 1, (batch) => db.select({ id: table.id }).from(table).where(inArray(table.id, batch)));
-      return [field, { kept: [], pending: rows.map((row) => row.id as string) }];
+    asks.map(async ({ field, targets, ids }): Promise<[string, ChosenRecords]> => {
+      const pending: string[] = [];
+      for (const target of targets) {
+        const { table } = registrationOf(registrations, target);
+        const rows = await inBatches(ids, 1, (batch) => db.select({ id: table.id }).from(table).where(inArray(table.id, batch)));
+        pending.push(...rows.map((row) => row.id as string));
+      }
+      return [field, { kept: [], pending }];
     }),
   );
   return withChosen(context, new Map(found));
@@ -108,7 +114,7 @@ export function viewCutRoutes(db: Db, { views, stores, registrations, now }: Vie
       const fields = listFieldsOf(type);
       const context = await withUnlinkedChoices(db, registrations, shown, fields, { options, linked: linkedRecordsOf(records), timeZone });
       const result = applyListState(records, shown, fields, context, today);
-      const state = resolveListState(shown, fields, context);
+      const state = resolveListState(shown, fields, context, today);
       const next = soonestFollowUp(records, now().getTime());
       return { view, state, ...cutListResult(result, state, show), next: next === null ? null : new Date(next).toISOString() };
     });

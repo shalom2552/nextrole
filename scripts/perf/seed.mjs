@@ -475,8 +475,7 @@ for (let i = 0; i < counts.tasks; i++) {
       .replace(/\s+\S*$/, ""),
     ...(chance(0.7) && { day: repeatsAt(i, reminderOf(int(-30, 60))) }),
     ...(chance(0.3) && { state: "done" }),
-    ...(chance(0.4) && { application: one(applications) }),
-    ...(chance(0.3) && { contact: one(people).id }),
+    links: [...(chance(0.4) ? [{ type: "applications", id: one(applications) }] : []), ...(chance(0.3) ? [{ type: "contacts", id: one(people).id }] : [])],
     ...((mentions > 0 || chance(0.2)) && { notes: noteBody(mentions) }),
   });
 }

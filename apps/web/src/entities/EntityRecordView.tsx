@@ -32,6 +32,7 @@ interface EntityRecordViewProps {
   menu?: readonly Action[];
   fieldsPath?: string;
   onSave: SaveField;
+  onNameEnter?: () => void;
   errors?: Partial<Record<string, string>>;
   namePlaceholder?: string;
   related?: ReactNode;
@@ -124,7 +125,7 @@ export function EntityRecordSkeleton({
         action={action && <Skeleton className="h-control w-loading-value max-sm:w-control" />}
         menu={menu && <Skeleton className="size-control" />}
         switches={!beside && switchRow}
-        notes={notes && <Skeleton className={cn("box-content w-full rounded-card border border-transparent", type.recordPage.tallNotes ? "h-note-body" : "h-rich-text", richTextSize)} />}
+        notes={notes && <Skeleton className={cn("box-content w-full rounded-frame border border-transparent", type.recordPage.tallNotes ? "h-note-body" : "h-rich-text", richTextSize)} />}
         caption={caption && <Skeleton className="h-(--text-caption--line-height) w-loading-value" />}
       />
       {cards && <Skeleton className="h-loading-card w-full rounded-card" />}
@@ -144,6 +145,7 @@ export function EntityRecordView({
   menu,
   fieldsPath,
   onSave,
+  onNameEnter,
   errors = {},
   namePlaceholder,
   related,
@@ -204,6 +206,7 @@ export function EntityRecordView({
         tint={tint}
         draft={draft || undefined}
         onSave={onSave}
+        onEnter={field === name ? onNameEnter : undefined}
       />
     );
     return rule ? (

@@ -422,7 +422,8 @@ test("the Add Task row sends nothing for an empty line, Escape clears it, and a 
 });
 
 test("an Application's page lists its Tasks with ticks, open ones first in To Do order; ticking one is one write", async () => {
-  const linked = (n: number, title: string, when: string | null, state: string, application: string) => testRecord(n, { title, day: when && day(when), state, notes: null, application });
+  const linked = (n: number, title: string, when: string | null, state: string, application: string) =>
+    testRecord(n, { title, day: when && day(when), state, notes: null, links: [{ type: "applications", id: application }] });
   setupApplications([backend, elsewhere], {
     records: {
       tasks: [
@@ -448,7 +449,7 @@ test("an Application's page lists its Tasks with ticks, open ones first in To Do
 });
 
 test("on an Application's page a tick stays ticked and in place once its write is saved, while its Tasks are still being read again", async () => {
-  const linked = (n: number, title: string) => testRecord(n, { title, day: null, state: "open", notes: null, application: backend.id });
+  const linked = (n: number, title: string) => testRecord(n, { title, day: null, state: "open", notes: null, links: [{ type: "applications", id: backend.id }] });
   setupApplications([backend], { records: { tasks: [linked(11, "Ask about the team"), linked(12, "Send the take-home")] } });
   await openAddress(`/applications/${backend.id}`);
   const section = await screen.findByRole("region", { name: copy.terms.task.title.many });
@@ -480,15 +481,15 @@ const addFromSection = async (address: string, title: string) => {
   await within(section).findByRole("checkbox", { name: title });
 };
 
-test("a Contact with no Tasks shows the Add Task row, which makes a Task with that Contact", async () => {
+test("a Contact with no Tasks shows the Add Task row, which makes a Task linked to that Contact", async () => {
   const dana = testRecord(21, { ...emptyEntityValues(contactType), name: "Dana Levi" });
   setupApplications([backend], { records: { contacts: [dana], tasks: [] } });
   await addFromSection(`/contacts/${dana.id}`, "Thank Dana");
-  expect(creates().map((write) => write.body)).toEqual([{ title: "Thank Dana", contact: dana.id }]);
+  expect(creates().map((write) => write.body)).toEqual([{ title: "Thank Dana", links: [{ type: "contacts", id: dana.id }] }]);
 });
 
-test("an Application's Add Task row makes a Task with that Application", async () => {
+test("an Application's Add Task row makes a Task linked to that Application", async () => {
   setupApplications([backend], { records: { tasks: [] } });
   await addFromSection(`/applications/${backend.id}`, "Send the take-home");
-  expect(creates().map((write) => write.body)).toEqual([{ title: "Send the take-home", application: backend.id }]);
+  expect(creates().map((write) => write.body)).toEqual([{ title: "Send the take-home", links: [{ type: "applications", id: backend.id }] }]);
 });

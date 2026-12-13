@@ -28,6 +28,7 @@ export const records = {
     email: common.email,
     phone: common.phone,
     notePlaceholder: "Add a note",
+    links: "Links",
     urlPlaceholder: "https://…",
     emailPlaceholder: "name@example.com",
     phonePlaceholder: "+1 555 123 4567",
@@ -50,6 +51,7 @@ export const records = {
     open: (name: string) => `Open ${name}`,
     remove: (name: string) => `Remove ${name}`,
     add: (target: Noun) => `Add ${target.title.one}`,
+    addLink: "Add Link",
   },
 
   page: {

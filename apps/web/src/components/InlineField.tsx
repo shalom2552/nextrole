@@ -1,6 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { type FocusEvent, type KeyboardEvent, type ReactNode, useContext, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { matchesChord } from "@/lib/chord";
+import { leaveBox } from "@/lib/focus-lost";
 import { cn } from "@/lib/utils";
 import { errorMessage, isTransient } from "../api/client";
 import { useReadAfterReconnect } from "../api/query-client";
@@ -43,6 +44,7 @@ interface InlineFieldProps<T> {
   copy?: { key: string; current: boolean };
   revertRefused?: boolean;
   keepsFocus?: boolean;
+  onEnter?: () => void;
   className?: string;
   children: (control: InlineFieldControl<T>) => ReactNode;
 }
@@ -64,6 +66,7 @@ export function InlineField<T>({
   copy,
   revertRefused = false,
   keepsFocus = false,
+  onEnter,
   className,
   children,
 }: InlineFieldProps<T>) {
@@ -231,8 +234,9 @@ export function InlineField<T>({
       const refusal = check?.(latest.current.value) ?? null;
       if (refusal) return setError(refusal);
     }
+    if (onEnter) return void commit().then((saved) => saved && onEnter());
     if (keepsFocus || (event.target instanceof HTMLInputElement && keepsFocusOnEnter.test(event.target.type))) return void commit();
-    event.target.blur();
+    leaveBox(event.target);
   }
 
   function onBlur(event: FocusEvent<HTMLDivElement>) {

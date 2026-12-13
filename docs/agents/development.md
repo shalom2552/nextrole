@@ -73,7 +73,7 @@ To click through the app yourself, use the Playwright MCP servers in `.mcp.json`
 
 ### ui-check
 
-`scripts/ui-check.mjs` measures layout, wrapping, cut controls, menus, the page bar and text contrast on every page kind at 360, 412, 768, 1024 and 1440 wide, in both themes. One line per issue, exit 1 on any. It blocks every api write, so it changes no data. A full run takes about 20 minutes.
+`scripts/ui-check.mjs` measures layout, wrapping, cut controls, menus, the page bar and text contrast on every page kind at 360, 412, 768, 1024 and 1440 wide, in both themes. At 360 and 412 it also measures each page under a mouse and flags a text box that is shorter or cut on touch (`touch-text`), and a container that grows more than 8 px on touch beyond what the pieces inside it grow (`touch-grow`); rows that grow to the finger height are expected, except in Calendar day cells, where nothing may grow. At every width it flags a line of text cut by the box that clips it (`text-cut`). A page still loading 3 s after its last request ended, or animating after 3 s, is reported as not checked. It opens each type's longest-named record with its names lengthened. One line per issue, exit 1 on any. It blocks every api write, so it changes no data. A full run takes about 12 minutes.
 
 ```sh
 docker compose run --rm browser node scripts/ui-check.mjs
@@ -85,7 +85,21 @@ docker compose run --rm -e UI_CHECK_BASE=http://web-dev:5173 browser node script
 - Arguments: a path, which checks that page and the pages under it (`/` is the Dashboard alone), then widths. `UI_CHECK_THEME` is `dark`, `light` or `both` (default). By default it checks the web app `./start` last built; `./start dev` builds nothing, so check your own work with `UI_CHECK_BASE=http://web-dev:5173`. `UI_CHECK_LONG=1` lengthens every record and option name it loads, without changing data.
 - Contrast does not see placeholders, `::before` and `::after` text, a segmented control's chosen label, icons or a hovered row: measure those by hand.
 - On `/` it checks only the Widgets on the Dashboard it opens: add a Saved View of a table and of a board before running it after a change there.
-- A UI builder runs it as the last step, and also checks by hand: zero rows, one row, Tab order, keyboard reorder, and a 70-character name with a 70-character second line at 360 wide on every place that shows it.
+- Run it after any UI change on the pages you touched, and on every page after a change to a shared piece (a component, token or rule others use).
+- A UI builder also checks by hand: zero rows, one row, Tab order, keyboard reorder, and a 70-character name with a 70-character second line at 360 wide where ui-check does not show one (it covers record pages).
+
+### ui-flows
+
+`scripts/ui-flows.mjs` uses the dev app on the phone profile (412 wide, touch, CPU 6x slower) and records each state from the press until the page settles. It checks that an option picked in a phone sheet shows once, with late timers; that a card held on the next column of a day board and a status board lands there; that a Task tick in the Calendar day sheet and in the Tasks list changes once; that a held Block shows its handle ring on its bottom edge, leaves nothing behind after release and opens on a tap on its lower half; that Enter in a new Block's name and in a record name sends one save and takes focus out of the box; that a new Block closed by Back, Escape or a tap outside saves once when named and asks when it holds only a Link; that Links in a Block's sheet take two types, drop one on a tap and come back on Undo, and a deleted linked record leaves a Task's Links and comes back on Undo; that one whose save fails after Back comes back open with its name and the error, and Notes typed during its save are saved after it; that a slow drag down of an eighth of a sheet closes it and a scroll in a tall sheet does not; that a repeating Block's draft shows its saved name from Save on, in the panel and the grid, for each scope; and that the mention list takes a tap and closes alone on Back or Escape. It writes to the dev database and undoes each change it made by change id, also when a flow fails, skipping one a flow undid itself. About ten minutes.
+
+```sh
+docker compose run --rm browser node scripts/ui-flows.mjs
+docker compose run --rm browser node scripts/ui-flows.mjs tick
+```
+
+- Arguments: parts of flow names. It needs `./start dev`; `UI_FLOWS_BASE` sets another app, `UI_FLOWS_THROTTLE=0` runs at full speed.
+- Run all flows after any UI change.
+- A new flow is an entry in `flows`: open a page, `f.watch(read)` with a function that returns the state to follow, act, then check what `await f.settle()` returns. Make its records with `f.make` so they are undone.
 
 ### Changing data for a live check
 

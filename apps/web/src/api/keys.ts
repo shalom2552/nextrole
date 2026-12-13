@@ -7,6 +7,5 @@ export const searchKey = [...entitiesKey, "search"];
 export const archiveCountsKey = [...entitiesKey, "archive", "counts"];
 export const datedRoot = [...entitiesKey, "dated"];
 export const todayRoot = [...entitiesKey, "today"];
-export const undatedRoot = [...entitiesKey, "undated"];
 export const openTasksRoot = [...entitiesKey, "open-tasks"];
 export const viewCutRoot = [...entitiesKey, "views", "cut"];

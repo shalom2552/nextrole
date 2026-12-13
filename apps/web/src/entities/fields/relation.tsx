@@ -1,18 +1,16 @@
 import { copy, type EntityType, entityTypeOf, idsOf, namedByText, type RecordHit, type RelatedRecord } from "@nextrole/shared";
-import { Link } from "@tanstack/react-router";
-import { ExternalLinkIcon, XIcon } from "lucide-react";
+import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
-import { cn } from "@/lib/utils";
 import { AddButton } from "../../components/AddButton";
 import { IconButton } from "../../components/IconButton";
 import { PickerTrigger } from "../../components/picker/PickerTrigger";
 import { RelationPicker } from "../../components/RelationPicker";
 import { showErrorToast } from "../../undo/undo";
-import { colorStyle } from "../../option-lists/OptionBadge";
 import { useCreateEntity } from "../api";
 import { recordPath } from "../paths";
 import { useRelatedRecord } from "../use-record-identity";
 import type { FieldControl } from "./controls";
+import { RecordChip } from "./record-chip";
 
 const targetOf = (slug: string) => entityTypeOf(slug) as EntityType;
 
@@ -73,30 +71,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
   return (
     <fieldset id={id} aria-label={field.label} aria-describedby={describedBy} className="flex min-w-0 flex-wrap items-center gap-inline">
       {ids.map((recordId) => (
-        <span
-          key={recordId}
-          data-slot="relation-chip"
-          style={colorStyle(undefined)}
-          className={cn("inline-flex h-chip max-w-full items-center gap-inline rounded-chip bg-option-tint pl-chip-x text-chip text-option-ink", !removable && "pr-chip-x")}
-        >
-          <Link to={recordPath(target, recordId)} title={nameOf(recordId)} className="flex min-w-0 items-center self-stretch hover:underline">
-            <span className="truncate">{nameOf(recordId)}</span>
-          </Link>
-          {removable && (
-            <IconButton
-              label={copy.records.relation.remove(nameOf(recordId))}
-              tooltip={copy.common.remove}
-              icon={XIcon}
-              tone="default"
-              className="size-chip text-option-ink"
-              data-hit-area="none"
-              onClick={(event) => {
-                event.currentTarget.closest("fieldset")?.querySelector<HTMLElement>("[data-add-chip]")?.focus();
-                onChange(ids.filter((other) => other !== recordId));
-              }}
-            />
-          )}
-        </span>
+        <RecordChip key={recordId} type={target} id={recordId} name={nameOf(recordId)} onRemove={removable ? () => onChange(ids.filter((other) => other !== recordId)) : undefined} />
       ))}
       <RelationPicker
         types={[target]}

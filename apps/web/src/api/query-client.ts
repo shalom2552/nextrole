@@ -19,6 +19,7 @@ function reloadUnansweredOnAnswer(client: QueryClient) {
 
 export function createQueryClient(): QueryClient {
   onlineManager.setOnline(navigator.onLine);
+  notifyManager.setScheduler(queueMicrotask);
   const client = new QueryClient({
     defaultOptions: {
       queries: { networkMode: "always", retry: shouldRetry, refetchOnReconnect: true },

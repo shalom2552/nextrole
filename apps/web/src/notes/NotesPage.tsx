@@ -100,9 +100,7 @@ export function NotesPage() {
         <div className="px-edge">
           <ToolbarShell
             phone={phone}
-            search={list.state.search}
-            searching={list}
-            searchRef={searchBox}
+            search={{ value: list.state.search, searching: list, ref: searchBox }}
             create={create}
             above={phone ? <div data-fill-row="">{segments}</div> : undefined}
             tools={phone ? undefined : segments}

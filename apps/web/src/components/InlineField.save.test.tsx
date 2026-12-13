@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { InlineField } from "./InlineField";
 import { WithQueries } from "../test-queries";
 
@@ -11,44 +11,6 @@ function deferred() {
   });
   return { promise, resolve };
 }
-
-function Harness({ initial, onSave }: { initial: boolean; onSave: (value: boolean) => Promise<void> }) {
-  const [value, setValue] = useState(initial);
-  return (
-    <InlineField
-      value={value}
-      saveOn="change"
-      onSave={async (next) => {
-        await onSave(next);
-        setValue(next);
-        return null;
-      }}
-    >
-      {(field) => <input type="checkbox" aria-label="Remote" checked={field.value} onChange={(event) => field.onChange(event.target.checked)} />}
-    </InlineField>
-  );
-}
-
-const box = () => screen.getByRole("checkbox", { name: "Remote" }) as HTMLInputElement;
-
-test("a second change made while the first saves goes after it, so the last choice wins", async () => {
-  const first = deferred();
-  const saved: boolean[] = [];
-  const onSave = vi.fn((next: boolean) => {
-    saved.push(next);
-    return saved.length === 1 ? first.promise : Promise.resolve();
-  });
-  render(<Harness initial={false} onSave={onSave} />, { wrapper: WithQueries });
-
-  fireEvent.click(box());
-  await waitFor(() => expect(saved).toEqual([true]));
-  fireEvent.click(box());
-  expect(saved).toEqual([true]);
-
-  first.resolve();
-  await waitFor(() => expect(saved).toEqual([true, false]));
-  await waitFor(() => expect(box().checked).toBe(false));
-});
 
 function TextHarness({ saved, gate }: { saved: string[]; gate: Promise<void> }) {
   const [value, setValue] = useState("a");

@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 import { browserTimeZone } from "../../api/client";
 import { Calendar, type CalendarGlance, itemLabel, nounsOf } from "../../calendar/Calendar";
 import { useDated } from "../../calendar/api";
-import { withoutTasks } from "../../calendar/DayTasks";
 import { blockInDay, calendarPath } from "../../calendar/paths";
 import { LoadError } from "../../components/LoadError";
 import { recordPath } from "../../entities/paths";
@@ -20,6 +19,7 @@ const words = copy.dashboard.kinds.timeline;
 const dayView = { view: "day" };
 const nounOf = nounsOf(entityTypes.map((type) => resolveEntityType(type, [])));
 const noMore = {};
+const noItems: readonly DatedItem[] = [];
 const sizes = ["compact", "tall", "day"] as const;
 type Size = (typeof sizes)[number];
 const sizeOption: WidgetPickOption<Size> = { label: words.size, choices: sizes.map((value) => ({ value, label: words.sizes[value] })), default: "compact" };
@@ -40,7 +40,7 @@ function Timeline({ options: { size } }: WidgetBodyProps<{ size: Size }>) {
   const scrolls = !useBelow("md") && !fits;
   const [opens] = useState(() => Math.max(0, Math.floor(zonedWall(new Date().toISOString(), timeZone).minutes / 60) * 60 - 60));
   const hours = useMemo(() => ({ from: clockMinutes(settings.calendarFrom), to: clockMinutes(settings.calendarTo) }), [settings.calendarFrom, settings.calendarTo]);
-  const items = useMemo(() => withoutTasks(dated.data?.items ?? []), [dated.data]);
+  const items = dated.data?.items ?? noItems;
   const days = useMemo(() => [today], [today]);
   const labelOf = useCallback((item: DatedItem) => itemLabel(item, nounOf(item), timeZone), [timeZone]);
   const onOpen = useCallback(
@@ -69,7 +69,6 @@ function Timeline({ options: { size } }: WidgetBodyProps<{ size: Size }>) {
         selected={null}
         labelOf={labelOf}
         onOpen={onOpen}
-        chips={false}
         glance={glance}
       />
     </div>

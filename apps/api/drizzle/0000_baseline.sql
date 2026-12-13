@@ -40,6 +40,8 @@ CREATE TABLE "blocks" (
 	"start_every" smallint,
 	"end" timestamp with time zone NOT NULL,
 	"color_id" uuid,
+	"notes" jsonb,
+	"notes_text" text,
 	"series_id" uuid,
 	"series_day" date,
 	"skipped" boolean DEFAULT false NOT NULL,
@@ -337,6 +339,20 @@ CREATE TABLE "profile_target_roles_links" (
 	"option_id" uuid NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "record_links" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"holder_type" text NOT NULL,
+	"holder_id" uuid NOT NULL,
+	"field" text NOT NULL,
+	"target_type" text NOT NULL,
+	"target_id" uuid NOT NULL,
+	"position" integer NOT NULL,
+	CONSTRAINT "record_links_holder_type_known" CHECK ("record_links"."holder_type" IN ('blocks', 'tasks')),
+	CONSTRAINT "record_links_target_type_known" CHECK ("record_links"."target_type" IN ('organizations', 'contacts', 'applications', 'notes', 'tasks'))
+);
+--> statement-breakpoint
 CREATE TABLE "roles" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -413,8 +429,6 @@ CREATE TABLE "tasks" (
 	"day_until" date,
 	"day_every" smallint,
 	"state" text NOT NULL,
-	"application_id" uuid,
-	"contact_id" uuid,
 	"notes" jsonb,
 	"notes_text" text,
 	CONSTRAINT "tasks_day_date" CHECK (CASE WHEN "tasks"."day_at" IS NULL THEN "tasks"."day_timed" IS NULL AND "tasks"."day_repeat" IS NULL AND "tasks"."day_anchor" IS NULL AND cardinality("tasks"."day_days") = 0 ELSE "tasks"."day_timed" IS NOT NULL AND "tasks"."day_repeat" IS NOT NULL END),
@@ -482,8 +496,6 @@ ALTER TABLE "profile_target_roles_links" ADD CONSTRAINT "profile_target_roles_li
 ALTER TABLE "profile_target_roles_links" ADD CONSTRAINT "profile_target_roles_links_option_id_roles_id_fk" FOREIGN KEY ("option_id") REFERENCES "public"."roles"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "roles" ADD CONSTRAINT "roles_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "stages" ADD CONSTRAINT "stages_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "tasks" ADD CONSTRAINT "tasks_application_id_applications_id_fk" FOREIGN KEY ("application_id") REFERENCES "public"."applications"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "tasks" ADD CONSTRAINT "tasks_contact_id_contacts_id_fk" FOREIGN KEY ("contact_id") REFERENCES "public"."contacts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_list_options" ADD CONSTRAINT "user_list_options_list_id_user_lists_id_fk" FOREIGN KEY ("list_id") REFERENCES "public"."user_lists"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_list_options" ADD CONSTRAINT "user_list_options_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "application_stage_history_application_id_entered_at" ON "application_stage_history" USING btree ("application_id","entered_at");--> statement-breakpoint
@@ -536,6 +548,8 @@ CREATE UNIQUE INDEX "profile_target_locations_links_unique" ON "profile_target_l
 CREATE INDEX "profile_target_locations_links_option_id" ON "profile_target_locations_links" USING btree ("option_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "profile_target_roles_links_unique" ON "profile_target_roles_links" USING btree ("record_id","option_id");--> statement-breakpoint
 CREATE INDEX "profile_target_roles_links_option_id" ON "profile_target_roles_links" USING btree ("option_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "record_links_unique" ON "record_links" USING btree ("holder_id","field","target_id");--> statement-breakpoint
+CREATE INDEX "record_links_target_id" ON "record_links" USING btree ("target_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "roles_name_unique" ON "roles" USING btree (lower("name"));--> statement-breakpoint
 CREATE INDEX "roles_color_id" ON "roles" USING btree ("color_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "saved_views_name_unique" ON "saved_views" USING btree ("entity_type",lower("name")) WHERE "saved_views"."key" is null;--> statement-breakpoint
@@ -543,8 +557,6 @@ CREATE UNIQUE INDEX "saved_views_key_unique" ON "saved_views" USING btree ("enti
 CREATE UNIQUE INDEX "settings_single_row" ON "settings" USING btree ((true));--> statement-breakpoint
 CREATE UNIQUE INDEX "stages_name_unique" ON "stages" USING btree (lower("name"));--> statement-breakpoint
 CREATE INDEX "stages_color_id" ON "stages" USING btree ("color_id");--> statement-breakpoint
-CREATE INDEX "tasks_application_id" ON "tasks" USING btree ("application_id");--> statement-breakpoint
-CREATE INDEX "tasks_contact_id" ON "tasks" USING btree ("contact_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "user_list_options_name_unique" ON "user_list_options" USING btree ("list_id",lower("name"));--> statement-breakpoint
 CREATE INDEX "user_list_options_color_id" ON "user_list_options" USING btree ("color_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "user_lists_title_unique" ON "user_lists" USING btree (lower("title"));

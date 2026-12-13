@@ -33,7 +33,7 @@ function columnMatcher({ field, state, context, today }: BoardSetup) {
   const dropValue = field.grouping?.dropValue;
   if (matchers.length === 0 || !dropValue) return () => true;
   return (key: string | null) => {
-    const probe: EntityRecord = { id: "", createdAt: "", updatedAt: "", archivedAt: null, values: { [field.key]: dropValue(key) } };
+    const probe: EntityRecord = { id: "", createdAt: "", updatedAt: "", archivedAt: null, values: { [field.key]: dropValue(key, undefined, context) } };
     const value = field.filterValue(probe, context);
     return matchers.every((matches) => matches(value));
   };
@@ -46,13 +46,13 @@ export function boardColumns(groups: readonly TableGroup<EntityRecord>[], setup:
   const picked = new Set(state.hiddenColumns);
   let hidden = 0;
   let pickedShown = 0;
-  const columns = groups.flatMap(({ label, ...column }): KanbanColumn<EntityRecord>[] => {
+  const columns = groups.flatMap(({ label, refusesDrops, ...column }): KanbanColumn<EntityRecord>[] => {
     const noValue = column.key === null;
     const empty = countOf(column) === 0;
-    if ((noValue && field.required && empty) || !matches(column.key)) return [];
+    if ((noValue && field.required && empty) || (!refusesDrops && !matches(column.key))) return [];
     const name = label ?? "";
-    const droppable = !(noValue && field.required);
-    const value = dropValue?.(column.key) ?? null;
+    const droppable = !(noValue && field.required) && !refusesDrops;
+    const value = field.grouping?.byTime ? column.key : (dropValue?.(column.key, undefined, setup.context) ?? null);
     const add = droppable &&
       dropValue && {
         label: copy.lists.kanban.newIn(type.labels, name),

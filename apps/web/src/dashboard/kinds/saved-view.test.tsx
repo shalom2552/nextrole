@@ -7,7 +7,8 @@ import {
   type EntityRecord,
   entityTypes,
   type ListState,
-  monthLabel,
+  dayGroupLabel,
+  dayOf,
   noneGroupKey,
   updatedKey,
   type SavedView,
@@ -46,9 +47,9 @@ const everyContact: SavedView = { ...testView(7, { name: "All" }), key: "all" };
 
 const onBoard: ListState = { ...defaultListState(contactType), viewType: "kanban", group: "kind", hiddenColumns: [testId(42)] };
 const board = testView(4, { name: "Kinds Board", state: onBoard });
-const byMonth = testView(6, { name: "By Month", state: { ...defaultListState(contactType), group: updatedKey } });
+const byDay = testView(6, { name: "By Day", state: { ...defaultListState(contactType), group: updatedKey } });
 
-const allViews = () => [byKind, recruiters, pipeline, board, byMonth, everyContact];
+const allViews = () => [byKind, recruiters, pipeline, board, byDay, everyContact];
 
 function cutOf(view: SavedView, part: Partial<ViewCut> = {}): ViewCut {
   return { view, state: view.state, groups: [{ key: null, label: null, rows: [ada, ben], count: 2 }], matched: 2, total: 2, next: null, ...part };
@@ -377,17 +378,17 @@ test("a board's cards are compact: the title and the first of the view's card fi
   expect(await screen.findByRole("option", { name: words.shownCards(10) })).toBeDefined();
 });
 
-test("a month band is worded in the browser from its key, as the list page words it", async () => {
-  await openDashboard([placed(1, { view: byMonth.id })], {
-    cuts: { [byMonth.id]: cutOf(byMonth, { groups: [{ key: "2026-03", label: "Server Words", rows: [ada], count: 1 }], matched: 1, total: 1 }) },
+test("a day band is worded in the browser from its key, as the list page words it", async () => {
+  await openDashboard([placed(1, { view: byDay.id })], {
+    cuts: { [byDay.id]: cutOf(byDay, { groups: [{ key: "2026-03-04", label: "Server Words", rows: [ada], count: 1 }], matched: 1, total: 1 }) },
   });
 
-  const widget = await region(byMonth.name);
+  const widget = await region(byDay.name);
   await within(widget).findByRole("link", { name: ada.values.name as string });
-  expect([...widget.querySelectorAll("th[scope=rowgroup]")].map((band) => band.textContent)).toEqual([`${monthLabel("2026-03")}1`]);
+  expect([...widget.querySelectorAll("th[scope=rowgroup]")].map((band) => band.textContent)).toEqual([`${dayGroupLabel("2026-03-04", dayOf(new Date()))}1`]);
 });
 
-const task = (n: number, title: string, state = "open") => testRecord(n, { title, day: null, state, notes: null, application: null, contact: null });
+const task = (n: number, title: string, state = "open") => testRecord(n, { title, day: null, state, notes: null, links: [] });
 const todo = testView(10, { name: copy.lists.views.todo, entityType: taskType.slug, state: { ...defaultListState(taskType), filters: [{ field: "state", type: "fixed", values: ["open"] }] } });
 const everyTask: SavedView = { ...testView(11, { name: "All", entityType: taskType.slug }), key: "all" };
 const taskViews = () => [everyTask, todo, recruiters];

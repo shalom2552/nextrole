@@ -49,6 +49,16 @@ async function mentionedBy(id: string): Promise<MentionedBy[]> {
 
 const titles = async (id: string) => (await mentionedBy(id)).map((row) => row.title);
 
+test("a Block mentioning a record gives its start as its subtitle, so two parts of a split series tell apart", async () => {
+  const dana = await create("contacts", { name: "Dana" });
+  const at = (day: string) => ({ at: `${day}T09:00:00.000Z`, timed: true, repeat: "daily", days: [], anchor: null });
+  await create("blocks", { name: "Calls", start: at("2026-12-01"), end: "2026-12-01T10:00:00.000Z", notes: notes(dana) });
+  await create("blocks", { name: "Calls", start: at("2026-12-14"), end: "2026-12-14T10:00:00.000Z", notes: notes(dana) });
+
+  const rows = await mentionedBy(dana.id);
+  expect(rows.map((row) => row.subtitle).toSorted()).toEqual(["2026-12-01T09:00:00.000Z", "2026-12-14T09:00:00.000Z"]);
+});
+
 test("create records the mentions, sorted by title ignoring case", async () => {
   const acme = await create("organizations", { name: "Acme" });
   await create("contacts", { name: "dana", notes: notes(acme) });

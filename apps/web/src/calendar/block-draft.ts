@@ -1,4 +1,10 @@
-import { type BlockTimes, blockValues, type EntityValues, type OccurrenceScope, type Reminder, sameRule } from "@nextrole/shared";
+import { type BlockTimes, blockValues, type EntityValues, type OccurrenceScope, type RecordRef, type Reminder, type RichTextDoc, sameRule } from "@nextrole/shared";
+
+export interface BlockValues {
+  color: string | null;
+  links: readonly RecordRef[];
+  notes: RichTextDoc | null;
+}
 
 export interface BlockEdits {
   name?: string;
@@ -27,9 +33,9 @@ export function pendingEdits(saved: Omit<SavedBlock, "ruleTimes">, edits: BlockE
   };
 }
 
-export function scopesFor(occurrence: string, today: string, ruleChanged = false): readonly OccurrenceScope[] {
+export function scopesFor(occurrence: string, today: string, edits: BlockEdits = {}): readonly OccurrenceScope[] {
   const past = occurrence < today;
-  if (ruleChanged) return past ? ["all"] : ["after", "all"];
+  if (edits.rule !== undefined) return past ? ["all"] : ["after", "all"];
   return past ? ["day", "all"] : ["day", "after", "all"];
 }
 

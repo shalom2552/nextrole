@@ -12,6 +12,7 @@ import {
   type RelatedRecord,
   hasStartingValue,
   isStoredField,
+  localInstant,
   initialListOf,
   isCalendarDay,
   linkRuleErrors,
@@ -23,7 +24,7 @@ import {
 } from "@nextrole/shared";
 import { useCanGoBack, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
-import { type ReactElement, type ReactNode, useEffect, useId, useMemo, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useEffectEvent, useId, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { useResolvedType } from "../custom-fields/api";
@@ -135,6 +136,14 @@ function NewRecordForm({ type, icon, caption, newRow }: Omit<NewPageProps, "type
     await navigate({ to: recordPath(type, id), replace: true, ignoreBlocker: true });
   }
 
+  const [saveNext, setSaveNext] = useState(false);
+  const saveNow = useEffectEvent(() => void save());
+  useEffect(() => {
+    if (!saveNext) return;
+    setSaveNext(false);
+    saveNow();
+  }, [saveNext]);
+
   const buttons = (
     <>
       <Button variant="outline" onClick={() => (canGoBack ? router.history.back() : navigate({ to: listPath(type), replace: true }))}>
@@ -160,6 +169,7 @@ function NewRecordForm({ type, icon, caption, newRow }: Omit<NewPageProps, "type
       notesCaption={caption && <p aria-hidden className="h-(--text-caption--line-height)" />}
       headerAction={phone ? undefined : buttons}
       onSave={editField}
+      onNameEnter={() => setSaveNext(true)}
       onRelated={(record) => setPicked((current) => ({ ...current, [record.id]: record }))}
       detailsEnd={
         newRow && (
@@ -244,6 +254,8 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
     const text = searchParam(value);
     if (field.kind === "text" && isStoredField(field) && typeof text === "string") values[field.key] = text;
     if (field.kind === "reminder" && isCalendarDay(value)) values[field.key] = reminderOf({ at: placed(value, null), timed: false }, "never");
+    if (field.kind === "followUp" && isCalendarDay(value)) values[field.key] = { at: placed(value, null), timed: false };
+    if (field.kind === "date" && isStoredField(field) && isCalendarDay(value)) values[field.key] = field.time ? localInstant(value, now.getHours(), now.getMinutes()).toISOString() : value;
   }
   named.forEach(({ field, type: target }, index) => {
     const record = records[index]?.data;

@@ -8,7 +8,7 @@ export function RichTextFrame({ tint, className, children }: { tint?: string; cl
       data-slot="rich-text-frame"
       data-tint={tint === undefined ? undefined : ""}
       style={tint === undefined ? undefined : colorStyle(tint)}
-      className={cn("flex w-full min-w-0 flex-col rounded-card border border-input bg-transparent", className)}
+      className={cn("flex w-full min-w-0 flex-col rounded-frame border border-input bg-transparent", className)}
     >
       {children}
     </div>

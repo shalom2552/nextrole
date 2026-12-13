@@ -23,7 +23,7 @@ const local = (days: number, hours = 0, minutes = 0) => new Date(2026, 11, 11 + 
 const untimed = (days: number) => ({ at: `${dayOf(new Date(2026, 11, 11 + days))}T00:00:00.000Z`, timed: false, repeat: "never", days: [], anchor: null });
 
 const task = (n: number, title: string, when: object | null, state = "open", made = n) =>
-  ({ ...testRecord(n, { title, day: when, state, notes: null, application: null, contact: null }), createdAt: new Date(Date.UTC(2026, 10, 1, 0, made)).toISOString() }) as EntityRecord;
+  ({ ...testRecord(n, { title, day: when, state, notes: null, links: [] }), createdAt: new Date(Date.UTC(2026, 10, 1, 0, made)).toISOString() }) as EntityRecord;
 const block = (n: number, name: string, start: string, end: string, more: object = {}) => testRecord(n, { name, color: null, ...blockValues({ start, end }), ...more });
 
 let api: ReturnType<typeof fakeEntitiesApi>;

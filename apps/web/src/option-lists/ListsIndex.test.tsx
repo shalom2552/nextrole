@@ -338,17 +338,17 @@ test("from xl wide a list docks beside the index; another row swaps it, and Clos
     const section = await openLists();
     fireEvent.click(within(section).getByRole("link", { name: locationsRow }));
 
-    const panel = await screen.findByRole("region", { name: locationsList.title });
-    expect(screen.queryByRole("dialog")).toBeNull();
+    const panel = await screen.findByRole("dialog", { name: locationsList.title });
+    expect(panel.dataset.slot).toBe("side-panel");
     expect(within(section).getByRole("link", { name: locationsRow }).getAttribute("aria-current")).toBe("page");
 
     fireEvent.click(within(section).getByRole("link", { name: kindsRow }));
-    expect(await screen.findByRole("region", { name: organizationKindsList.title })).toBeDefined();
+    expect(await screen.findByRole("dialog", { name: organizationKindsList.title })).toBeDefined();
     expect(panel.isConnected).toBe(false);
 
     fireEvent.click(screen.getByRole("button", { name: copy.common.close }));
     await waitFor(() => expect(window.location.pathname).toBe("/fields/lists"));
-    expect(screen.queryByRole("region", { name: organizationKindsList.title })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: organizationKindsList.title })).toBeNull();
   } finally {
     window.innerWidth = width;
   }
@@ -361,7 +361,7 @@ test("from xl wide Escape in a docked list's field with text clears the field an
     const section = await openLists();
     const row = within(section).getByRole("link", { name: locationsRow });
     fireEvent.click(row);
-    const panel = await screen.findByRole("region", { name: locationsList.title });
+    const panel = await screen.findByRole("dialog", { name: locationsList.title });
     const add = within(panel).getByRole("textbox", { name: copy.optionLists.options.addLabel(locationsList.labels) });
     fireEvent.change(add, { target: { value: "Eilat" } });
 
@@ -373,7 +373,7 @@ test("from xl wide Escape in a docked list's field with text clears the field an
 
     fireEvent.keyDown(row, { key: "Escape" });
     await waitFor(() => expect(window.location.pathname).toBe("/fields/lists"));
-    expect(screen.queryByRole("region", { name: locationsList.title })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: locationsList.title })).toBeNull();
   } finally {
     window.innerWidth = width;
   }
@@ -462,7 +462,7 @@ test("on a phone folding Options keeps the list sheet's height, so the heading s
     const sheet = await screen.findByRole("dialog", { name: locationsList.title });
     await within(sheet).findAllByRole("textbox", { name: copy.optionLists.name });
     let height = 600;
-    Object.defineProperty(sheet, "offsetHeight", { configurable: true, get: () => height });
+    sheet.getBoundingClientRect = () => new DOMRect(0, 0, 0, height);
     const resized = () => {
       for (const callback of callbacks) callback([]);
     };

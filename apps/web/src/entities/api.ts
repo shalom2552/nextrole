@@ -19,7 +19,7 @@ import {
   type Noun,
   type Said,
 } from "@nextrole/shared";
-import { type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutationState, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { byTitle, dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
@@ -67,8 +67,24 @@ export function useArchiveCounts() {
 
 export const recordQuery = (type: EntityType, id: string) => ({ queryKey: recordKey(type, id), queryFn: () => apiRequest<EntityRecord>(recordApiPath(type, id)) });
 
+const updateKey = (type: EntityType) => [...entitiesKey, type.slug, "update"];
+
+interface EntityUpdate {
+  id: string;
+  values: EntityValues;
+  said?: EntityEdit;
+}
+
+function useSavingValues(type: EntityType, id: string): (record: EntityRecord) => EntityRecord {
+  const saving = useMutationState({
+    filters: { mutationKey: updateKey(type), status: "pending", predicate: (mutation) => (mutation.state.variables as EntityUpdate | undefined)?.id === id },
+    select: (mutation) => (mutation.state.variables as EntityUpdate).values,
+  });
+  return useCallback((record: EntityRecord) => (saving.length === 0 ? record : { ...record, values: Object.assign({}, record.values, ...saving) }), [saving]);
+}
+
 export function useEntity(type: EntityType, id: string) {
-  return useQuery(recordQuery(type, id));
+  return useQuery({ ...recordQuery(type, id), select: useSavingValues(type, id) });
 }
 
 export const dependentsQuery = (type: EntityType, id: string, dependent: EntityType) => ({
@@ -172,8 +188,9 @@ export function useKeepFollowUps() {
   );
 }
 
-export function useCreateEntity(type: EntityType, said: Said = { kind: "added", thing: type.labels }) {
+export function useCreateEntity(type: EntityType, said: Said = { kind: "added", thing: type.labels }, { waitsForRefetch = false } = {}) {
   return useUndoableMutation({
+    waitsForRefetch,
     mutationFn: (values: EntityValues) => apiRequest<Created>(typePath(type), { method: "POST", body: values }),
     said,
     cache: (queryClient, record) => cacheRecord(queryClient, type, record),
@@ -202,7 +219,8 @@ const editSaid = (type: EntityType, { kind, thing = type.labels, note }: EntityE
 
 export function useUpdateEntity(type: EntityType) {
   return useUndoableMutation({
-    mutationFn: ({ id, values }: { id: string; values: EntityValues; said?: EntityEdit }) => apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "PATCH", body: values }),
+    mutationKey: updateKey(type),
+    mutationFn: ({ id, values }: EntityUpdate) => apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "PATCH", body: values }),
     said: ({ said }) => editSaid(type, said ?? { kind: "edited" }),
     cache: (queryClient, record, { values }) => cacheRecord(queryClient, type, record, values),
     refetch: updateWrites(type),

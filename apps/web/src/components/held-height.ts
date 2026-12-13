@@ -10,7 +10,7 @@ interface Heights {
 const heldHeight = "--held-height";
 
 function hold(surface: HTMLElement, heights: Heights) {
-  heights.floor = Math.max(heights.floor, surface.offsetHeight);
+  heights.floor = Math.max(heights.floor, surface.getBoundingClientRect().height);
   surface.style.setProperty(heldHeight, `${heights.floor}px`);
 }
 

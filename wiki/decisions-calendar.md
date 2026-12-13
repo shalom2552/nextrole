@@ -8,9 +8,11 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - Why: a record type gives notes with @mentions, undo and export; storing each day needs a timer (decisions-dashboard D82) or a read that writes (decisions D24).
 - Only changed and deleted days are stored: a Block naming its `series` and `seriesDay`, `skipped` when deleted.
 - A change is to This Block, This and Following Blocks (the series ends, a new one starts) or All Blocks (the series itself, past days too); a past day has no This and Following. (user)
-- This and Following drops the changed days after the cut; All Blocks gives changed days the new name or colour unless that day changed it itself. (user)
+- This and Following drops the changed days after the cut; All Blocks gives each changed day every new value, its time too, except a field that day changed itself. (user, 2026-12-13)
 - A rule change (repeat, weekdays, every, ends) is never offered This Block: a lone day cannot repeat.
 - A repeating Block's panel edits a draft; Save asks the scope question once and makes one journal change and one Undo; Cancel or leaving drops it. A one-off Block saves as it goes. (user)
+- Notes and links in a repeating Block's panel skip that draft and save at once to the whole series: a This and Following split copied the notes, so a mention listed twice.
+- A named new Block's panel closes before its save is answered, since a Back blocker that waited wrote the next entry onto the popped one; a failed save brings it back open with its error, and leaving the Calendar waits for saves on the way (`whenSent`).
 - Rejected: an Applies To picker in the panel, because the scope was chosen before the edit and each edit wrote alone. (user)
 - Search lists the series, not its days; an address opens the day asked for, or with no day the series' next real day.
 - A deleted day takes no write (409) and its address opens no panel, nor does a day off the series: an old address brought a deleted day back unseen.
@@ -25,19 +27,20 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 ## D96 A Task is its own record type with an optional day and, on it, an optional time; a repeating Task moves to its next date on Done
 - Why: recurring Tasks reuse the Reminder repeat. (user)
 - Done moves a repeating Task to its next date, skipping missed ones, as it does a Reminder (decisions D88); past its end day Done finishes it on the date it had and keeps the rule, so a reopen repeats again.
-- A past open Task stays on its day, shown first as Overdue; nothing rolls forward.
+- A past open Task stays on its day, red; nothing rolls forward, on the Calendar either. (user)
 - Tasks open on All; To Do (Status is Open) is a starter view, installed once, that the user may change or delete. (user)
-- On the Calendar an open past Task counts once, on today, while the range holds today; otherwise on its own day, red. Ticked, a one-time Task goes back to its day as done; a repeating one moves to its next date.
+- Ticked on the Calendar, a one-time Task stays on its day as done; a repeating one moves to its next date, its row held ticked until the Calendar is left.
 - A repeating Task's later dates draw read-only with a repeat mark and missed dates not at all; Note Reminders follow the same rule.
 - Bulk Mark as Done leaves repeating Tasks out and its toast counts them: one bulk write sets one value, and each needs its own next date.
-- A day shows its Tasks as one count chip in the all-day strip, timed or not, never per Task nor in the hour grid (field setting `allDay`): Task chips made the day too tall. (user)
-- On phones each day in Week has one count chip for every all-day item, opening the day sheet: name chips were too small to read or press. Day view has one row instead (D108). (user)
-- From 1440 wide a Tasks panel lists the shown days' Tasks by day, Overdue first, No Date last; narrower, day columns lose readable chips. It and the Block panel share one side, one at a time.
+- The Week and Day head lists each day's Tasks by name with a tick, timed or not, never in the hour grid (field setting `allDay`); past three of a kind a count opens the day sheet. (user)
+- On phones each day in Week has one count chip for every all-day item, opening the day sheet: names were too small to read or press. (user)
+- One side panel for Day from `lg` and Week from `xl`: the Blocks counted and the Tasks with their first Link and how many more, in Week by day with today first and open. The Block panel takes its spot, so the grid keeps its width. Tasks with no day live on the Tasks page. (user, 2026-12-12)
+- Below `xl` Week has no panel and a Block opens as a dialog: seven columns beside the panel are too narrow.
 - A Task with a time rings through the Reminder path (`rings: "timed"`) and counts in the digest as a Reminder; with no time it never rings.
-- A Task's Application and Contact are fixed fields, not starter fields: the Tasks section on those pages reads them, so the user cannot delete them away. (user)
+- A Task's Links is a fixed field, not a starter field: a linked record's Tasks section reads it, so the user cannot delete it away. (user)
 - Rejected: a per-date tick table or a new Task per Done, because Done already moves a repeating Task.
 - Rejected: Tasks for a week or inside a Block, because the Calendar's all-day strip covers them.
-- Rejected: a relation field taking any type and #28's link table, because mentions and the fixed Application and Contact fields cover links; decisions D12 stands.
+- Blocks and Tasks hold Links of any linkable type in one generic table, per decisions D12, replacing their fixed Application and Contact fields; reverses the rejected any-type relation. (user, 2026-12-13)
 
 ## D97 A Goal is a weekly number per countable activity, stored in Settings and counted on read
 - Why: each Goal can be switched off and its number changed. (user)
@@ -68,11 +71,12 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 
 ## D104 Week lanes are packed by drawn height, from one `shortest` value the CSS minimum also follows
 - Why: packing by real end put a short Block under the next one, since it draws taller than its length.
+- A one-line item that meets a Block takes no lane: it is an icon chip in the Block's trailing top corner, which the Block's name leaves room for. Drawn over the Block it hid the name and time and took its taps.
 
 ## D108 Day view is one column of the Week read, with the same editing
 - Why: no new request shape, the cache is shared with Week, and a Block over midnight from the day before still draws.
 - Phones always open on Day; Default View in Settings applies from `md` up, since seven columns do not fit a phone. (user)
-- The Day | Week switch is a segmented control in the bar from `md`; on phones it is a View choice in Show, as the bar has no room.
-- From `md` the Day head is the Week column head, one piece for both. On phones it is one quiet row, "N to do" or "Add Task", opening the day sheet, with an empty time gutter; no weekday or date, which the page title carries. (user)
+- The Calendar keeps the app's page shape, not the design's single bar: its controls sit in the `ToolbarShell` row under the page header. Day | Week is a segmented control there from `md`; on phones it is a View choice in Show. (user, 2026-12-12)
+- The Day head is the Week column head, one piece for both. On phones it is one row that opens the day sheet, with no Tasks by name: names were too small to read or press. (user, 2026-12-12)
 - Hour labels sit under their line, not centred on it as the design draws, so the first hour starts right under the head divider with its label whole.
 - Rejected: one request per day, because it adds a request shape and loses the cache shared with Week.

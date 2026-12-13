@@ -1,4 +1,4 @@
-import { copy, type EntityType, entityTypeOf, subtitleFieldOf } from "@nextrole/shared";
+import { copy, type EntityType, entityTypeOf, isCalendarDay, readDate, subtitleFieldOf } from "@nextrole/shared";
 import { dateText } from "../entities/fields/cells";
 import { loadFailure } from "../api/query-client";
 import { LoadError } from "../components/LoadError";
@@ -12,6 +12,7 @@ const title = copy.records.mentions.title;
 function noteOf(type: EntityType, subtitle: string | null | undefined, today: string): string | undefined {
   const field = subtitleFieldOf(type);
   if (!subtitle) return undefined;
+  if (field?.kind === "reminder") return readDate(subtitle, today, { time: !isCalendarDay(subtitle) });
   return field?.kind === "date" ? (dateText(field, subtitle, today) ?? undefined) : subtitle;
 }
 

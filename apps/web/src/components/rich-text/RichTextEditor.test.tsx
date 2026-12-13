@@ -140,17 +140,33 @@ function renderMentionable(recordId?: string) {
   return { ...renderNotes(api.fetch, recordId), api };
 }
 
+const typedDoc = (text: string): RichTextDoc => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+
+function LoadableNotes({ recordId, onChange, outside }: { recordId?: string; onChange: (doc: RichTextDoc | null) => void; outside: () => void }) {
+  const [value, setValue] = useState<RichTextDoc | null>(null);
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: it only listens for keys that bubble out of the editor.
+    <div onKeyDown={outside}>
+      <button type="button" onClick={() => setValue(typedDoc("Ask @a"))}>
+        Load
+      </button>
+      <RichTextEditor label="Notes" recordId={recordId} value={value} onChange={onChange} />
+    </div>
+  );
+}
+
 function renderNotes(fetch: (url: string, init?: RequestInit) => Promise<Response>, recordId?: string) {
   vi.stubGlobal("fetch", fetch);
   const onChange = vi.fn();
-  const root = createRootRoute({ component: () => <RichTextEditor label="Notes" recordId={recordId} value={null} onChange={onChange} /> });
+  const outside = vi.fn();
+  const root = createRootRoute({ component: () => <LoadableNotes recordId={recordId} onChange={onChange} outside={outside} /> });
   const router = createRouter({ routeTree: root, history: createMemoryHistory() });
   render(
     <QueryClientProvider client={createQueryClient()}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { onChange };
+  return { onChange, outside };
 }
 
 async function typeInNotes(text: string) {
@@ -276,16 +292,32 @@ test.each(["Tab", "Enter"])("Down moves the highlight and %s picks the second ro
   expect(onChange.mock.lastCall?.[0].content[0].content[0].attrs).toMatchObject({ id: testId(3), label: "Ada" });
 });
 
-test("Escape closes the list and leaves the text", async () => {
-  const { onChange } = renderMentionable();
+test("Escape closes the list and leaves the text, and nothing outside the editor hears that Escape", async () => {
+  const { onChange, outside } = renderMentionable();
 
   const textbox = await typeInNotes("@ac");
   await screen.findByRole("option", { name: /Acme/ });
+  outside.mockClear();
   fireEvent.keyDown(textbox, { key: "Escape" });
 
   await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
   expect(textbox.textContent).toBe("@ac");
   expect(onChange.mock.lastCall?.[0].content[0].content).toEqual([{ type: "text", text: "@ac" }]);
+  expect(outside).not.toHaveBeenCalled();
+});
+
+test("notes given to the editor that end in @ and a name show no list until something is typed", async () => {
+  const { api } = renderMentionable();
+  await screen.findByRole("textbox", { name: "Notes" });
+
+  fireEvent.click(screen.getByRole("button", { name: "Load" }));
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "Notes" }).textContent).toBe("Ask @a"));
+  await act(async () => {});
+  expect(screen.queryByRole("option")).toBeNull();
+  expect(api.fetch.mock.calls.some(([url]) => String(url).startsWith("/api/search"))).toBe(false);
+
+  await typeInNotes("d");
+  expect(await screen.findByRole("option", { name: /Ada/ })).toBeDefined();
 });
 
 test("the record the notes belong to is not listed", async () => {

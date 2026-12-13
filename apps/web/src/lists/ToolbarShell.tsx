@@ -5,11 +5,15 @@ import { type NewAction, NewButton } from "../components/NewButton";
 import { SearchField } from "./SearchField";
 import type { ListStateHandle } from "./use-list-state";
 
+export interface ToolbarSearch {
+  value: string;
+  searching: Pick<ListStateHandle, "typeSearch" | "settleSearch">;
+  ref?: Ref<HTMLTextAreaElement> | undefined;
+}
+
 export interface ToolbarShellProps {
   phone: boolean;
-  search: string;
-  searching: Pick<ListStateHandle, "typeSearch" | "settleSearch">;
-  searchRef?: Ref<HTMLTextAreaElement>;
+  search?: ToolbarSearch;
   create?: NewAction;
   above?: ReactNode;
   tools?: ReactNode;
@@ -18,8 +22,8 @@ export interface ToolbarShellProps {
   below?: ReactNode;
 }
 
-export function ToolbarShell({ phone, search, searching, searchRef, create, above, tools, aside, after, below }: ToolbarShellProps) {
-  const field = <SearchField ref={searchRef} value={search} onChange={searching.typeSearch} onSettle={searching.settleSearch} />;
+export function ToolbarShell({ phone, search, create, above, tools, aside, after, below }: ToolbarShellProps) {
+  const field = search && <SearchField ref={search.ref} value={search.value} onChange={search.searching.typeSearch} onSettle={search.searching.settleSearch} />;
   const newButton = create && <NewButton create={create} phone={phone} />;
 
   if (phone) {
@@ -27,7 +31,7 @@ export function ToolbarShell({ phone, search, searching, searchRef, create, abov
       <div data-slot="list-toolbar" className="flex flex-col gap-list-toolbar-rows pt-list-toolbar-y pb-list-toolbar-rows">
         {above}
         <ActionRow>
-          <div className="min-w-0 flex-1">{field}</div>
+          {field && <div className="min-w-0 flex-1">{field}</div>}
           {tools}
           {newButton}
           {after}
@@ -39,7 +43,7 @@ export function ToolbarShell({ phone, search, searching, searchRef, create, abov
 
   const searchRow = (
     <ActionRow className={cn("min-w-0 flex-wrap", above === undefined ? "col-span-2 row-1" : "row-2")}>
-      <div className="max-w-list-search min-w-0 grow basis-list-search-min">{field}</div>
+      {field && <div className="max-w-list-search min-w-0 grow basis-list-search-min">{field}</div>}
       {tools}
     </ActionRow>
   );

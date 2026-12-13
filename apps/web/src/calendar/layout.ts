@@ -1,4 +1,4 @@
-import { type BlockTimes, byText, type DatedItem, datedDueOrder, dayNumber, daysAfter, minutesInDay, wallInstant, zonedWall } from "@nextrole/shared";
+import { type BlockTimes, byText, type DatedItem, datedDueOrder, dayNumber, daysAfter, minutesInDay, taskType, wallInstant, zonedWall } from "@nextrole/shared";
 import { byTitle } from "../api/cache";
 
 export interface Span {
@@ -12,11 +12,18 @@ export interface Placed {
   span: Span;
   lane: number;
   lanes: number;
+  pin: Pin | null;
+  guests: number;
   continues: boolean;
   ends: boolean;
 }
 
-type Piece = Omit<Placed, "lane" | "lanes">;
+export interface Pin {
+  top: number;
+  slot: number;
+}
+
+type Piece = Omit<Placed, "lane" | "lanes" | "pin" | "guests">;
 
 const minuteMs = 60_000;
 
@@ -51,6 +58,8 @@ function piecesOf(item: DatedItem, days: readonly string[], timeZone: string, sh
     .filter(({ span }) => span.bottom > span.top);
 }
 
+const drawnEnd = ({ span }: Piece, shortest: number) => Math.max(span.bottom, span.top + shortest);
+
 function inLanes(pieces: readonly Piece[], shortest: number): Placed[] {
   const placed: Placed[] = [];
   const ends: number[] = [];
@@ -67,34 +76,72 @@ function inLanes(pieces: readonly Piece[], shortest: number): Placed[] {
     }
     const free = ends.findIndex((end) => end <= piece.span.top);
     const lane = free === -1 ? ends.length : free;
-    const drawnEnd = Math.max(piece.span.bottom, piece.span.top + shortest);
-    ends[lane] = drawnEnd;
-    reach = Math.max(reach, drawnEnd);
-    placed.push({ ...piece, lane, lanes: 0 });
+    const end = drawnEnd(piece, shortest);
+    ends[lane] = end;
+    reach = Math.max(reach, end);
+    placed.push({ ...piece, lane, lanes: 0, pin: null, guests: 0 });
   }
   close();
   return placed;
 }
 
+const isLine = (piece: Piece) => piece.item.end === null;
+
+const meets = (a: Piece, b: Piece, shortest: number) => a.span.top < drawnEnd(b, shortest) && b.span.top < drawnEnd(a, shortest);
+
+const hostOf = (spans: readonly Placed[], line: Piece, shortest: number) =>
+  spans.filter((span) => meets(span, line, shortest)).reduce<Placed | undefined>((best, span) => (best === undefined || span.lane > best.lane ? span : best), undefined);
+
+function placeDay(pieces: readonly Piece[], shortest: number): Placed[] {
+  const sorted = pieces.toSorted(byPlace);
+  const spans = inLanes(
+    sorted.filter((piece) => !isLine(piece)),
+    shortest,
+  );
+  const pinned: Placed[] = [];
+  const free: Piece[] = [];
+  for (const line of sorted.filter(isLine)) {
+    const host = hostOf(spans, line, shortest);
+    if (host === undefined) {
+      free.push(line);
+      continue;
+    }
+    pinned.push({ ...line, lane: host.lane, lanes: host.lanes, pin: { top: host.span.top, slot: host.guests }, guests: 0 });
+    host.guests += 1;
+  }
+  return [...spans, ...pinned, ...inLanes(free, shortest)].sort(byPlace);
+}
+
 export function placeTimed(items: readonly DatedItem[], days: readonly string[], timeZone: string, shortest: number): ReadonlyMap<string, Placed[]> {
   const pieces = new Map(days.map((day) => [day, [] as Piece[]]));
   for (const item of items) for (const piece of piecesOf(item, days, timeZone, shortest)) pieces.get(piece.span.day)?.push(piece);
-  return new Map([...pieces].map(([day, list]) => [day, inLanes(list.sort(byPlace), shortest)]));
+  return new Map([...pieces].map(([day, list]) => [day, placeDay(list, shortest)]));
 }
 
-export function allDayOrder(timeZone: string): (a: DatedItem, b: DatedItem) => number {
+function allDayOrder(timeZone: string): (a: DatedItem, b: DatedItem) => number {
   const toDo = datedDueOrder(timeZone);
   return (a, b) => toDo(a, b) || byName(a, b);
 }
 
-export const inStrip = (item: DatedItem) => item.at === null || item.allDay === true;
+const inStrip = (item: DatedItem) => item.at === null || item.allDay === true;
 
-export function packAllDay(items: readonly DatedItem[], days: readonly string[], rows: number, timeZone: string): { shown: ReadonlyMap<string, DatedItem[]>; folded: ReadonlyMap<string, number> } {
-  const byDay = new Map(days.map((day) => [day, [] as DatedItem[]]));
-  for (const item of items) if (inStrip(item)) byDay.get(item.day)?.push(item);
+export interface HeadDay {
+  chips: DatedItem[];
+  tasks: DatedItem[];
+}
+
+export function headDays(items: readonly DatedItem[], days: readonly string[], timeZone: string): ReadonlyMap<string, HeadDay> {
+  const byDay = new Map<string, HeadDay>(days.map((day) => [day, { chips: [], tasks: [] }]));
+  for (const item of items) {
+    const day = inStrip(item) ? byDay.get(item.day) : undefined;
+    (item.type === taskType.slug ? day?.tasks : day?.chips)?.push(item);
+  }
   const order = allDayOrder(timeZone);
-  const sorted = [...byDay].map(([day, list]) => [day, list.sort(order)] as const);
-  return { shown: new Map(sorted.map(([day, list]) => [day, list.slice(0, rows)])), folded: new Map(sorted.map(([day, list]) => [day, Math.max(0, list.length - rows)])) };
+  for (const { chips, tasks } of byDay.values()) {
+    chips.sort(order);
+    tasks.sort(order);
+  }
+  return byDay;
 }
 
 export const snapTo = (minutes: number, step: number) => Math.round(minutes / step) * step;

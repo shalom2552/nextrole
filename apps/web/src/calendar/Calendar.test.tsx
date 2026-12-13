@@ -31,6 +31,7 @@ const props = (more: Partial<CalendarProps & CalendarEdits> = {}): CalendarProps
   onPlace: () => undefined,
   onLift: lift,
   onDelete: keep,
+  head: { openMore: nothing, adds: false, look: "names" },
   ...more,
 });
 
@@ -64,20 +65,28 @@ test("choosing a Block or moving one draws again only the day columns that chang
   expect(drawn().toSorted()).toEqual(["Monday", "Wednesday"]);
 });
 
+test("a Block that has ended reads as past, on earlier days and earlier today, and one still to come or under way does not", () => {
+  vi.useFakeTimers({ now: new Date("2026-12-09T09:30:00.000Z"), toFake: ["Date"] });
+  const later = block("Later", "2026-12-09T11:00:00.000Z", "2026-12-09T12:00:00.000Z");
+  const early = block("Early", "2026-12-09T07:00:00.000Z", "2026-12-09T08:00:00.000Z");
+  const friday = block("Friday", "2026-12-11T09:00:00.000Z", "2026-12-11T10:00:00.000Z");
+  const shown = render(<Calendar {...props({ today: "2026-12-09", items: [monday, early, wednesday, later, friday] })} />, { wrapper: WithQueries });
+  const past = shown.container.querySelectorAll<HTMLElement>("[data-slot=calendar-item][data-past]");
+  expect([...past].map((item) => item.title).toSorted()).toEqual(["Early", "Monday"]);
+  vi.useRealTimers();
+});
+
 test("the now line sits in today's column only", () => {
   const shown = render(<Calendar {...props({ today: "2026-12-09" })} />, { wrapper: WithQueries });
   const line = shown.container.querySelector<HTMLElement>("[data-slot=calendar-now]");
   expect(line?.style.gridColumn).toBe("3 / span 1");
 });
 
-test("hours before day start and after day end are marked quiet, in the grid and on their labels", () => {
+test("hours before day start and after day end are marked quiet in the grid", () => {
   const shown = render(<Calendar {...props({ hours: { from: 480, to: 1320 } })} />, { wrapper: WithQueries });
   const grid = shown.container.querySelector<HTMLElement>("[data-slot=calendar-grid]");
   expect(Number.parseFloat(grid?.style.getPropertyValue("--calendar-quiet-from") ?? "")).toBeCloseTo(33.33, 1);
   expect(Number.parseFloat(grid?.style.getPropertyValue("--calendar-quiet-to") ?? "")).toBeCloseTo(91.67, 1);
-  const labels = [...shown.container.querySelectorAll<HTMLElement>("[data-slot=calendar-hour]")];
-  const quietHours = labels.flatMap((label, index) => (label.dataset.quiet === undefined ? [] : [index]));
-  expect(quietHours).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 22, 23]);
 });
 
 test("in Week and in Day one divider sets the head apart from the hours, and the head marks when hours are scrolled under it", () => {
@@ -100,35 +109,61 @@ test("in Week and in Day one divider sets the head apart from the hours, and the
   }
 });
 
-test("in Day view with name chips the head is the Week column head: the day's name in its own row over the all-day cell, chips full width, folding the same way", () => {
-  const allDay = (title: string): DatedItem => ({ ...monday, id: title, title, at: null, end: null, type: "notes", field: "due" });
-  const items = ["A", "B", "C", "D", "E"].map(allDay);
-  const shapes = [days, days.slice(0, 1)].map((shownDays) => {
-    const shown = render(<Calendar {...props({ days: shownDays, items })} />, { wrapper: WithQueries });
-    const head = shown.container.querySelector<HTMLElement>("[data-slot=calendar-head]") as HTMLElement;
-    const name = head.querySelector("[data-slot=calendar-day-head]") as HTMLElement;
-    const cell = head.querySelector("[data-slot=calendar-day-cell]") as HTMLElement;
-    const shape = {
-      apart: !name.closest("[data-pager]")?.contains(cell),
-      nameLook: name.className,
-      cellLook: cell.className,
-      chipLook: cell.querySelector("[data-slot=calendar-chip]")?.className,
-      folds: within(head).queryByRole("button", { name: copy.calendar.showAll }) !== null,
-    };
+const note = (title: string): DatedItem => ({ ...monday, id: title, title, at: null, end: null, type: "notes", field: "due" });
+const task = (title: string, more: Partial<DatedItem> = {}): DatedItem => ({ ...monday, id: title, title, at: null, end: null, type: "tasks", field: "day", allDay: true, ...more });
+
+test("a day's head names it, then lists its other all-day items and its Tasks by name with a tick, three of each, then one count of the rest that opens the day; Day view the same", () => {
+  const items = [...["A", "B", "C", "D"].map(note), ...["Call", "Email", "Pack", "Read", "Write"].map((title) => task(title))];
+  for (const shownDays of [days, days.slice(0, 1)]) {
+    const openMore = vi.fn();
+    const shown = render(<Calendar {...props({ days: shownDays, items, head: { openMore, adds: false, look: "names" } })} />, { wrapper: WithQueries });
+    const cell = within(shown.getByRole("group", { name: copy.calendar.allDayOf("Monday, December 7") }));
+    expect(cell.getAllByRole("button", { name: /^[A-D]$/ }).map((chip) => chip.textContent)).toEqual(["A", "B", "C"]);
+    expect(cell.getAllByRole("checkbox").map((tick) => tick.getAttribute("aria-label"))).toEqual(["Call", "Email", "Pack"]);
+    expect(cell.getByRole("button", { name: "Call" }).textContent).toBe("Call");
+    fireEvent.click(cell.getByRole("button", { name: copy.calendar.more(3) }));
+    expect(openMore).toHaveBeenCalledWith("2026-12-07", expect.any(HTMLElement));
+
+    fireEvent.click(shown.getByRole("button", { name: copy.calendar.showAll }));
+    expect(cell.getAllByRole("checkbox")).toHaveLength(5);
+    expect(cell.queryByRole("button", { name: copy.calendar.more(3) })).toBeNull();
     shown.unmount();
-    return shape;
-  });
-  expect(shapes[1]).toEqual(shapes[0]);
-  expect(shapes[0]?.apart).toBe(true);
-  expect(shapes[0]?.folds).toBe(true);
+  }
 });
 
-test("in Day view with the all-day items counted, the row has no day name and the time gutter beside it is empty", () => {
-  const shown = render(<Calendar {...props({ days: days.slice(0, 1), chips: false })} />, { wrapper: WithQueries });
-  const head = shown.container.querySelector<HTMLElement>("[data-slot=calendar-head]") as HTMLElement;
-  expect(head.querySelector("[data-slot=calendar-day-head]")).toBeNull();
-  const gutter = head.querySelector("[data-slot=calendar-day-cell]")?.closest("[data-pager]")?.parentElement?.previousElementSibling;
-  expect(gutter?.textContent).toBe("");
+test("a done Task is struck through, an open one from before today reads overdue, and a repeating Task's day ahead has no tick", () => {
+  const items = [task("Filed", { done: true }), task("Late"), task("Stretch", { ahead: true })];
+  const shown = render(<Calendar {...props({ today: "2026-12-09", items })} />, { wrapper: WithQueries });
+  const cell = within(shown.getByRole("group", { name: copy.calendar.allDayOf("Monday, December 7") }));
+  expect(cell.getByRole("button", { name: "Filed" }).className).toContain("line-through");
+  expect(cell.getByRole("button", { name: "Late" }).className).toContain("text-overdue");
+  expect(cell.getAllByRole("checkbox").map((tick) => tick.getAttribute("aria-label"))).toEqual(["Late", "Filed"]);
+});
+
+test("in Week a day's date opens that day; in Day view the date is no button", () => {
+  const openDay = vi.fn();
+  const week = render(<Calendar {...props({ head: { openDay, openMore: nothing, adds: false, look: "names" } })} />, { wrapper: WithQueries });
+  fireEvent.click(week.getByRole("button", { name: "Wednesday, December 9" }));
+  expect(openDay).toHaveBeenCalledWith("2026-12-09");
+  week.unmount();
+
+  const day = render(<Calendar {...props({ days: days.slice(0, 1) })} />, { wrapper: WithQueries });
+  expect(day.queryByRole("button", { name: "Monday, December 7" })).toBeNull();
+  expect(day.container.querySelector("[data-slot=calendar-day-head]")?.textContent).toContain("7");
+});
+
+test("counted, each day shows one count of its all-day items instead of names, opening the day", () => {
+  const openMore = vi.fn();
+  const items = [note("A"), task("Call"), task("Filed", { done: true })];
+  const shown = render(<Calendar {...props({ items, head: { openMore, adds: true, look: "counts" } })} />, { wrapper: WithQueries });
+  const cell = within(shown.getByRole("group", { name: copy.calendar.allDayOf("Monday, December 7") }));
+  const count = cell.getByRole("button", { name: `${copy.calendar.openTasks(1, 0)}, ${copy.calendar.allDayItems(1)}` });
+  expect(count.textContent).toBe("2");
+  expect(cell.queryByRole("checkbox")).toBeNull();
+  expect(cell.queryByRole("button", { name: copy.records.tasks.add })).toBeNull();
+  fireEvent.click(count);
+  expect(openMore).toHaveBeenCalledWith("2026-12-07", count);
+  expect(within(shown.getByRole("group", { name: copy.calendar.allDayOf("Tuesday, December 8") })).queryByRole("button")).toBeNull();
 });
 
 test("the grid opens with Day Starts at the top and keeps where it was scrolled when the week changes", () => {
@@ -234,6 +269,29 @@ test("while the week slides a click or a drag starts no draft and moves no Block
   drag(shown.getByRole("button", { name: "Monday" }), 4);
   expect(onDraft).toHaveBeenCalledTimes(2);
   expect(onLift).toHaveBeenCalledTimes(2);
+  Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
+});
+
+test("a tap on a chosen Block's handle opens the Block and resizes nothing; a drag from the handle lifts it", async () => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const onOpen = vi.fn();
+  const onDraft = vi.fn();
+  const onLift = vi.fn(() => nothing);
+  const shown = render(<Calendar {...props({ selected: monday.id, onOpen, onDraft, onLift })} />, { wrapper: WithQueries });
+  const handle = shown.container.querySelector(`[data-slot=calendar-handle][data-item-id="${monday.id}"]`) as HTMLElement;
+  HTMLElement.prototype.setPointerCapture = () => {};
+
+  fireEvent.pointerDown(handle, { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, clientX: 10, clientY: 10 });
+  fireEvent.pointerUp(window, { pointerId: 1, pointerType: "touch", clientX: 10, clientY: 10 });
+  fireEvent.click(handle);
+  expect(onLift).not.toHaveBeenCalled();
+  expect(onDraft).not.toHaveBeenCalled();
+  expect(onOpen).toHaveBeenCalledWith(monday, shown.getByRole("button", { name: "Monday" }));
+
+  fireEvent.pointerDown(handle, { pointerId: 2, pointerType: "touch", isPrimary: true, button: 0, clientX: 10, clientY: 10 });
+  fireEvent.pointerMove(window, { pointerId: 2, pointerType: "touch", clientX: 10, clientY: 40 });
+  expect(onLift).toHaveBeenCalledTimes(1);
+  fireEvent.pointerUp(window, { pointerId: 2, pointerType: "touch", clientX: 10, clientY: 40 });
   Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
 });
 

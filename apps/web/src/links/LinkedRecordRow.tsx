@@ -28,10 +28,13 @@ interface LinkedRecordRowProps {
   actions?: ReactNode;
   lead?: ReactNode;
   inCard?: boolean;
+  ruled?: boolean;
+  compact?: boolean;
   twoLines?: boolean;
   icon?: LucideIcon;
   archived?: boolean;
   done?: boolean;
+  overdue?: boolean;
   muted?: boolean;
   ref?: Ref<HTMLLIElement>;
   item?: Omit<ComponentProps<"li">, "className" | "children" | "ref">;
@@ -51,10 +54,13 @@ export function LinkedRecordRow({
   actions,
   lead,
   inCard = false,
+  ruled = inCard,
+  compact = false,
   twoLines = false,
   icon,
   archived = false,
   done = false,
+  overdue = false,
   muted = false,
   ref,
   item,
@@ -66,10 +72,12 @@ export function LinkedRecordRow({
       ref={ref}
       data-slot={inCard ? "card-row" : undefined}
       data-row
+      data-compact={compact || undefined}
       className={cn(
         "flex min-w-0 items-center transition-colors hover:bg-row-hover has-[>a:active]:bg-muted data-[state=selected]:bg-primary-tint",
-        inCard ? "border-b last:border-b-0" : "-mx-linked-row-x rounded-item",
-        inCard && !second && !twoLines ? "min-h-option-row" : "min-h-linked-row-min",
+        ruled && !compact && "border-b last:border-b-0",
+        !inCard && "-mx-linked-row-x rounded-item",
+        compact ? "min-h-compact-row" : inCard && !second && !twoLines ? "min-h-option-row" : "min-h-linked-row-min",
       )}
     >
       {lead && (
@@ -82,18 +90,23 @@ export function LinkedRecordRow({
       <Link
         {...(link ?? { to: recordPath(type, id) })}
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-linked-row self-stretch py-linked-row-y",
+          "flex min-w-0 flex-1 items-center gap-linked-row self-stretch",
+          !compact && "py-linked-row-y",
           lead ? "ps-linked-row" : inCard ? "ps-card" : "ps-linked-row-x",
           inCard ? (actions ? "pe-buttons" : "pe-card") : "pe-linked-row-x",
           twoLines && "min-h-linked-row-min",
         )}
       >
         {avatar && <EntityAvatar type={type} title={title} icon={icon} />}
-        <span className="flex min-w-0 flex-auto flex-col">
+        <span className={cn("flex min-w-0 flex-col", trailing ? "flex-initial" : "flex-auto")}>
           <MarkedName
             archived={archived}
             name={
-              <span data-slot="linked-row-title" className={cn("truncate text-row-title", (!title || done || muted) && "text-faint", done && "line-through")} title={title || undefined}>
+              <span
+                data-slot="linked-row-title"
+                className={cn("truncate", compact ? "text-body" : "text-row-title", (!title || done || muted) && "text-faint", done && "line-through", overdue && !done && "text-overdue")}
+                title={title || undefined}
+              >
                 {title || emptyTitle}
               </span>
             }
@@ -123,7 +136,7 @@ export function LinkedRecordRow({
             </span>
           )}
         </span>
-        {trailing && <span className="flex min-w-0 max-w-linked-row-note shrink-0 justify-end text-caption">{trailing}</span>}
+        {trailing && <span className="ms-auto flex max-w-linked-row-note flex-1 justify-end text-caption">{trailing}</span>}
       </Link>
       {actions && <span className={cn("flex shrink-0", inCard ? "pe-card" : "pe-linked-row-x")}>{actions}</span>}
     </li>

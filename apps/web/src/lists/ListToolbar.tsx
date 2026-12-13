@@ -6,11 +6,13 @@ import { DisplayButton } from "./DisplayButton";
 import { FilterChips } from "./FilterChips";
 import { FilterButton } from "./FilterButton";
 import type { ListControls } from "./list-controls";
-import { ToolbarShell, type ToolbarShellProps } from "./ToolbarShell";
+import { type ToolbarSearch, ToolbarShell, type ToolbarShellProps } from "./ToolbarShell";
 import type { ViewTabsParts } from "./ViewTabs";
 import { ViewTypeSwitch } from "./ViewTypeSwitch";
 
-export interface ListToolbarProps extends ListControls, Pick<ToolbarShellProps, "searching" | "searchRef" | "create"> {
+export interface ListToolbarProps extends ListControls, Pick<ToolbarShellProps, "create"> {
+  searching: ToolbarSearch["searching"];
+  searchRef?: ToolbarSearch["ref"];
   matched: number | undefined;
   labels: Noun;
   loading: boolean;
@@ -55,7 +57,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
     </span>
   );
   const pageMenu = menu && menu.length > 0 && <MoreMenu actions={menu} />;
-  const shell = { phone, search: controls.state.search, searching, searchRef, create };
+  const shell = { phone, search: { value: controls.state.search, searching, ref: searchRef }, create };
 
   if (phone) {
     return (

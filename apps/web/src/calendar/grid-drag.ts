@@ -1,4 +1,4 @@
-import { type BlockTimes, blockType, copy, type DatedItem, formatClock, formatClockRange, formatLongDay, isBlockItem, zonedWall } from "@nextrole/shared";
+import { type BlockTimes, blockType, copy, type DatedItem, formatClock, formatClockRange, formatLongDay, formatShortClockRange, isBlockItem, zonedWall } from "@nextrole/shared";
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import { shownSpan } from "../components/page-scroller";
 import { edgeScroll, keepTouchesCancelable, type Press, type PressEnd, pressOn } from "../components/press";
@@ -48,7 +48,7 @@ const itemSelector = "button[data-slot=calendar-item]";
 const handleSelector = "[data-slot=calendar-handle]";
 const words = copy.calendar;
 const ghostTitle = "[data-slot=calendar-ghost-title]";
-const ghostTime = "[data-slot=calendar-item-time]";
+const ghostClock = (length: "long" | "short") => `[data-slot=calendar-item-time] [data-clock=${length}]`;
 
 const sameTimes = (a: BlockTimes, b: BlockTimes) => Date.parse(a.start) === Date.parse(b.start) && Date.parse(a.end) === Date.parse(b.end);
 
@@ -139,29 +139,22 @@ export function useGridDrag(parts: GridDragParts, options: GridDragOptions) {
       deselectOnTap(down);
       const aim = aimAt(down.target, down, latest.current.timed);
       if (!aim) return;
-      const touch = down.pointerType === "touch";
-      const instant = touch && aim.kind === "resize";
       let drag: Drag | null = null;
       let ended = false;
       const back = () => active?.end("back");
-      const press = pressOn(
-        down,
-        grid,
-        {
-          lift: () => {
-            drag = liftDrag(grid, down, aim, { grid: gridRef, scroller, ghost, said }, latest.current, settle, back);
-            return drag !== null;
-          },
-          move: (x, y) => drag?.move(x, y),
-          end: (how) => {
-            ended = true;
-            active = null;
-            drag?.end(how);
-            drag = null;
-          },
+      const press = pressOn(down, grid, {
+        lift: () => {
+          drag = liftDrag(grid, down, aim, { grid: gridRef, scroller, ghost, said }, latest.current, settle, back);
+          return drag !== null;
         },
-        { instant },
-      );
+        move: (x, y) => drag?.move(x, y),
+        end: (how) => {
+          ended = true;
+          active = null;
+          drag?.end(how);
+          drag = null;
+        },
+      });
       if (!ended) active = press;
     };
     grid.addEventListener("pointerdown", onDown, { signal: off.signal });
@@ -221,9 +214,7 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
   let width = -1;
   let frame = 0;
 
-  const time = ghost.querySelector(ghostTime);
-  const clock = time?.firstChild instanceof Text ? time.firstChild : document.createTextNode("");
-  if (time && !clock.isConnected) time.append(clock);
+  const [longClock, shortClock] = [ghost.querySelector(ghostClock("long")), ghost.querySelector(ghostClock("short"))];
 
   const aimed = (): { span: Span; times: BlockTimes } => {
     const minutes = minutesAt(pointer.y - geometry.top, geometry.hour);
@@ -251,13 +242,14 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
     ghost.style.setProperty("translate", `${x}px ${y}px`);
     if (tall !== height) {
       height = tall;
-      ghost.style.height = `calc(${tall}px - var(--spacing-hairline))`;
+      ghost.style.height = `calc(${tall}px - var(--spacing-calendar-item-below))`;
     }
     if (column !== width) {
       width = column;
       ghost.style.width = `calc(${column}px - var(--spacing-calendar-item-gap) - var(--calendar-end-inset))`;
     }
-    clock.data = formatClockRange(next.times.start, next.times.end, timeZone);
+    if (longClock) longClock.textContent = formatClockRange(next.times.start, next.times.end, timeZone);
+    if (shortClock) shortClock.textContent = formatShortClockRange(next.times.start, next.times.end, timeZone);
   };
 
   const tick = () => {
@@ -306,7 +298,9 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
   const title = ghost.querySelector(ghostTitle);
   if (title) title.textContent = item ? item.title : copy.records.page.new(copy.terms.block);
   ghost.dataset.kind = aim.kind === "new" ? "new" : "block";
-  ghost.style.setProperty("--option-color", aim.original?.style.getPropertyValue("--option-color") || "var(--muted-foreground)");
+  const tint = aim.original?.style.getPropertyValue("--option-color") ?? "";
+  ghost.toggleAttribute("data-tint", tint !== "");
+  ghost.style.setProperty("--option-color", tint);
   draw();
   ghost.dataset.lifted = "";
   ghost.hidden = false;

@@ -1,8 +1,9 @@
 import { blockType, blockValues, changeToast, copy, type EntityRecord, emptyEntityValues, formatWeekdayOf, optionLists, reminderOf, settingDefaults, wallInstant } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { Editor } from "@tiptap/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { browserTimeZone } from "../api/client";
-import { api, openAddress, resetPage, serve, toastOf, watchUndo } from "../entities/entity-pages-fixtures";
+import { api, hold, openAddress, resetPage, serve, toastOf, watchUndo } from "../entities/entity-pages-fixtures";
 import { testRecord } from "../entities/fake-api";
 import { fakeOptionListsApi, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
@@ -19,10 +20,19 @@ const pieceOn = (name: string, title = "Outreach") =>
   within(screen.getByRole("group", { name, hidden: true })).getByRole("button", { name: new RegExp(`^${title}, ${copy.terms.block.title.one}, `), hidden: true });
 const dayPath = (day: string) => `/api/entities/blocks/${outreach.id}/days/${day}`;
 
-function setup(blocks: EntityRecord[] = [outreach]) {
+function setup(blocks: EntityRecord[] = [outreach], contacts: EntityRecord[] = []) {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
   Object.assign(lists.settings, settingDefaults);
-  serve({ records: { blocks: structuredClone(blocks) }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
+  serve({ records: { blocks: structuredClone(blocks), contacts: structuredClone(contacts) }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
+}
+
+const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+const notesBox = () => within(panel()).getByRole("textbox", { name: copy.terms.notes.title }) as HTMLElement & { editor: Editor };
+const linkNames = (surface: HTMLElement) => [...(within(surface).queryByRole("group", { name: copy.records.fields.links, hidden: true })?.querySelectorAll("a") ?? [])].map((link) => link.textContent);
+
+async function addLink(name: RegExp) {
+  fireEvent.click(within(panel()).getByRole("button", { name: copy.records.relation.addLink }));
+  fireEvent.click(await screen.findByRole("option", { name }));
 }
 
 beforeEach(() => {
@@ -263,6 +273,77 @@ test("edits in a repeating Block's panel send nothing until Save, which asks onc
   expect(watched.written).toHaveLength(1);
 });
 
+test("notes in a repeating Block's panel save to the whole series when the box is left, with no bar and no scope question", async () => {
+  await openOn("2026-12-10");
+  const box = notesBox();
+  act(() => {
+    box.editor.commands.focus();
+    box.editor.commands.insertContent("Warm intros first");
+  });
+  fireEvent.blur(box);
+
+  await waitFor(() =>
+    expect(blockWrites()).toEqual([{ method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "all", values: { notes: doc("Warm intros first") }, timeZone: zone, weekStart: "monday" } }]),
+  );
+  expect(noBar()).toBeNull();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test("a Link picked in a repeating Block's panel saves to the whole series at once, with no bar and no scope question", async () => {
+  const dana = testRecord(70, { name: "Dana Levi" });
+  setup([outreach], [dana]);
+  await openOn("2026-12-10");
+
+  await addLink(/Dana Levi/);
+
+  await waitFor(() =>
+    expect(blockWrites()).toEqual([
+      { method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "all", values: { links: [{ type: "contacts", id: dana.id }] }, timeZone: zone, weekStart: "monday" } },
+    ]),
+  );
+  expect(noBar()).toBeNull();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test("a changed day shows the series' Links and notes", async () => {
+  const dana = testRecord(70, { name: "Dana Levi" });
+  const series = { ...outreach, values: { ...outreach.values, links: [{ type: "contacts", id: dana.id }], notes: doc("Warm intros first") } };
+  const part = testRecord(91, {
+    ...series.values,
+    links: [],
+    notes: null,
+    series: outreach.id,
+    seriesDay: "2026-12-10",
+    skipped: false,
+    ...blockValues({ start: at("2026-12-10", 9), end: at("2026-12-10", 10) }),
+  });
+  setup([series, part], [dana]);
+  await openOn("2026-12-10");
+
+  await waitFor(() => expect(linkNames(panel())).toEqual(["Dana Levi"]));
+  expect(notesBox().textContent).toBe("Warm intros first");
+});
+
+test("on a renamed day the delete question names the series", async () => {
+  const part = testRecord(91, {
+    ...outreach.values,
+    name: "Calls",
+    series: outreach.id,
+    seriesDay: "2026-12-10",
+    skipped: false,
+    ...blockValues({ start: at("2026-12-10", 9), end: at("2026-12-10", 10) }),
+  });
+  setup([outreach, part]);
+  await openAddress(`/calendar?block=${outreach.id}&on=2026-12-10`);
+  await screen.findByRole("dialog", { name: "Calls" });
+
+  fireEvent.click(inPanel(copy.records.delete.action(copy.terms.block)));
+  fireEvent.click(within(await question(scope.deleteTitle("Outreach"))).getByRole("button", { name: copy.common.cancel }));
+
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(blockWrites()).toEqual([]);
+});
+
 test("This Block renames that day alone", async () => {
   await openOn("2026-12-10");
   edit(copy.records.blocks.name, "Calls");
@@ -272,6 +353,54 @@ test("This Block renames that day alone", async () => {
   expect(await screen.findByRole("button", { name: /^Calls, /, hidden: true })).toBeDefined();
   expect(pieceOn("Friday, December 11")).toBeDefined();
   expect(address()).toBe(`/calendar?block=${outreach.id}&on=2026-12-10`);
+});
+
+function watchNames(day: string) {
+  const seen: string[] = [];
+  const read = () => {
+    const dialog = document.querySelector("[role=dialog]");
+    const title = document.getElementById(dialog?.getAttribute("aria-labelledby") ?? "")?.textContent;
+    const linked = dialog && linkNames(dialog as HTMLElement).join();
+    const grid = [...(screen.queryByRole("group", { name: day, hidden: true })?.querySelectorAll("[data-slot=calendar-item]") ?? [])].map((item) => item.querySelector(":scope > span")?.textContent);
+    const state = `${title} ${linked} | ${grid.join()}`;
+    if (seen.at(-1) !== state) seen.push(state);
+  };
+  const observer = new MutationObserver(read);
+  observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+  read();
+  return { seen, stop: () => observer.disconnect() };
+}
+
+function holdPatches() {
+  const held = hold();
+  const fetchRest = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "PATCH") await held.promise;
+    return fetchRest(url, init);
+  });
+  return held;
+}
+
+test.each([scope.day, scope.after, scope.all])("Save for %s shows the saved values from the moment of Save, in the panel and the grid, and never the old ones again", async (answer) => {
+  const dana = testRecord(70, { name: "Dana Levi" });
+  setup([outreach], [dana]);
+  await openOn("2026-12-10");
+  edit(copy.records.blocks.name, "Calls");
+  await addLink(/Dana Levi/);
+  const asked = await save();
+  const patch = holdPatches();
+  const names = watchNames("Thursday, December 10");
+
+  fireEvent.click(within(asked).getByRole("button", { name: answer }));
+  await waitFor(() => expect(names.seen.at(-1)).toBe("Calls Dana Levi | Calls"));
+  await act(async () => {});
+  patch.release();
+  await waitFor(() => expect(blockWrites()).toHaveLength(1));
+  await waitFor(() => expect(pieces("Calls").length).toBeGreaterThan(answer === scope.day ? 0 : 1));
+  await act(async () => {});
+  names.stop();
+
+  expect(names.seen).toEqual(["Calls Dana Levi | Outreach", "Calls Dana Levi | Calls"]);
 });
 
 test("Save on a past day offers This Block and All Blocks", async () => {

@@ -7,7 +7,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 ## Standards
 
 - Phone first. (user)
-- When sources disagree: the user, this page and `decisions` win; then the design (`docs/design/README.md`); then Linear, Attio and Notion; then WCAG 2.2 AA. (user)
+- When sources disagree: the user, this page and `decisions` win; then the design (`docs/design/README.md`); then the taste of calm, dense, fast work tools; then WCAG 2.2 AA. (user)
 - Match the design's look; improve on it only where clearly better, and say so; a settled choice stays until the user approves changing it, even where the design differs. (user)
 
 ## Feedback and editing
@@ -58,7 +58,7 @@ Screens compose shared pieces and never re-implement them. (user) Find one by na
 - A new area that scrolls gets its own attribute in `page-scroller.ts`.
 - Pickers: `PickerSurface` and the `PickerMenu` parts; a searchable fixed set of choices: `ChoiceField`. A box with a unit after it: `WithUnit`. Swapped views with Back: `SubViews`. A dialog with typed text: `useDialogDraft`. Focus back after opening from state: `useReturnFocus`. One choice of a set: `ChoicePicker`. A repeat: `RepeatFields`. A number with minus and plus: `Stepper`. A ⋯ menu: `MoreMenu` (Radix DropdownMenu opened on touch-down, so a scroll opened it).
 - Today's local day: `useToday`; the clock by the minute: `useMinuteClock`. Deleting records: `useDeleteConfirm`, `lossText`. Date boxes: `DateBox`. One-line text boxes: `LineInput`. A date that is read: `readDate`. Loading: `LoadingBlock`, `SkeletonLines`. Empty: `ListEmpty`, `RecordSectionEmpty`.
-- A list screen's search row and New: `ToolbarShell`. A heading that folds: `FoldButton`. Several fixed choices at once: `SegmentedToggles`. A Palette color: `PaletteSelect`, or `PaletteSurface` opened at an `anchor`.
+- A page's toolbar row under the header (search, tools, New), the Calendar's too: `ToolbarShell`. A heading that folds: `FoldButton`. Several fixed choices at once: `SegmentedToggles`. A Palette color: `PaletteSelect`, or `PaletteSurface` opened at an `anchor`.
 - A new filter type: a `ListFilter` variant, a `filterKinds` and a `filterUis` entry. A new bulk action: a `BulkAction` in `lists/bulk/registry.ts`.
 - Calendar views: `calendar/Calendar.tsx` takes `days` and `items`; the page's Week and Day, the Timeline Widget (`glance`) and later Month and list Calendar views all use it (decisions-calendar D98).
 - A Task's tick: `TaskTick`, round so it never reads as the square select box, in a row's `lead` slot. A one-line add on a list: `AddTaskRow` on `useAddLine`.
@@ -72,8 +72,8 @@ Check from a screenshot at every width `scripts/ui-check.mjs` runs; code alone m
 
 1. Side by side with the design screen it reads the same (spacing, weight, density), not only has the same parts. (user)
 2. Empty, loading, error, one-item, many-items and long-text states all work.
-3. On a phone: targets a finger tall, nothing under the keyboard, toasts reachable over sheets.
+3. On a phone: press areas a finger tall, or as large as fits without overlapping where the design draws rows tighter (user, 2026-12-12); nothing under the keyboard; toasts reachable over sheets.
 4. Focus is visible and in order, and every control is named.
 5. Every hint is true of what the screen does now.
 6. Every other screen with the same pattern got the same fix.
-7. `scripts/ui-check.mjs` passes on the pages you touched, or each hit is reported with its reason.
+7. `scripts/ui-check.mjs` passes on the pages you touched, and `scripts/ui-flows.mjs` on the presses you changed, or each hit is reported with its reason.

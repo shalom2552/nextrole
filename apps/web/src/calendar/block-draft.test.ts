@@ -18,9 +18,11 @@ test("a coming day offers This Block, This and Following and All; a past day Thi
   expect(scopesFor("2026-12-08", "2026-12-09")).toEqual(["day", "all"]);
 });
 
-test("a change to the repeat rule never offers This Block", () => {
-  expect(scopesFor("2026-12-10", "2026-12-09", true)).toEqual(["after", "all"]);
-  expect(scopesFor("2026-12-08", "2026-12-09", true)).toEqual(["all"]);
+test("a change to the repeat rule never offers This Block: a lone day cannot repeat", () => {
+  const rule = reminderOf(saved.rule, "daily");
+  expect(scopesFor("2026-12-10", "2026-12-09", { rule })).toEqual(["after", "all"]);
+  expect(scopesFor("2026-12-08", "2026-12-09", { rule })).toEqual(["all"]);
+  expect(scopesFor("2026-12-10", "2026-12-09", { name: "Calls" })).toEqual(["day", "after", "all"]);
 });
 
 test("a draft keeps only what differs from the saved Block: a name typed back, the same color or the same times are no change", () => {

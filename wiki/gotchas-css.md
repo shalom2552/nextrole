@@ -8,10 +8,10 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 
 - Tailwind's `@theme` drops a variant's value for a name it does not own, so the phone `--text-sm` sits in a plain `:root` block.
 - The ghost button's color and `[data-slot=card]`'s border are unlayered and beat a class: an accent or radius on a ghost button needs `!`.
-- A Radix trigger replaces a button's `data-slot`, so the button look keys on `data-variant` and `data-size`.
+- A Radix trigger replaces a button's `data-slot`, so the button look keys on `data-variant` and `data-size`. Radix unmounts a closed piece a frame after its exit ends, so `--animate-out` ends `forwards` or the piece flashes back.
 - `Field` spreads props last, so a `data-slot` passed to it replaces its own: use another `data-*` hook.
-- vaul and Sonner inject styles after the app's, so overrides repeat their attributes and stay unlayered.
-- Libraries set durations inline, so the reduce-motion block is unlayered `!important`.
+- vaul and Sonner inject styles after the app's, so overrides repeat their attributes and stay unlayered; libraries set durations inline, so the reduce-motion block is unlayered `!important`.
+- An exclusion like `[data-field-look] *` goes in `:where(:not(...))`: a bare `:not()` adds weight, and twice lifted an inline-field rule over `record-name` and cut the name.
 - `noDescendingSpecificity` is off: it compares only the last part of selectors, and every hit was harmless.
 - `CommandList` has its own max height, so lists in sheets stopped short: `UncappedLists` lifts it.
 

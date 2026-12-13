@@ -204,7 +204,7 @@ function OptionValue({ value, plain, source: { definition, options, hexOf } }: F
   return <BadgeLine dots items={chosen.map((option) => ({ id: option.id, name: option.name, hex: hexOf(option.color) }))} />;
 }
 
-export function RelationCell({ value, related, plain }: FieldCellProps<"relation">) {
+export function RelationCell({ value, related, plain }: FieldCellProps<"relation" | "recordLinks">) {
   const records = idsOf(value).flatMap((id) => (related?.[id] ? [related[id]] : []));
   if (records.length === 0) return null;
   const joined = records.map((record) => record.oneLine).join(", ");

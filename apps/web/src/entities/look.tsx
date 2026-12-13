@@ -27,7 +27,7 @@ export const entityLooks: EntityParts<EntityLook> = {
   interactions: { icon: MessageSquare, avatar: "icon", stackedFacts: ["medium"], columnWidths: { title: 280 } },
   notes: { icon: StickyNote, avatar: "icon" },
   blocks: { icon: CalendarClock, avatar: "icon" },
-  tasks: { icon: ListTodo, avatar: "icon", dashed: ["day"], stackedOff: ["application", "contact"] },
+  tasks: { icon: ListTodo, avatar: "icon", dashed: ["day"], stackedOff: ["links"] },
 };
 
 export const entityIcon = (type: EntityType): LucideIcon => entityLooks[type.slug as EntitySlug].icon;

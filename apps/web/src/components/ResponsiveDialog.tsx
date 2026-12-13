@@ -1,7 +1,8 @@
 import { copy } from "@nextrole/shared";
 import { ArrowLeftIcon, XIcon } from "lucide-react";
 import { createPortal, flushSync } from "react-dom";
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type AnyRouter, type RouterHistory, useRouter } from "@tanstack/react-router";
+import { createContext, type ReactNode, type Ref, useCallback, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -10,19 +11,20 @@ import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
 import { useExit } from "../hooks/use-exit";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
-import { useBackCloses } from "./history-layers";
+import { layersAt, useBackCloses } from "./history-layers";
 import { TopLayer, useNestedLayer } from "./nested-layer";
 import { IconButton } from "./IconButton";
 import { type Turn, useHeldSheetHeight } from "./held-height";
 import { durationOf } from "../settings/motion";
 import { focusFirst, openedByKey, pressedOpener, useReturnFocus } from "./return-focus";
-import { ActionRow, SectionDescription, useSidePanelSlot } from "./page-parts";
+import { ActionRow, SectionDescription, useDockFrom, useSidePanelSlot } from "./page-parts";
 import { useUnsavedDraft } from "./UnsavedChangesGuard";
 
 interface DialogViewContent {
   title: string;
   description?: string;
   heading?: ReactNode;
+  label?: string;
   content: ReactNode;
   step?: true;
 }
@@ -91,12 +93,27 @@ export function DialogViewBody({ footer, note, children }: { footer?: ReactNode;
   );
 }
 
+export interface DialogDraft {
+  unsaved: boolean;
+  save: () => boolean;
+  discard: () => void;
+  sending: boolean;
+  sent: () => Promise<boolean>;
+}
+
+export interface DialogHandle {
+  leave: (go: () => void) => void;
+}
+
 interface ResponsiveDialogProps {
+  ref?: Ref<DialogHandle>;
+  draft?: DialogDraft;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
   heading?: ReactNode;
+  label?: string;
   side?: boolean;
   wide?: boolean;
   tall?: boolean;
@@ -119,14 +136,22 @@ interface StackedView extends DialogViewContent {
 
 type Leaving = "back" | "out";
 
+interface Leave {
+  kind: Leaving;
+  go: () => void;
+}
+
 const rootId = 0;
 
 export function ResponsiveDialog({
+  ref,
+  draft,
   open,
   onOpenChange,
   title,
   description,
   heading,
+  label,
   side = false,
   wide = false,
   tall = false,
@@ -142,14 +167,14 @@ export function ResponsiveDialog({
   children,
 }: ResponsiveDialogProps) {
   const mobile = useBelow("md");
-  const narrow = useBelow("xl");
+  const narrow = useBelow(useDockFrom());
   const slot = useSidePanelSlot();
   const dock = side && !narrow ? slot : null;
   const titleId = useId();
   const descriptionId = useId();
   const [pushed, setPushed] = useState<StackedView[]>([]);
   const [dirty, setDirty] = useState<ReadonlyMap<number, ReadonlySet<string>>>(new Map());
-  const [leaving, setLeaving] = useState<Leaving | null>(null);
+  const [leaving, setLeaving] = useState<Leave | null>(null);
   const nextId = useRef(rootId + 1);
   const [wasOpen, setWasOpen] = useState(open);
   const focus = useReturnFocus(open);
@@ -182,10 +207,12 @@ export function ResponsiveDialog({
     }
   }
 
-  const views: StackedView[] = [{ id: rootId, title, description, heading, content: children, opener: [] }, ...pushed];
+  const views: StackedView[] = [{ id: rootId, title, description, heading, label, content: children, opener: [] }, ...pushed];
   const top = views.at(-1) as StackedView;
   const isDirty = (id: number) => (dirty.get(id)?.size ?? 0) > 0;
-  const anyDirty = views.some((view) => isDirty(view.id));
+  const viewsDirty = views.some((view) => isDirty(view.id));
+  const unsaved = open && (viewsDirty || draft?.unsaved === true);
+  const saveToLeave = () => !viewsDirty && (!draft?.unsaved || draft.save());
 
   const markDirty = useCallback((id: number, key: string, value: boolean) => {
     setDirty((current) => {
@@ -198,7 +225,7 @@ export function ResponsiveDialog({
     });
   }, []);
 
-  useUnsavedDraft({ unsaved: () => open && anyDirty, save: async () => false, asks: true });
+  useUnsavedDraft({ unsaved: () => unsaved || draft?.sending === true, save: async () => saveToLeave() && (!draft || (await draft.sent())), asks: true });
 
   const stack = useMemo<DialogStack>(
     () => ({
@@ -232,11 +259,46 @@ export function ResponsiveDialog({
     focusFirst([...top.opener, contentNode.current]);
   }
 
-  function request(kind: Leaving) {
-    const losing = kind === "back" ? isDirty(top.id) : anyDirty;
-    if (losing) setLeaving(kind);
-    else leave(kind);
+  function request(kind: Leaving, go = () => leave(kind)) {
+    const free = kind === "back" ? !isDirty(top.id) : saveToLeave();
+    if (free) go();
+    else setLeaving({ kind, go });
   }
+
+  function discard({ kind, go }: Leave) {
+    if (kind === "out") {
+      draft?.discard();
+      flushSync(() => setDirty(new Map()));
+    }
+    go();
+  }
+
+  useImperativeHandle(ref, () => ({ leave: (go) => request("out", go) }));
+
+  const history: RouterHistory | undefined = (useRouter({ warn: false }) as AnyRouter | undefined)?.history;
+  const [held, setHeld] = useState<((stay: boolean) => void) | null>(null);
+  const leaveSaved = useRef(saveToLeave);
+  leaveSaved.current = saveToLeave;
+  const asking = useRef<((stay: boolean) => void) | null>(null);
+  useEffect(() => () => asking.current?.(true), []);
+  useEffect(() => {
+    if (!history || !routed || !unsaved) return;
+    return history.block({
+      enableBeforeUnload: false,
+      blockerFn: ({ currentLocation, nextLocation, action }) => {
+        if (action === "PUSH" || action === "REPLACE" || currentLocation.pathname !== nextLocation.pathname || layersAt(nextLocation).length < layersAt(currentLocation).length || leaveSaved.current())
+          return false;
+        return new Promise<boolean>((resolve) => {
+          const answer = (stay: boolean) => {
+            asking.current = null;
+            resolve(stay);
+          };
+          asking.current = answer;
+          setHeld(() => answer);
+        });
+      },
+    });
+  }, [history, routed, unsaved]);
 
   const actions = useRef({ request, leave, depth: pushed.length });
   actions.current = { request, leave, depth: pushed.length };
@@ -247,7 +309,7 @@ export function ResponsiveDialog({
     else leave(kind);
   }, []);
 
-  useBackCloses(open ? pushed.length + (routed && !anyDirty ? 0 : 1) : 0, () => viewAction("cancel"));
+  useBackCloses(open ? pushed.length + (routed ? 0 : 1) : 0, () => viewAction("cancel"));
 
   const area = open ? dock?.parentElement : null;
   useEffect(() => {
@@ -293,6 +355,7 @@ export function ResponsiveDialog({
 
   const back = pushed.length > 0 ? () => request("back") : onBack;
   const drawer = mobile && !dock;
+  const labelled = top.label !== undefined;
   const header = (
     <div className="flex min-h-control min-w-0 flex-1 items-center gap-buttons">
       {back && (
@@ -303,11 +366,12 @@ export function ResponsiveDialog({
       <ViewTitle
         id={titleId}
         kind={dock ? "side" : mobile ? "drawer" : "dialog"}
-        className={top.heading ? "sr-only" : cn("min-w-0 text-start text-dialog-title", (onBack || headEnd) && !drawer ? "truncate" : "wrap-break-word")}
+        className={top.heading || labelled ? "sr-only" : cn("min-w-0 text-start text-dialog-title", (onBack || headEnd) && !drawer ? "truncate" : "wrap-break-word")}
       >
         {top.title}
       </ViewTitle>
       {top.heading}
+      {labelled && <p className="min-w-0 truncate text-field-label text-faint">{top.label}</p>}
       {pushed.length === 0 && titleIcon}
       {headEnd && <div className="ms-auto flex shrink-0 items-center">{headEnd}</div>}
     </div>
@@ -362,6 +426,7 @@ export function ResponsiveDialog({
             {...exit.props}
             ref={contentRef}
             tabIndex={-1}
+            role="dialog"
             data-slot="side-panel"
             aria-labelledby={titleId}
             aria-describedby={describedBy}
@@ -377,7 +442,7 @@ export function ResponsiveDialog({
                 )}
               </div>
             ) : (
-              <div className="flex h-dialog-head shrink-0 items-center justify-between gap-buttons border-b px-dialog-x">
+              <div className={cn("flex shrink-0 items-center justify-between gap-buttons px-dialog-x", labelled ? "pt-panel-head-top" : "h-dialog-head border-b")}>
                 {header}
                 <IconButton label={copy.common.close} icon={XIcon} size="icon" data-edge="end" onClick={() => dismiss(false)} />
               </div>
@@ -387,7 +452,7 @@ export function ResponsiveDialog({
           dock,
         )
       ) : mobile ? (
-        <Drawer open={open} onOpenChange={dismiss} repositionInputs={false} autoFocus={focusFirstOnPhone}>
+        <Drawer open={open} onOpenChange={dismiss} closeThreshold={1 / 8} repositionInputs={false} autoFocus={focusFirstOnPhone}>
           <DrawerContent
             ref={contentRef}
             aria-describedby={describedBy}
@@ -397,7 +462,7 @@ export function ResponsiveDialog({
             onOpenAutoFocus={autoFocus && focusFirstOnPhone ? undefined : focusDialog}
             onCloseAutoFocus={onCloseAutoFocus}
           >
-            <DrawerHeader className={top.description ? "shrink-0 gap-0 border-b px-dialog-x pt-0 pb-dialog-y text-start" : "shrink-0 border-b px-dialog-x pt-0 pb-grabber-bottom text-start"}>
+            <DrawerHeader className={cn("shrink-0 px-dialog-x pt-0 text-start", top.description ? "gap-0 pb-dialog-y" : "pb-grabber-bottom", !labelled && "border-b")}>
               {described(header)}
             </DrawerHeader>
             {content}
@@ -418,9 +483,7 @@ export function ResponsiveDialog({
             {bare ? (
               <DialogTitle className="sr-only">{top.title}</DialogTitle>
             ) : (
-              <DialogHeader
-                className={top.description ? "shrink-0 gap-0 border-b pb-dialog-y pl-dialog-x pr-dialog-close" : "h-dialog-head shrink-0 justify-center border-b pl-dialog-x pr-dialog-close"}
-              >
+              <DialogHeader className={cn("shrink-0 pl-dialog-x pr-dialog-close", top.description ? "gap-0 pb-dialog-y" : "h-dialog-head justify-center", !labelled && "border-b")}>
                 {described(header)}
               </DialogHeader>
             )}
@@ -429,11 +492,17 @@ export function ResponsiveDialog({
         </Dialog>
       )}
       <DiscardChangesDialog
-        open={leaving !== null}
-        onKeepEditing={() => setLeaving(null)}
-        onDiscard={() => {
-          if (leaving) leave(leaving);
+        open={leaving !== null || held !== null}
+        onKeepEditing={() => {
           setLeaving(null);
+          setHeld(null);
+          held?.(true);
+        }}
+        onDiscard={() => {
+          setLeaving(null);
+          setHeld(null);
+          if (leaving) discard(leaving);
+          else if (held) discard({ kind: "out", go: () => held(false) });
         }}
       />
     </>

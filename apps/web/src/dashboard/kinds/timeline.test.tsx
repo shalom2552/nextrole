@@ -20,7 +20,7 @@ const now = new Date(2026, 11, 11, 12, 30);
 const day = dayOf(now);
 const local = (days: number, hours = 0) => new Date(2026, 11, 11 + days, hours).toISOString();
 const untimed = (days: number) => ({ at: `${dayOf(new Date(2026, 11, 11 + days))}T00:00:00.000Z`, timed: false, repeat: "never", days: [], anchor: null });
-const task = (n: number, title: string, when: object) => testRecord(n, { title, day: when, state: "open", notes: null, application: null, contact: null }) as EntityRecord;
+const task = (n: number, title: string, when: object) => testRecord(n, { title, day: when, state: "open", notes: null, links: [] }) as EntityRecord;
 const block = (n: number, name: string, start: string, end: string) => testRecord(n, { name, color: null, ...blockValues({ start, end }) });
 
 let narrowAgain = () => {};

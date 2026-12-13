@@ -69,3 +69,18 @@ test("a date that starts now starts at the given instant", () => {
   expect(startingValue({ key: "at", label: "At", kind: "date", time: true, initial: "now" }, now)).toBe("2026-11-22T09:30:00.000Z");
   expect(startingValue({ key: "at", label: "At", kind: "date", time: true }, now)).toBeUndefined();
 });
+
+test("Links keep linkable records in order, read empty as none, and refuse other types, bad ids and a record twice", () => {
+  const field: FieldDefinition = { key: "links", label: "Links", kind: "recordLinks" };
+  const dana = { type: "contacts", id: "019b0000-0000-7000-8000-000000000001" };
+  const acme = { type: "organizations", id: "019b0000-0000-7000-8000-000000000002" };
+  expect(parseFieldValue(field, [acme, { ...dana, extra: true }])).toEqual({ ok: true, value: [acme, dana] });
+  expect(parseFieldValue(field, undefined)).toEqual({ ok: true, value: [] });
+  expect(parseFieldValue(field, null)).toEqual({ ok: true, value: [] });
+  const refused = { ok: false, message: copy.fields.value.recordList("Links") };
+  expect(parseFieldValue(field, [{ type: "blocks", id: dana.id }])).toEqual(refused);
+  expect(parseFieldValue(field, [{ type: "contacts", id: "dana" }])).toEqual(refused);
+  expect(parseFieldValue(field, [dana.id])).toEqual(refused);
+  expect(parseFieldValue(field, dana)).toEqual(refused);
+  expect(parseFieldValue(field, [dana, { ...dana }])).toEqual({ ok: false, message: copy.fields.value.recordTwice("Links") });
+});

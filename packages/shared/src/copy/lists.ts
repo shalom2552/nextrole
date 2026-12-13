@@ -246,5 +246,7 @@ export const lists = {
     mustBeObject: "Display settings must be a set of named values.",
     unknownSetting: (name: string) => `Unknown display setting ${quote(name)}.`,
     noValue: (label: string) => `No ${label}`,
+    beforeDay: (day: string) => `Before ${day}`,
+    afterDay: (day: string) => `After ${day}`,
   },
 } as const;

@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, type EntityType, type EntityValues, listFieldsOf, recordOrder, resolveEntityType, taskDayField, taskLinkField, taskType } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType, type EntityValues, linkableTypeOf, listFieldsOf, recordOrder, resolveEntityType, taskDayField, taskType } from "@nextrole/shared";
 import { Loaded, LoadingBlock } from "../components/LoadError";
 import { RecordSectionEmpty } from "../components/RecordLayout";
 import { useSteadyOrder } from "../components/steady-order";
@@ -15,9 +15,10 @@ const toDo = recordOrder({ field: "day", direction: "asc" }, listFieldsOf(resolv
 const order = (a: EntityRecord, b: EntityRecord) => Number(isTaskDone(a)) - Number(isTaskDone(b)) || toDo(a, b);
 const recordId = (record: EntityRecord) => record.id;
 
+const linksField = taskType.fields.find((field) => field.kind === "recordLinks");
+
 function linkTo(of: EntityType, id: string): EntityValues | undefined {
-  const field = taskLinkField(of.slug);
-  return field && { [field.key]: id };
+  return linksField && linkableTypeOf(of.slug) ? { [linksField.key]: [{ type: of.slug, id }] } : undefined;
 }
 
 function TaskRecordRow({ record, today }: { record: EntityRecord; today: string }) {

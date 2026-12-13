@@ -1,8 +1,13 @@
-import { formatLocal } from "../copy/format.js";
-import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "../entity-types.js";
+import { daysAfter } from "../days.js";
+import { type DeclaredFieldKind, type FieldDefinition, type FieldOfKind, isStoredField } from "../entity-types.js";
 import type { EntityRecord } from "../fields/entity-values.js";
-import { dayTimeAt, readDayTime } from "../fields/day-time.js";
+import { dayOnlyAt, dayTimeAt, readDayTime } from "../fields/day-time.js";
 import { dueKey } from "../fields/due.js";
+import { readReminder, reminderOf } from "../fields/reminder.js";
+import { movedRule, reminderDay } from "../fields/repeat.js";
+import { isRecord } from "../parse.js";
+import { readDate } from "../read-date.js";
+import { wallInstant, zonedInstant, zonedWall } from "../zone.js";
 import { parseSalary, salaryText, yearlySalary } from "../fields/salary.js";
 import { idsOf, isEmptyValue } from "../fields/values.js";
 import { fixedListOf, fixedValueOf, fixedValuesOf } from "../fixed-lists.js";
@@ -31,11 +36,20 @@ export interface ChosenRecords {
   pending: readonly string[];
 }
 
+export interface GroupHead {
+  key: string;
+  label: string;
+  color?: GroupColor;
+  refusesDrops?: true;
+  opensAt?: true;
+}
+
 export interface ListGrouping {
-  groups: (context: ListContext, records: readonly EntityRecord[], sorted: SortDirection | null) => { key: string; label: string; color?: GroupColor }[];
-  keysOf: (record: EntityRecord, context: ListContext) => readonly string[];
+  groups: (context: ListContext, records: readonly EntityRecord[], sorted: SortDirection | null, today: string) => GroupHead[];
+  keysOf: (record: EntityRecord, context: ListContext, today: string) => readonly string[];
   noneLabel: string;
-  dropValue: ((key: string | null) => unknown) | null;
+  dropValue: ((key: string | null, was: unknown, context: ListContext) => unknown) | null;
+  board?: Pick<ListGrouping, "groups" | "keysOf">;
   byTime?: true;
   several?: true;
 }
@@ -157,24 +171,76 @@ const byRecord = (field: FieldOfKind<"relation">): ListGrouping => ({
   dropValue: null,
 });
 
-const monthOf = (value: unknown, context: ListContext) => localDay(value, context.timeZone)?.slice(0, 7) ?? null;
+export const beforeGroupKey = "~before";
+export const afterGroupKey = "~after";
+const boardReach = 3;
 
-export const monthLabel = (month: string) => {
-  const [year, index] = month.split("-").map(Number) as [number, number];
-  return formatLocal(new Date(year, index - 1, 1), { month: "long", year: "numeric" });
+const dayLabel = (day: string, today: string) => readDate(day, today, { weekday: false });
+
+export function dayGroupLabel(key: string, today: string): string {
+  if (key === beforeGroupKey) return lists.state.beforeDay(dayLabel(daysAfter(today, -boardReach), today));
+  if (key === afterGroupKey) return lists.state.afterDay(dayLabel(daysAfter(today, boardReach), today));
+  return dayLabel(key, today);
+}
+
+const boardDays = (today: string) => Array.from({ length: boardReach * 2 + 1 }, (_, index) => daysAfter(today, index - boardReach));
+
+export const byDay = (noneLabel: string, read: (record: EntityRecord) => unknown, dropValue: ListGrouping["dropValue"] = null): ListGrouping => {
+  const dayOf = (record: EntityRecord, context: ListContext) => localDay(read(record), context.timeZone);
+  return {
+    groups: (context, records, sorted, today) =>
+      [...new Set(records.flatMap((record) => dayOf(record, context) ?? []))].toSorted((a, b) => (a < b === (sorted === "asc") ? -1 : 1)).map((key) => ({ key, label: dayGroupLabel(key, today) })),
+    keysOf: (record, context) => {
+      const day = dayOf(record, context);
+      return day ? [day] : [];
+    },
+    noneLabel,
+    dropValue,
+    byTime: true,
+    ...(dropValue && {
+      board: {
+        groups: (_context, _records, _sorted, today) => [
+          { key: beforeGroupKey, label: dayGroupLabel(beforeGroupKey, today), refusesDrops: true },
+          ...boardDays(today).map((key) => ({ key, label: dayGroupLabel(key, today), ...(key === today && { opensAt: true as const }) })),
+          { key: afterGroupKey, label: dayGroupLabel(afterGroupKey, today), refusesDrops: true },
+        ],
+        keysOf: (record, context, today) => {
+          const day = dayOf(record, context);
+          if (!day) return [];
+          return [day < daysAfter(today, -boardReach) ? beforeGroupKey : day > daysAfter(today, boardReach) ? afterGroupKey : day];
+        },
+      },
+    }),
+  };
 };
 
-export const byMonth = (noneLabel: string, read: (record: EntityRecord) => unknown): ListGrouping => ({
-  groups: (context, records, sorted) =>
-    [...new Set(records.flatMap((record) => monthOf(read(record), context) ?? []))].toSorted((a, b) => (a < b === (sorted === "asc") ? -1 : 1)).map((key) => ({ key, label: monthLabel(key) })),
-  keysOf: (record, context) => {
-    const month = monthOf(read(record), context);
-    return month ? [month] : [];
-  },
-  noneLabel,
-  dropValue: null,
-  byTime: true,
-});
+const zoneOf = (context: ListContext) => context.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+function sameClockOn(at: string, day: string, zone: string): string {
+  const wall = zonedWall(at, zone);
+  const withinMinute = Date.parse(at) - Date.parse(wallInstant(wall.day, wall.minutes, zone));
+  return new Date(Date.parse(wallInstant(day, wall.minutes, zone)) + withinMinute).toISOString();
+}
+
+const dateDrop =
+  (field: FieldOfKind<"date">): ListGrouping["dropValue"] =>
+  (key, was, context) => {
+    if (key === null || !field.time) return key;
+    const zone = zoneOf(context);
+    return typeof was === "string" && !Number.isNaN(Date.parse(was)) ? sameClockOn(was, key, zone) : zonedInstant(key, "00:00", zone);
+  };
+
+const dayTimeDrop =
+  (field: FieldOfKind<"followUp" | "reminder">): ListGrouping["dropValue"] =>
+  (key, was, context) => {
+    if (key === null) return null;
+    const zone = zoneOf(context);
+    const when = readDayTime(was);
+    const to = when?.timed ? { at: sameClockOn(when.at, key, zone), timed: true } : { at: dayOnlyAt(key), timed: false };
+    if (field.kind === "followUp") return { ...(isRecord(was) ? was : {}), ...to };
+    const rule = readReminder(was);
+    return rule ? movedRule(rule, reminderDay(rule, zone), to, zone) : reminderOf(to, "never");
+  };
 
 const optionNames = (value: unknown, list: OptionListRef, context: ListContext) =>
   idsOf(value)
@@ -190,6 +256,17 @@ export function docText(node: unknown, mentionMark = ""): string {
   if (!Array.isArray(content)) return "";
   return `${content.map((child) => docText(child, mentionMark)).join("")}\n`;
 }
+
+const relatedNames = (value: unknown, _field: FieldDefinition, record: EntityRecord) =>
+  idsOf(value)
+    .map((id) => record.related?.[id]?.oneLine ?? "")
+    .join("\n");
+
+const linkedFilter = {
+  filter: "options",
+  filterValue: (_value: unknown, field: FieldDefinition, record: EntityRecord) => linkedIds(record, field.key),
+  options: (field: FieldDefinition, context: ListContext) => context.linked(field.key),
+} as const;
 
 const textKind: ListKind<"text" | "longText" | "url" | "email" | "phone"> = {
   text: asText,
@@ -208,7 +285,7 @@ const atKind: ListKind<"followUp" | "reminder"> = {
   tiesByCreated: true,
   filter: "date",
   filterValue: dayTimeAt,
-  grouping: (field) => byMonth(noValueOf(field), (record) => dayTimeAt(record.values[field.key])),
+  grouping: (field) => byDay(noValueOf(field), (record) => dayTimeAt(record.values[field.key]), isStoredField(field) ? dayTimeDrop(field) : null),
   column: true,
 };
 
@@ -230,7 +307,7 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
     text: null,
     sortKey: instantKey,
     filter: "date",
-    grouping: (field) => byMonth(noValueOf(field), (record) => record.values[field.key]),
+    grouping: (field) => byDay(noValueOf(field), (record) => record.values[field.key], isStoredField(field) ? dateDrop(field) : null),
     column: true,
   },
   checkbox: { text: null, sortKey: null, filter: "checkbox", grouping: byChecked, column: true },
@@ -251,18 +328,14 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
     column: true,
   },
   relation: {
-    text: (value, _field, record) =>
-      idsOf(value)
-        .map((id) => record.related?.[id]?.oneLine ?? "")
-        .join("\n"),
+    text: relatedNames,
     sortKey: (value, _field, record) => textKey(typeof value === "string" ? record.related?.[value]?.oneLine : null),
     sortable: (field) => !field.several,
-    filter: "options",
-    filterValue: (_value, field, record) => linkedIds(record, field.key),
-    options: (field, context) => context.linked(field.key),
+    ...linkedFilter,
     grouping: byRecord,
     column: true,
   },
+  recordLinks: { text: relatedNames, sortKey: null, ...linkedFilter, grouping: null, column: true },
   salary: { text: null, sortKey: yearlySalary, filter: "number", filterValue: yearlySalary, filterHint: lists.filter.salaryHint, grouping: null, column: true },
   followUp: atKind,
   reminder: atKind,

@@ -44,7 +44,7 @@ async function today(ask: Partial<TodayAsked> = {}): Promise<TodayCut> {
   return response.json();
 }
 
-const lines = async (ask?: Partial<TodayAsked>) => (await today(ask)).items.map((item) => [item.at?.slice(11, 16), item.title, item.end?.slice(11, 16), item.overdue].filter(Boolean).join(" "));
+const lines = async (ask?: Partial<TodayAsked>) => (await today(ask)).items.map((item) => [item.at?.slice(11, 16), item.title, item.end?.slice(11, 16)].filter(Boolean).join(" "));
 
 test("answers today's Blocks only, in time order, one from last night first; other days and archived ones left out, and no Task at all", async () => {
   await block("Deep work", at(11, "09:00"), at(11, "11:00"));
@@ -101,7 +101,7 @@ test("refuses a show or a day it can't read", async () => {
   expect([noDay.statusCode, noDay.json().message]).toEqual([400, copy.server.views.todayError]);
 });
 
-test("takes two statements for two Blocks and for twenty, with Tasks beside them", async () => {
+test("takes three statements for two Blocks and for twenty, with Tasks beside them", async () => {
   const read = () => inject("GET", todayQuery(asked));
   const add = async (n: number) => {
     const time = `09:${String(n).padStart(2, "0")}`;
@@ -109,7 +109,7 @@ test("takes two statements for two Blocks and for twenty, with Tasks beside them
     await block(`Block ${n}`, at(11, time), at(11, "11:00"));
   };
   for (let n = 0; n < 2; n++) await add(n);
-  expect(await countStatements(read)).toBe(2);
+  expect(await countStatements(read)).toBe(3);
   for (let n = 2; n < 20; n++) await add(n);
-  expect(await countStatements(read)).toBe(2);
+  expect(await countStatements(read)).toBe(3);
 });

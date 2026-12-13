@@ -25,6 +25,7 @@ import {
   linkRuleErrors,
   mentionTargets,
   parseFieldValue,
+  readRecordLinks,
   recordIdentity,
   relatedRecord,
   resolveEntityType,
@@ -128,6 +129,7 @@ export function createEntityStore(registration: EntityRegistration, { lists, ref
   const richTextFields = type.fields.filter((field) => field.kind === "richText");
   const relationFields = type.fields.filter((field): field is FieldOfKind<"relation"> => field.kind === "relation");
   const severalRelations = relationFields.filter((field) => field.several);
+  const recordLinkFields = type.fields.filter((field) => field.kind === "recordLinks");
   const builtInKeys = new Set(type.fields.map((field) => field.key));
   const derived = Object.entries(type.derived ?? {}).flatMap(([key, derive]) => (derive ? [{ key, derive }] : []));
   const computedTitle = titleFieldOf(type)?.computed === true;
@@ -174,6 +176,9 @@ export function createEntityStore(registration: EntityRegistration, { lists, ref
       for (const id of ids) (byRecord.get(id) as Row)[field.key] = [];
       for (const row of rows) ((byRecord.get(row.recordId as string) as Row)[field.key] as string[]).push(row.otherId as string);
     }
+    if (recordLinkFields.length === 0) return byRecord;
+    const held = await relations.links.read(db, ids);
+    for (const id of ids) for (const field of recordLinkFields) (byRecord.get(id) as Row)[field.key] = held.get(id)?.[field.key] ?? [];
     return byRecord;
   }
 
@@ -263,12 +268,15 @@ export function createEntityStore(registration: EntityRegistration, { lists, ref
 
   async function attachRelated(db: JournalReader, records: EntityRecord[], custom: readonly ResolvedField[]) {
     const fields = [...relationFields, ...custom.filter((field): field is ResolvedField & FieldOfKind<"relation"> => field.kind === "relation")];
-    if (fields.length === 0) return;
-    const named = new Map<string, RelatedRecord>();
-    for (const target of new Set(fields.map((field) => field.target))) {
-      const wanted = fields.filter((field) => field.target === target).flatMap((field) => records.flatMap((record) => idsOf(record.values[field.key])));
-      for (const [id, found] of await relations.related(db, target as EntitySlug, [...new Set(wanted)])) named.set(id, found);
+    if (fields.length === 0 && recordLinkFields.length === 0) return;
+    const wanted = new Map<string, Set<string>>();
+    const want = (target: string, ids: readonly string[]) => wanted.set(target, new Set([...(wanted.get(target) ?? []), ...ids]));
+    for (const record of records) {
+      for (const field of fields) want(field.target, idsOf(record.values[field.key]));
+      for (const field of recordLinkFields) for (const link of readRecordLinks(record.values[field.key])) want(link.type, [link.id]);
     }
+    const named = new Map<string, RelatedRecord>();
+    for (const [target, ids] of wanted) for (const [id, found] of await relations.related(db, target as EntitySlug, [...ids])) named.set(id, found);
     const rank = new Map([...named.keys()].map((id, index) => [id, index]));
     const byName = (a: string, b: string) => (rank.get(a) as number) - (rank.get(b) as number);
     for (const record of records) {
@@ -277,6 +285,11 @@ export function createEntityStore(registration: EntityRegistration, { lists, ref
         const known = idsOf(record.values[field.key]).filter((id) => named.has(id));
         for (const id of known) related[id] = named.get(id) as RelatedRecord;
         record.values[field.key] = !field.several ? (known[0] ?? null) : severalRelations.includes(field) ? known.toSorted(byName) : known;
+      }
+      for (const field of recordLinkFields) {
+        const known = readRecordLinks(record.values[field.key]).filter((link) => named.has(link.id));
+        for (const link of known) related[link.id] = named.get(link.id) as RelatedRecord;
+        record.values[field.key] = known;
       }
       if (Object.keys(related).length > 0) record.related = related;
     }
@@ -336,7 +349,8 @@ export function createEntityStore(registration: EntityRegistration, { lists, ref
       const ids = idsOf(values[field.key]);
       return ids.length > 0 ? [{ target: field.target as EntitySlug, ids }] : [];
     });
-    if (!(await relations.hold(tx, [...builtIn, ...(custom?.targets ?? [])]))) throw new RelationGone();
+    const linked = recordLinkFields.flatMap((field) => (Object.hasOwn(values, field.key) ? readRecordLinks(values[field.key]).map((link) => ({ target: link.type, ids: [link.id] })) : []));
+    if (!(await relations.hold(tx, [...builtIn, ...linked, ...(custom?.targets ?? [])]))) throw new RelationGone();
     return custom;
   }
 
@@ -363,6 +377,12 @@ export function createEntityStore(registration: EntityRegistration, { lists, ref
     for (const side of sideTables) {
       if (!Object.hasOwn(values, side.field.key)) continue;
       for (const recordId of await writeLinkRows(tx, side, ids, idsOf(values[side.field.key]))) changed.add(recordId);
+    }
+    for (const field of recordLinkFields) {
+      if (!Object.hasOwn(values, field.key)) continue;
+      const links = readRecordLinks(values[field.key]);
+      if (links.some((link) => ids.includes(link.id))) throw new Refusal(400, copy.server.links.selfLinkError(type.labels), { [field.key]: copy.server.links.selfLinkError(type.labels) });
+      for (const recordId of await relations.links.write(tx, type.slug, ids, field.key, links)) changed.add(recordId);
     }
     return changed;
   }
@@ -569,7 +589,9 @@ export function createEntityStore(registration: EntityRegistration, { lists, ref
         );
         swept.push(rows.map((row) => row.id as string));
       }
-      await tx.delete(mentions).where(inIdOrder(mentions, inArray(mentions.fromId, [...held, ...going.flat(), ...swept.flat()]), "update"));
+      const gone = [...held, ...going.flat(), ...swept.flat()];
+      await tx.delete(mentions).where(inIdOrder(mentions, inArray(mentions.fromId, gone), "update"));
+      await relations.links.drop(tx, gone);
       await relations.strip(tx, pointing, held);
       for (const [index, fields] of dependentPointing.entries()) await relations.strip(tx, fields, going[index] ?? []);
       return held;

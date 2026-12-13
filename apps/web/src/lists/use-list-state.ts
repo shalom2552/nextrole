@@ -18,6 +18,7 @@ import { type RouterHistory, useNavigate, useRouter, useSearch } from "@tanstack
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type LoadingQuery, settledQuery } from "../api/query-client";
 import { type Identify, useChosenRecords } from "./use-chosen-records";
+import { useToday } from "../hooks/use-today";
 import type { ListData } from "./use-list-data";
 import { searchParam } from "@/lib/search-param";
 
@@ -172,7 +173,8 @@ export function useListState({ search, place, read: inUrl }: ListUrl, loaded: Li
     if (typed?.sentFrom !== undefined && typed.sentFrom !== search) setTyped(null);
   }, [search, typed]);
   const data = useChosenRecords(loaded, [...inUrl.live.filters, ...(inUrl.base?.filters ?? [])], identify);
-  const resolve = useCallback((state: ListState) => (data ? resolveListState(state, data.fields, data.context) : state), [data]);
+  const today = useToday();
+  const resolve = useCallback((state: ListState) => (data ? resolveListState(state, data.fields, data.context, today) : state), [data, today]);
 
   const patched = useCallback(
     (previous: Search, change: ListChange): Search => {

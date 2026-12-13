@@ -2,6 +2,10 @@ import { common } from "./common.js";
 import { quote } from "./format.js";
 import { terms } from "./terms.js";
 
+const taskCount = (count: number) => `${count} ${count === 1 ? terms.task.title.one : terms.task.title.many}`;
+const overdueCount = (count: number) => `${count} overdue`;
+const countJoin = ", ";
+
 export const calendar = {
   ofType: (type: string, label: string) => `${type} ${label}`,
   blockGone: `This ${terms.block.sentence.one} doesn’t exist.`,
@@ -18,7 +22,8 @@ export const calendar = {
   showAll: "Show All",
   showLess: "Show Less",
   more: (hidden: number) => `${hidden} more`,
-  moreShort: (hidden: number) => `+${hidden}`,
+  linkedMore: (more: number) => `+${more}`,
+  linked: (title: string, more: number) => (more > 0 ? `${title} +${more}` : title),
   allDay: "all day",
   allDayOf: (day: string) => `${day}, all day`,
   dayAt: (day: string, time: string) => `${day}, ${time}`,
@@ -26,21 +31,22 @@ export const calendar = {
   weekOf: (day: string) => `Week of ${day}`,
   itemName: (title: string, kind: string, when: string, repeats = false) => `${title}, ${kind}, ${when}${repeats ? ", repeats" : ""}`,
   done: (when: string) => `${when}, done`,
-  tasksOn: (day: string) => `${terms.task.title.many} on ${day}`,
-  openTasks: (open: number, overdue: number) => `${open} ${open === 1 ? terms.task.title.one : terms.task.title.many}${overdue > 0 ? `, ${overdue} overdue` : ""}`,
-  toDo: (open: number) => `${open} to do`,
-  overdueCount: (overdue: number) => `${overdue} overdue`,
-  doneCount: (done: number) => `${done} done`,
+  taskCount,
+  overdueCount,
+  countJoin,
+  openTasks: (open: number, overdue: number) => `${taskCount(open)}${overdue > 0 ? `${countJoin}${overdueCount(overdue)}` : ""}`,
   allDayItems: (count: number) => `${count} all-day ${count === 1 ? "item" : "items"}`,
   allDayDone: (done: number) => (done === 1 ? "1 all-day item, done" : `${done} all-day items, all done`),
-  tasksPanel: `${terms.task.title.many} Panel`,
-  overdue: "Overdue",
-  noDate: "No Date",
+  blockCount: (count: number) => (count === 0 ? `No ${terms.block.title.many}` : `${count} ${count === 1 ? terms.block.title.one : terms.block.title.many}`),
+  addHint: `Click an empty slot and type a name to add a ${terms.block.sentence.one}. Drag a ${terms.block.sentence.one} to move it, or its bottom edge to resize it.`,
   doneTasks: (done: number) => (done === 1 ? `1 ${terms.task.title.one}, done` : `${done} ${terms.task.title.many}, all done`),
   timeRange: (from: string, to: string) => `${from} to ${to}`,
   movedTo: (title: string, day: string, range: string) => `${title} moved to ${day}, ${range}.`,
   endsAt: (title: string, time: string) => `${title} now ends at ${time}.`,
   putBack: (title: string) => `${title} put back.`,
+  fromRoutine: "From Routine",
+  oneOffBlock: `One-off ${terms.block.title.one}`,
+  timeTo: "–",
   endsLater: (days: number) => (days === 1 ? "Ends the next day." : `Ends ${days} days later.`),
   loadError: common.loadError("This Week"),
   repeatScope: {

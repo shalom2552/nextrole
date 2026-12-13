@@ -93,7 +93,7 @@ test("a list falls back to the order it opens on: Applications and Contacts to R
   expect(openingSort(listFieldsOf(resolveEntityType(contactType, [])))).toEqual({ field: relevanceKey, direction: "asc" });
   expect(openingSort(listFieldsOf(resolveEntityType(organizationType, [])))).toEqual({ field: "name", direction: "asc" });
   const state = { ...defaultListState(applicationType), sort: { field: "gone", direction: "asc" as const } };
-  expect(resolveListState(state, applications, { options: () => [], linked: () => [] }).sort).toEqual({ field: relevanceKey, direction: "asc" });
+  expect(resolveListState(state, applications, { options: () => [], linked: () => [] }, today).sort).toEqual({ field: relevanceKey, direction: "asc" });
 });
 
 test("a board can group by single selects and checkboxes only", () => {
@@ -111,9 +111,9 @@ test("a board can group by single selects and checkboxes only", () => {
 
 test("a fixed list is a board field only where its type names it as the board, and a drop writes the column's value", () => {
   const tasks = boardFields(listFieldsOf(resolveEntityType(taskType, [])));
-  expect(tasks.map((field) => field.key)).toEqual(["state"]);
-  expect(tasks[0]?.grouping?.dropValue?.("done")).toBe("done");
-  expect(boardFields(listFieldsOf(resolveEntityType(interactionType, []))).map((field) => field.key)).toEqual(["medium"]);
+  expect(tasks.map((field) => field.key)).toEqual(["day", "state"]);
+  expect(tasks[1]?.grouping?.dropValue?.("done", null, { options: () => [], linked: () => [] })).toBe("done");
+  expect(boardFields(listFieldsOf(resolveEntityType(interactionType, []))).map((field) => field.key)).toEqual(["occurredAt", "medium"]);
   expect(boardFields(listFieldsOf(tracked)).some((field) => field.key === "waiting")).toBe(false);
 });
 

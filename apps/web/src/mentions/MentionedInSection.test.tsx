@@ -92,3 +92,16 @@ test("an Interaction whose notes mention the record is listed too, with its date
   expect(row.textContent).toContain(shown(at));
   expect(row.textContent).not.toContain(at);
 });
+
+test("a Block reads its start day and time as its second line, so two parts of one series tell apart", async () => {
+  const first = "2026-12-01T09:00:00.000Z";
+  const later = "2026-12-14T09:00:00.000Z";
+  renderSection([
+    { type: "blocks", id: testId(5), title: "Calls", subtitle: first, via: [] },
+    { type: "blocks", id: testId(6), title: "Calls", subtitle: later, via: [] },
+  ]);
+
+  const rows = await screen.findAllByRole("link", { name: /Calls/ });
+  expect(rows.map((row) => row.textContent?.includes(shown(first)))).toEqual([true, false]);
+  expect(rows[1]?.textContent).toContain(shown(later));
+});
