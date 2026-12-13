@@ -1,4 +1,17 @@
-import { type BlockTimes, blockType, clockMinutes, copy, type EntityRecord, type FieldDefinition, minutesInDay, type RelatedRecord, type Reminder, wallClock, wallInstant } from "@nextrole/shared";
+import {
+  type BlockTimes,
+  blockType,
+  clockMinutes,
+  copy,
+  type EntityRecord,
+  type FieldDefinition,
+  minutesInDay,
+  type RelatedRecord,
+  type Reminder,
+  readDate,
+  wallClock,
+  wallInstant,
+} from "@nextrole/shared";
 import { Trash2Icon } from "lucide-react";
 import { type Ref, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -15,8 +28,9 @@ import { type DialogDraft, type DialogHandle, DialogViewBody, ResponsiveDialog }
 import { showErrorToast } from "../undo/undo";
 import { EntityInlineField, type SaveField } from "../entities/EntityInlineField";
 import { newLabel } from "../entities/paths";
-import { DateControl, usePicks } from "../entities/fields/controls";
+import { usePicks } from "../entities/fields/controls";
 import { RepeatFields } from "../entities/fields/RepeatFields";
+import { useToday } from "../hooks/use-today";
 import type { BlockValues } from "./block-draft";
 import { type Span, spanOf, spanTimes } from "./layout";
 
@@ -62,7 +76,6 @@ const nameField = fieldOf("name");
 const colorField = fieldOf("color");
 const linksField = fieldOf("links");
 const notesField = fieldOf("notes");
-const dayField = { key: "day", label: copy.common.date, kind: "date" } as const;
 
 const sameSpan = (a: Span, b: Span) => a.day === b.day && a.top === b.top && a.bottom === b.bottom;
 const endAfter = (top: number, end: number) => (end < top ? end + minutesInDay : end);
@@ -73,7 +86,7 @@ const timesOf = (span: Span, timeZone: string): BlockTimes =>
 
 function kindOf(block: PanelBlock): string {
   if (block.id === null) return copy.records.page.new(copy.terms.block);
-  return block.rule && block.rule.repeat !== "never" ? copy.calendar.repeatingBlock : copy.terms.block.title.one;
+  return block.rule && block.rule.repeat !== "never" ? copy.calendar.fromRoutine : copy.calendar.oneOffBlock;
 }
 
 export function BlockPanel({ ref, block, fieldsKey, draft: unsaved, edits, onClose, afterClose, onDelete, ...props }: BlockPanelProps) {
@@ -106,7 +119,7 @@ export function BlockPanel({ ref, block, fieldsKey, draft: unsaved, edits, onClo
       open={block !== null}
       onOpenChange={(open) => !open && onClose()}
       title={title}
-      heading={shown && <p className="min-w-0 truncate text-field-label text-faint">{kindOf(shown)}</p>}
+      label={shown ? kindOf(shown) : undefined}
       autoFocus={draft}
       focusFirstOnPhone={draft}
       afterClose={() => afterClose(shownId)}
@@ -279,33 +292,15 @@ function WhenFields({ times, timeZone, onSave }: { times: BlockTimes; timeZone: 
         const at = control.value;
         const later = daysLater(at.bottom);
         const moved = (top: number): Span => ({ ...at, top, bottom: top + at.bottom - at.top });
-        const onDay = (next: unknown) => (typeof next === "string" ? { ...at, day: next } : null);
         const ended = (end: number): Span => ({ ...at, bottom: endAfter(at.top, end) });
         return (
           <>
-            <div data-slot="block-when" data-field-look="" className="relative flex flex-col items-start gap-label">
+            <div data-slot="block-when" data-field-look="" className="relative flex flex-wrap items-center gap-inline">
               <label htmlFor={dayId} className="sr-only">
                 {copy.common.date}
               </label>
-              <DateControl
-                id={dayId}
-                name={inputName(blockType.slug, dayField.key)}
-                field={dayField}
-                value={at.day}
-                invalid={false}
-                required
-                inPlace
-                picksSave
-                onChange={(next) => {
-                  const day = onDay(next);
-                  if (day) control.onChange(day);
-                }}
-                onCommit={async (next) => {
-                  const day = onDay(next);
-                  return day ? control.commit(day) : false;
-                }}
-              />
-              <div className="flex min-w-0 items-center gap-inline self-stretch">
+              <DayChip id={dayId} day={at.day} onChange={(day) => control.onChange({ ...at, day })} onPick={(day) => void control.commit({ ...at, day })} />
+              <div className="flex min-w-block-times flex-1 items-center gap-inline">
                 <ClockBox
                   id={startId}
                   label={words.start}
@@ -339,6 +334,36 @@ function WhenFields({ times, timeZone, onSave }: { times: BlockTimes; timeZone: 
         );
       }}
     </InlineField>
+  );
+}
+
+function DayChip({ id, day, onChange, onPick }: { id: string; day: string; onChange: (day: string) => void; onPick: (day: string) => void }) {
+  const today = useToday();
+  const picks = usePicks(onPick);
+  return (
+    <span
+      data-slot="day-chip"
+      className="relative inline-flex h-chip shrink-0 items-center rounded-chip bg-muted px-chip-x text-chip text-muted-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+    >
+      <span aria-hidden className="truncate">
+        {readDate(day, today)}
+      </span>
+      <input
+        ref={picks.ref}
+        id={id}
+        name={inputName(blockType.slug, "day")}
+        type="date"
+        required
+        value={day}
+        className="absolute inset-0 size-full rounded-chip opacity-0"
+        onClick={(event) => event.currentTarget.showPicker?.()}
+        onKeyDown={picks.onKeyDown}
+        onBlur={picks.onBlur}
+        onChange={(event) => {
+          if (event.target.value !== "") onChange(event.target.value);
+        }}
+      />
+    </span>
   );
 }
 

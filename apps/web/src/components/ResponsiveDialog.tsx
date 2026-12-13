@@ -24,6 +24,7 @@ interface DialogViewContent {
   title: string;
   description?: string;
   heading?: ReactNode;
+  label?: string;
   content: ReactNode;
   step?: true;
 }
@@ -112,6 +113,7 @@ interface ResponsiveDialogProps {
   title: string;
   description?: string;
   heading?: ReactNode;
+  label?: string;
   side?: boolean;
   wide?: boolean;
   tall?: boolean;
@@ -149,6 +151,7 @@ export function ResponsiveDialog({
   title,
   description,
   heading,
+  label,
   side = false,
   wide = false,
   tall = false,
@@ -204,7 +207,7 @@ export function ResponsiveDialog({
     }
   }
 
-  const views: StackedView[] = [{ id: rootId, title, description, heading, content: children, opener: [] }, ...pushed];
+  const views: StackedView[] = [{ id: rootId, title, description, heading, label, content: children, opener: [] }, ...pushed];
   const top = views.at(-1) as StackedView;
   const isDirty = (id: number) => (dirty.get(id)?.size ?? 0) > 0;
   const viewsDirty = views.some((view) => isDirty(view.id));
@@ -340,6 +343,7 @@ export function ResponsiveDialog({
 
   const back = pushed.length > 0 ? () => request("back") : onBack;
   const drawer = mobile && !dock;
+  const labelled = top.label !== undefined;
   const header = (
     <div className="flex min-h-control min-w-0 flex-1 items-center gap-buttons">
       {back && (
@@ -350,11 +354,12 @@ export function ResponsiveDialog({
       <ViewTitle
         id={titleId}
         kind={dock ? "side" : mobile ? "drawer" : "dialog"}
-        className={top.heading ? "sr-only" : cn("min-w-0 text-start text-dialog-title", (onBack || headEnd) && !drawer ? "truncate" : "wrap-break-word")}
+        className={top.heading || labelled ? "sr-only" : cn("min-w-0 text-start text-dialog-title", (onBack || headEnd) && !drawer ? "truncate" : "wrap-break-word")}
       >
         {top.title}
       </ViewTitle>
       {top.heading}
+      {labelled && <p className="min-w-0 truncate text-field-label text-faint">{top.label}</p>}
       {pushed.length === 0 && titleIcon}
       {headEnd && <div className="ms-auto flex shrink-0 items-center">{headEnd}</div>}
     </div>
@@ -425,7 +430,7 @@ export function ResponsiveDialog({
                 )}
               </div>
             ) : (
-              <div className="flex h-dialog-head shrink-0 items-center justify-between gap-buttons border-b px-dialog-x">
+              <div className={cn("flex shrink-0 items-center justify-between gap-buttons px-dialog-x", labelled ? "pt-panel-head-top" : "h-dialog-head border-b")}>
                 {header}
                 <IconButton label={copy.common.close} icon={XIcon} size="icon" data-edge="end" onClick={() => dismiss(false)} />
               </div>
@@ -445,7 +450,7 @@ export function ResponsiveDialog({
             onOpenAutoFocus={autoFocus && focusFirstOnPhone ? undefined : focusDialog}
             onCloseAutoFocus={onCloseAutoFocus}
           >
-            <DrawerHeader className={top.description ? "shrink-0 gap-0 border-b px-dialog-x pt-0 pb-dialog-y text-start" : "shrink-0 border-b px-dialog-x pt-0 pb-grabber-bottom text-start"}>
+            <DrawerHeader className={cn("shrink-0 px-dialog-x pt-0 text-start", top.description ? "gap-0 pb-dialog-y" : "pb-grabber-bottom", !labelled && "border-b")}>
               {described(header)}
             </DrawerHeader>
             {content}
@@ -466,9 +471,7 @@ export function ResponsiveDialog({
             {bare ? (
               <DialogTitle className="sr-only">{top.title}</DialogTitle>
             ) : (
-              <DialogHeader
-                className={top.description ? "shrink-0 gap-0 border-b pb-dialog-y pl-dialog-x pr-dialog-close" : "h-dialog-head shrink-0 justify-center border-b pl-dialog-x pr-dialog-close"}
-              >
+              <DialogHeader className={cn("shrink-0 pl-dialog-x pr-dialog-close", top.description ? "gap-0 pb-dialog-y" : "h-dialog-head justify-center", !labelled && "border-b")}>
                 {described(header)}
               </DialogHeader>
             )}
