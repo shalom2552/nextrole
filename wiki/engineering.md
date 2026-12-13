@@ -9,7 +9,6 @@ How all code here is built. How to run and check it: docs/agents/development.md.
 - Production-grade: single-user is no reason to cut corners. (user)
 - Each value, rule or schema is defined once and the rest derives from it. (user)
 - Fix the cause, not the symptom. A workaround for a cause out of reach gets a `tech-debt` entry in the same change. (user)
-- A fixed bug gets a test that fails without the fix.
 - A task deletes what it made for itself alone (scripts, data, plans) before it reports done. (user)
 - A script that stays has its usage in docs/agents/development.md. (user)
 
@@ -28,7 +27,6 @@ How all code here is built. How to run and check it: docs/agents/development.md.
 
 ## Conventions
 
-- Tests find controls by role and stable name, never by whole sentences of copy. (user)
 - US English spelling everywhere. (user)
 - Commit messages are a subject line only, plus `Closes #<n>` in the body of a ticket's last commit. (user)
 - Api stores throw a `Refusal`, which `answerErrors` answers: per-route catch blocks drifted and missed cases.

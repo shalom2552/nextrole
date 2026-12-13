@@ -32,6 +32,7 @@ Read the pages whose "Read when" matches your task, and only those. On long page
 | [ui](ui.md) | building, reviewing or briefing UI work |
 | [ui-writing](ui-writing.md) | writing or reviewing text a user sees or hears |
 | [gotchas](gotchas.md) | the api, database or shared code surprises you, or code there looks needless |
+| [testing](testing.md) | before writing, changing or deleting a test |
 | [gotchas-tests](gotchas-tests.md) | writing a test or browser script, or one fails oddly, hangs, or fails only in a full run |
 | [gotchas-tooling](gotchas-tooling.md) | Docker, compose, Vite, the service worker, Tailscale, backups or the speed harness misbehaves, or config looks needless |
 | [gotchas-web](gotchas-web.md) | React, Radix, cmdk, dnd-kit, vaul, tiptap or TanStack surprises you, or web code looks needless |
