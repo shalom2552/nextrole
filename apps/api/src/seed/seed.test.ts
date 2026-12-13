@@ -4,6 +4,8 @@ import { promisify } from "node:util";
 import {
   goalActivities,
   goalOnKey,
+  type HandGoal,
+  handGoalsPath,
   copy,
   type CustomFieldDefinition,
   type DatedAnswer,
@@ -73,6 +75,9 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(builtInColors).toContain(true);
   expect(builtInColors).toContain(false);
   expect(goalActivities.filter(({ key, on }) => settings[goalOnKey(key)] !== on)).not.toEqual([]);
+  const handGoals = (await testApp.app.inject({ url: handGoalsPath })).json<HandGoal[]>();
+  expect(handGoals.some((goal) => goal.on && goal.number > 1)).toBe(true);
+  expect(handGoals.some((goal) => !goal.on)).toBe(true);
 
   const roles = new Set((await testApp.app.inject({ url: "/api/option-lists/roles" })).json<{ id: string }[]>().map((role) => role.id));
   const picked = (await testApp.app.inject({ url: "/api/entities/applications" })).json<{ values: { role: string | null } }[]>().flatMap(({ values }) => values.role ?? []);

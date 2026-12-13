@@ -345,7 +345,7 @@ test("Goals holds a switch per activity, Applications and messages on, with a we
 
   const switches = await within(region).findAllByRole("switch");
   expect(switches).toHaveLength(goalActivities.length);
-  expect(goalActivities.map(({ label }) => within(region).getByRole("switch", { name: label }).getAttribute("aria-checked"))).toEqual(["true", "true", "false", "false", "false"]);
+  expect(goalActivities.map(({ label }) => within(region).getByRole("switch", { name: label }).getAttribute("aria-checked"))).toEqual(["true", "true", "false", "false"]);
 
   const peopleNumber = settingDefinitions[goalNumberKey("peopleAdded")].label;
   expect(within(region).queryByRole("textbox", { name: peopleNumber })).toBeNull();

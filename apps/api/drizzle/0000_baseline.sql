@@ -142,6 +142,22 @@ CREATE TABLE "dashboard" (
 	"layout" jsonb NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "goal_ticks" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"goal_id" uuid NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "goals" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"name" text NOT NULL,
+	"number" integer NOT NULL,
+	"on" boolean DEFAULT true NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "hiring_roles" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -408,8 +424,6 @@ CREATE TABLE "settings" (
 	"calls_held_goal" integer DEFAULT 3 NOT NULL,
 	"people_added_goal_on" boolean DEFAULT false NOT NULL,
 	"people_added_goal" integer DEFAULT 5 NOT NULL,
-	"replies_received_goal_on" boolean DEFAULT false NOT NULL,
-	"replies_received_goal" integer DEFAULT 5 NOT NULL,
 	"notify_reply" boolean DEFAULT true NOT NULL
 );
 --> statement-breakpoint
@@ -485,6 +499,7 @@ ALTER TABLE "contact_organization_links" ADD CONSTRAINT "contact_organization_li
 ALTER TABLE "contact_organization_links" ADD CONSTRAINT "contact_organization_links_role_id_roles_id_fk" FOREIGN KEY ("role_id") REFERENCES "public"."roles"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "contacts" ADD CONSTRAINT "contacts_kind_id_contact_kinds_id_fk" FOREIGN KEY ("kind_id") REFERENCES "public"."contact_kinds"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "custom_field_definitions" ADD CONSTRAINT "custom_field_definitions_user_list_id_user_lists_id_fk" FOREIGN KEY ("user_list_id") REFERENCES "public"."user_lists"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "goal_ticks" ADD CONSTRAINT "goal_ticks_goal_id_goals_id_fk" FOREIGN KEY ("goal_id") REFERENCES "public"."goals"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "hiring_roles" ADD CONSTRAINT "hiring_roles_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "interactions" ADD CONSTRAINT "interactions_medium_id_mediums_id_fk" FOREIGN KEY ("medium_id") REFERENCES "public"."mediums"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "interactions_applications_links" ADD CONSTRAINT "interactions_applications_links_record_id_interactions_id_fk" FOREIGN KEY ("record_id") REFERENCES "public"."interactions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -529,6 +544,8 @@ CREATE INDEX "contacts_kind_id" ON "contacts" USING btree ("kind_id");--> statem
 CREATE UNIQUE INDEX "custom_field_definitions_label_unique" ON "custom_field_definitions" USING btree ("entity_type",lower("label"));--> statement-breakpoint
 CREATE INDEX "custom_field_definitions_user_list_id" ON "custom_field_definitions" USING btree ("user_list_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "dashboard_single_row" ON "dashboard" USING btree ((true));--> statement-breakpoint
+CREATE INDEX "goal_ticks_goal_id" ON "goal_ticks" USING btree ("goal_id","created_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "goals_name_unique" ON "goals" USING btree (lower("name"));--> statement-breakpoint
 CREATE UNIQUE INDEX "hiring_roles_name_unique" ON "hiring_roles" USING btree (lower("name"));--> statement-breakpoint
 CREATE INDEX "hiring_roles_color_id" ON "hiring_roles" USING btree ("color_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "installed_starter_fields_key" ON "installed_starter_fields" USING btree ("entity_type","key");--> statement-breakpoint

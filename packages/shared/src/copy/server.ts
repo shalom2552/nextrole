@@ -70,6 +70,8 @@ export const server = {
 
   goals: {
     dayError: "Name a day as a date (YYYY-MM-DD).",
+    goneError: `This ${terms.goal.sentence.one} doesn’t exist. ${reload}`,
+    noneThisWeekError: "Nothing counted this week to take off.",
   },
   views: {
     todayError: "Name today as a date (YYYY-MM-DD).",
