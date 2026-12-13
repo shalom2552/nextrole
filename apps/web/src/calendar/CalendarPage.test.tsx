@@ -539,19 +539,6 @@ test("a Follow-Up opens its record, and Back returns to the same week with focus
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: followUpName })));
 });
 
-test("a Block chooses itself in the address, stays on its week and opens its panel, and Back closes it", async () => {
-  await openCalendar();
-
-  fireEvent.click(await screen.findByRole("button", { name: blockName("Outreach") }));
-  await waitFor(() => expect(address()).toBe(`/calendar?block=${outreach.id}`));
-  expect(await screen.findByRole("dialog", { name: "Outreach" })).toBeDefined();
-  expect(screen.getByRole("button", { name: blockName("Outreach"), hidden: true }).dataset.selected).toBe("true");
-
-  act(() => window.history.back());
-  await waitFor(() => expect(address()).toBe("/calendar"));
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-});
-
 test("date steps take the place of the address, so Back leaves the Calendar rather than walking back through days", async () => {
   await openCalendar();
   await screen.findByRole("button", { name: blockName("Outreach") });
@@ -644,34 +631,6 @@ test("Day picked with a new Block open shows the new Block's day", async () => {
   await waitFor(() => expect(new URLSearchParams(window.location.search).get("view")).toBe("day"));
   expect(new URLSearchParams(window.location.search).get("day")).toBe("2026-12-10");
   expect(screen.getByRole("dialog", { name: copy.records.page.new(copy.terms.block) })).toBeDefined();
-});
-
-test("a new Block opened from the grid hands focus to New Block when it closes before its save is answered, or when empty, never to the page", async () => {
-  await openCalendar("/calendar?view=day&day=2026-12-09");
-  const create = await screen.findByRole("button", { name: copy.records.page.new(copy.terms.block) });
-  const answered = hold();
-  const rest = globalThis.fetch;
-  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
-    if (url === "/api/entities/blocks" && init?.method === "POST") await answered.promise;
-    return rest(url, init);
-  });
-  fireEvent.click(dayGroup(todayName));
-  const named = await screen.findByRole("dialog", { name: copy.records.page.new(copy.terms.block) });
-  fireEvent.change(within(named).getByRole("textbox", { name: copy.records.blocks.name }), { target: { value: "Deep Work" } });
-
-  fireEvent.keyDown(named, { key: "Escape" });
-
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  await waitFor(() => expect(document.activeElement).toBe(create));
-  act(() => answered.release());
-  await screen.findByRole("button", { name: blockName("Deep Work") });
-
-  fireEvent.click(dayGroup(todayName));
-  const empty = await screen.findByRole("dialog", { name: copy.records.page.new(copy.terms.block) });
-  fireEvent.keyDown(empty, { key: "Escape" });
-
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  await waitFor(() => expect(document.activeElement).toBe(create));
 });
 
 test("a busy day keeps every item, with overlapping ones side by side", async () => {
@@ -1136,25 +1095,6 @@ test("the day panel follows the pager to the next day, and hiding Tasks in Show 
   fireEvent.click(await screen.findByRole("checkbox", { name: copy.terms.task.title.many }));
   await waitFor(() => expect(within(dayPanel("Thursday, Dec 10")).queryByRole("heading", { name: copy.terms.task.title.many })).toBeNull());
   expect(within(dayPanel("Thursday, Dec 10")).queryByRole("link")).toBeNull();
-});
-
-test("on a wide screen Enter on a Block moves focus into its panel; a press with the pointer leaves it on the Block", async () => {
-  await onWide(async () => {
-    await openCalendar();
-    const block = await screen.findByRole("button", { name: blockName("Outreach") });
-    act(() => block.focus());
-    fireEvent.keyDown(block, { key: "Enter" });
-    fireEvent.click(block);
-    const panel = await screen.findByRole("dialog", { name: "Outreach" });
-    await waitFor(() => expect(document.activeElement).toBe(panel));
-
-    fireEvent.click(within(panel).getByRole("button", { name: copy.common.close }));
-    await waitFor(() => expect(document.activeElement).toBe(block));
-    fireEvent.pointerDown(block);
-    fireEvent.click(block);
-    await screen.findByRole("dialog", { name: "Outreach" });
-    expect(document.activeElement).toBe(block);
-  });
 });
 
 test("the day panel steps aside while a Block's panel is open and comes back when it closes", async () => {

@@ -42,7 +42,8 @@ afterEach(() => {
 });
 
 const address = () => `${window.location.pathname}${window.location.search}`;
-const blockButton = (title: string) => screen.getByRole("button", { name: new RegExp(`^${title}, ${copy.terms.block.title.one}, `), hidden: true });
+const blockName = (title: string) => new RegExp(`^${title}, ${copy.terms.block.title.one}, `);
+const blockButton = (title: string) => screen.getByRole("button", { name: blockName(title), hidden: true });
 const blockWrites = () => api.writes.filter((write) => write.url.startsWith(`/api/entities/${blockType.slug}`));
 const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
 
@@ -83,6 +84,71 @@ test("the old Block address leads to the Calendar with the panel open", async ()
 
   expect(await screen.findByRole("dialog", { name: "Outreach" })).toBeDefined();
   expect(address()).toBe(`/calendar?day=2026-12-07&block=${outreach.id}`);
+});
+
+test("a Block chooses itself in the address, stays on its week and opens its panel, and Back closes it", async () => {
+  await openAddress("/calendar");
+
+  fireEvent.click(await screen.findByRole("button", { name: blockName("Outreach") }));
+  await waitFor(() => expect(address()).toBe(`/calendar?block=${outreach.id}`));
+  expect(await screen.findByRole("dialog", { name: "Outreach" })).toBeDefined();
+  expect(blockButton("Outreach").dataset.selected).toBe("true");
+
+  act(() => window.history.back());
+  await waitFor(() => expect(address()).toBe("/calendar"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("on a wide screen Enter on a Block moves focus into its panel; a press with the pointer leaves it on the Block", async () => {
+  const width = window.innerWidth;
+  window.innerWidth = 1440;
+  try {
+    await openAddress("/calendar");
+    const block = await screen.findByRole("button", { name: blockName("Outreach") });
+    act(() => block.focus());
+    fireEvent.keyDown(block, { key: "Enter" });
+    fireEvent.click(block);
+    const panel = await screen.findByRole("dialog", { name: "Outreach" });
+    await waitFor(() => expect(document.activeElement).toBe(panel));
+
+    fireEvent.click(within(panel).getByRole("button", { name: copy.common.close }));
+    await waitFor(() => expect(document.activeElement).toBe(block));
+    fireEvent.pointerDown(block);
+    fireEvent.click(block);
+    await screen.findByRole("dialog", { name: "Outreach" });
+    expect(document.activeElement).toBe(block);
+  } finally {
+    window.innerWidth = width;
+  }
+});
+
+test("a new Block opened from the grid hands focus to New Block when it closes before its save is answered, or when empty, never to the page", async () => {
+  await openAddress("/calendar?view=day&day=2026-12-09");
+  const create = await screen.findByRole("button", { name: newBlock });
+  const answered = hold();
+  const rest = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === "/api/entities/blocks" && init?.method === "POST") await answered.promise;
+    return rest(url, init);
+  });
+  const today = () => screen.getByRole("group", { name: copy.calendar.todayName("Wednesday, December 9") });
+  fireEvent.click(today());
+  const named = await screen.findByRole("dialog", { name: newBlock });
+  fireEvent.change(within(named).getByRole("textbox", { name: words.name }), { target: { value: "Deep Work" } });
+
+  fireEvent.keyDown(named, { key: "Escape" });
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(create));
+  act(() => answered.release());
+  await screen.findByRole("button", { name: blockName("Deep Work") });
+
+  fireEvent.click(today());
+  const empty = await screen.findByRole("dialog", { name: newBlock });
+  fireEvent.keyDown(empty, { key: "Escape" });
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(create));
 });
 
 test("a rename saves in place and the grid shows it at once", async () => {
