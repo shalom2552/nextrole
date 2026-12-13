@@ -17,7 +17,7 @@ import {
   weekdayOf,
   zonedWall,
 } from "@nextrole/shared";
-import { type ComponentProps, type CSSProperties, type KeyboardEvent, memo, type MouseEvent, type ReactNode, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, type CSSProperties, type KeyboardEvent, memo, type MouseEvent, type ReactNode, type RefObject, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronRightIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -30,7 +30,7 @@ import { usePaletteHex } from "../option-lists/colors";
 import { colorStyle } from "../option-lists/OptionBadge";
 import { type GridDragOptions, type GridDragParts, useGridDrag } from "./grid-drag";
 import { DayCount, HeadAddTask, HeadMore, HeadTask, useDayCounts } from "./DayTasks";
-import { clickSpan, type HeadDay, headDays, minutesAt, pieceKey, type Placed, placeTimed, spanTimes } from "./layout";
+import { chipsFit, clickSpan, type HeadDay, headDays, minutesAt, pieceKey, type Placed, placeTimed, shortestMinutes as shortest, spanTimes } from "./layout";
 
 export interface WeekItems {
   days: readonly string[];
@@ -43,10 +43,12 @@ export type HeadLook = "names" | "counts" | "summary";
 
 export interface CalendarHead {
   openDay?: ((day: string) => void) | undefined;
-  openMore: (day: string, opener: HTMLElement) => void;
+  openMore: (day: string, opener: HTMLElement, overBlocks: boolean) => void;
   adds: boolean;
   look: HeadLook;
 }
+
+type DayHead = Omit<CalendarHead, "openMore"> & { openMore: (day: string, opener: HTMLElement) => void };
 
 export interface CalendarEdits {
   snap: number;
@@ -93,7 +95,6 @@ interface ItemParts {
   hexOf: (id: string | null) => string | undefined;
 }
 
-const shortest = 30;
 const foldRows = 3;
 const hourLabels = Array.from({ length: 24 }, (_, index) => index);
 const hourMarks = hourLabels.slice(1);
@@ -137,7 +138,7 @@ const samePiece = (a: Placed, b: Placed | undefined) =>
   a.lanes === b.lanes &&
   a.pin?.top === b.pin?.top &&
   a.pin?.slot === b.pin?.slot &&
-  a.guests === b.guests &&
+  a.chipFrom === b.chipFrom &&
   a.continues === b.continues &&
   a.ends === b.ends;
 
@@ -160,12 +161,34 @@ interface PlacedWeek {
   head: ReadonlyMap<string, HeadDay>;
 }
 
-function usePlaced(step: Slot, week: WeekItems | null | undefined, timeZone: string): PlacedWeek | null {
+const withoutChips = (timed: ReadonlyMap<string, Placed[]>) => new Map([...timed].map(([day, placed]) => [day, placed.filter(({ pin }) => pin === null).map((each) => ({ ...each, chipFrom: null }))]));
+
+function useChipsFit(calendar: RefObject<HTMLElement | null>) {
+  const [fits, setFits] = useState(true);
+  useLayoutEffect(() => {
+    const box = calendar.current;
+    if (!box) return;
+    const measure = () => {
+      const width = box.querySelector<HTMLElement>("[data-step='0'] [data-slot=calendar-day]")?.clientWidth ?? 0;
+      if (width > 0) setFits(chipsFit(width, Number.parseFloat(getComputedStyle(document.documentElement).fontSize)));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [calendar]);
+  return fits;
+}
+
+function usePlaced(step: Slot, week: WeekItems | null | undefined, timeZone: string, fits: boolean): PlacedWeek | null {
   const days = week?.days ?? noDays;
   const items = week?.items ?? noItems;
   const more = week?.more ?? noMore;
-  const timed = useMemo(() => placeTimed(items, days, timeZone, shortest), [items, days, timeZone]);
-  const head = useMemo(() => headDays(items, days, timeZone), [items, days, timeZone]);
+  const timed = useMemo(() => {
+    const placed = placeTimed(items, days, timeZone, shortest);
+    return fits ? placed : withoutChips(placed);
+  }, [items, days, timeZone, fits]);
+  const head = useMemo(() => headDays(items, days, timeZone, !fits), [items, days, timeZone, fits]);
   const busy = week?.busy ?? false;
   return useMemo(() => (week ? { step, days, more, busy, timed, head } : null), [week, step, days, more, busy, timed, head]);
 }
@@ -216,9 +239,12 @@ export function Calendar({
   const hexOf = usePaletteHex();
   const [unfolded, setUnfolded] = useState(false);
   const current = useMemo(() => ({ days, items, more, busy }), [days, items, more, busy]);
-  const shown = usePlaced(0, current, timeZone) as PlacedWeek;
-  const before = usePlaced(-1, previous, timeZone);
-  const after = usePlaced(1, next, timeZone);
+  const calendar = useRef<HTMLElement>(null);
+  const fits = useChipsFit(calendar);
+  const shown = usePlaced(0, current, timeZone, fits) as PlacedWeek;
+  const before = usePlaced(-1, previous, timeZone, fits);
+  const after = usePlaced(1, next, timeZone, fits);
+  const dayHead = useMemo<DayHead | undefined>(() => head && { ...head, openMore: (day, opener) => head.openMore(day, opener, !fits) }, [head, fits]);
   const weeks = useMemo(() => [before, shown, after].filter((week) => week !== null), [before, shown, after]);
   const { timed } = shown;
   const folds = head?.look === "names" && [...shown.head.values()].some(({ chips, tasks }) => chips.length > foldRows || tasks.length > foldRows);
@@ -254,6 +280,7 @@ export function Calendar({
 
   return (
     <section
+      ref={calendar}
       data-slot="calendar"
       aria-label={days.length === 1 ? dayName(first, today) : copy.calendar.weekOf(formatDay(first, { month: "short", day: "numeric" }))}
       aria-busy={busy}
@@ -295,7 +322,7 @@ export function Calendar({
                         selected={week.step === 0 ? selected : null}
                         held={week.step === 0 ? held : null}
                         parts={parts}
-                        head={head}
+                        head={dayHead}
                       />
                     ))}
                   </Pane>
@@ -371,7 +398,7 @@ function DayDate({ day, name, today, openDay }: { day: string; name: string; tod
   );
 }
 
-function DaySummary({ day, name, today, content, parts, onOpen }: { day: string; name: string; today: string; content: HeadDay; parts: ItemParts; onOpen: CalendarHead["openMore"] }) {
+function DaySummary({ day, name, today, content, parts, onOpen }: { day: string; name: string; today: string; content: HeadDay; parts: ItemParts; onOpen: DayHead["openMore"] }) {
   const counts = useDayCounts(content.tasks, content.chips, today);
   const { open, overdue, done } = counts.tasks;
   const [first, ...rest] = content.chips;
@@ -422,7 +449,7 @@ interface DayCellProps {
   selected: string | null;
   held: string | null;
   parts: ItemParts;
-  head: CalendarHead | undefined;
+  head: DayHead | undefined;
 }
 
 const taskKey = (task: DatedItem) => task.id;
@@ -694,7 +721,7 @@ const spanStyle = ({ span, lane, lanes }: Pick<Placed, "span" | "lane" | "lanes"
 const placeStyle = (place: Omit<Placed, "item">): CSSProperties =>
   place.pin
     ? ({ top: percent(place.pin.top), "--item-lane": place.lane, "--item-lanes": place.lanes, "--item-slot": place.pin.slot } as CSSProperties)
-    : ({ ...spanStyle(place), ...(place.guests > 0 && { "--item-guests": place.guests }) } as CSSProperties);
+    : ({ ...spanStyle(place), ...(place.chipFrom !== null && { "--item-chip-from": place.chipFrom }) } as CSSProperties);
 
 interface DayColumnProps {
   day: string;
@@ -775,7 +802,7 @@ function TimedItem({ item, place, chosen, past, parts }: TimedItemProps) {
         data-ends={ends ? "" : undefined}
         data-past={past ? "" : undefined}
         data-pinned={place.pin ? "" : undefined}
-        data-guests={place.guests > 0 ? "" : undefined}
+        data-chips={place.chipFrom !== null ? "" : undefined}
         style={placeStyle(place)}
         className={cn("absolute flex flex-col py-calendar-item-y", item.end === null ? "flex-row items-center gap-calendar-chip border-0 text-calendar-chip" : "text-calendar-title")}
       >

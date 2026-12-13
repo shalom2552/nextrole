@@ -122,7 +122,7 @@ test("a day's head names it, then lists its other all-day items and its Tasks by
     expect(cell.getAllByRole("checkbox").map((tick) => tick.getAttribute("aria-label"))).toEqual(["Call", "Email", "Pack"]);
     expect(cell.getByRole("button", { name: "Call" }).textContent).toBe("Call");
     fireEvent.click(cell.getByRole("button", { name: copy.calendar.more(3) }));
-    expect(openMore).toHaveBeenCalledWith("2026-12-07", expect.any(HTMLElement));
+    expect(openMore).toHaveBeenCalledWith("2026-12-07", expect.any(HTMLElement), false);
 
     fireEvent.click(shown.getByRole("button", { name: copy.calendar.showAll }));
     expect(cell.getAllByRole("checkbox")).toHaveLength(5);
@@ -162,7 +162,7 @@ test("counted, each day shows one count of its all-day items instead of names, o
   expect(cell.queryByRole("checkbox")).toBeNull();
   expect(cell.queryByRole("button", { name: copy.records.tasks.add })).toBeNull();
   fireEvent.click(count);
-  expect(openMore).toHaveBeenCalledWith("2026-12-07", count);
+  expect(openMore).toHaveBeenCalledWith("2026-12-07", count, false);
   expect(within(shown.getByRole("group", { name: copy.calendar.allDayOf("Tuesday, December 8") })).queryByRole("button")).toBeNull();
 });
 

@@ -13,7 +13,7 @@ export interface Placed {
   lane: number;
   lanes: number;
   pin: Pin | null;
-  guests: number;
+  chipFrom: number | null;
   continues: boolean;
   ends: boolean;
 }
@@ -23,7 +23,14 @@ export interface Pin {
   slot: number;
 }
 
-type Piece = Omit<Placed, "lane" | "lanes" | "pin" | "guests">;
+type Piece = Omit<Placed, "lane" | "lanes" | "pin" | "chipFrom">;
+
+export const shortestMinutes = 30;
+
+const chipShare = 0.4;
+const chipLeastRems = 3.5;
+
+export const chipsFit = (column: number, rem: number) => column * chipShare >= chipLeastRems * rem;
 
 const minuteMs = 60_000;
 
@@ -79,7 +86,7 @@ function inLanes(pieces: readonly Piece[], shortest: number): Placed[] {
     const end = drawnEnd(piece, shortest);
     ends[lane] = end;
     reach = Math.max(reach, end);
-    placed.push({ ...piece, lane, lanes: 0, pin: null, guests: 0 });
+    placed.push({ ...piece, lane, lanes: 0, pin: null, chipFrom: null });
   }
   close();
   return placed;
@@ -100,14 +107,18 @@ function placeDay(pieces: readonly Piece[], shortest: number): Placed[] {
   );
   const pinned: Placed[] = [];
   const free: Piece[] = [];
+  const stacks = new Map<Placed, Pin>();
   for (const line of sorted.filter(isLine)) {
     const host = hostOf(spans, line, shortest);
     if (host === undefined) {
       free.push(line);
       continue;
     }
-    pinned.push({ ...line, lane: host.lane, lanes: host.lanes, pin: { top: host.span.top, slot: host.guests }, guests: 0 });
-    host.guests += 1;
+    const stack = stacks.get(host);
+    const pin = stack && line.span.top < stack.top + (stack.slot + 1) * shortest ? { top: stack.top, slot: stack.slot + 1 } : { top: line.span.top, slot: 0 };
+    stacks.set(host, pin);
+    host.chipFrom ??= pin.top - host.span.top;
+    pinned.push({ ...line, lane: host.lane, lanes: host.lanes, pin, chipFrom: null });
   }
   return [...spans, ...pinned, ...inLanes(free, shortest)].sort(byPlace);
 }
@@ -130,12 +141,13 @@ export interface HeadDay {
   tasks: DatedItem[];
 }
 
-export function headDays(items: readonly DatedItem[], days: readonly string[], timeZone: string): ReadonlyMap<string, HeadDay> {
+export function headDays(items: readonly DatedItem[], days: readonly string[], timeZone: string, overBlocks = false): ReadonlyMap<string, HeadDay> {
   const byDay = new Map<string, HeadDay>(days.map((day) => [day, { chips: [], tasks: [] }]));
   for (const item of items) {
     const day = inStrip(item) ? byDay.get(item.day) : undefined;
     (item.type === taskType.slug ? day?.tasks : day?.chips)?.push(item);
   }
+  if (overBlocks) for (const [day, placed] of placeTimed(items, days, timeZone, shortestMinutes)) for (const { item, pin } of placed) if (pin) byDay.get(day)?.chips.push(item);
   const order = allDayOrder(timeZone);
   for (const { chips, tasks } of byDay.values()) {
     chips.sort(order);

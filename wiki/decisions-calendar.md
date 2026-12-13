@@ -71,7 +71,7 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 
 ## D104 Week lanes are packed by drawn height, from one `shortest` value the CSS minimum also follows
 - Why: packing by real end put a short Block under the next one, since it draws taller than its length.
-- A one-line item that meets a Block takes no lane: it is an icon chip in the Block's trailing top corner, which the Block's name leaves room for. Drawn over the Block it hid the name and time and took its taps.
+- A one-line item that meets a Block takes no lane: it is a text chip at its time in a 40% strip on the Block's trailing side, and the Block's name and time leave room only when the chip is beside them. Where 40% of a column can't hold a readable chip, it goes to the day's head instead. Drawn over the Block it hid the name and time and took its taps; an icon-only chip was turned down. (user)
 
 ## D108 Day view is one column of the Week read, with the same editing
 - Why: no new request shape, the cache is shared with Week, and a Block over midnight from the day before still draws.

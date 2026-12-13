@@ -128,7 +128,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const answered = dated.data?.items;
   const [openDay, setOpenDay] = useState<OpenDay | null>(null);
   const tasksShown = kinds.tasks !== null && !hidden.has(kinds.tasks);
-  const press = useCallback((pressed: string, anchor: HTMLElement) => setOpenDay({ day: pressed, anchor, open: true }), []);
+  const press = useCallback((pressed: string, anchor: HTMLElement, overBlocks: boolean) => setOpenDay({ day: pressed, anchor, open: true, overBlocks }), []);
   const itemsOf = useCallback<ItemsOf>((all) => (all ? all.filter((each) => !hidden.has(datedGroupOf(each, kinds.groups)?.key ?? "")) : noItems), [hidden, kinds.groups]);
   const shown = useMemo(() => itemsOf(answered), [itemsOf, answered]);
   const more = dated.data?.more ?? noMore;
@@ -157,7 +157,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const head: CalendarHead = { openDay: length > 1 ? (on) => pickView("day", on) : undefined, openMore: press, adds: tasksShown, look: headLook };
   const sheet = useMemo(() => {
     if (!openDay) return null;
-    const { chips, tasks } = headDays(items, [openDay.day], timeZone).get(openDay.day) ?? { chips: [], tasks: [] };
+    const { chips, tasks } = headDays(items, [openDay.day], timeZone, openDay.overBlocks).get(openDay.day) ?? { chips: [], tasks: [] };
     const others = kinds.groups.flatMap((group): DayGroup[] => {
       const inGroup = chips.filter((item) => datedGroupOf(item, kinds.groups)?.key === group.key);
       return inGroup.length > 0 ? [{ key: group.key, label: group.label, items: inGroup }] : [];

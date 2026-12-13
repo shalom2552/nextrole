@@ -1,6 +1,6 @@
 import { type DatedItem, daysAfter } from "@nextrole/shared";
 import { expect, test } from "vitest";
-import { clickSpan, dayAt, grabOf, minutesAt, moveTimes, headDays, nextHourSpan, type Placed, placeTimed, rangeSpan, resizeTimes, snapTo, spanOf, spanTimes } from "./layout";
+import { chipsFit, clickSpan, dayAt, grabOf, minutesAt, moveTimes, headDays, nextHourSpan, type Placed, placeTimed, rangeSpan, resizeTimes, snapTo, spanOf, spanTimes } from "./layout";
 
 const shortest = 30;
 
@@ -180,31 +180,57 @@ test("lanes go by drawn height: an item shorter than the shortest drawn length s
   expect(shape(placeTimed([sweep], days, "UTC", shortest).get("2026-12-07"))).toEqual([["Sweep", 600, 615, 0, 1, false]]);
 });
 
-test("a one-line item takes no lane from a Block: Blocks share the column only with each other, and a one-line item that meets one is pinned to its top corner, after the ones before it", () => {
+test("a one-line item takes no lane from a Block: it is a chip at its own time, items close in time stack down from the first, and the Block notes where its first chip starts", () => {
   const at = (time: string) => `2026-12-07T${time}:00.000Z`;
   const placed = placeTimed(
-    [block("Applications", at("10:00"), at("12:00")), chip("Call", at("10:10")), chip("Ping", at("10:15")), chip("Later", at("12:00")), chip("Before", at("09:40"))],
+    [
+      block("Applications", at("10:00"), at("12:00")),
+      chip("Call", at("10:10")),
+      chip("Ping", at("10:15")),
+      chip("Mail", at("10:50")),
+      chip("Fresh", at("11:40")),
+      chip("Later", at("12:00")),
+      chip("Before", at("09:40")),
+    ],
     daysFrom("2026-12-07"),
     "UTC",
     shortest,
   ).get("2026-12-07");
-  expect((placed ?? []).map(({ item, lane, lanes, pin, guests }) => [item.title, lane, lanes, pin, guests])).toEqual([
-    ["Before", 0, 1, { top: 600, slot: 0 }, 0],
-    ["Applications", 0, 1, null, 3],
-    ["Call", 0, 1, { top: 600, slot: 1 }, 0],
-    ["Ping", 0, 1, { top: 600, slot: 2 }, 0],
-    ["Later", 0, 1, null, 0],
+  expect((placed ?? []).map(({ item, lane, lanes, pin, chipFrom }) => [item.title, lane, lanes, pin, chipFrom])).toEqual([
+    ["Before", 0, 1, { top: 580, slot: 0 }, null],
+    ["Applications", 0, 1, null, -20],
+    ["Call", 0, 1, { top: 610, slot: 0 }, null],
+    ["Ping", 0, 1, { top: 610, slot: 1 }, null],
+    ["Mail", 0, 1, { top: 610, slot: 2 }, null],
+    ["Fresh", 0, 1, { top: 700, slot: 0 }, null],
+    ["Later", 0, 1, null, null],
   ]);
 });
 
-test("a one-line item meeting Blocks side by side is pinned to the one furthest along", () => {
+test("a one-line item meeting Blocks side by side is a chip on the one furthest along", () => {
   const at = (time: string) => `2026-12-07T${time}:00.000Z`;
   const placed = placeTimed([block("Left", at("10:00"), at("12:00")), block("Right", at("10:30"), at("11:30")), chip("Call", at("11:00"))], daysFrom("2026-12-07"), "UTC", shortest).get("2026-12-07");
-  expect((placed ?? []).map(({ item, lane, lanes, pin, guests }) => [item.title, lane, lanes, pin, guests])).toEqual([
-    ["Left", 0, 2, null, 0],
-    ["Right", 1, 2, null, 1],
-    ["Call", 1, 2, { top: 630, slot: 0 }, 0],
+  expect((placed ?? []).map(({ item, lane, lanes, pin, chipFrom }) => [item.title, lane, lanes, pin, chipFrom])).toEqual([
+    ["Left", 0, 2, null, null],
+    ["Right", 1, 2, null, 30],
+    ["Call", 1, 2, { top: 660, slot: 0 }, null],
   ]);
+});
+
+test("where chips do not fit, an item over a Block goes to its day's head instead", () => {
+  const at = (time: string) => `2026-12-07T${time}:00.000Z`;
+  const items = [block("Applications", at("10:00"), at("12:00")), chip("Call", at("10:10")), chip("Alone", at("15:00"))];
+  expect(headDays(items, daysFrom("2026-12-07"), "UTC").get("2026-12-07")?.chips).toEqual([]);
+  expect(
+    headDays(items, daysFrom("2026-12-07"), "UTC", true)
+      .get("2026-12-07")
+      ?.chips.map(({ title }) => title),
+  ).toEqual(["Call"]);
+});
+
+test("chips fit where 40% of the column holds 3.5 rem", () => {
+  expect(chipsFit(140, 16)).toBe(true);
+  expect(chipsFit(139, 16)).toBe(false);
 });
 
 test("day-only items are left to the all-day row", () => {

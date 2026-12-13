@@ -26,6 +26,7 @@ export interface OpenDay {
   day: string;
   anchor: HTMLElement;
   open: boolean;
+  overBlocks: boolean;
 }
 
 export const dayValues = (day: string): EntityValues => ({ [taskDayField.key]: reminderOf({ at: placed(day, null), timed: false }, "never") });

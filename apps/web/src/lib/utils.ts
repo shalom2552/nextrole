@@ -188,7 +188,7 @@ export const spacingTokens = [
   "calendar-chips",
   "calendar-chip",
   "calendar-chip-x",
-  "calendar-pin",
+  "calendar-over-row",
   "calendar-item-x",
   "calendar-item-y",
   "calendar-item-gap",
