@@ -2785,7 +2785,7 @@ html[data-theme-switching] {
   container: calendar-item / size;
 }
 :is([data-slot="calendar-item"], [data-slot="calendar-draft"], [data-slot="calendar-ghost"]) {
-  min-height: calc(var(--calendar-hour) * var(--calendar-shortest) / 60);
+  min-height: max(calc(var(--calendar-hour) * var(--calendar-shortest) / 60), calc(var(--text-calendar-title--line-height) + 2 * (var(--spacing-calendar-item-y) + var(--spacing-hairline))));
 }
 [data-slot="calendar-item"][data-ends]::after {
   content: "";

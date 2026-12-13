@@ -17,10 +17,11 @@ import {
   weekdayOf,
   zonedWall,
 } from "@nextrole/shared";
-import { type ComponentProps, Fragment, type CSSProperties, type KeyboardEvent, memo, type MouseEvent, type ReactNode, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, type CSSProperties, type KeyboardEvent, memo, type MouseEvent, type ReactNode, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronRightIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { grip } from "../components/drag-start";
 import { FoldButton } from "../components/FoldButton";
 import { useSteadyOrder } from "../components/steady-order";
 import { entityLooks } from "../entities/look";
@@ -703,50 +704,9 @@ const sameColumn = (a: DayColumnProps, b: DayColumnProps) =>
 const DayColumn = memo(function DayColumn({ day, today, pastUntil, placed, draft, selected, held, parts }: DayColumnProps) {
   return (
     <fieldset aria-label={dayName(day, today ? day : "")} data-slot="calendar-day" data-day={day} data-today={today ? "" : undefined} className="relative min-w-0 overflow-x-clip border-l">
-      {placed.map(({ item, ...place }) => {
-        const ends = isBlockItem(item) && place.ends;
-        const chosen = marked(item, selected, held);
-        return (
-          <Fragment key={`${item.type}:${pieceKey(item)}:${item.field}`}>
-            <ItemButton
-              item={item}
-              selected={chosen}
-              parts={parts}
-              data-slot="calendar-item"
-              data-continues={place.continues ? "" : undefined}
-              data-ends={ends ? "" : undefined}
-              data-past={place.span.bottom <= pastUntil ? "" : undefined}
-              style={spanStyle(place)}
-              className={cn("absolute flex flex-col py-calendar-item-y", item.end === null ? "flex-row items-center gap-calendar-chip border-0 text-calendar-chip" : "text-calendar-title")}
-            >
-              {item.end === null ? (
-                <ChipText item={item} />
-              ) : (
-                <>
-                  <span className="w-full truncate max-md:text-clip">{item.title}</span>
-                  {item.at && <ItemClock start={item.at} end={item.end} timeZone={parts.timeZone} />}
-                </>
-              )}
-            </ItemButton>
-            {ends && chosen && (
-              <span
-                aria-hidden
-                data-slot="calendar-handle"
-                data-item-id={pieceKey(item)}
-                style={
-                  {
-                    ...spanStyle(place),
-                    "--handle-above": `min(var(--spacing-calendar-handle-above), ${percent((place.span.bottom - place.span.top) / 2)})`,
-                    top: `calc(${percent(place.span.bottom)} - var(--handle-above))`,
-                    height: undefined,
-                  } as CSSProperties
-                }
-                className="absolute z-10 pointer-fine:hidden"
-              />
-            )}
-          </Fragment>
-        );
-      })}
+      {placed.map(({ item, ...place }) => (
+        <TimedItem key={`${item.type}:${pieceKey(item)}:${item.field}`} item={item} place={place} chosen={marked(item, selected, held)} past={place.span.bottom <= pastUntil} parts={parts} />
+      ))}
       {draft.map((piece) => (
         <div
           key={piece.span.top}
@@ -767,6 +727,79 @@ export function itemAfter(button: HTMLElement): HTMLElement | undefined {
   const calendar = button.closest("[data-slot=calendar]");
   const others = (calendar ? shownOnly(calendar, "button[data-item-id]") : []).filter((other) => other.dataset.itemId !== button.dataset.itemId);
   return others.find((other) => button.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) ?? others.at(-1);
+}
+
+interface TimedItemProps {
+  item: DatedItem;
+  place: Omit<Placed, "item">;
+  chosen: boolean;
+  past: boolean;
+  parts: ItemParts;
+}
+
+function TimedItem({ item, place, chosen, past, parts }: TimedItemProps) {
+  const button = useRef<HTMLButtonElement>(null);
+  const ends = isBlockItem(item) && place.ends;
+  return (
+    <>
+      <ItemButton
+        ref={button}
+        item={item}
+        selected={chosen}
+        parts={parts}
+        data-slot="calendar-item"
+        data-continues={place.continues ? "" : undefined}
+        data-ends={ends ? "" : undefined}
+        data-past={past ? "" : undefined}
+        style={spanStyle(place)}
+        className={cn("absolute flex flex-col py-calendar-item-y", item.end === null ? "flex-row items-center gap-calendar-chip border-0 text-calendar-chip" : "text-calendar-title")}
+      >
+        {item.end === null ? (
+          <ChipText item={item} />
+        ) : (
+          <>
+            <span className="w-full truncate max-md:text-clip">{item.title}</span>
+            {item.at && <ItemClock start={item.at} end={item.end} timeZone={parts.timeZone} />}
+          </>
+        )}
+      </ItemButton>
+      {ends && chosen && (
+        <BlockHandle
+          item={item}
+          place={place}
+          onTap={() => {
+            if (button.current) parts.onOpen(item, button.current);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function BlockHandle({ item, place, onTap }: { item: DatedItem; place: Omit<Placed, "item">; onTap: () => void }) {
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: a tap on the touch handle opens its Block, as a tap on the Block does; the Block's own button is the keyboard's way.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the handle is hidden from the keyboard and screen readers, and its Block's button opens the same panel by keyboard.
+    <span
+      aria-hidden
+      data-slot="calendar-handle"
+      {...grip}
+      data-item-id={pieceKey(item)}
+      style={
+        {
+          ...spanStyle(place),
+          "--handle-above": `min(var(--spacing-calendar-handle-above), ${percent((place.span.bottom - place.span.top) / 2)})`,
+          top: `calc(${percent(place.span.bottom)} - var(--handle-above))`,
+          height: undefined,
+        } as CSSProperties
+      }
+      onClick={(event) => {
+        event.stopPropagation();
+        onTap();
+      }}
+      className="absolute z-10 pointer-fine:hidden"
+    />
+  );
 }
 
 type ItemButtonProps = Omit<ComponentProps<"button">, "type" | "onClick"> & { item: DatedItem; selected: boolean; parts: ItemParts };

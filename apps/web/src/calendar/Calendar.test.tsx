@@ -272,6 +272,29 @@ test("while the week slides a click or a drag starts no draft and moves no Block
   Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
 });
 
+test("a tap on a chosen Block's handle opens the Block and resizes nothing; a drag from the handle lifts it", async () => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const onOpen = vi.fn();
+  const onDraft = vi.fn();
+  const onLift = vi.fn(() => nothing);
+  const shown = render(<Calendar {...props({ selected: monday.id, onOpen, onDraft, onLift })} />, { wrapper: WithQueries });
+  const handle = shown.container.querySelector(`[data-slot=calendar-handle][data-item-id="${monday.id}"]`) as HTMLElement;
+  HTMLElement.prototype.setPointerCapture = () => {};
+
+  fireEvent.pointerDown(handle, { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, clientX: 10, clientY: 10 });
+  fireEvent.pointerUp(window, { pointerId: 1, pointerType: "touch", clientX: 10, clientY: 10 });
+  fireEvent.click(handle);
+  expect(onLift).not.toHaveBeenCalled();
+  expect(onDraft).not.toHaveBeenCalled();
+  expect(onOpen).toHaveBeenCalledWith(monday, shown.getByRole("button", { name: "Monday" }));
+
+  fireEvent.pointerDown(handle, { pointerId: 2, pointerType: "touch", isPrimary: true, button: 0, clientX: 10, clientY: 10 });
+  fireEvent.pointerMove(window, { pointerId: 2, pointerType: "touch", clientX: 10, clientY: 40 });
+  expect(onLift).toHaveBeenCalledTimes(1);
+  fireEvent.pointerUp(window, { pointerId: 2, pointerType: "touch", clientX: 10, clientY: 40 });
+  Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
+});
+
 const glanced = (glance: Partial<CalendarGlance> = {}): CalendarProps => ({
   days: ["2026-12-09"],
   items: [wednesday],

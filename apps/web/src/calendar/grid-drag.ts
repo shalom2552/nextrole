@@ -139,29 +139,22 @@ export function useGridDrag(parts: GridDragParts, options: GridDragOptions) {
       deselectOnTap(down);
       const aim = aimAt(down.target, down, latest.current.timed);
       if (!aim) return;
-      const touch = down.pointerType === "touch";
-      const instant = touch && aim.kind === "resize";
       let drag: Drag | null = null;
       let ended = false;
       const back = () => active?.end("back");
-      const press = pressOn(
-        down,
-        grid,
-        {
-          lift: () => {
-            drag = liftDrag(grid, down, aim, { grid: gridRef, scroller, ghost, said }, latest.current, settle, back);
-            return drag !== null;
-          },
-          move: (x, y) => drag?.move(x, y),
-          end: (how) => {
-            ended = true;
-            active = null;
-            drag?.end(how);
-            drag = null;
-          },
+      const press = pressOn(down, grid, {
+        lift: () => {
+          drag = liftDrag(grid, down, aim, { grid: gridRef, scroller, ghost, said }, latest.current, settle, back);
+          return drag !== null;
         },
-        { instant },
-      );
+        move: (x, y) => drag?.move(x, y),
+        end: (how) => {
+          ended = true;
+          active = null;
+          drag?.end(how);
+          drag = null;
+        },
+      });
       if (!ended) active = press;
     };
     grid.addEventListener("pointerdown", onDown, { signal: off.signal });
