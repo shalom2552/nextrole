@@ -129,7 +129,15 @@ const marked = (item: DatedItem, selected: string | null, held: string | null) =
 const inColumn = (pieces: readonly Placed[], key: string | null) => (key !== null && pieces.some(({ item }) => pieceKey(item) === key) ? key : null);
 
 const samePiece = (a: Placed, b: Placed | undefined) =>
-  b !== undefined && a.item === b.item && a.span.top === b.span.top && a.span.bottom === b.span.bottom && a.lane === b.lane && a.lanes === b.lanes && a.continues === b.continues && a.ends === b.ends;
+  b !== undefined &&
+  a.item === b.item &&
+  a.span.top === b.span.top &&
+  a.span.bottom === b.span.bottom &&
+  a.lane === b.lane &&
+  a.lanes === b.lanes &&
+  a.over === b.over &&
+  a.continues === b.continues &&
+  a.ends === b.ends;
 
 const samePieces = (a: readonly Placed[], b: readonly Placed[]) => a === b || (a.length === b.length && a.every((piece, index) => samePiece(piece, b[index])));
 
@@ -250,6 +258,7 @@ export function Calendar({
       data-one-day={oneDay ? "" : undefined}
       data-glance={glance ? "" : undefined}
       data-fits={fit ? "" : undefined}
+      data-clips={glance && !glance.scrolls && !fit ? "" : undefined}
       style={style}
       className="flex min-h-0 min-w-0 flex-1 flex-col"
     >
@@ -751,6 +760,7 @@ function TimedItem({ item, place, chosen, past, parts }: TimedItemProps) {
         data-continues={place.continues ? "" : undefined}
         data-ends={ends ? "" : undefined}
         data-past={past ? "" : undefined}
+        data-over={place.over ? "" : undefined}
         style={spanStyle(place)}
         className={cn("absolute flex flex-col py-calendar-item-y", item.end === null ? "flex-row items-center gap-calendar-chip border-0 text-calendar-chip" : "text-calendar-title")}
       >

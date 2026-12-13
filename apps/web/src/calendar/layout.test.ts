@@ -149,9 +149,9 @@ test("items are ordered by start, then title A to Z, whatever order they come in
   const placed = placeTimed(items, days, "UTC", shortest);
   expect(shape(placed.get("2026-12-07"))).toEqual([
     ["Zed", 540, 570, 0, 1, false],
-    ["Alpha", 600, 630, 0, 3, false],
-    ["Alpha", 600, 630, 1, 3, false],
-    ["beta", 600, 660, 2, 3, false],
+    ["Alpha", 600, 630, 0, 2, false],
+    ["Alpha", 600, 630, 1, 2, false],
+    ["beta", 600, 660, 0, 1, false],
   ]);
   expect(placeTimed(items.toReversed(), days, "UTC", shortest)).toEqual(placed);
   expect(items.map((item) => item.title)).toEqual(["beta", "Alpha", "Zed", "Alpha"]);
@@ -177,16 +177,24 @@ test("lanes go by drawn height: an item shorter than the shortest drawn length s
     ["Sweep", 0, 1],
     ["Next", 0, 1],
   ]);
-  const call = chip("Call", "2026-12-07T10:00:00.000Z");
-  expect(lanesAfter(call, 0)).toEqual([
-    ["Call", 0, 2],
-    ["Next", 1, 2],
-  ]);
-  expect(lanesAfter(call, 15)).toEqual([
-    ["Call", 0, 1],
-    ["Next", 0, 1],
-  ]);
   expect(shape(placeTimed([sweep], days, "UTC", shortest).get("2026-12-07"))).toEqual([["Sweep", 600, 615, 0, 1, false]]);
+});
+
+test("a one-line item takes no lane from a Block: Blocks share the column only with each other, and a one-line item that meets one lies over it", () => {
+  const at = (time: string) => `2026-12-07T${time}:00.000Z`;
+  const placed = placeTimed(
+    [block("Applications", at("10:00"), at("12:00")), chip("Call", at("10:10")), chip("Ping", at("10:15")), chip("Later", at("12:00")), chip("Before", at("09:40"))],
+    daysFrom("2026-12-07"),
+    "UTC",
+    shortest,
+  ).get("2026-12-07");
+  expect((placed ?? []).map(({ item, lane, lanes, over }) => [item.title, lane, lanes, over])).toEqual([
+    ["Before", 0, 1, true],
+    ["Applications", 0, 1, false],
+    ["Call", 0, 2, true],
+    ["Ping", 1, 2, true],
+    ["Later", 0, 1, false],
+  ]);
 });
 
 test("day-only items are left to the all-day row", () => {
@@ -206,9 +214,9 @@ test("on New York's 23-hour day the missing hour stays empty and items keep thei
     shortest,
   );
   expect(shape(placed.get("2026-03-08"))).toEqual([
-    ["Whole day", 0, 1440, 0, 3, false],
-    ["Across the gap", 90, 210, 1, 3, false],
-    ["After the gap", 180, 210, 2, 3, false],
+    ["Whole day", 0, 1440, 0, 2, false],
+    ["Across the gap", 90, 210, 1, 2, false],
+    ["After the gap", 180, 210, 0, 1, false],
   ]);
   expect(shape(placed.get("2026-03-09"))).toEqual([]);
 });
