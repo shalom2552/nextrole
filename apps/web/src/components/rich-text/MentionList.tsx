@@ -168,7 +168,7 @@ export function mentionSuggestion(exclude: () => string | undefined): Omit<Sugge
         onStart(props) {
           listening = new AbortController();
           const { signal } = listening;
-          renderer = new ReactRenderer(MentionList, { props: listProps(props), editor: props.editor, className: "z-50" });
+          renderer = new ReactRenderer(MentionList, { props: listProps(props), editor: props.editor, className: "pointer-events-auto z-50" });
           const element = renderer.element;
           Object.assign(element.style, { position: "fixed", left: "0", top: "0", visibility: "hidden" });
           caret = props.clientRect;

@@ -13,7 +13,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - cmdk forces `tabIndex` -1 on its list, so `PickerList` sets it by hand: with no Search box the list is the Tab stop after the picker's controls.
 - `PickerSurface` keeps a popover below its trigger while there is room: Radix flips it over what it picks for.
 - A `PickerSurface` popover lets the click that closes it also act on what it hit: swallowing it made the next menu need a second click. (user)
-- Radix modals set `pointer-events: none` on `body`: a toast over a sheet needs `pointer-events-auto`.
+- Radix modals set `pointer-events: none` on `body`: a toast over a sheet needs `pointer-events-auto`, and so does the `@tiptap/suggestion` list, which mounts at the end of `body` and jumps the page unless it starts fixed and hidden (`MentionList`).
 - Sonner's `visibleToasts` only hides older toasts, whose timers keep running, so one shows again when the front one closes: `showToast` dismisses the last toast first.
 - Radix closes on Escape from a `document` capture listener, so `SubViews` goes back a view, and `MentionList` closes its list and stops the key, from a `window` one.
 - A `SubViews` sheet shows its list again while it closes (history unwinds through `useBackCloses`), so a quick second tap picks a list item: `DayMenu` takes the first pick only.
@@ -24,7 +24,6 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - `SegmentedControl` chooses on arrow keys, so `DateFilter` moves focus to its box only after a pointer pick, or the next arrow leaves the group.
 - cmdk's default filter also matches a row's value, a record id, so rows match on their name (`matchesName`); `forceMount` on a `CommandGroup` force-shows all its items: force-mount single items, or a group of its own.
 - Search hits arrive after the text changes, and cmdk selects the first enabled row on a change and on mount, even a gone one: pickers control it with `usePickerHighlight`, and a row it must never take is `disabled` (`HitRow` `old`).
-- A `@tiptap/suggestion` list mounts at the end of `body` and jumps the page: start it fixed and hidden (`MentionList`).
 - dnd-kit moves a dragged item on both axes whatever the strategy (`verticalOnly`, `SortableRows`), and blocks the click after a drag for only 50 ms, so a quick second drag opened a card (`Kanban`).
 - Columns revealed at drag start moved the origin column under the pointer: `useStillColumn` holds it still.
 - dnd-kit's KeyboardSensor scrolls an ancestor instead of moving, and stalls: `ColumnKeyboardSensor` hides the ancestors.
