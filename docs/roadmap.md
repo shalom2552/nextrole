@@ -87,7 +87,7 @@ Blocks and the Routine, Tasks and Goals on one editable Calendar (Day, Week, Mon
 - [x] #34 Recurring Tasks
 - [x] #115 Calendar List view
 - [x] #117 Smaller first load: split the web bundle
-- [ ] #35 Goals
+- [x] #35 Goals
 - [ ] #116 Goals counted by hand
 - [ ] #110 Goals Widget
 - [ ] #112 Focus on Applications

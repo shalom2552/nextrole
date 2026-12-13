@@ -233,7 +233,7 @@ export const app = {
       callsHeld: "Calls and Meetings",
       peopleAdded: `${terms.person.title.many} Added`,
       repliesReceived: "Replies Received",
-      number: (label: string) => `${label} ${terms.goal.title.one}`,
+      number: (label: string) => `Weekly ${label}`,
       perWeek: { one: "a week", many: "a week" },
     },
     calendar: {

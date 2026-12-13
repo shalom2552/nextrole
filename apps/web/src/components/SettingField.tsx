@@ -51,7 +51,7 @@ export function SettingField<T>({ id, label, description, layout, value, saveOn,
   return (
     <SettingRow label={label} htmlFor={id} description={description} descriptionId={descriptionId} layout={layout}>
       {beside ? (
-        <div className="flex items-center gap-x-setting-columns *:flex *:flex-col *:items-end">
+        <div className="grid grid-cols-[auto_auto] items-center gap-x-setting-columns *:contents [&_[role=alert]]:col-span-full [&_[role=alert]]:row-start-2 [&_[role=alert]]:w-0 [&_[role=alert]]:min-w-full [&_[role=alert]]:text-end">
           {beside}
           {field}
         </div>

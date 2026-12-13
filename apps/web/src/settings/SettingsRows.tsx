@@ -1,6 +1,6 @@
 import { parseSettingsPatch, type SettingDefinition, type SettingDefinitions, type SettingsOf, type SettingsPatchOf } from "@nextrole/shared";
 import type { ReactElement, ReactNode } from "react";
-import { InlineField } from "../components/InlineField";
+import { InlineField, type InlineFieldControl } from "../components/InlineField";
 import { inputName } from "../components/native-input";
 import { fieldSaver, SettingField } from "../components/SettingField";
 import { controlByKind, layoutOf, saveOnByKind } from "./controls/controls";
@@ -28,7 +28,8 @@ export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, 
 
   return keys.map((key) => {
     const besideKey = beside?.[key];
-    return <DefinedRow key={key} {...setting(key)} beside={besideKey && <BesideControl {...setting(besideKey)} />} />;
+    const shown = besideKey !== undefined && values[key] === true;
+    return <DefinedRow key={key} {...setting(key)} beside={shown ? <BesideControl {...setting(besideKey)} /> : undefined} />;
   });
 }
 
@@ -41,57 +42,47 @@ interface DefinedSetting {
   onSave: (value: unknown) => Promise<string | null>;
 }
 
-const controlOf = (definition: SettingDefinition) => controlByKind[definition.kind] as (props: ControlProps<SettingDefinition>) => ReactElement;
+function control({ settingKey, definition, icons }: DefinedSetting, field: InlineFieldControl<unknown>, label?: string) {
+  const Control = controlByKind[definition.kind] as (props: ControlProps<SettingDefinition>) => ReactElement;
+  return (
+    <Control
+      id={field.id}
+      name={inputName("setting", settingKey)}
+      label={label}
+      definition={definition}
+      icons={icons}
+      value={field.value as never}
+      invalid={field.invalid}
+      describedBy={field.describedBy}
+      onChange={field.onChange}
+    />
+  );
+}
 
-function DefinedRow({ settingKey, definition, value, icons, check, onSave, beside }: DefinedSetting & { beside?: ReactNode }) {
-  const Control = controlOf(definition);
-
+function DefinedRow({ beside, ...setting }: DefinedSetting & { beside?: ReactNode }) {
+  const { settingKey, definition, value, check, onSave } = setting;
   return (
     <SettingField
       id={`setting-${settingKey}`}
       label={definition.label}
       description={definition.description}
-      layout={layoutOf(definition)}
+      layout={beside ? "inline-fixed" : layoutOf(definition)}
       value={value}
       saveOn={saveOnByKind[definition.kind]}
       check={check}
       onSave={onSave}
       beside={beside}
     >
-      {(control) => (
-        <Control
-          id={control.id}
-          name={inputName("setting", settingKey)}
-          definition={definition}
-          icons={icons}
-          value={control.value as never}
-          invalid={control.invalid}
-          describedBy={control.describedBy}
-          onChange={control.onChange}
-        />
-      )}
+      {(field) => control(setting, field)}
     </SettingField>
   );
 }
 
-function BesideControl({ settingKey, definition, value, icons, check, onSave }: DefinedSetting) {
-  const Control = controlOf(definition);
-
+function BesideControl(setting: DefinedSetting) {
+  const { settingKey, definition, value, check, onSave } = setting;
   return (
     <InlineField id={`setting-${settingKey}`} value={value} saveOn={saveOnByKind[definition.kind]} check={check} onSave={onSave} boxed>
-      {(control) => (
-        <Control
-          id={control.id}
-          name={inputName("setting", settingKey)}
-          label={definition.label}
-          definition={definition}
-          icons={icons}
-          value={control.value as never}
-          invalid={control.invalid}
-          describedBy={control.describedBy}
-          onChange={control.onChange}
-        />
-      )}
+      {(field) => control(setting, field, definition.label)}
     </InlineField>
   );
 }

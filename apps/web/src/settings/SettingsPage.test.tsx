@@ -145,10 +145,15 @@ test("each section holds its settings in groups, a titled group a region named b
     const region = await screen.findByRole("region", { name: section.title });
     for (const group of section.groups ?? []) {
       const holder = group.title ? await within(region).findByRole("region", { name: group.title }) : region;
-      for (const key of group.keys.flatMap((key) => [key, ...(group.beside?.[key] ? [group.beside[key]] : [])])) {
+      for (const key of group.keys) {
         expect(await within(holder).findAllByLabelText(settingDefinitions[key].label)).toHaveLength(1);
         expect(screen.getAllByLabelText(settingDefinitions[key].label)).toHaveLength(1);
         shown.push(key);
+        const besideKey = group.beside?.[key];
+        if (besideKey) {
+          expect(screen.queryAllByLabelText(settingDefinitions[besideKey].label)).toHaveLength(settingDefinitions[key].default === true ? 1 : 0);
+          shown.push(besideKey);
+        }
       }
     }
   }
@@ -333,7 +338,7 @@ async function openNotifications() {
   return screen.findByRole("region", { name: copy.app.settings.notifications.title });
 }
 
-test("Goals holds a switch and a weekly number per activity, Applications and messages on; each saves in place", async () => {
+test("Goals holds a switch per activity, Applications and messages on, with a weekly number beside each one on; each saves in place", async () => {
   window.history.replaceState(null, "", `/settings/${settingsSections.goals.id}`);
   render(<App />);
   const region = await screen.findByRole("region", { name: copy.app.settings.goals.title });
@@ -342,8 +347,11 @@ test("Goals holds a switch and a weekly number per activity, Applications and me
   expect(switches).toHaveLength(goalActivities.length);
   expect(goalActivities.map(({ label }) => within(region).getByRole("switch", { name: label }).getAttribute("aria-checked"))).toEqual(["true", "true", "false", "false", "false"]);
 
+  const peopleNumber = settingDefinitions[goalNumberKey("peopleAdded")].label;
+  expect(within(region).queryByRole("textbox", { name: peopleNumber })).toBeNull();
   fireEvent.click(within(region).getByRole("switch", { name: copy.app.settings.goals.peopleAdded }));
   await waitFor(() => expect(api.patches).toContainEqual({ [goalOnKey("peopleAdded")]: true }));
+  expect(await within(region).findByRole("textbox", { name: peopleNumber })).toBeDefined();
 
   const definition = settingDefinitions[goalNumberKey("applied")];
   const box = within(region).getByRole("textbox", { name: definition.label }) as HTMLTextAreaElement;
@@ -351,7 +359,8 @@ test("Goals holds a switch and a weekly number per activity, Applications and me
   box.focus();
   fireEvent.change(box, { target: { value: "0" } });
   fireEvent.keyDown(box, { key: "Enter" });
-  expect(await within(region).findByText(copy.app.settings.wholeNumber(definition.label, definition.min, definition.max))).toBeDefined();
+  await waitFor(() => expect(box.getAttribute("aria-invalid")).toBe("true"));
+  expect(api.patches).not.toContainEqual({ [goalNumberKey("applied")]: 0 });
   fireEvent.change(box, { target: { value: "12" } });
   fireEvent.keyDown(box, { key: "Enter" });
   await waitFor(() => expect(api.patches).toContainEqual({ [goalNumberKey("applied")]: 12 }));

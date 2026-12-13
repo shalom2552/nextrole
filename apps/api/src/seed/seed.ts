@@ -1,4 +1,6 @@
 import {
+  goalNumberKey,
+  goalOnKey,
   applicationAppliedField,
   blockValues,
   copy,
@@ -254,7 +256,7 @@ async function main() {
   const sizes = await listOptions(orgFields.size.list);
   const priorities = await optionIds(orgFields.interest.list, []);
   await call("PATCH", `/api/option-lists/${orgFields.interest.list}`, { colored: true });
-  await call("PATCH", "/api/settings", { organizationKindsColor: true });
+  await call("PATCH", "/api/settings", { organizationKindsColor: true, [goalOnKey("callsHeld")]: true, [goalNumberKey("callsHeld")]: 4 });
   const priorityNames = copy.starter.lists.priorities.options;
   const techs = await listOptions(orgFields.techStack.list);
   const contactFields = {

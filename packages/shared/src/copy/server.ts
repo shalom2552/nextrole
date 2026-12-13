@@ -69,7 +69,7 @@ export const server = {
   },
 
   goals: {
-    dayError: "Name a day of the week as a date (YYYY-MM-DD).",
+    dayError: "Name a day as a date (YYYY-MM-DD).",
   },
   views: {
     todayError: "Name today as a date (YYYY-MM-DD).",
