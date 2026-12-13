@@ -90,7 +90,7 @@ Blocks and the Routine, Tasks and Goals on one editable Calendar (Day, Week, Mon
 - [x] #35 Goals
 - [ ] #116 Goals counted by hand
 - [ ] #110 Goals Widget
-- [ ] #112 Focus on Applications
+- [x] #112 Focus on Applications (not planned)
 - [x] #32 Block notes
 - [ ] #108 Calendar Month view
 - [ ] #48 Calendar view type
