@@ -67,6 +67,7 @@ function FoldBox({ fold, className, children }: FoldContentProps & { fold: FoldS
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(inner);
+    watch.observe(at);
     return () => watch.disconnect();
   }, [setOver]);
   return (
@@ -78,7 +79,7 @@ function FoldBox({ fold, className, children }: FoldContentProps & { fold: FoldS
       data-open={open || undefined}
       data-more={over && !open ? "end" : undefined}
       onFocus={() => setOpen(true)}
-      className={cn("edge-fade-y", className)}
+      className={cn(over && !open && "edge-fade-y", className)}
     >
       <div ref={content}>{children}</div>
     </div>

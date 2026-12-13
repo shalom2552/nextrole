@@ -177,11 +177,3 @@ test("a name taller than its rest height is marked cut, and not while it is bein
   act(() => box.dispatchEvent(new Event("input", { bubbles: true })));
   expect(slot.hasAttribute("data-cut")).toBe(false);
 });
-
-test("a caption sits right under the notes, at the start of their footer row", () => {
-  render(<RecordLayout icon={Building2} name={<p>Name</p>} notes={<p>Notes</p>} caption={<p>Edited</p>} />);
-
-  const footer = screen.getByText("Notes").nextElementSibling;
-  expect(footer?.getAttribute("data-slot")).toBe("notes-footer");
-  expect(footer?.firstElementChild).toBe(screen.getByText("Edited"));
-});

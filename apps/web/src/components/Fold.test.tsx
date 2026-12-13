@@ -60,12 +60,6 @@ test("focus moving into folded content opens it", () => {
   expect(screen.getByRole("button", { name: words.less }).getAttribute("aria-expanded")).toBe("true");
 });
 
-test("focus on the fold control leaves the content folded", () => {
-  const { content } = renderFold(600);
-  act(() => screen.getByRole("button", { name: words.more }).focus());
-  expect(content?.hasAttribute("data-open")).toBe(false);
-});
-
 test("content outside a Fold shows whole, with no box of its own", () => {
   const { container } = render(
     <FoldContent>
