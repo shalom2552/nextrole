@@ -993,7 +993,8 @@ const panelTitles = (panel: HTMLElement) => [...panel.querySelectorAll("[data-sl
 const linkedOf = (surface: HTMLElement, title: string) =>
   within(surface)
     .getByRole("link", { name: new RegExp(`^${title}`) })
-    .querySelector("[data-slot=task-linked]")?.getAttribute("title") ?? null;
+    .querySelector("[data-slot=task-linked]")
+    ?.getAttribute("title") ?? null;
 
 test("in Day view a day panel names the day, counts its Blocks and lists its Tasks with their first Link and how many more; Week below xl and phones have none", async () => {
   const dana = testRecord(450, { ...emptyEntityValues(contactType), name: "Dana" });
