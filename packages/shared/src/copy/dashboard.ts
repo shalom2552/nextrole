@@ -6,7 +6,7 @@ import { lists } from "./lists.js";
 import { records } from "./records.js";
 import { type Noun, terms } from "./terms.js";
 
-const { dashboard: place, widget, followUp, interaction, quiet, application, contact, view, note, reminder, block, task } = terms;
+const { dashboard: place, widget, followUp, interaction, quiet, application, view, note, reminder, block, task } = terms;
 
 const followUpsDue = `${followUp.title.many} Due`;
 
@@ -52,7 +52,7 @@ export const dashboard = {
   kinds: {
     followUpsDue: {
       title: followUpsDue,
-      description: `${capitalized(application.sentence.many)} and ${contact.sentence.many} with a ${followUp.sentence.one} due, most overdue first.`,
+      description: `${capitalized(followUp.sentence.many)} due, most overdue first.`,
       shown: (n: number) => count(n, followUp.title),
       empty: { title: `No ${followUpsDue}`, description: `${capitalized(followUp.sentence.many)} show here on their date.` },
       loadError: common.loadError(followUp.title.many),
@@ -69,7 +69,7 @@ export const dashboard = {
     },
     reminders: {
       title: reminder.title.many,
-      description: `${capitalized(note.sentence.many)} with a date, most overdue first, then the ones ahead.`,
+      description: `${capitalized(note.sentence.many)} with a date, most overdue first.`,
       shown: (n: number) => count(n, reminder.title),
       empty: records.notes.empty.reminders,
       add: `New ${reminder.title.one}`,
@@ -85,7 +85,7 @@ export const dashboard = {
     },
     quiet: {
       title: quietApplications,
-      description: `${capitalized(application.sentence.many)} with nothing new past ${app.settings.quietDays.label}, longest ${quiet.sentence} first.`,
+      description: `${capitalized(application.sentence.many)} gone ${quiet.sentence}, longest first.`,
       shown: (n: number) => count(n, application.title),
       since: since(quiet.sentence),
       empty: { title: `No ${quietApplications}`, description: `${capitalized(application.sentence.many)} that go ${quiet.sentence} show here.` },
@@ -121,7 +121,7 @@ export const dashboard = {
     },
     timeline: {
       title: "Timeline",
-      description: `${capitalized(common.near.today)}’s hours as the ${app.nav.calendar} draws them, from the current hour.`,
+      description: `${capitalized(common.near.today)}’s hours, from the current one.`,
       size: "Size",
       sizes: { compact: "Compact", tall: "Tall", day: "Full Day" },
       loadError: common.loadError(common.when.today),
@@ -129,7 +129,7 @@ export const dashboard = {
     },
     tasks: {
       title: task.title.many,
-      description: `Open ${task.sentence.many}, overdue first, then by date, those with no date last.`,
+      description: `Open ${task.sentence.many}, overdue first.`,
       shown: (n: number) => count(n, task.title),
       empty: { title: `No Open ${task.title.many}`, description: `${capitalized(task.sentence.many)} you add show here until they’re done.` },
       loadError: common.loadError(task.title.many),
@@ -137,7 +137,7 @@ export const dashboard = {
     },
     goals: {
       title: terms.goal.title.many,
-      description: `Each ${terms.goal.sentence.one} you have on, counted this week or last, with + and − on the ones you count yourself.`,
+      description: `Your ${terms.goal.sentence.many} for this week or last.`,
       week: "Week",
       thisWeek: "This Week",
       lastWeek: "Last Week",
@@ -167,7 +167,7 @@ export const dashboard = {
     },
     savedView: {
       title: `Saved ${view.title.one}`,
-      description: `The first rows of a saved ${view.sentence.one}, filtered and sorted as on its list.`,
+      description: `The first rows of a saved ${view.sentence.one}.`,
       options: { view: view.title.one, show },
       shown: (n: number) => count(n, rows),
       shownCards: (n: number) => count(n, { one: "Card", many: "Cards" }),

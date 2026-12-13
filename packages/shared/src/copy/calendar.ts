@@ -44,7 +44,7 @@ export const calendar = {
   allDayItems: (count: number) => `${count} all-day ${count === 1 ? "item" : "items"}`,
   allDayDone: (done: number) => (done === 1 ? "1 all-day item, done" : `${done} all-day items, all done`),
   blockCount: (count: number) => (count === 0 ? `No ${terms.block.title.many}` : `${count} ${count === 1 ? terms.block.title.one : terms.block.title.many}`),
-  addHint: `Click an empty slot and type a name to add a ${terms.block.sentence.one}. Drag a ${terms.block.sentence.one} to move it, or its bottom edge to resize it.`,
+  addHint: `Click an empty slot to add a ${terms.block.sentence.one}.`,
   doneTasks: (done: number) => (done === 1 ? `1 ${terms.task.title.one}, done` : `${done} ${terms.task.title.many}, all done`),
   timeRange: (from: string, to: string) => `${from} to ${to}`,
   movedTo: (title: string, day: string, range: string) => `${title} moved to ${day}, ${range}.`,

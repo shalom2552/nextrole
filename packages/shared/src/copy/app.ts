@@ -179,11 +179,11 @@ export const app = {
     },
     stageGraceMinutes: {
       label: `Merge ${stage.title.one} Changes`,
-      description: "Changes within this time merge into one history entry. 0 turns it off.",
+      description: "Changes within this time merge into one history entry.",
     },
     quietDays: {
       label: quietAfter,
-      description: `An ${terms.application.sentence.one} turns ${terms.quiet.sentence} after this many days with no ${interaction.sentence.one} or ${stage.sentence.one} change. One not applied to yet, with nothing logged, never does.`,
+      description: `Days with nothing new before ${article(terms.application.sentence.one)} ${terms.application.sentence.one} goes ${terms.quiet.sentence}.`,
     },
     data: {
       title: "Data & Backup",
@@ -228,9 +228,9 @@ export const app = {
     },
     goals: {
       title: terms.goal.title.many,
-      description: "Weekly numbers to aim for. The app counts these from your records.",
+      description: "Weekly numbers to aim for.",
       byYou: "Counted by You",
-      byYouDescription: `Add your own and count them with + on the ${terms.goal.title.many} Widget or in the ${calendarTitle} side panel.`,
+      byYouDescription: "Add your own and count them with +.",
       applied: terms.application.title.many,
       messagesSent: "Messages Sent",
       callsHeld: "Calls and Meetings",
@@ -296,7 +296,7 @@ export const app = {
     loadError: "Couldn’t Load Notifications",
     empty: {
       title: "No Notifications",
-      description: `${capitalized(followUp.sentence.many)}, ${reminder.sentence.many} and ${task.sentence.many} that come due, ${quiet.sentence} ${terms.application.sentence.many} and planned ${interaction.sentence.many} show here.`,
+      description: "What comes due shows here.",
     },
     emptyUnread: { title: "No Unread Notifications", description: "You’re all caught up." },
     notificationSettings: "Notification Settings",

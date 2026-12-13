@@ -45,7 +45,7 @@ export const optionLists = {
 
   fields: {
     title: terms.field.title.many,
-    description: `What each ${terms.recordType.sentence.one} holds. ${article(terms.field.sentence.one, { start: true })} ${terms.field.sentence.one} you add shows on every ${terms.record.sentence.one} of its type.`,
+    description: `What each ${terms.recordType.sentence.one} holds.`,
   },
 
   stages: {
@@ -137,12 +137,12 @@ export const optionLists = {
   },
 
   hints: {
-    organizationKinds: `What ${article(terms.organization.sentence.one)} ${terms.organization.sentence.one} is, like an employer, an agency, or a course.`,
-    contactKinds: `Who ${article(terms.contact.sentence.one)} ${terms.contact.sentence.one} is, like a recruiter, a hiring manager, or a friend.`,
+    organizationKinds: `What ${article(terms.organization.sentence.one)} ${terms.organization.sentence.one} is, like an employer or an agency.`,
+    contactKinds: `Who ${article(terms.contact.sentence.one)} ${terms.contact.sentence.one} is, like a recruiter or a friend.`,
     locations: `Where ${article(terms.organization.sentence.one)} ${terms.organization.sentence.one}, ${terms.contact.sentence.one}, or job is.`,
-    roles: `What ${article(terms.contact.sentence.one)} ${terms.contact.sentence.one} does at ${article(terms.organization.sentence.one)} ${terms.organization.sentence.one}, the job ${article(terms.application.sentence.one)} ${terms.application.sentence.one} is for, or a job your ${terms.profile.sentence} looks for.`,
+    roles: "Job titles, like Recruiter or Software Engineer.",
     hiringRoles: `What ${article(terms.contact.sentence.one)} ${terms.contact.sentence.one} does in ${article(terms.application.sentence.one)} ${terms.application.sentence.one}.`,
-    mediums: `Where ${article(terms.interaction.sentence.one)} ${terms.interaction.sentence.one} happened, like email, a phone call, or in person.`,
+    mediums: `Where ${article(terms.interaction.sentence.one)} ${terms.interaction.sentence.one} happened, like email or a call.`,
   },
 
   fixed: {
