@@ -244,6 +244,7 @@ export const spacingTokens = [
   "tile-icon",
   "avatar",
   "gallery-icon",
+  "goal-bar",
   "stage-tile",
   "tile-x",
   "linked-row",

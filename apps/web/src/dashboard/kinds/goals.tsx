@@ -76,7 +76,7 @@ function GoalRow({ line, counting }: { line: GoalLine; counting?: ReturnType<typ
         {counting && <IconButton label={words.fewer(line.name)} tooltip={words.fewer(line.name)} icon={MinusIcon} size="icon" disabled={count === 0} onClick={() => counting.press(line.key, false)} />}
         <span className="shrink-0 text-body tabular-nums">
           <span className="sr-only">{words.of(count, line.number)}</span>
-          <span aria-hidden className="font-medium">
+          <span aria-hidden className="text-row-title">
             {count}
           </span>
           <span aria-hidden className="text-faint">
