@@ -26,7 +26,7 @@ import {
   todayQuery,
   type Written,
 } from "@nextrole/shared";
-import { type QueryClient, type QueryKey, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, type QueryKey, queryOptions, type UseQueryResult, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { apiRequest, browserTimeZone } from "../api/client";
 import { datedRoot, entitiesKey, openTasksRoot, searchKey, todayRoot } from "../api/keys";
@@ -45,7 +45,7 @@ export interface DatedWeek extends DatedAnswer {
   range: DatedRange;
 }
 
-const datedRowKey = (item: DatedItem) => `${item.type}:${item.id}:${item.field}:${item.day}`;
+export const datedRowKey = (item: DatedItem) => `${item.type}:${item.id}:${item.field}:${item.day}`;
 
 const heldWhenTicked = (item: DatedItem) => item.rule !== undefined;
 
@@ -76,6 +76,43 @@ export function placedOn(queryClient: QueryClient, week: DatedWeek | undefined, 
 export function useBesideDated(range: DatedRange, drawn: boolean) {
   const queryClient = useQueryClient();
   return useQuery({ ...datedOptions(queryClient, range), enabled: (query) => drawn && query.state.data === undefined });
+}
+
+export interface DatedWeeks {
+  data: DatedWeek | undefined;
+  isFetching: boolean;
+  error: Error | null;
+  failureReason: Error | null;
+  reading: boolean;
+  refetch: () => Promise<unknown>;
+}
+
+const joinKey = (item: DatedItem) => (isBlockItem(item) ? `${item.type}:${pieceKey(item)}:${item.field}` : datedRowKey(item));
+
+function joinWeeks(answers: readonly UseQueryResult<DatedWeek>[]): DatedWeeks {
+  const read: DatedWeek[] = [];
+  for (const answer of answers) {
+    if (!answer.data) break;
+    read.push(answer.data);
+  }
+  const items = new Map<string, DatedItem>();
+  for (const week of read) for (const item of week.items) if (!items.has(joinKey(item))) items.set(joinKey(item), item);
+  const first = read[0];
+  const last = read.at(-1);
+  const failed = answers.find((answer) => answer.error !== null || answer.failureReason !== null);
+  return {
+    data: first && last ? { items: [...items.values()], more: {}, range: { ...first.range, to: last.range.to } } : undefined,
+    isFetching: answers.some((answer) => answer.isFetching),
+    error: failed?.error ?? null,
+    failureReason: failed?.failureReason ?? null,
+    reading: read.length < answers.length,
+    refetch: () => Promise.all(answers.filter((answer) => answer.error !== null).map((answer) => answer.refetch())),
+  };
+}
+
+export function useDatedWeeks(ranges: readonly DatedRange[]): DatedWeeks {
+  const queryClient = useQueryClient();
+  return useQueries({ queries: ranges.map((range) => datedOptions(queryClient, range)), combine: joinWeeks });
 }
 
 export function useDated(range: DatedRange, ahead: readonly DatedRange[] = []) {

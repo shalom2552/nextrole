@@ -71,7 +71,7 @@ interface Saving {
   edits: BlockEdits;
 }
 
-const blockButton = (key: string) => shownOnly(document, `[data-slot=calendar-item][data-item-id="${key}"]`)[0];
+const blockButton = (key: string) => shownOnly(document, `button[data-item-type="${blockType.slug}"][data-item-id="${key}"]`)[0];
 
 function reveal(selector: string) {
   const item = shownOnly(document, selector)[0];
@@ -110,6 +110,7 @@ export interface BlockEditing {
   unsaved: boolean;
   blockDay: string | null;
   create: { id: string; onClick: () => void };
+  addOn: (day: string) => void;
   leavePanel: (go: () => void) => void;
   panel: ReactNode;
   dialog: ReactNode;
@@ -288,11 +289,14 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
     },
     [close, here, writes, removeOccurrence],
   );
-  const newBlock = () => {
-    const start = days.includes(today) ? today : (days[0] ?? today);
-    const now = zonedWall(new Date().toISOString(), timeZone).minutes;
-    onDraft(spanTimes(start === today ? nextHourSpan(start, now) : clickSpan(start, hours.from, snap), timeZone));
-  };
+  const addOn = useCallback(
+    (start: string) => {
+      const now = zonedWall(new Date().toISOString(), timeZone).minutes;
+      onDraft(spanTimes(start === today ? nextHourSpan(start, now) : clickSpan(start, hours.from, snap), timeZone));
+    },
+    [onDraft, timeZone, today, hours.from, snap],
+  );
+  const newBlock = () => addOn(days.includes(today) ? today : (days[0] ?? today));
 
   const shownDraft = () => (marker === null ? undefined : newBlocks.get().get(marker));
   const putDraft = (next: NewBlockDraft) => newBlocks.set(withDraft(newBlocks.get(), next));
@@ -497,6 +501,7 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
     unsaved,
     blockDay,
     create: { id: createId, onClick: newBlock },
+    addOn,
     leavePanel,
     panel: (
       <BlockPanel

@@ -183,7 +183,7 @@ test("every setting that can follow the system lists System last", () => {
 test("the Calendar opens on Week, its week starts on Monday, shows 08:00 to 22:00 and snaps to 15 minutes unless changed", () => {
   expect(calendarSettingKeys).toEqual(["calendarView", "weekStart", "calendarFrom", "calendarTo", "calendarSnap"]);
   expect(calendarSettingKeys.map((key) => settingDefaults[key])).toEqual(["week", "monday", "08:00", "22:00", "15"]);
-  expect(settingDefinitions.calendarView.options.map((option) => option.value)).toEqual(["day", "week"]);
+  expect(settingDefinitions.calendarView.options.map((option) => option.value)).toEqual(["day", "week", "list"]);
   expect(settingDefinitions.weekStart.options.map((option) => option.value)).toEqual(["sunday", "monday"]);
   expect(settingDefinitions.calendarSnap.options.map((option) => option.value)).toEqual(["5", "10", "15", "30"]);
   expect(parseSettingsPatch(settingDefinitions, { calendarFrom: "25:00" })).toMatchObject({ ok: false, errors: { calendarFrom: expect.any(String) } });

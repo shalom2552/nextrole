@@ -34,7 +34,7 @@ import { useListDefinition, useOptionList } from "../option-lists/api";
 import { useLogInteraction, useTimeline } from "./api";
 import { InteractionRow, mediumList } from "./InteractionRow";
 import { interactionIcon } from "./look";
-import { type RowPlace, samePlace, type TimelineItem, TimelineRows } from "./TimelineRows";
+import { type RowPlace, samePlace, type TimelineItem, TimelineRows } from "../components/TimelineRows";
 
 const words = copy.records.interactions;
 
@@ -106,7 +106,7 @@ function isPlanned(record: EntityRecord, now: number): boolean {
 function timelineItems(records: readonly EntityRecord[], now: number): TimelineItem[] {
   const upcoming = records.filter((record) => isPlanned(record, now)).reverse();
   const past = records.filter((record) => !upcoming.includes(record));
-  const rows = (group: readonly EntityRecord[]) => group.map((record): TimelineItem => ({ kind: "row", record }));
+  const rows = (group: readonly EntityRecord[]) => group.map((record): TimelineItem => ({ kind: "row", row: record }));
   if (upcoming.length === 0) return rows(past);
   return [
     { kind: "band", key: "upcoming", label: words.upcoming, count: upcoming.length },
@@ -132,10 +132,13 @@ function Timeline({ of, id, records, options }: TimelineProps) {
     <TimelineRows
       items={items}
       rowShape={() => (phone ? "phone" : "two")}
+      rowKey={recordId}
       renderRow={(record, place) => <TimelineRow key={record.id} record={record} pageId={id} options={options} phone={phone} today={today} place={place} />}
     />
   );
 }
+
+const recordId = (record: EntityRecord) => record.id;
 
 function useRefreshWhenPlannedPass(of: EntityType, id: string, records: readonly EntityRecord[], now: Date) {
   const queryClient = useQueryClient();

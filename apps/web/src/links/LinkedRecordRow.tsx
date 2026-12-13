@@ -14,10 +14,13 @@ export interface RowLink {
   search: Record<string, string>;
 }
 
+export type RowPress = Omit<ComponentProps<"button">, "type" | "className" | "children"> & Record<`data-${string}`, string>;
+
 interface LinkedRecordRowProps {
   type: EntityType;
   id: string;
   link?: RowLink | undefined;
+  press?: RowPress | undefined;
   title: string;
   emptyTitle?: string;
   subtitle?: ReactNode;
@@ -44,6 +47,7 @@ export function LinkedRecordRow({
   type,
   id,
   link,
+  press,
   title,
   emptyTitle,
   subtitle,
@@ -74,7 +78,7 @@ export function LinkedRecordRow({
       data-row
       data-compact={compact || undefined}
       className={cn(
-        "flex min-w-0 items-center transition-colors hover:bg-row-hover has-[>a:active]:bg-muted data-[state=selected]:bg-primary-tint",
+        "flex min-w-0 items-center transition-colors hover:bg-row-hover has-[>a:active,>button:active]:bg-muted data-[state=selected]:bg-primary-tint",
         ruled && !compact && "border-b last:border-b-0",
         !inCard && "-mx-linked-row-x rounded-item",
         compact ? "min-h-compact-row" : inCard && !second && !twoLines ? "min-h-option-row" : "min-h-linked-row-min",
@@ -87,10 +91,11 @@ export function LinkedRecordRow({
           </span>
         </span>
       )}
-      <Link
-        {...(link ?? { to: recordPath(type, id) })}
+      <RowTarget
+        link={link ?? { to: recordPath(type, id) }}
+        press={press}
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-linked-row self-stretch",
+          "flex min-w-0 flex-1 items-center gap-linked-row self-stretch text-start",
           !compact && "py-linked-row-y",
           lead ? "ps-linked-row" : inCard ? "ps-card" : "ps-linked-row-x",
           inCard ? (actions ? "pe-buttons" : "pe-card") : "pe-linked-row-x",
@@ -137,9 +142,23 @@ export function LinkedRecordRow({
           )}
         </span>
         {trailing && <span className="ms-auto flex max-w-linked-row-note flex-1 justify-end text-caption">{trailing}</span>}
-      </Link>
+      </RowTarget>
       {actions && <span className={cn("flex shrink-0", inCard ? "pe-card" : "pe-linked-row-x")}>{actions}</span>}
     </li>
+  );
+}
+
+function RowTarget({ link, press, className, children }: { link: RowLink | { to: string }; press: RowPress | undefined; className: string; children: ReactNode }) {
+  if (press)
+    return (
+      <button type="button" {...press} className={className}>
+        {children}
+      </button>
+    );
+  return (
+    <Link {...link} className={className}>
+      {children}
+    </Link>
   );
 }
 

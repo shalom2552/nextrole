@@ -1,6 +1,6 @@
 import { copy, type EntityValues, type Said, taskType } from "@nextrole/shared";
 import { PlusIcon } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "../api/client";
 import { ErrorText } from "../components/ErrorText";
@@ -54,8 +54,24 @@ export function PendingTasks({ pending, className }: { pending: readonly Pending
   );
 }
 
-export function AddTaskRow({ values, inCard = false, ruled = true, empty }: { values?: EntityValues; inCard?: boolean; ruled?: boolean; empty?: ReactNode }) {
+interface AddTaskRowProps {
+  values?: EntityValues;
+  inCard?: boolean;
+  ruled?: boolean;
+  empty?: ReactNode;
+  onClose?: (refocus: boolean) => void;
+}
+
+export function AddTaskRow({ values, inCard = false, ruled = true, empty, onClose }: AddTaskRowProps) {
   const { error, errorId, input, pending } = useAddTask(values);
+  const closing = onClose && {
+    autoFocus: true,
+    onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => {
+      void input.onKeyDown(event);
+      if (event.key === "Escape" && pending.length === 0) onClose(true);
+    },
+    onBlur: () => input.value.trim() === "" && pending.length === 0 && onClose(false),
+  };
 
   return (
     <>
@@ -66,7 +82,7 @@ export function AddTaskRow({ values, inCard = false, ruled = true, empty }: { va
             <PlusIcon />
           </span>
           <div data-slot="inline-field" className="min-w-0">
-            <LineInput {...nativeInput.text} {...input} name={inputName(taskType.slug, "add")} aria-label={label} placeholder={label} className="-ms-input-text" />
+            <LineInput {...nativeInput.text} {...input} {...closing} name={inputName(taskType.slug, "add")} aria-label={label} placeholder={label} className="-ms-input-text" />
           </div>
           {error && (
             <ErrorText id={errorId} className="col-start-2">

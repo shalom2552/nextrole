@@ -1,6 +1,6 @@
 import { copy, type DatedItem, type EntityValues, entityTypeOf, formatClock, formatClockRange, reminderOf, taskDayField, taskType } from "@nextrole/shared";
 import { CheckIcon, PlusIcon, RepeatIcon } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
+import { type ComponentProps, type KeyboardEvent, type ReactNode, type Ref, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { usePendingTicks } from "../api/pending-ticks";
 import { ErrorText } from "../components/ErrorText";
@@ -190,7 +190,7 @@ function whenOf(item: DatedItem, today: string, timeZone: string): { text: strin
   return { text: item.end === null ? formatClock(item.at, timeZone) : formatClockRange(item.at, item.end, timeZone), tone };
 }
 
-function Trailing({ task, today, timeZone }: { task: DatedItem; today: string; timeZone: string }) {
+export function Trailing({ task, today, timeZone }: { task: DatedItem; today: string; timeZone: string }) {
   const { text, tone } = whenOf(task, today, timeZone);
   const timed = text !== "" || task.rule !== undefined;
   const { linked } = task;
@@ -216,7 +216,16 @@ function Trailing({ task, today, timeZone }: { task: DatedItem; today: string; t
   );
 }
 
-function TaskRow({ task, today, timeZone, compact = false }: { task: DatedItem; today: string; timeZone: string; compact?: boolean }) {
+interface TaskRowProps {
+  task: DatedItem;
+  today: string;
+  timeZone: string;
+  compact?: boolean;
+  ref?: Ref<HTMLLIElement>;
+  item?: ComponentProps<typeof LinkedRecordRow>["item"];
+}
+
+export function TaskRow({ task, today, timeZone, compact = false, ref, item }: TaskRowProps) {
   const tickable = tickableOf(task);
   const { done } = useShownDone(tickable);
   const ahead = task.ahead === true;
@@ -233,6 +242,8 @@ function TaskRow({ task, today, timeZone, compact = false }: { task: DatedItem; 
       inCard
       ruled={false}
       compact={compact}
+      ref={ref}
+      item={item}
     />
   );
 }

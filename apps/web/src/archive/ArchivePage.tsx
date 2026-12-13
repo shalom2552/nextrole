@@ -21,7 +21,7 @@ import { SubtitleCell } from "../entities/SubtitleCell";
 import { useRecordIdentity } from "../entities/use-record-identity";
 import { useBelow } from "../hooks/use-below";
 import { useToday } from "../hooks/use-today";
-import { type RowPlace, samePlace, type TimelineItem, TimelineRows } from "../interactions/TimelineRows";
+import { type RowPlace, samePlace, type TimelineItem, TimelineRows } from "../components/TimelineRows";
 import { LinkedRecordRow } from "../links/LinkedRecordRow";
 import { BulkBar } from "../lists/bulk/BulkBar";
 import { restoreAction } from "../lists/bulk/ArchiveAction";
@@ -104,7 +104,7 @@ interface RowsBodyProps {
 
 function RowsBody({ type, data, records, none, renderRow }: RowsBodyProps) {
   const { identify } = data;
-  const items = useMemo(() => (records ?? []).map((record): TimelineItem => ({ kind: "row", record })), [records]);
+  const items = useMemo(() => (records ?? []).map((record): TimelineItem => ({ kind: "row", row: record })), [records]);
   if (data.failure) return <LoadError title={copy.common.loadError(type.labels.title.many)} error={data.failure} onRetry={() => void data.retry()} />;
   if (!identify || !records) {
     return (
@@ -118,7 +118,7 @@ function RowsBody({ type, data, records, none, renderRow }: RowsBodyProps) {
     <div className="px-edge pb-edge">
       <OptionSources value={data.source}>
         <RowsCard>
-          <TimelineRows items={items} rowShape={rowShape} renderRow={(record, place) => renderRow(record, place, identify)} />
+          <TimelineRows items={items} rowShape={rowShape} rowKey={recordId} renderRow={(record, place) => renderRow(record, place, identify)} />
         </RowsCard>
       </OptionSources>
     </div>
@@ -126,6 +126,7 @@ function RowsBody({ type, data, records, none, renderRow }: RowsBodyProps) {
 }
 
 const rowShape = () => "archive";
+const recordId = (record: EntityRecord) => record.id;
 
 const newestArchivedFirst = (a: EntityRecord, b: EntityRecord) => (b.archivedAt ?? "").localeCompare(a.archivedAt ?? "");
 

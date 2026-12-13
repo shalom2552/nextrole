@@ -1,10 +1,10 @@
 import type { EntityRecord } from "@nextrole/shared";
 import { useVirtualizer, useWindowVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
 import { type FocusEvent, type ReactNode, type RefObject, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { GroupBand, GroupName } from "../components/GroupBand";
-import { spacers, useFocusKeptWindow, useListTop } from "../components/list-window";
+import { GroupBand, GroupName } from "./GroupBand";
+import { spacers, useFocusKeptWindow, useListTop } from "./list-window";
 
-export type TimelineItem = { kind: "band"; key: string; label: string; count: number } | { kind: "row"; record: EntityRecord };
+export type TimelineItem<Row = EntityRecord> = { kind: "band"; key: string; label: string; count: number; end?: ReactNode } | { kind: "row"; row: Row };
 
 export interface RowPlace {
   index: number;
@@ -20,10 +20,11 @@ export const samePlace = <P extends { place: RowPlace }>(before: P, after: P) =>
     return a.index === b.index && a.position === b.position && a.total === b.total && a.measure === b.measure;
   });
 
-interface TimelineRowsProps {
-  items: readonly TimelineItem[];
-  renderRow: (record: EntityRecord, place: RowPlace) => ReactNode;
-  rowShape: (record: EntityRecord) => string;
+interface TimelineRowsProps<Row> {
+  items: readonly TimelineItem<Row>[];
+  renderRow: (row: Row, place: RowPlace) => ReactNode;
+  rowShape: (row: Row) => string;
+  rowKey: (row: Row) => string;
 }
 
 type Scroller = Element | Window;
@@ -39,7 +40,7 @@ function scrollerOf(element: Element): Scroller {
   return window;
 }
 
-export function TimelineRows(props: TimelineRowsProps) {
+export function TimelineRows<Row>(props: TimelineRowsProps<Row>) {
   const list = useRef<HTMLUListElement>(null);
   const [scroller, setScroller] = useState<Scroller | null>(null);
   useLayoutEffect(() => {
@@ -52,40 +53,40 @@ export function TimelineRows(props: TimelineRowsProps) {
   return scroller instanceof Element ? <BoxRows {...props} list={list} scroller={scroller} /> : <PageRows {...props} list={list} />;
 }
 
-interface WindowedProps extends TimelineRowsProps {
+interface WindowedProps<Row> extends TimelineRowsProps<Row> {
   list: RefObject<HTMLUListElement | null>;
 }
 
-function useWindowOptions<S extends Scroller>(items: readonly TimelineItem[], rowShape: (record: EntityRecord) => string) {
-  const keys = useMemo(() => items.map((item) => (item.kind === "band" ? `band:${item.key}` : item.record.id)), [items]);
+function useWindowOptions<S extends Scroller, Row>({ items, rowShape, rowKey }: TimelineRowsProps<Row>) {
+  const keys = useMemo(() => items.map((item) => (item.kind === "band" ? `band:${item.key}` : rowKey(item.row))), [items, rowKey]);
   const sizeKey = (index: number) => {
     const item = items[index];
     if (item?.kind !== "row") return "band";
-    return `row:${rowShape(item.record)}`;
+    return `row:${rowShape(item.row)}`;
   };
   return useFocusKeptWindow<S>({ keys, sizes: learnedSizes, sizeKey, firstGuess: (index) => firstGuess[items[index]?.kind ?? "row"] });
 }
 
-function PageRows({ items, renderRow, rowShape, list }: WindowedProps) {
-  const { options, onFocus } = useWindowOptions<Window>(items, rowShape);
+function PageRows<Row>({ list, ...props }: WindowedProps<Row>) {
+  const { options, onFocus } = useWindowOptions<Window, Row>(props);
   const offset = useListTop(list, window);
   const virtualizer = useWindowVirtualizer({ ...options, scrollMargin: offset });
-  return <Rows items={items} renderRow={renderRow} list={list} virtualizer={virtualizer} onFocus={onFocus} />;
+  return <Rows items={props.items} renderRow={props.renderRow} list={list} virtualizer={virtualizer} onFocus={onFocus} />;
 }
 
-function BoxRows({ items, renderRow, rowShape, list, scroller }: WindowedProps & { scroller: Element }) {
-  const { options, onFocus } = useWindowOptions<Element>(items, rowShape);
+function BoxRows<Row>({ list, scroller, ...props }: WindowedProps<Row> & { scroller: Element }) {
+  const { options, onFocus } = useWindowOptions<Element, Row>(props);
   const offset = useListTop(list, scroller);
   const virtualizer = useVirtualizer({ ...options, getScrollElement: () => scroller, scrollMargin: offset });
-  return <Rows items={items} renderRow={renderRow} list={list} virtualizer={virtualizer} onFocus={onFocus} />;
+  return <Rows items={props.items} renderRow={props.renderRow} list={list} virtualizer={virtualizer} onFocus={onFocus} />;
 }
 
-interface RowsProps<S extends Scroller> extends Omit<WindowedProps, "rowShape"> {
+interface RowsProps<S extends Scroller, Row> extends Pick<WindowedProps<Row>, "items" | "renderRow" | "list"> {
   virtualizer: Virtualizer<S, Element>;
   onFocus: (event: FocusEvent<HTMLElement>) => void;
 }
 
-function Rows<S extends Scroller>({ items, renderRow, list, virtualizer, onFocus }: RowsProps<S>) {
+function Rows<S extends Scroller, Row>({ items, renderRow, list, virtualizer, onFocus }: RowsProps<S, Row>) {
   const { drawn, before, after } = spacers(virtualizer);
   const positions = useMemo(() => {
     let position = 0;
@@ -107,11 +108,12 @@ function Rows<S extends Scroller>({ items, renderRow, list, virtualizer, onFocus
                 <h3 className="flex min-w-0 items-center gap-group-gap">
                   <GroupName id={`${id}${item.key}`} label={item.label} count={item.count} color={undefined} />
                 </h3>
+                {item.end}
               </GroupBand>
             </li>
           );
         }
-        return renderRow(item.record, { index, position: positions[index] ?? 0, total, measure });
+        return renderRow(item.row, { index, position: positions[index] ?? 0, total, measure });
       })}
       {after > 0 && <li aria-hidden style={{ height: after }} />}
     </ul>

@@ -80,3 +80,9 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - The Day head is the Week column head, one piece for both. On phones it is one row that opens the day sheet, with no Tasks by name: names were too small to read or press. (user, 2026-12-12)
 - Hour labels sit under their line, not centred on it as the design draws, so the first hour starts right under the head divider with its label whole.
 - Rejected: one request per day, because it adds a request shape and loses the cache shared with Week.
+
+## D111 List view reads the grid's own week reads, one week after another as it scrolls, and stops asking past four empty weeks
+- Why: no new request shape, the cache is shared with Day and Week, and Block editing works on the joined weeks unchanged.
+- Four empty weeks end the reading with Show Later Days, so a quiet calendar or a search with no match does not read on forever.
+- A Block shows on the day it starts only, or on the list's first day when it began before; the grid draws each day it covers.
+- Rejected: one ranged read per screen of days, because it duplicates every item the week reads hold and splits the cache.

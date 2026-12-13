@@ -21,6 +21,8 @@ export const kanbanColumnSelector = `[${kanbanColumnAttribute}]`;
 const kanbanBoard = '[data-slot="kanban"]';
 const calendarPanelAttribute = "data-calendar-panel-scroller";
 export const calendarPanelScrollerProps = { [calendarPanelAttribute]: "" };
+const calendarListAttribute = "data-calendar-list-scroller";
+export const calendarListScrollerProps = { [calendarListAttribute]: "" };
 export const pageScrollerSelectors = [
   marked,
   `[${configAttribute}]`,

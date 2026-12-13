@@ -79,14 +79,16 @@ interface MoreMenuProps {
   actions: readonly MenuEntry[];
   label?: string;
   look?: "outline" | "ghost";
+  icon?: LucideIcon;
   trigger?: Record<`data-${string}`, string>;
 }
 
-export function MoreMenu({ actions, label = copy.common.moreActions, look = "outline", trigger }: MoreMenuProps) {
+export function MoreMenu({ actions, label = copy.common.moreActions, look = "outline", icon, trigger }: MoreMenuProps) {
   const [open, setOpen] = useState(false);
   const after = useRef<(() => void) | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const ghost = look === "ghost";
+  const short = icon ? label : copy.common.moreActions;
 
   function choose(run: (() => void) | undefined, next: ((opener: HTMLElement) => void) | undefined) {
     const button = opener.current;
@@ -108,13 +110,11 @@ export function MoreMenu({ actions, label = copy.common.moreActions, look = "out
       open={open}
       onOpenChange={setOpen}
       title={label}
-      shortTitle={copy.common.moreActions}
+      shortTitle={short}
       slot="more-menu"
       align="end"
       afterClose={afterClose}
-      trigger={
-        <IconButton ref={opener} label={label} tooltip={copy.common.moreActions} icon={EllipsisIcon} variant={look} size={ghost ? "icon-sm" : "icon"} tone={ghost ? "muted" : "default"} {...trigger} />
-      }
+      trigger={<IconButton ref={opener} label={label} tooltip={short} icon={icon ?? EllipsisIcon} variant={look} size={ghost ? "icon-sm" : "icon"} tone={ghost ? "muted" : "default"} {...trigger} />}
     >
       {(touch) => (
         <MenuRows label={label}>

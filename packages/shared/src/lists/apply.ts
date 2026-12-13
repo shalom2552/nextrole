@@ -48,8 +48,19 @@ function haystackOf(record: EntityRecord, fields: readonly ListField[], context:
   return haystack;
 }
 
+const searchWords = (search: string) => fold(search).split(/\s+/).filter(Boolean);
+
+export function textSearch(search: string): ((text: string) => boolean) | null {
+  const words = searchWords(search);
+  if (words.length === 0) return null;
+  return (text) => {
+    const haystack = fold(text);
+    return words.every((word) => haystack.includes(word));
+  };
+}
+
 function searched(records: readonly EntityRecord[], search: string, fields: readonly ListField[], context: ListContext) {
-  const words = fold(search).split(/\s+/).filter(Boolean);
+  const words = searchWords(search);
   if (words.length === 0) return records;
   return records.filter((record) => {
     const haystack = haystackOf(record, fields, context);
