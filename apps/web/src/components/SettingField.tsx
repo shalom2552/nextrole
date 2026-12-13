@@ -37,16 +37,27 @@ interface SettingFieldProps<T> {
   equals?: (a: T, b: T) => boolean;
   check: (value: T) => string | null;
   onSave: (value: T) => Promise<string | null>;
+  beside?: ReactNode;
   children: (control: InlineFieldControl<T>) => ReactNode;
 }
 
-export function SettingField<T>({ id, label, description, layout, value, saveOn, equals, check, onSave, children }: SettingFieldProps<T>) {
+export function SettingField<T>({ id, label, description, layout, value, saveOn, equals, check, onSave, beside, children }: SettingFieldProps<T>) {
   const descriptionId = description ? `${id}-description` : undefined;
+  const field = (
+    <InlineField id={id} value={value} saveOn={saveOn} equals={equals} check={check} onSave={onSave} boxed className={layout && fillsRow.has(layout) ? "w-full" : undefined}>
+      {(control) => children({ ...control, describedBy: [descriptionId, control.describedBy].filter(Boolean).join(" ") || undefined })}
+    </InlineField>
+  );
   return (
     <SettingRow label={label} htmlFor={id} description={description} descriptionId={descriptionId} layout={layout}>
-      <InlineField id={id} value={value} saveOn={saveOn} equals={equals} check={check} onSave={onSave} boxed className={layout && fillsRow.has(layout) ? "w-full" : undefined}>
-        {(control) => children({ ...control, describedBy: [descriptionId, control.describedBy].filter(Boolean).join(" ") || undefined })}
-      </InlineField>
+      {beside ? (
+        <div className="flex items-center gap-x-setting-columns *:flex *:flex-col *:items-end">
+          {beside}
+          {field}
+        </div>
+      ) : (
+        field
+      )}
     </SettingRow>
   );
 }

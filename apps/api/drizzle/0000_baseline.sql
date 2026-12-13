@@ -400,6 +400,16 @@ CREATE TABLE "settings" (
 	"calendar_from" text DEFAULT '08:00' NOT NULL,
 	"calendar_to" text DEFAULT '22:00' NOT NULL,
 	"calendar_snap" text DEFAULT '15' NOT NULL,
+	"applied_goal_on" boolean DEFAULT true NOT NULL,
+	"applied_goal" integer DEFAULT 10 NOT NULL,
+	"messages_sent_goal_on" boolean DEFAULT true NOT NULL,
+	"messages_sent_goal" integer DEFAULT 20 NOT NULL,
+	"calls_held_goal_on" boolean DEFAULT false NOT NULL,
+	"calls_held_goal" integer DEFAULT 3 NOT NULL,
+	"people_added_goal_on" boolean DEFAULT false NOT NULL,
+	"people_added_goal" integer DEFAULT 5 NOT NULL,
+	"replies_received_goal_on" boolean DEFAULT false NOT NULL,
+	"replies_received_goal" integer DEFAULT 5 NOT NULL,
 	"notify_reply" boolean DEFAULT true NOT NULL
 );
 --> statement-breakpoint

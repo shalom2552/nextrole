@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { appParts, buildApp } from "../../apps/api/src/app.ts";
 import { createDatabase } from "../../apps/api/src/db/database.ts";
-import { datedQuery, daysAfter, openTasksQuery, remindersQuery, settingDefaults, todayQuery } from "../../packages/shared/src/index.ts";
+import { datedQuery, daysAfter, goalCountsQuery, openTasksQuery, remindersQuery, settingDefaults, todayQuery } from "../../packages/shared/src/index.ts";
 import { config, measuredName, reset, sizeArg, withClient } from "./db.mjs";
 import { waitForApi } from "./wait.mjs";
 
@@ -176,6 +176,7 @@ await measure("GET /api/dated", "month (42 days)", datedAround(20, 21));
 await measure("GET /api/today", "Show 5", get(todayQuery({ show: 5, today, timeZone: "UTC", weekStart: settingDefaults.weekStart })));
 await measure("GET /api/today", "Show 20", get(todayQuery({ show: 20, today, timeZone: "UTC", weekStart: settingDefaults.weekStart })));
 await measure("GET /api/tasks/open", "", get(openTasksQuery("UTC")));
+await measure("GET /api/goals/counts", "", get(goalCountsQuery(today, "UTC", settingDefaults.weekStart)));
 const mostTasks = (type) => {
   const counts = new Map();
   for (const task of lists.tasks) for (const link of task.values?.links ?? []) if (link.type === type) counts.set(link.id, (counts.get(link.id) ?? 0) + 1);

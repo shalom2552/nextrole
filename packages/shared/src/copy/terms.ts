@@ -50,6 +50,7 @@ export const terms = {
   reminder: { title: { one: "Reminder", many: "Reminders" }, sentence: { one: "reminder", many: "reminders" } },
   block: { title: { one: "Block", many: "Blocks" }, sentence: { one: "block", many: "blocks" } },
   task: { title: { one: "Task", many: "Tasks" }, sentence: { one: "task", many: "tasks" } },
+  goal: { title: { one: "Goal", many: "Goals" }, sentence: { one: "goal", many: "goals" } },
 
   kind: { title: { one: "Kind", many: "Kinds" }, sentence: { one: "kind", many: "kinds" } },
   notes: { title: "Notes", sentence: "notes" },

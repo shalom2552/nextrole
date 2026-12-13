@@ -8,7 +8,7 @@ export const InSettingRow = createContext(false);
 export type SettingRowLayout = "inline" | "wrap" | "under-on-phone" | "fill" | "under";
 
 const layouts: Record<SettingRowLayout, { row: string; label: string; phoneLabel: string; control: string; hint: string }> = {
-  inline: { row: "", label: "min-w-setting-label max-md:contents", phoneLabel: "max-md:grow max-md:min-w-setting-label", control: "", hint: "max-md:order-last" },
+  inline: { row: "", label: "min-w-setting-label max-md:contents", phoneLabel: "max-md:grow max-md:min-w-setting-label", control: "shrink-0", hint: "max-md:order-last" },
   wrap: {
     row: "flex-wrap",
     label: "basis-setting-label max-md:contents",

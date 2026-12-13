@@ -1,5 +1,6 @@
 import { copy } from "../copy/index.js";
 import { notificationToggleKeys, notificationToggles } from "../notifications/registry.js";
+import { goalSettings } from "../goals/goals.js";
 import { colorSwitchLists, type OptionListColorKey, optionListColorKey } from "../option-lists/registry.js";
 import { type FieldsResult, failFields, isRecord } from "../parse.js";
 import { type SettingDefinitions, type SettingsOf, type SettingsPatchOf, defineSettings } from "./define.js";
@@ -136,7 +137,7 @@ export const optionListColorSettings = Object.fromEntries(
 
 export type KindSettings = SettingsOf<typeof generalSettings & typeof notificationTimes>;
 
-export const settingDefinitions = defineSettings({ ...generalSettings, ...optionListColorSettings, ...notificationToggles, ...notificationTimes, ...calendarSettings });
+export const settingDefinitions = defineSettings({ ...generalSettings, ...optionListColorSettings, ...notificationToggles, ...notificationTimes, ...calendarSettings, ...goalSettings });
 
 export const notificationTimeKeys = Object.keys(notificationTimes) as [keyof typeof notificationTimes, ...(keyof typeof notificationTimes)[]];
 

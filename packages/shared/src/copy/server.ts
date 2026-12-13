@@ -68,6 +68,9 @@ export const server = {
     noChangeError: "Say what to change.",
   },
 
+  goals: {
+    dayError: "Name a day of the week as a date (YYYY-MM-DD).",
+  },
   views: {
     todayError: "Name today as a date (YYYY-MM-DD).",
     showError: `Name show as ${joined(showChoices.map(String), "or")}.`,

@@ -1,5 +1,6 @@
 import { parseSettingsPatch, type SettingDefinition, type SettingDefinitions, type SettingsOf, type SettingsPatchOf } from "@nextrole/shared";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
+import { InlineField } from "../components/InlineField";
 import { inputName } from "../components/native-input";
 import { fieldSaver, SettingField } from "../components/SettingField";
 import { controlByKind, layoutOf, saveOnByKind } from "./controls/controls";
@@ -10,26 +11,28 @@ interface SettingsRowsProps<D extends SettingDefinitions> {
   keys: readonly (keyof D & string)[];
   values: SettingsOf<D>;
   icons?: Partial<Record<keyof D & string, OptionIcons>>;
+  beside?: Partial<Record<keyof D & string, keyof D & string>>;
   onSave: (patch: SettingsPatchOf<D>) => Promise<unknown>;
 }
 
-export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, values, icons, onSave }: SettingsRowsProps<D>) {
+export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, values, icons, beside, onSave }: SettingsRowsProps<D>) {
   const saver = fieldSaver<string, SettingsPatchOf<D>>((patch) => parseSettingsPatch(definitions, patch), onSave);
+  const setting = (key: keyof D & string): DefinedSetting => ({
+    settingKey: key,
+    definition: definitions[key] as SettingDefinition,
+    value: values[key],
+    icons: icons?.[key],
+    check: (value) => saver.check(key, value),
+    onSave: (value) => saver.save(key, value),
+  });
 
-  return keys.map((key) => (
-    <DefinedRow
-      key={key}
-      settingKey={key}
-      definition={definitions[key] as SettingDefinition}
-      value={values[key]}
-      icons={icons?.[key]}
-      check={(value) => saver.check(key, value)}
-      onSave={(value) => saver.save(key, value)}
-    />
-  ));
+  return keys.map((key) => {
+    const besideKey = beside?.[key];
+    return <DefinedRow key={key} {...setting(key)} beside={besideKey && <BesideControl {...setting(besideKey)} />} />;
+  });
 }
 
-interface DefinedRowProps {
+interface DefinedSetting {
   settingKey: string;
   definition: SettingDefinition;
   value: unknown;
@@ -38,8 +41,10 @@ interface DefinedRowProps {
   onSave: (value: unknown) => Promise<string | null>;
 }
 
-function DefinedRow({ settingKey, definition, value, icons, check, onSave }: DefinedRowProps) {
-  const Control = controlByKind[definition.kind] as (props: ControlProps<SettingDefinition>) => ReactElement;
+const controlOf = (definition: SettingDefinition) => controlByKind[definition.kind] as (props: ControlProps<SettingDefinition>) => ReactElement;
+
+function DefinedRow({ settingKey, definition, value, icons, check, onSave, beside }: DefinedSetting & { beside?: ReactNode }) {
+  const Control = controlOf(definition);
 
   return (
     <SettingField
@@ -51,6 +56,7 @@ function DefinedRow({ settingKey, definition, value, icons, check, onSave }: Def
       saveOn={saveOnByKind[definition.kind]}
       check={check}
       onSave={onSave}
+      beside={beside}
     >
       {(control) => (
         <Control
@@ -65,5 +71,27 @@ function DefinedRow({ settingKey, definition, value, icons, check, onSave }: Def
         />
       )}
     </SettingField>
+  );
+}
+
+function BesideControl({ settingKey, definition, value, icons, check, onSave }: DefinedSetting) {
+  const Control = controlOf(definition);
+
+  return (
+    <InlineField id={`setting-${settingKey}`} value={value} saveOn={saveOnByKind[definition.kind]} check={check} onSave={onSave} boxed>
+      {(control) => (
+        <Control
+          id={control.id}
+          name={inputName("setting", settingKey)}
+          label={definition.label}
+          definition={definition}
+          icons={icons}
+          value={control.value as never}
+          invalid={control.invalid}
+          describedBy={control.describedBy}
+          onChange={control.onChange}
+        />
+      )}
+    </InlineField>
   );
 }

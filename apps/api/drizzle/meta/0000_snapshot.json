@@ -1,5 +1,5 @@
 {
-  "id": "d43bfce0-3aae-4bfb-878a-158b8ce3b865",
+  "id": "6f4e7608-bc99-4b0b-8274-da303f31e4d1",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -3838,6 +3838,76 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'15'"
+        },
+        "applied_goal_on": {
+          "name": "applied_goal_on",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "applied_goal": {
+          "name": "applied_goal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 10
+        },
+        "messages_sent_goal_on": {
+          "name": "messages_sent_goal_on",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "messages_sent_goal": {
+          "name": "messages_sent_goal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 20
+        },
+        "calls_held_goal_on": {
+          "name": "calls_held_goal_on",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "calls_held_goal": {
+          "name": "calls_held_goal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 3
+        },
+        "people_added_goal_on": {
+          "name": "people_added_goal_on",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "people_added_goal": {
+          "name": "people_added_goal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 5
+        },
+        "replies_received_goal_on": {
+          "name": "replies_received_goal_on",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "replies_received_goal": {
+          "name": "replies_received_goal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 5
         },
         "notify_reply": {
           "name": "notify_reply",

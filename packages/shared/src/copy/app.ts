@@ -226,6 +226,16 @@ export const app = {
         failed: "Couldn’t reset everything.",
       },
     },
+    goals: {
+      title: terms.goal.title.many,
+      applied: terms.application.title.many,
+      messagesSent: "Messages Sent",
+      callsHeld: "Calls and Meetings",
+      peopleAdded: `${terms.person.title.many} Added`,
+      repliesReceived: "Replies Received",
+      number: (label: string) => `${label} ${terms.goal.title.one}`,
+      perWeek: { one: "a week", many: "a week" },
+    },
     calendar: {
       title: calendarTitle,
       calendarView: { label: "Default View", description: `Phones always open on ${calendarCopy.dayView}.`, day: calendarCopy.dayView, week: calendarCopy.weekView, list: calendarCopy.listView },

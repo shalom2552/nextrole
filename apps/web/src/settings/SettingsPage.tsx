@@ -42,7 +42,7 @@ function SettingGroups({ groups }: { groups: readonly SettingsGroupLayout[] }) {
       {(values) =>
         groups.map((group, index) => (
           <RowGroup key={group.title ?? index} title={group.title} description={group.description}>
-            <SettingsRows definitions={settingDefinitions} keys={group.keys} values={values} icons={settingIcons} onSave={(patch) => update.mutateAsync(patch)} />
+            <SettingsRows definitions={settingDefinitions} keys={group.keys} beside={group.beside} values={values} icons={settingIcons} onSave={(patch) => update.mutateAsync(patch)} />
           </RowGroup>
         ))
       }

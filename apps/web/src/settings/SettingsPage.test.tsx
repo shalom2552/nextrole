@@ -1,6 +1,19 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { contactType, copy, emptyProfile, interactionType, notificationKinds, optionListColorSettings, settingDefinitions, settingsPairErrors, type Settings } from "@nextrole/shared";
+import {
+  contactType,
+  copy,
+  emptyProfile,
+  goalActivities,
+  goalNumberKey,
+  goalOnKey,
+  interactionType,
+  notificationKinds,
+  optionListColorSettings,
+  settingDefinitions,
+  settingsPairErrors,
+  type Settings,
+} from "@nextrole/shared";
 import { App } from "../App";
 import { dashboardPath } from "../dashboard/api";
 import { defaultRead } from "../dashboard/fake-api";
@@ -132,7 +145,7 @@ test("each section holds its settings in groups, a titled group a region named b
     const region = await screen.findByRole("region", { name: section.title });
     for (const group of section.groups ?? []) {
       const holder = group.title ? await within(region).findByRole("region", { name: group.title }) : region;
-      for (const key of group.keys) {
+      for (const key of group.keys.flatMap((key) => [key, ...(group.beside?.[key] ? [group.beside[key]] : [])])) {
         expect(await within(holder).findAllByLabelText(settingDefinitions[key].label)).toHaveLength(1);
         expect(screen.getAllByLabelText(settingDefinitions[key].label)).toHaveLength(1);
         shown.push(key);
@@ -320,6 +333,30 @@ async function openNotifications() {
   return screen.findByRole("region", { name: copy.app.settings.notifications.title });
 }
 
+test("Goals holds a switch and a weekly number per activity, Applications and messages on; each saves in place", async () => {
+  window.history.replaceState(null, "", `/settings/${settingsSections.goals.id}`);
+  render(<App />);
+  const region = await screen.findByRole("region", { name: copy.app.settings.goals.title });
+
+  const switches = await within(region).findAllByRole("switch");
+  expect(switches).toHaveLength(goalActivities.length);
+  expect(goalActivities.map(({ label }) => within(region).getByRole("switch", { name: label }).getAttribute("aria-checked"))).toEqual(["true", "true", "false", "false", "false"]);
+
+  fireEvent.click(within(region).getByRole("switch", { name: copy.app.settings.goals.peopleAdded }));
+  await waitFor(() => expect(api.patches).toContainEqual({ [goalOnKey("peopleAdded")]: true }));
+
+  const definition = settingDefinitions[goalNumberKey("applied")];
+  const box = within(region).getByRole("textbox", { name: definition.label }) as HTMLTextAreaElement;
+  await waitFor(() => expect(box.value).toBe("10"));
+  box.focus();
+  fireEvent.change(box, { target: { value: "0" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(await within(region).findByText(copy.app.settings.wholeNumber(definition.label, definition.min, definition.max))).toBeDefined();
+  fireEvent.change(box, { target: { value: "12" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  await waitFor(() => expect(api.patches).toContainEqual({ [goalNumberKey("applied")]: 12 }));
+});
+
 test("Notifications comes after General and Calendar and holds a switch per Notification kind under Alerts, then Digest Time and Remind Me Before under Timing", async () => {
   const region = await openNotifications();
   expect(within(region).getByRole("heading", { name: copy.app.settings.notifications.alerts })).toBeDefined();
@@ -330,6 +367,7 @@ test("Notifications comes after General and Calendar and holds a switch per Noti
     copy.app.settings.profile.title,
     copy.app.settings.general,
     copy.app.settings.calendar.title,
+    copy.app.settings.goals.title,
     copy.app.settings.notifications.title,
     copy.app.settings.data.title,
     copy.app.settings.help,
@@ -542,7 +580,7 @@ test("on a phone a tab change the unsaved changes guard holds back brings the se
 
   fireEvent.change(to, { target: { value: "23:00" } });
   await swipeSection(300, 150);
-  await waitFor(() => expect(window.location.pathname).toBe(`/settings/${settingsSections.notifications.id}`));
+  await waitFor(() => expect(window.location.pathname).toBe(`/settings/${settingsSections.goals.id}`));
 });
 
 test("on a phone the tab strip moves to the next section as a swipe is let go, before the slide ends", async () => {
