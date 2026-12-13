@@ -208,7 +208,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const fit = useFitHeight(frame, phone, "var(--spacing-calendar-min)");
   const thisYear = today.slice(0, 4);
   const last = days.at(-1) ?? start;
-  const year = !phone || start.slice(0, 4) !== thisYear || last.slice(0, 4) !== thisYear;
+  const year = start.slice(0, 4) !== thisYear || last.slice(0, 4) !== thisYear;
   const range = length === 1 ? formatDay(start, { weekday: "short", month: "short", day: "numeric", ...(year && { year: "numeric" }) }) : formatDayRange(start, last, year);
   const todayButton = (
     <Button variant="outline" onClick={() => leavePanel(() => pager.to(length === 1 ? today : weekOf(today, settings.weekStart).from, goToday))}>
@@ -238,7 +238,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
           {range}
         </p>
       ) : (
-        <h2 aria-live="polite" className="min-w-0 flex-1 truncate text-group-title">
+        <h2 aria-live="polite" className="min-w-0 flex-1 truncate text-calendar-range">
           {range}
         </h2>
       )}

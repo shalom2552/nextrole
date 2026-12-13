@@ -468,7 +468,7 @@ function DayCell({ day, today, content, limit, more, busy, selected, held, parts
   );
 }
 
-const chipLook = "relative flex h-chip w-full shrink-0 items-center gap-calendar-chip overflow-visible border-0 px-calendar-chip-x text-calendar-chip";
+const chipLook = "relative flex h-calendar-task w-full shrink-0 items-center gap-calendar-chip overflow-visible border-0 px-calendar-chip-x text-calendar-chip";
 const summaryChipLook = "flex h-chip min-w-0 items-center gap-calendar-chip border-0 px-calendar-chip-x text-calendar-chip";
 
 function AllDayChip({ item, selected, parts }: { item: DatedItem; selected: boolean; parts: ItemParts }) {

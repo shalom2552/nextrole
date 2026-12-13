@@ -210,7 +210,7 @@ test("a day in the address opens its week", async () => {
   expect(screen.getByRole("region", { name: copy.calendar.weekOf("Dec 14") })).toBeDefined();
 });
 
-const dayTitle = (day: string) => formatDay(day, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+const dayTitle = (day: string) => formatDay(day, { weekday: "short", month: "short", day: "numeric" });
 
 test("from a tablet up the page header holds only what every page's does, and the Calendar's controls sit in the toolbar row under it: Today, Previous, Next, the dates, Day | Week, Show and New Block", async () => {
   await openCalendar("/calendar?day=2026-12-10");
@@ -223,7 +223,7 @@ test("from a tablet up the page header holds only what every page's does, and th
     row.getByRole("button", { name: copy.common.when.today }),
     row.getByRole("button", { name: copy.calendar.previousWeek }),
     row.getByRole("button", { name: copy.calendar.nextWeek }),
-    row.getByRole("heading", { level: 2, name: formatDayRange("2026-12-07", "2026-12-13", true) }),
+    row.getByRole("heading", { level: 2, name: formatDayRange("2026-12-07", "2026-12-13", false) }),
     row.getByRole("radiogroup", { name: copy.calendar.view }),
     row.getByRole("button", { name: copy.calendar.show }),
     row.getByRole("button", { name: copy.records.page.new(copy.terms.block) }),
