@@ -2767,9 +2767,15 @@ html[data-theme-switching] {
   inherits: true;
   initial-value: 0px;
 }
+@property --calendar-over-row {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
 [data-slot="calendar"] {
   contain: size layout style;
   --calendar-chip-share: 0.4;
+  --calendar-over-row: var(--spacing-calendar-over-row);
   --calendar-columns: var(--spacing-calendar-gutter) minmax(0, 1fr);
   --calendar-week: repeat(var(--calendar-days), minmax(0, 1fr));
 }
@@ -2830,9 +2836,9 @@ html[data-theme-switching] {
   left: auto;
   right: var(--pin-edge);
   width: calc(var(--calendar-chip-share) * ((100% - var(--calendar-end-inset)) / var(--item-lanes) - var(--spacing-calendar-item-gap)));
-  height: var(--spacing-calendar-over-row);
+  height: var(--calendar-over-row);
   min-height: 0;
-  margin-top: calc(var(--item-slot) * var(--spacing-calendar-over-row));
+  margin-top: calc(var(--item-slot) * var(--calendar-over-row));
   border-width: var(--spacing-hairline);
   container: none;
   &::after {

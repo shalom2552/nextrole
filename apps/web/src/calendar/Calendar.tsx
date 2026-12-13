@@ -163,31 +163,43 @@ interface PlacedWeek {
 
 const withoutChips = (timed: ReadonlyMap<string, Placed[]>) => new Map([...timed].map(([day, placed]) => [day, placed.filter(({ pin }) => pin === null).map((each) => ({ ...each, chipFrom: null }))]));
 
-function useChipsFit(calendar: RefObject<HTMLElement | null>) {
-  const [fits, setFits] = useState(true);
+interface ChipScale {
+  fits: boolean;
+  minutes: number;
+}
+
+function useChipScale(calendar: RefObject<HTMLElement | null>): ChipScale {
+  const [scale, setScale] = useState<ChipScale>({ fits: true, minutes: shortest });
   useLayoutEffect(() => {
     const box = calendar.current;
     if (!box) return;
+    const grid = box.querySelector<HTMLElement>("[data-slot=calendar-grid]");
     const measure = () => {
       const width = box.querySelector<HTMLElement>("[data-step='0'] [data-slot=calendar-day]")?.clientWidth ?? 0;
-      if (width > 0) setFits(chipsFit(width, Number.parseFloat(getComputedStyle(document.documentElement).fontSize)));
+      const hour = (grid?.offsetHeight ?? 0) / 24;
+      const row = Number.parseFloat(getComputedStyle(box).getPropertyValue("--calendar-over-row"));
+      if (width === 0 || hour === 0) return;
+      const fits = chipsFit(width, Number.parseFloat(getComputedStyle(document.documentElement).fontSize));
+      const minutes = Math.max(shortest, Math.ceil((row * 60) / hour));
+      setScale((was) => (was.fits === fits && was.minutes === minutes ? was : { fits, minutes }));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(box);
+    if (grid) observer.observe(grid);
     return () => observer.disconnect();
   }, [calendar]);
-  return fits;
+  return scale;
 }
 
-function usePlaced(step: Slot, week: WeekItems | null | undefined, timeZone: string, fits: boolean): PlacedWeek | null {
+function usePlaced(step: Slot, week: WeekItems | null | undefined, timeZone: string, { fits, minutes }: ChipScale): PlacedWeek | null {
   const days = week?.days ?? noDays;
   const items = week?.items ?? noItems;
   const more = week?.more ?? noMore;
   const timed = useMemo(() => {
-    const placed = placeTimed(items, days, timeZone, shortest);
+    const placed = placeTimed(items, days, timeZone, shortest, minutes);
     return fits ? placed : withoutChips(placed);
-  }, [items, days, timeZone, fits]);
+  }, [items, days, timeZone, fits, minutes]);
   const head = useMemo(() => headDays(items, days, timeZone, !fits), [items, days, timeZone, fits]);
   const busy = week?.busy ?? false;
   return useMemo(() => (week ? { step, days, more, busy, timed, head } : null), [week, step, days, more, busy, timed, head]);
@@ -240,11 +252,11 @@ export function Calendar({
   const [unfolded, setUnfolded] = useState(false);
   const current = useMemo(() => ({ days, items, more, busy }), [days, items, more, busy]);
   const calendar = useRef<HTMLElement>(null);
-  const fits = useChipsFit(calendar);
-  const shown = usePlaced(0, current, timeZone, fits) as PlacedWeek;
-  const before = usePlaced(-1, previous, timeZone, fits);
-  const after = usePlaced(1, next, timeZone, fits);
-  const dayHead = useMemo<DayHead | undefined>(() => head && { ...head, openMore: (day, opener) => head.openMore(day, opener, !fits) }, [head, fits]);
+  const scale = useChipScale(calendar);
+  const shown = usePlaced(0, current, timeZone, scale) as PlacedWeek;
+  const before = usePlaced(-1, previous, timeZone, scale);
+  const after = usePlaced(1, next, timeZone, scale);
+  const dayHead = useMemo<DayHead | undefined>(() => head && { ...head, openMore: (day, opener) => head.openMore(day, opener, !scale.fits) }, [head, scale.fits]);
   const weeks = useMemo(() => [before, shown, after].filter((week) => week !== null), [before, shown, after]);
   const { timed } = shown;
   const folds = head?.look === "names" && [...shown.head.values()].some(({ chips, tasks }) => chips.length > foldRows || tasks.length > foldRows);

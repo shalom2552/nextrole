@@ -16,6 +16,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  fireEvent.blur(window);
   root.remove();
   vi.useRealTimers();
 });

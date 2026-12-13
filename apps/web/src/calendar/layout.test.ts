@@ -207,6 +207,25 @@ test("a one-line item takes no lane from a Block: it is a chip at its own time, 
   ]);
 });
 
+test("where hours are short a stacked chip takes more minutes, so a later item joins the stack below it instead of drawing over it", () => {
+  const at = (time: string) => `2026-12-07T${time}:00.000Z`;
+  const items = [block("Applications", at("10:00"), at("13:00")), chip("Call", at("10:00")), chip("Ping", at("10:05")), chip("Mail", at("11:00")), chip("Late", at("12:50"))];
+  const pins = (chipMinutes?: number) =>
+    (placeTimed(items, daysFrom("2026-12-07"), "UTC", shortest, chipMinutes).get("2026-12-07") ?? []).filter(({ pin }) => pin).map(({ item, pin }) => [item.title, pin]);
+  expect(pins()).toEqual([
+    ["Call", { top: 600, slot: 0 }],
+    ["Ping", { top: 600, slot: 1 }],
+    ["Mail", { top: 660, slot: 0 }],
+    ["Late", { top: 770, slot: 0 }],
+  ]);
+  expect(pins(55)).toEqual([
+    ["Call", { top: 600, slot: 0 }],
+    ["Ping", { top: 600, slot: 1 }],
+    ["Mail", { top: 600, slot: 2 }],
+    ["Late", { top: 770, slot: 0 }],
+  ]);
+});
+
 test("a one-line item meeting Blocks side by side is a chip on the one furthest along", () => {
   const at = (time: string) => `2026-12-07T${time}:00.000Z`;
   const placed = placeTimed([block("Left", at("10:00"), at("12:00")), block("Right", at("10:30"), at("11:30")), chip("Call", at("11:00"))], daysFrom("2026-12-07"), "UTC", shortest).get("2026-12-07");

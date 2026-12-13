@@ -99,7 +99,7 @@ const meets = (a: Piece, b: Piece, shortest: number) => a.span.top < drawnEnd(b,
 const hostOf = (spans: readonly Placed[], line: Piece, shortest: number) =>
   spans.filter((span) => meets(span, line, shortest)).reduce<Placed | undefined>((best, span) => (best === undefined || span.lane > best.lane ? span : best), undefined);
 
-function placeDay(pieces: readonly Piece[], shortest: number): Placed[] {
+function placeDay(pieces: readonly Piece[], shortest: number, chipMinutes: number): Placed[] {
   const sorted = pieces.toSorted(byPlace);
   const spans = inLanes(
     sorted.filter((piece) => !isLine(piece)),
@@ -115,7 +115,7 @@ function placeDay(pieces: readonly Piece[], shortest: number): Placed[] {
       continue;
     }
     const stack = stacks.get(host);
-    const pin = stack && line.span.top < stack.top + (stack.slot + 1) * shortest ? { top: stack.top, slot: stack.slot + 1 } : { top: line.span.top, slot: 0 };
+    const pin = stack && line.span.top < stack.top + (stack.slot + 1) * chipMinutes ? { top: stack.top, slot: stack.slot + 1 } : { top: line.span.top, slot: 0 };
     stacks.set(host, pin);
     host.chipFrom ??= pin.top - host.span.top;
     pinned.push({ ...line, lane: host.lane, lanes: host.lanes, pin, chipFrom: null });
@@ -123,10 +123,10 @@ function placeDay(pieces: readonly Piece[], shortest: number): Placed[] {
   return [...spans, ...pinned, ...inLanes(free, shortest)].sort(byPlace);
 }
 
-export function placeTimed(items: readonly DatedItem[], days: readonly string[], timeZone: string, shortest: number): ReadonlyMap<string, Placed[]> {
+export function placeTimed(items: readonly DatedItem[], days: readonly string[], timeZone: string, shortest: number, chipMinutes = shortest): ReadonlyMap<string, Placed[]> {
   const pieces = new Map(days.map((day) => [day, [] as Piece[]]));
   for (const item of items) for (const piece of piecesOf(item, days, timeZone, shortest)) pieces.get(piece.span.day)?.push(piece);
-  return new Map([...pieces].map(([day, list]) => [day, placeDay(list, shortest)]));
+  return new Map([...pieces].map(([day, list]) => [day, placeDay(list, shortest, Math.max(shortest, chipMinutes))]));
 }
 
 function allDayOrder(timeZone: string): (a: DatedItem, b: DatedItem) => number {
