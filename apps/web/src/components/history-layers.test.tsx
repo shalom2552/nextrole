@@ -106,11 +106,11 @@ function Nested() {
   );
 }
 
-function renderPage({ dirty = false, nested = false } = {}) {
+function renderPage({ dirty = false, nested = false, history = createMemoryHistory({ initialEntries: ["/"] }) } = {}) {
   const root = createRootRoute({ component: Outlet });
   const page = createRoute({ getParentRoute: () => root, path: "/", component: () => (nested ? <Nested /> : <Sheet dirty={dirty} />) });
   const other = createRoute({ getParentRoute: () => root, path: "/other", component: () => <p>Other page</p> });
-  const router = createRouter({ routeTree: root.addChildren([page, other]), history: createMemoryHistory({ initialEntries: ["/"] }) });
+  const router = createRouter({ routeTree: root.addChildren([page, other]), history });
   installLayers(router);
   render(<RouterProvider router={router} />);
   const at = () => ({ path: router.state.location.href, index: router.history.location.state.__TSR_index });
@@ -279,6 +279,32 @@ test("Back over typed text asks first, and the sheet keeps an entry while it sta
   fireEvent.click(await screen.findByRole("button", { name: copy.common.components.discardChanges.cancelButton }));
   expect(sheet()).not.toBeNull();
   await waitFor(() => expect(at().index).toBe(1));
+});
+
+test("Back from another page passes over a panel entry whose URL no longer names its panel, and comes back to one that does", async () => {
+  const { router, at, userBack } = renderPage();
+  await screen.findByRole("button", { name: "Open" });
+
+  act(() => router.history.push("/?q=d", { panel: ["block"] }));
+  act(() => router.history.push("/other"));
+  await screen.findByText("Other page");
+  userBack();
+  await waitFor(() => expect(at()).toEqual({ path: "/?q=d", index: 0 }));
+
+  act(() => router.history.push("/?block=b", { panel: ["block"] }));
+  act(() => router.history.push("/other"));
+  await screen.findByText("Other page");
+  userBack();
+  await waitFor(() => expect(at()).toEqual({ path: "/?block=b", index: 1 }));
+});
+
+test("a load on a panel entry whose URL no longer names its panel steps back to the page behind it", async () => {
+  const history = createMemoryHistory({ initialEntries: ["/"] });
+  history.push("/?q=d", { panel: ["block"] });
+  const { at } = renderPage({ history });
+
+  await waitFor(() => expect(at()).toEqual({ path: "/?q=d", index: 0 }));
+  await screen.findByRole("button", { name: "Open" });
 });
 
 test("on a desktop a dialog adds no entry", async () => {

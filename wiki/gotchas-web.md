@@ -53,6 +53,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - Search pages by offset, so a hit can repeat across loads: `useRecordSearch` keeps one per id.
 - The default search parser reads params as JSON, so `?q=42` is a number: `searchParam`.
 - History changes in one tick become one `pushState`, dropping a replace before a push: await each navigation, or write first from a history blocker (`typeSearch`).
+- In dev, StrictMode makes `App` build a second router whose `Layers` hears every history change too, so a history step taken in its constructor ran twice: a one-time step waits for the live router's `onResolved`.
 - A navigate drops history state unless `state: true`; on a phone that state marks an open sheet. TanStack's own `key`, `__TSR_key` and `__TSR_index` live there too, so `Layers` compares entries without them (`ownState`).
 - `DataTable` rebuilds cells when `columns`, `rowLink` or `rowId` change identity: keep them stable.
 - A windowed list with no bounded scroll height at first measure draws every row: `useFitHeight` bounds the phone board.

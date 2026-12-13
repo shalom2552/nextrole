@@ -20,6 +20,7 @@ type Location = RouterHistory["location"];
 export const layersAt = (location: Location): string[] => location.state.layers ?? [];
 const sameLayers = (a: string[], b: string[]) => a.length === b.length && a.every((id, at) => id === b[at]);
 const ownState = ({ state: { layers: _, key: _key, __TSR_key: _tsrKey, __TSR_index: _index, ...own } }: Location) => JSON.stringify(own);
+const panelShut = ({ search, state: { panel } }: Location) => panel !== undefined && !panel.some((key) => new URLSearchParams(search).has(key));
 function placeBehind(panel: Location, keys: readonly string[]): string {
   const search = new URLSearchParams(panel.search);
   for (const key of keys) search.delete(key);
@@ -46,6 +47,9 @@ class Layers {
     this.history = history;
     this.seen = history.location;
     history.subscribe(({ location, action }) => this.changed(location, action.type === "GO" || action.type === "BACK"));
+    router.subscribe("onResolved", ({ fromLocation, toLocation }) => {
+      if (fromLocation?.pathname !== toLocation.pathname && panelShut(history.location)) this.run(() => this.unwind(1));
+    });
     history.block({
       enableBeforeUnload: false,
       blockerFn: ({ currentLocation, nextLocation, action }) => {
