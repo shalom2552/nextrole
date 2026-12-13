@@ -60,12 +60,12 @@ async function seeded(): Promise<TestApp> {
   await answer(app, "POST", "/api/links/contact-organizations", { contactId: dana.id, organizationId: acme.id, roleId: await optionNamed(app, "roles", "Recruiter") });
   await create(app, "applications", { organization: acme.id });
   await create(app, "notes", { title: "Call Dana" });
-  await create(app, "tasks", { title: "Thank Dana", day: { at: "2026-12-08T15:00:00.000Z", timed: true }, state: "done", contact: dana.id });
+  await create(app, "tasks", { title: "Thank Dana", day: { at: "2026-12-08T15:00:00.000Z", timed: true }, state: "done", links: [{ type: "contacts", id: dana.id }] });
   await create(app, "blocks", {
     name: "Outreach",
     ...blockValues({ start: "2026-12-08T09:00:00.000Z", end: "2026-12-08T10:00:00.000Z" }),
     color: await optionNamed(app, "palette", copy.starter.options.palette.teal),
-    contact: dana.id,
+    links: [{ type: "contacts", id: dana.id }],
     notes: { type: "doc", content: [{ type: "paragraph", content: [{ type: "mention", attrs: { type: "contacts", id: dana.id, label: "Dana Levi" } }] }] },
   });
   await answer(app, "PATCH", "/api/settings", { quietDays: 9 });
@@ -219,7 +219,7 @@ test("the export names the file and holds readable records with text values, arc
   expect(file.records.contacts).toEqual([expect.objectContaining({ Name: "Dana Levi", Nickname: "Dee" })]);
   expect(file.records.applications).toEqual([expect.objectContaining({ Organization: "Acme" })]);
   expect(file.records["contact-organizations"]).toEqual([{ Contact: "Dana Levi", Organization: "Acme", Role: "Recruiter" }]);
-  expect(file.records.blocks).toEqual([expect.objectContaining({ Name: "Outreach", Color: copy.starter.options.palette.teal, Contact: "Dana Levi", Notes: expect.stringContaining("Dana Levi") })]);
+  expect(file.records.blocks).toEqual([expect.objectContaining({ Name: "Outreach", Color: copy.starter.options.palette.teal, Links: "Dana Levi", Notes: expect.stringContaining("Dana Levi") })]);
   expect(file.tables.blocks).toHaveLength(1);
   expect(Object.keys(file.tables)).toContain("installed_starter_fields");
   expect(Object.keys(file.tables)).not.toContain("changes");
@@ -303,6 +303,7 @@ test("delete all records keeps lists, fields, views, settings, profile and start
     "blocks",
     "tasks",
     "mentions",
+    "record_links",
     "application_stage_history",
     "contact_organization_links",
     "contact_application_links",

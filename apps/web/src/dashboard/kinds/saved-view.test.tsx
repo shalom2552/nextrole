@@ -388,7 +388,7 @@ test("a day band is worded in the browser from its key, as the list page words i
   expect([...widget.querySelectorAll("th[scope=rowgroup]")].map((band) => band.textContent)).toEqual([`${dayGroupLabel("2026-03-04", dayOf(new Date()))}1`]);
 });
 
-const task = (n: number, title: string, state = "open") => testRecord(n, { title, day: null, state, notes: null, application: null, contact: null });
+const task = (n: number, title: string, state = "open") => testRecord(n, { title, day: null, state, notes: null, links: [] });
 const todo = testView(10, { name: copy.lists.views.todo, entityType: taskType.slug, state: { ...defaultListState(taskType), filters: [{ field: "state", type: "fixed", values: ["open"] }] } });
 const everyTask: SavedView = { ...testView(11, { name: "All", entityType: taskType.slug }), key: "all" };
 const taskViews = () => [everyTask, todo, recruiters];

@@ -993,16 +993,25 @@ const panelTitles = (panel: HTMLElement) => [...panel.querySelectorAll("[data-sl
 const linkedOf = (surface: HTMLElement, title: string) =>
   within(surface)
     .getByRole("link", { name: new RegExp(`^${title}`) })
-    .querySelector("[data-slot=task-linked]")?.textContent ?? null;
+    .querySelector("[data-slot=task-linked]")?.getAttribute("title") ?? null;
 
-test("in Day view a day panel names the day, counts its Blocks and lists its Tasks with their Application or Contact; Week below xl and phones have none", async () => {
+test("in Day view a day panel names the day, counts its Blocks and lists its Tasks with their first Link and how many more; Week below xl and phones have none", async () => {
   const dana = testRecord(450, { ...emptyEntityValues(contactType), name: "Dana" });
   setup({
     contacts: [dana],
     tasks: [
       taskRecord(451, "Apply", taskDay("2026-12-09")),
-      testRecord(452, { ...emptyEntityValues(taskType), title: "Prep call", day: taskDay("2026-12-09", 15), state: "open", application: application.id, contact: dana.id }),
-      testRecord(453, { ...emptyEntityValues(taskType), title: "Thank Dana", day: taskDay("2026-12-09"), state: "open", contact: dana.id }),
+      testRecord(452, {
+        ...emptyEntityValues(taskType),
+        title: "Prep call",
+        day: taskDay("2026-12-09", 15),
+        state: "open",
+        links: [
+          { type: "applications", id: application.id },
+          { type: "contacts", id: dana.id },
+        ],
+      }),
+      testRecord(453, { ...emptyEntityValues(taskType), title: "Thank Dana", day: taskDay("2026-12-09"), state: "open", links: [{ type: "contacts", id: dana.id }] }),
       taskRecord(454, "Other day", taskDay("2026-12-10")),
     ],
   });
@@ -1010,7 +1019,7 @@ test("in Day view a day panel names the day, counts its Blocks and lists its Tas
   const panel = () => dayPanel("Wednesday, Dec 9");
   await waitFor(() => expect(panelTitles(panel()).toSorted()).toEqual(["Apply", "Prep call", "Thank Dana"]));
   expect(within(panel()).getByText(copy.calendar.blockCount(1))).toBeDefined();
-  expect(linkedOf(panel(), "Prep call")).toBe("Northpeak");
+  expect(linkedOf(panel(), "Prep call")).toBe(copy.calendar.linked("Northpeak", 1));
   expect(linkedOf(panel(), "Thank Dana")).toBe("Dana");
   expect(linkedOf(panel(), "Apply")).toBeNull();
   expect(within(panel()).queryByText(copy.calendar.addHint)).toBeNull();

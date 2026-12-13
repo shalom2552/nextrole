@@ -34,6 +34,7 @@ export * from "./follow-ups-set.js";
 export * from "./fields/salary.js";
 export * from "./fields/starter-fields.js";
 export * from "./fields/values.js";
+export * from "./fields/record-links.js";
 export * from "./fixed-lists.js";
 export * from "./links/contact-applications.js";
 export * from "./links/contact-organizations.js";

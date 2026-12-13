@@ -34,13 +34,13 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - Bulk Mark as Done leaves repeating Tasks out and its toast counts them: one bulk write sets one value, and each needs its own next date.
 - The Week and Day head lists each day's Tasks by name with a tick, timed or not, never in the hour grid (field setting `allDay`); past three of a kind a count opens the day sheet. (user)
 - On phones each day in Week has one count chip for every all-day item, opening the day sheet: names were too small to read or press. (user)
-- One side panel for Day from `lg` and Week from `xl`: the Blocks counted and the Tasks with their Application or Contact, in Week by day with today first and open. The Block panel takes its spot, so the grid keeps its width. Tasks with no day live on the Tasks page. (user, 2026-12-12)
+- One side panel for Day from `lg` and Week from `xl`: the Blocks counted and the Tasks with their first Link and how many more, in Week by day with today first and open. The Block panel takes its spot, so the grid keeps its width. Tasks with no day live on the Tasks page. (user, 2026-12-12)
 - Below `xl` Week has no panel and a Block opens as a dialog: seven columns beside the panel are too narrow.
 - A Task with a time rings through the Reminder path (`rings: "timed"`) and counts in the digest as a Reminder; with no time it never rings.
-- A Task's Application and Contact are fixed fields, not starter fields: the Tasks section on those pages reads them, so the user cannot delete them away. (user)
+- A Task's Links is a fixed field, not a starter field: a linked record's Tasks section reads it, so the user cannot delete it away. (user)
 - Rejected: a per-date tick table or a new Task per Done, because Done already moves a repeating Task.
 - Rejected: Tasks for a week or inside a Block, because the Calendar's all-day strip covers them.
-- Rejected: a relation field taking any type and #28's link table, because mentions and the fixed Application and Contact fields cover links; decisions D12 stands.
+- Blocks and Tasks hold Links of any linkable type in one generic table, per decisions D12, replacing their fixed Application and Contact fields; reverses the rejected any-type relation. (user, 2026-12-13)
 
 ## D97 A Goal is a weekly number per countable activity, stored in Settings and counted on read
 - Why: each Goal can be switched off and its number changed. (user)

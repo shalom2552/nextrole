@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import { records } from "../copy/records.js";
-import { terms } from "../copy/terms.js";
 import { resolveEntityType } from "../fields/custom-fields.js";
 import { starterFields } from "../fields/starter-fields.js";
 import { parseFieldValue } from "../fields/values.js";
@@ -92,14 +91,9 @@ describe("which records are done", () => {
   });
 });
 
-test("a Task links one Application and one Contact through fields of its own type, which a fresh install does not add as starters", () => {
-  const links = taskType.fields
-    .filter((field) => field.kind === "relation")
-    .map(({ key, kind, label, ...rest }) => ({ key, label, target: "target" in rest ? rest.target : null, several: "several" in rest ? rest.several : null }));
-  expect(links).toEqual([
-    { key: "application", label: terms.application.title.one, target: "applications", several: false },
-    { key: "contact", label: terms.contact.title.one, target: "contacts", several: false },
-  ]);
+test("a Task's Links are a field of its own type, which a fresh install does not add as a starter", () => {
+  expect(taskType.fields.filter((field) => field.kind === "recordLinks").map(({ key, label }) => ({ key, label }))).toEqual([{ key: "links", label: records.fields.links }]);
+  expect(taskType.fields.some((field) => field.kind === "relation")).toBe(false);
   expect(starterFields.tasks).toEqual([]);
 });
 
@@ -110,9 +104,9 @@ test("Tasks sit beside Notes in the nav", () => {
 describe("the Tasks list's columns", () => {
   test("leave Status out by default, since the tick shows it, and still offer it", () => {
     const fields = listFieldsOf(resolveEntityType(taskType, []));
-    expect(visibleFields(null, fields).map((field) => field.key)).toEqual(["title", "day", "application", "contact"]);
+    expect(visibleFields(null, fields).map((field) => field.key)).toEqual(["title", "day", "links"]);
     expect(columnFields(fields).map((field) => field.key)).toContain("state");
     expect(visibleFields(["day", "state"], fields).map((field) => field.key)).toEqual(["title", "day", "state"]);
-    expect(toggleColumn(null, fields, "state")).toEqual(["day", "state", "application", "contact"]);
+    expect(toggleColumn(null, fields, "state")).toEqual(["day", "state", "links"]);
   });
 });

@@ -1,12 +1,13 @@
 import { blockValues, copy, type CustomFieldDefinition, type DatedAnswer, type DatedRange, datedQuery, defineEntityType, type EntityRecord } from "@nextrole/shared";
 import Fastify from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { applications, blocks, contacts, interactions, notes, organizations, tasks } from "../db/schema.js";
+import { applications, blocks, contacts, interactions, notes, organizations, recordLinks, tasks } from "../db/schema.js";
 import { relatedRecords } from "../entities/registration.js";
 import { entityTables } from "../entities/table.js";
 import { withoutJournal } from "../journal/journal.js";
 import { apiOptionListParts } from "../option-lists/parts.js";
 import { countStatements, createTestApp, optionNamed, type TestApp } from "../test-app.js";
+import { createRecordLinks } from "../record-links/store.js";
 import { datedRoutes } from "./dated.js";
 
 const shiftType = defineEntityType({
@@ -50,6 +51,7 @@ beforeEach(async () => {
     await tx.delete(notes);
     await tx.delete(blocks);
     await tx.delete(tasks);
+    await tx.delete(recordLinks);
     await tx.delete(shifts.table);
   });
 });
@@ -389,30 +391,46 @@ test("a repeating Task from before today is drawn on its own day with its rule; 
   expect(await strip({ from: "2026-11-23", to: "2026-11-29", timeZone: "UTC", weekStart: "monday" })).toEqual([]);
 });
 
-test("a Task names its Application, else its Contact, in the same statements however many are linked", async () => {
+test("a Task names its first Link and how many more, in the same statements however many are linked", async () => {
   const read = () => inject("GET", datedQuery(week));
   const acme = await application("Acme", { role: await optionNamed(testApp, "roles", "Engineer") });
   const dana = await create("contacts", { name: "Dana" });
-  await create("tasks", { title: "Apply", day: when(at(8, "00:00"), false), application: acme.id, contact: dana.id });
-  await create("tasks", { title: "Call", day: when(at(8, "00:00"), false), contact: dana.id });
+  const both = [
+    { type: "applications", id: acme.id },
+    { type: "contacts", id: dana.id },
+  ];
+  await create("tasks", { title: "Apply", day: when(at(8, "00:00"), false), links: both });
+  await create("tasks", { title: "Call", day: when(at(8, "00:00"), false), links: [both[1]] });
   await create("tasks", { title: "Tidy", day: when(at(8, "00:00"), false) });
   const few = await countStatements(read);
   const named = async () => Object.fromEntries((await dated()).items.map((item) => [item.title, item.linked ?? null]));
 
-  expect(await named()).toEqual({ Apply: `Acme${copy.common.separator}Engineer`, Call: "Dana", Tidy: null });
-  for (let n = 0; n < 5; n++) await create("tasks", { title: `More ${n}`, day: when(at(9, "00:00"), false), application: acme.id, contact: dana.id });
+  expect(await named()).toEqual({ Apply: { title: `Acme${copy.common.separator}Engineer`, more: 1 }, Call: { title: "Dana", more: 0 }, Tidy: null });
+  for (let n = 0; n < 5; n++) await create("tasks", { title: `More ${n}`, day: when(at(9, "00:00"), false), links: both });
   expect(await countStatements(read)).toBe(few);
 });
 
-test("a Block names its Application, else its Contact, on each of its days, as a Task does", async () => {
+test("a Block names its series' first Link on each of its days, a changed day too, as a Task does", async () => {
   const acme = await application("Acme", { role: await optionNamed(testApp, "roles", "Engineer") });
   const dana = await create("contacts", { name: "Dana" });
-  await create("blocks", { name: "Prep", application: acme.id, contact: dana.id, start: when(at(8, "09:00"), true, { repeat: "daily" }), end: at(8, "10:00") });
-  await create("blocks", { name: "Call", contact: dana.id, ...blockValues({ start: at(9, "13:00"), end: at(9, "14:00") }) });
+  const prep = await create("blocks", {
+    name: "Prep",
+    links: [
+      { type: "applications", id: acme.id },
+      { type: "contacts", id: dana.id },
+    ],
+    start: when(at(8, "09:00"), true, { repeat: "daily" }),
+    end: at(8, "10:00"),
+  });
+  await create("blocks", { name: "Call", links: [{ type: "contacts", id: dana.id }], ...blockValues({ start: at(9, "13:00"), end: at(9, "14:00") }) });
+  const renamed = await inject("PATCH", `/api/entities/blocks/${prep.id}/days/2026-12-10`, { scope: "day", values: { name: "Prep, moved" }, timeZone: "UTC" });
+  expect(renamed.statusCode, renamed.body).toBe(200);
 
-  const linked = (await dated()).items.filter((item) => item.type === "blocks").map((item) => `${item.day} ${item.title} ${item.linked ?? "-"}`);
-  expect(linked).toContain(`2026-12-08 Prep Acme${copy.common.separator}Engineer`);
-  expect(linked).toContain(`2026-12-10 Prep Acme${copy.common.separator}Engineer`);
+  const linked = (await dated()).items
+    .filter((item) => item.type === "blocks")
+    .map((item) => `${item.day} ${item.title} ${item.linked ? copy.calendar.linked(item.linked.title, item.linked.more) : "-"}`);
+  expect(linked).toContain(`2026-12-08 Prep Acme${copy.common.separator}Engineer +1`);
+  expect(linked).toContain(`2026-12-10 Prep, moved Acme${copy.common.separator}Engineer +1`);
   expect(linked).toContain("2026-12-09 Call Dana");
 });
 
@@ -426,10 +444,10 @@ test("a week holding today takes a fixed number of statements, however many Task
     await create("blocks", { name: `Block ${n}`, ...blockValues({ start: at(2, "09:00"), end: at(2, "10:00") }) });
   };
   for (let n = 0; n < 3; n++) await add(n);
-  expect(await countStatements(read)).toBe(10);
+  expect(await countStatements(read)).toBe(11);
 
   for (let n = 3; n < 15; n++) await add(n);
-  expect(await countStatements(read)).toBe(10);
+  expect(await countStatements(read)).toBe(11);
 });
 
 function shiftRoutes(asked: string[][]) {
@@ -437,6 +455,7 @@ function shiftRoutes(asked: string[][]) {
   app.register(
     datedRoutes(testApp.database.db, {
       registrations: [shifts],
+      links: createRecordLinks([shifts]),
       stores: [
         {
           type: shiftType,

@@ -63,6 +63,13 @@ const sampleValues: Record<string, [unknown, unknown]> = {
   singleOption: [uuid(901), uuid(902)],
   multiOption: [[uuid(901)], [uuid(902), uuid(901)]],
   relation: [uuid(801), uuid(802)],
+  recordLinks: [
+    [{ type: "contacts", id: uuid(801) }],
+    [
+      { type: "contacts", id: uuid(802) },
+      { type: "contacts", id: uuid(801) },
+    ],
+  ],
   salary: [
     { amount: 1, period: "year" },
     { amount: 1, period: "month" },

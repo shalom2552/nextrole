@@ -16,6 +16,7 @@ export { mentions } from "../mentions/table.js";
 export { notificationStates } from "../notifications/table.js";
 export { palette } from "../option-lists/palette.js";
 export { profile } from "../profile/table.js";
+export { recordLinks } from "../record-links/table.js";
 export { userListOptions, userLists } from "../option-lists/user-tables.js";
 export { savedViews } from "../views/table.js";
 

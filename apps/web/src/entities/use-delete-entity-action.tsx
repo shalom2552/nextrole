@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, type EntityType, entityTypeOf } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType, entityTypeOf, idsOf, linkableTypeOf, readRecordLinks } from "@nextrole/shared";
 import { useRouter } from "@tanstack/react-router";
 import { Trash2Icon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -41,9 +41,14 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord, on
 
 function linkedPaths(type: EntityType, record: EntityRecord): string[] {
   return type.fields.flatMap((field) => {
-    const target = field.kind === "relation" ? entityTypeOf(field.target) : undefined;
     const value = record.values[field.key];
-    const ids = Array.isArray(value) ? value : [value];
-    return target ? ids.flatMap((id) => (typeof id === "string" ? [recordPath(target, id)] : [])) : [];
+    if (field.kind === "recordLinks") {
+      return readRecordLinks(value).flatMap((link) => {
+        const target = linkableTypeOf(link.type);
+        return target ? [recordPath(target, link.id)] : [];
+      });
+    }
+    const target = field.kind === "relation" ? entityTypeOf(field.target) : undefined;
+    return target ? idsOf(value).map((id) => recordPath(target, id)) : [];
   });
 }

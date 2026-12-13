@@ -21,6 +21,7 @@ const listParts: { [K in DeclaredFieldKind]: ListPart<K> | null } = {
   singleOption: { Cell: OptionCell, minWidth: 160 },
   multiOption: { Cell: OptionCell, minWidth: 140 },
   relation: { Cell: RelationCell, minWidth: 140 },
+  recordLinks: { Cell: RelationCell, minWidth: 180 },
   salary: { Cell: SalaryCell, minWidth: 160, numeric: true },
   followUp: { Cell: FollowUpCell, minWidth: 210 },
   reminder: { Cell: ReminderCell, minWidth: 210 },

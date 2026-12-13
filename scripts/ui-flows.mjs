@@ -239,10 +239,10 @@ const closings = {
 
 function unnamedCloseFlow(how) {
   return {
-    name: `${how} on a new Block with a Contact and no name asks, and Discard saves nothing`,
+    name: `${how} on a new Block with a Link and no name asks, and Discard saves nothing`,
     async run(f) {
       const { page } = f;
-      await newBlockWithContact(f);
+      await newBlockWithLink(f);
       f.writes.length = 0;
       await closings[how](page);
       await page.getByRole("button", { name: "Discard", exact: true }).tap();
@@ -425,15 +425,26 @@ const slowCreateFlow = {
   },
 };
 
-async function newBlockWithContact(f) {
+async function addLink(page, name) {
+  const panel = page.locator("[role=dialog]").filter({ visible: true }).last();
+  await panel.getByRole("button", { name: "Add Link", exact: true }).tap();
+  if (name) await page.getByPlaceholder("Search").filter({ visible: true }).last().fill(name);
+  const option = page.locator("[role=option]").filter({ visible: true });
+  await (name ? option.filter({ hasText: name }) : option).first().tap();
+  await page.locator("[role=option]").first().waitFor({ state: "hidden" });
+}
+
+async function newBlockWithLink(f) {
   const { page } = f;
   await page.goto(`${BASE}/calendar?view=day`);
   await page.getByRole("button", { name: "New Block", exact: true }).filter({ visible: true }).first().tap();
-  const panel = page.locator("[role=dialog]").filter({ visible: true }).last();
-  await panel.locator("[data-slot=record-property]").filter({ hasText: "Contact" }).locator("button").first().tap();
-  await page.locator("[role=option]").filter({ visible: true }).nth(1).tap();
-  await page.locator("[role=option]").first().waitFor({ state: "hidden" });
+  await addLink(page);
   await page.locator("[name=blocks-name]").filter({ visible: true }).first().tap();
+}
+
+function linkState(h) {
+  const group = [...document.querySelectorAll("[role=dialog] fieldset[aria-label=Links], main fieldset[aria-label=Links]")].find(h.visible);
+  return group ? [...group.querySelectorAll("a")].map((link) => link.textContent) : null;
 }
 
 const show = (states) => states.map((s) => `${JSON.stringify(s.state)} @${s.at - states[0].at}ms`).join(" -> ");
@@ -639,10 +650,10 @@ const flows = [
     return f.page.locator("[name=blocks-name]").filter({ visible: true }).first();
   }),
   {
-    name: "save a new Block that holds a Contact",
+    name: "save a new Block that holds a Link",
     async run(f) {
-      await newBlockWithContact(f);
-      await f.page.keyboard.type(`${TAG} new with contact`);
+      await newBlockWithLink(f);
+      await f.page.keyboard.type(`${TAG} new with link`);
       f.writes.length = 0;
       await f.watch(promptState);
       await f.page.keyboard.press("Enter");
@@ -654,10 +665,10 @@ const flows = [
     },
   },
   {
-    name: "drop a new Block that holds a Contact",
+    name: "drop a new Block that holds a Link",
     async run(f) {
       const { page } = f;
-      await newBlockWithContact(f);
+      await newBlockWithLink(f);
       await page.keyboard.press("Escape");
       const discard = page.getByRole("button", { name: "Discard", exact: true });
       await discard.waitFor();
@@ -680,10 +691,10 @@ const flows = [
   namedCloseFlow("Escape"),
   namedCloseFlow("a tap outside"),
   {
-    name: "Back on a new Block with a Contact and a name saves it once with no question",
+    name: "Back on a new Block with a Link and a name saves it once with no question",
     async run(f) {
-      await newBlockWithContact(f);
-      await f.page.keyboard.type(`${TAG} back with contact`);
+      await newBlockWithLink(f);
+      await f.page.keyboard.type(`${TAG} back with link`);
       f.writes.length = 0;
       await f.watch(closeState);
       await closings.Back(f.page);
@@ -698,6 +709,62 @@ const flows = [
     },
   },
   ...["Back", "Escape", "a tap outside"].map(unnamedCloseFlow),
+  {
+    name: "Links in a Block's sheet take a Contact and a Note, lose one on a tap, and come back on Undo",
+    async run(f) {
+      const { page } = f;
+      const contact = await f.make("contacts", { name: `${TAG} link contact` });
+      const note = await f.make("notes", { title: `${TAG} link note` });
+      const block = await f.make("blocks", blockOn(f.today, 10, 11, `${TAG} links`));
+      const [c, n] = [contact.values.name, note.values.title];
+      await page.goto(`${BASE}/calendar?view=day&day=${f.today}&block=${block.id}`);
+      await page.locator("[role=dialog] fieldset[aria-label=Links]").filter({ visible: true }).waitFor();
+      await f.watch(linkState);
+      await addLink(page, c);
+      await addLink(page, n);
+      const removed = page.waitForResponse(
+        (response) => response.request().method() === "PATCH" && response.request().postData()?.includes(note.id) && !response.request().postData()?.includes(contact.id),
+      );
+      await page
+        .getByRole("button", { name: `Remove ${c}`, exact: true })
+        .filter({ visible: true })
+        .tap();
+      await removed;
+      await page.keyboard.press("Control+z");
+      const states = await f.settle();
+      const seen = states.map((s) => JSON.stringify(s.state));
+      const wanted = [[], [c], [c, n], [n], [c, n]].map((names) => JSON.stringify(names));
+      f.expect(JSON.stringify(seen) === JSON.stringify(wanted), `Links should go ${wanted.join(" -> ")}, went ${seen.join(" -> ")}`);
+      const saved = await api("GET", `/api/entities/blocks/${block.id}`);
+      f.expect(JSON.stringify(saved.values.links.map((link) => link.id)) === JSON.stringify([contact.id, note.id]), `saved Links are ${JSON.stringify(saved.values.links)}`);
+      return states;
+    },
+  },
+  {
+    name: "deleting a linked Contact takes it out of a Task's Links, and Undo puts it back",
+    async run(f) {
+      const { page } = f;
+      const contact = await f.make("contacts", { name: `${TAG} deleted contact` });
+      const task = await f.make("tasks", { ...taskOn(f.today, `${TAG} linked task`), links: [{ type: "contacts", id: contact.id }] });
+      const linkIds = async () => (await api("GET", `/api/entities/tasks/${task.id}`)).values.links.map((link) => link.id);
+      await page.goto(`${BASE}/contacts/${contact.id}`);
+      await page.getByRole("button", { name: "More Actions", exact: true }).filter({ visible: true }).first().tap();
+      await page.getByRole("menuitem", { name: "Delete Contact" }).tap();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).tap();
+      await page.waitForURL((url) => !url.pathname.includes(contact.id));
+      const after = await linkIds();
+      f.expect(after.length === 0, `the deleted Contact is still linked: ${JSON.stringify(after)}`);
+      await page.goto(`${BASE}/tasks/${task.id}`);
+      await page.locator("main fieldset[aria-label=Links]").filter({ visible: true }).waitFor();
+      await f.watch(linkState);
+      await page.keyboard.press("Control+z");
+      const states = await f.settle();
+      f.expect(JSON.stringify(states.at(-1).state) === JSON.stringify([contact.values.name]), `after Undo the Task shows ${JSON.stringify(states.at(-1).state)}`);
+      const back = await linkIds();
+      f.expect(JSON.stringify(back) === JSON.stringify([contact.id]), `after Undo the Task links ${JSON.stringify(back)}`);
+      return states;
+    },
+  },
   {
     name: "Name after Notes on a new Block takes the typing",
     async run(f) {
@@ -751,6 +818,7 @@ async function runFlow(browser, flow) {
   if (THROTTLED && !flow.fullSpeed) await cdp.send("Emulation.setCPUThrottlingRate", { rate: phoneThrottling.cpu });
   const isApi = (request) => new URL(request.url()).pathname.startsWith("/api/");
   const changes = [];
+  const undone = new Set();
   const answers = [];
   const inflight = new Set();
   const failures = [];
@@ -769,6 +837,7 @@ async function runFlow(browser, flow) {
         .json()
         .then((body) => {
           changes[at] = body?.change?.id ?? null;
+          if (body?.undone?.id) undone.add(body.undone.id);
         })
         .catch(() => {}),
     );
@@ -808,7 +877,7 @@ async function runFlow(browser, flow) {
   } finally {
     await Promise.all(answers);
     await context.close();
-    for (const id of changes.filter(Boolean).reverse()) {
+    for (const id of changes.filter((id) => id && !undone.has(id)).reverse()) {
       await api("POST", `/api/changes/${id}/undo`, {}).catch((error) => failures.push(`could not undo change ${id}: ${error.message}`));
     }
   }

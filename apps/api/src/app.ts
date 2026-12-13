@@ -145,7 +145,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(stageHistoryRoutes(database.db, stageHistory, registrationOf(entities, applicationType.slug), registrationOf(parts.entities, applicationType.slug), journal));
   app.register(timelineRoutes(database.db, parts.entities, entities));
   app.register(dependentRoutes(database.db, parts.entities, entities));
-  app.register(linkedTaskRoutes(database.db, parts.entities, entities));
+  app.register(linkedTaskRoutes(database.db, parts.entities, entities, relations.links));
   app.register(openTaskRoutes(database.db, parts.entities));
   app.register(recentInteractionRoutes(database.db, parts.entities, entities, now));
   app.register(noteChoiceRoutes(database.db, parts.entities, relations));
@@ -157,8 +157,8 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(waitingRoutes(database.db, { list: waiting, stageCounts: stageCounts(parts.entities) }, settings.read, now));
   const reminders = reminderLoader(parts.entities);
   app.register(reminderRoutes(database.db, parts.entities));
-  app.register(datedRoutes(database.db, { registrations: parts.entities, stores: entities, now }));
-  app.register(todayRoutes(database.db, { registrations: parts.entities, stores: entities }));
+  app.register(datedRoutes(database.db, { registrations: parts.entities, stores: entities, links: relations.links, now }));
+  app.register(todayRoutes(database.db, { registrations: parts.entities, stores: entities, links: relations.links }));
   app.register(occurrenceRoutes(database.db, parts.entities, entities, journal, now));
   const facts = notificationFacts({ entities: parts.entities, waiting, reminders, settings: settings.read });
   app.register(notificationRoutes(database.db, createNotificationStore(facts, now)));

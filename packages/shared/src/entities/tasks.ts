@@ -37,8 +37,7 @@ export const taskType = defineEntityType({
     { key: "title", label: words.title, kind: "text" },
     { key: "day", label: words.day, kind: "reminder", role: "due", calendarNoun: terms.task, allDay: true, rings: "timed" },
     { key: "state", label: words.state, kind: "fixedOption", fixedList: "reminder-states", required: true },
-    { key: "application", label: terms.application.title.one, kind: "relation", target: "applications", several: false },
-    { key: "contact", label: terms.contact.title.one, kind: "relation", target: "contacts", several: false },
+    { key: "links", label: records.fields.links, kind: "recordLinks" },
     { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },
   ],
   searchable: ["title", "notes"],
@@ -55,5 +54,3 @@ const dayField = fields.find((field): field is FieldOfKind<"reminder"> => field.
 if (!dayField) throw new Error("tasks have no day field");
 
 export const taskDayField = dayField;
-
-export const taskLinkField = (target: string) => fields.find((field) => field.kind === "relation" && field.target === target);

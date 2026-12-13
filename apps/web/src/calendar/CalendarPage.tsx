@@ -26,6 +26,7 @@ import {
   isOccurrence,
   opensOn,
   type Reminder,
+  readRecordLinks,
   readReminder,
   type RichTextDoc,
   reminderDay,
@@ -151,29 +152,34 @@ function ruleAt(record: EntityRecord | undefined, at: string): Reminder | null {
 
 const idOf = (value: unknown) => (typeof value === "string" ? value : null);
 
-function linksOf(day: EntityRecord | undefined, series: EntityRecord | undefined): Omit<BlockValues, "color"> & Pick<PanelBlock, "related"> {
+function wholeOf(series: EntityRecord | undefined): Omit<BlockValues, "color"> & Pick<PanelBlock, "related"> {
   return {
-    application: idOf(day?.values.application),
-    contact: idOf(day?.values.contact),
+    links: readRecordLinks(series?.values.links),
     notes: (series?.values.notes as RichTextDoc | null | undefined) ?? null,
-    related: day?.related,
+    related: series?.related,
   };
 }
 
-function blockOf(record: EntityRecord | undefined, part: EntityRecord | undefined, item: DatedItem | undefined, on: string | null, timeZone: string): PanelBlock | null {
+function draftValue(key: PanelKey, value: unknown): Partial<NewBlock> {
+  if (key === "notes") return { notes: (value as RichTextDoc | null) ?? null };
+  if (key === "links") return { links: readRecordLinks(value) };
+  return { [key]: idOf(value) };
+}
+
+function blockOf(record: EntityRecord | undefined, item: DatedItem | undefined, on: string | null, timeZone: string): PanelBlock | null {
   const drawn = item?.at && item.end ? { start: item.at, end: item.end } : null;
   if (on !== null) {
     const times = drawn ?? (record ? occurrenceTimes(record, on, timeZone) : null);
     const id = record?.id ?? item?.series ?? item?.id;
     if (!times || !id) return null;
     const rule = ruleAt(record, times.start);
-    const links = linksOf(part ?? record, record);
-    if (item) return { id, key: pieceKey(item), name: item.title, times, color: item.color, rule, ...links };
-    return record ? { id, key: `${id}:${on}`, name: String(record.values.name ?? ""), times, color: colorOf(record), rule, ...links } : null;
+    const whole = wholeOf(record);
+    if (item) return { id, key: pieceKey(item), name: item.title, times, color: item.color, rule, ...whole };
+    return record ? { id, key: `${id}:${on}`, name: String(record.values.name ?? ""), times, color: colorOf(record), rule, ...whole } : null;
   }
   const times = record ? blockTimes(record.values) : drawn;
-  if (record && times) return { id: record.id, key: record.id, name: String(record.values.name ?? ""), times, color: colorOf(record), rule: ruleAt(record, times.start), ...linksOf(record, record) };
-  if (item && times) return { id: item.id, key: item.id, name: item.title, times, color: item.color, ...linksOf(undefined, undefined) };
+  if (record && times) return { id: record.id, key: record.id, name: String(record.values.name ?? ""), times, color: colorOf(record), rule: ruleAt(record, times.start), ...wholeOf(record) };
+  if (item && times) return { id: item.id, key: item.id, name: item.title, times, color: item.color, ...wholeOf(undefined) };
   return null;
 }
 
@@ -213,7 +219,7 @@ const withSaving = (item: DatedItem, { name, color, times }: BlockEdits): DatedI
   ...(times && { at: times.start, end: times.end }),
 });
 
-const baseOf = (block: PanelBlock): EntityValues => ({ name: block.name, color: block.color, application: block.application, contact: block.contact, ...blockValues(block.times) });
+const baseOf = (block: PanelBlock): EntityValues => ({ name: block.name, color: block.color, links: block.links, ...blockValues(block.times) });
 
 const panelOf = ({ block }: NewBlockDraft): PanelBlock => ({
   id: null,
@@ -221,8 +227,7 @@ const panelOf = ({ block }: NewBlockDraft): PanelBlock => ({
   name: block.name,
   times: { start: block.start, end: block.end },
   color: block.color,
-  application: block.application,
-  contact: block.contact,
+  links: block.links,
   notes: block.notes,
   rule: ruleOf(block),
 });
@@ -317,14 +322,9 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const deletedDay = record.data !== undefined && isDeletedDay(record.data.values);
   const opened = deletedDay ? undefined : record.data;
   const item = answered?.find((each) => selectedKey !== null && isBlockItem(each) && pieceKey(each) === selectedKey);
-  const partId = item?.series !== undefined && item.series !== item.id ? item.id : null;
-  const part = useQuery({ ...recordQuery(blockType, partId ?? ""), enabled: partId !== null }).data;
   const onPlaced = on === null || selectedKey === null ? null : placedOn(queryClient, dated.data, !dated.isFetching, on, selectedKey);
   const shut = on !== null && (dated.data === undefined || onPlaced === "away" || onPlaced === "gone");
-  const block = useMemo<PanelBlock | null>(
-    () => (selected ? (shut ? null : blockOf(opened, partId === null ? undefined : part, item, on, timeZone)) : draft && panelOf(draft)),
-    [selected, shut, opened, partId, part, item, on, timeZone, draft],
-  );
+  const block = useMemo<PanelBlock | null>(() => (selected ? (shut ? null : blockOf(opened, item, on, timeZone)) : draft && panelOf(draft)), [selected, shut, opened, item, on, timeZone, draft]);
   const piece = useMemo<DatedItem | null>(
     () =>
       on === null || block?.id == null
@@ -599,7 +599,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
     if (!block) return null;
     if (key === "name" && (typeof value !== "string" || value.trim() === "")) return copy.fields.value.required(words.name);
     if (block.id === null) {
-      editNew({ [key]: key === "notes" ? ((value as RichTextDoc | null) ?? null) : idOf(value) });
+      editNew(draftValue(key, value));
       return null;
     }
     if (piece && (key === "name" || key === "color")) {

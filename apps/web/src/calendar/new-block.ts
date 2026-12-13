@@ -18,10 +18,10 @@ export interface NewBlockDraft {
 
 export type NewBlockDrafts = ReadonlyMap<string, NewBlockDraft>;
 
-const valueKeys = ["color", "application", "contact", "notes"] as const;
+const valueKeys = ["color", "links", "notes"] as const;
 
 export const startDraft = (times: BlockTimes): NewBlockDraft => ({
-  block: { key: newId(), ...times, name: "", color: null, application: null, contact: null, notes: null, rule: null },
+  block: { key: newId(), ...times, name: "", color: null, links: [], notes: null, rule: null },
   sent: null,
   created: null,
   error: null,
@@ -31,12 +31,14 @@ export const ruleOf = (block: NewBlock): Reminder => ({ ...(block.rule ?? remind
 
 const repeats = (block: NewBlock) => block.rule !== null && block.rule.repeat !== "never";
 
-export const holdsInput = (block: NewBlock) => block.name.trim() !== "" || block.application !== null || block.contact !== null || block.notes !== null || repeats(block);
+export const holdsInput = (block: NewBlock) => block.name.trim() !== "" || block.links.length > 0 || block.notes !== null || repeats(block);
+
+const filled = (value: unknown) => value !== null && !(Array.isArray(value) && value.length === 0);
 
 export function createValues(block: NewBlock): EntityValues {
   return {
     name: block.name,
-    ...Object.fromEntries(valueKeys.flatMap((key) => (key === "color" || block[key] !== null ? [[key, block[key]]] : []))),
+    ...Object.fromEntries(valueKeys.flatMap((key) => (key === "color" || filled(block[key]) ? [[key, block[key]]] : []))),
     ...blockValues(block, block.rule),
   };
 }

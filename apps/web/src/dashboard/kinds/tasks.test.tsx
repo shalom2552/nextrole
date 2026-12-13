@@ -25,7 +25,7 @@ const untimed = (days: number) => ({ at: `${dayIn(days)}T00:00:00.000Z`, timed: 
 const timed = (days: number, hours: number) => ({ at: local(days, hours), timed: true, repeat: "never", days: [], anchor: null });
 
 const task = (n: number, title: string, when: object | null, state = "open") =>
-  ({ ...testRecord(n, { title, day: when, state, notes: null, application: null, contact: null }), createdAt: new Date(Date.UTC(2026, 10, 1, 0, n)).toISOString() }) as EntityRecord;
+  ({ ...testRecord(n, { title, day: when, state, notes: null, links: [] }), createdAt: new Date(Date.UTC(2026, 10, 1, 0, n)).toISOString() }) as EntityRecord;
 
 let api: ReturnType<typeof fakeEntitiesApi>;
 let narrowAgain = () => {};

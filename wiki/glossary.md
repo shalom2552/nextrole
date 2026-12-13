@@ -66,5 +66,6 @@ Terms are the user's. Terms for features not built yet say what the user asked f
 **Search or Create**: the menu opened by Ctrl+K or a page bar, sidebar or phone button: finds records, runs New, Go to and Actions rows. Code: `commands/`, `CommandMenu`. `palette` there means Colors. _Avoid_: Command palette.
 **UI label**: a UI word that differs from the code name (`kind` is "Type", `several` is "Allow Multiple"). Code names never show as text.
 **Mention**: an @ reference to a record in rich text. _Avoid_: Tag, Link.
+**Links**: a Block's or Task's field holding any number of records of any linkable type, in order (`recordLinks` kind, `record_links` table). _Avoid_: Relation, Linked records.
 **Saved view**: a named list state per entity type, kept as soon as the user changes it. "All" is one too, but only its look is kept; its filters stay unsaved. _Avoid_: Filter set, Preset.
 **View type**: how a list draws its records: table or board (`kanban` in code). _Avoid_: Layout, Mode.

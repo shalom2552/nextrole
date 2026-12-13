@@ -22,6 +22,8 @@ export const calendar = {
   showAll: "Show All",
   showLess: "Show Less",
   more: (hidden: number) => `${hidden} more`,
+  linkedMore: (more: number) => `+${more}`,
+  linked: (title: string, more: number) => (more > 0 ? `${title} +${more}` : title),
   allDay: "all day",
   allDayOf: (day: string) => `${day}, all day`,
   dayAt: (day: string, time: string) => `${day}, ${time}`,

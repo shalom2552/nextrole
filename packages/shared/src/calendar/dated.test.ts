@@ -18,6 +18,7 @@ import {
   datedDays,
   datedDueOrder,
   datedFieldsOf,
+  linkHolder,
   datedGroupOf,
   datedGroups,
   datedItemsOf,
@@ -248,8 +249,8 @@ describe("a series and its parts", () => {
       .toSorted();
 
   test("reads the type's series fields", () => {
-    expect(blocks.series).toEqual({ link: "series", day: "seriesDay", skipped: "skipped", whole: ["notes"] });
-    expect(blocks.reads.map((field) => field.key)).toEqual(["start", "end", "color", "series", "seriesDay", "skipped", "application", "contact"]);
+    expect(blocks.series).toEqual({ link: "series", day: "seriesDay", skipped: "skipped", whole: ["notes", "links"] });
+    expect(blocks.reads.map((field) => field.key)).toEqual(["start", "end", "color", "series", "seriesDay", "skipped"]);
     expect(datedFieldsOf(plain(noteType)).series).toBeUndefined();
   });
 
@@ -351,18 +352,18 @@ describe("a Task's day and the done mark", () => {
   const today = "2026-12-09";
   const task = (id: string, day: object, state = "open") => ({ id, values: { title: id, day: { repeat: "never", days: [], anchor: null, ...day }, state } });
 
-  test("reads the Task's state for its done rule and its Application and Contact for its link", () => {
-    expect(tasks.reads.map((field) => field.key)).toEqual(["day", "state", "application", "contact"]);
+  test("reads the Task's state for its done rule; its Links are read apart", () => {
+    expect(tasks.reads.map((field) => field.key)).toEqual(["day", "state"]);
     expect(notes.reads.map((field) => field.key)).toEqual(["reminder", "color", "state"]);
   });
 
-  test("a Task or a Block links its Application, else its Contact; a Block's series and the Organization naming an Application are not links", () => {
-    const linked = (values: object) => datedItemsOf(tasks, { id: "t", values: { ...task("t", dayOnly("2026-12-10T00:00:00.000Z")).values, ...values } }, week, today)[0]?.link;
-    expect(linked({ application: "a1", contact: "c1" })).toEqual({ type: "applications", id: "a1" });
-    expect(linked({ application: null, contact: "c1" })).toEqual({ type: "contacts", id: "c1" });
-    expect(linked({ application: null, contact: null })).toBeUndefined();
-    expect(datedFieldsOf(plain(blockType)).links.map((field) => field.key)).toEqual(["application", "contact"]);
-    expect(datedFieldsOf(plain(applicationType)).links).toEqual([]);
+  test("a Task's Links are held by the Task, a Block day's by its series, and a type with no Links has none", () => {
+    const blocks = datedFieldsOf(plain(blockType));
+    expect(tasks.links?.key).toBe("links");
+    expect(linkHolder(tasks, { id: "t" })).toBe("t");
+    expect(linkHolder(blocks, { id: "part", series: "series" })).toBe("series");
+    expect(linkHolder(blocks, { id: "series" })).toBe("series");
+    expect(linkHolder(datedFieldsOf(plain(applicationType)), { id: "a" })).toBeNull();
   });
 
   test("a Task is drawn all day, keeping its time when it has one", () => {

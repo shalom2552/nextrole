@@ -164,6 +164,12 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
     read: (field, row) => row[field.key] ?? (field.several ? [] : null),
     match: null,
   },
+  recordLinks: {
+    columns: () => ({}),
+    write: () => ({}),
+    read: (field, row) => row[field.key] ?? [],
+    match: null,
+  },
   salary: {
     spread: true,
     columns: (field) => ({
@@ -298,7 +304,7 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
 };
 
 export function hasColumn(field: FieldDefinition): boolean {
-  return isStoredField(field) && field.kind !== "multiOption" && !(field.kind === "relation" && field.several);
+  return isStoredField(field) && field.kind !== "multiOption" && field.kind !== "recordLinks" && !(field.kind === "relation" && field.several);
 }
 
 export function keyColumn(field: FieldDefinition): boolean {

@@ -11,6 +11,7 @@ import {
   isEmptyValue,
   type Dashboard,
   type ListState,
+  type RecordRef,
   type Reminder,
   monthPerDay,
   optionListColorSettings,
@@ -205,7 +206,8 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(marks.some((mark) => mark.dismissedAt !== null)).toBe(true);
   for (const type of ["organizations", "interactions", "notes", "tasks"]) expect(await archivedOf(type), type).toHaveLength(1);
 
-  type Ticked = { values: Record<string, unknown> & { day: Reminder | null; state: string; notes: unknown } };
+  type Ticked = { values: Record<string, unknown> & { day: Reminder | null; state: string; links: RecordRef[]; notes: unknown } };
+  const linkTypes = (values: { links: RecordRef[] }) => values.links.map((link) => link.type);
   const ownTasks = (await testApp.app.inject({ url: "/api/entities/tasks" })).json<Ticked[]>().map((record) => record.values);
   const taskDay = (values: Ticked["values"]) => (values.day ? new Date(values.day.at).toISOString().slice(0, 10) : null);
   const openTasks = ownTasks.filter((values) => values.state === "open");
@@ -225,9 +227,8 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(repeatingTasks.some((values) => values.day?.repeat === "weekly" && values.day.timed && values.day.days.includes(5))).toBe(true);
   expect(repeatingTasks.some((values) => values.day?.repeat === "monthly" && values.day.at.slice(8, 10) === "31")).toBe(true);
   expect(repeatingTasks.some((values) => values.day?.until !== undefined && values.day.until > today && values.day.until <= daysOff(7))).toBe(true);
-  expect(ownTasks.some((values) => values.application && !values.contact)).toBe(true);
-  expect(ownTasks.some((values) => !values.application && values.contact)).toBe(true);
-  expect(ownTasks.some((values) => values.application && values.contact && JSON.stringify(values.notes).includes('"mention"'))).toBe(true);
+  expect(new Set(ownTasks.flatMap(linkTypes))).toEqual(new Set(["applications", "contacts", "organizations", "notes"]));
+  expect(ownTasks.some((values) => values.links.length > 1 && JSON.stringify(values.notes).includes('"mention"'))).toBe(true);
 
   const contactFields = (await testApp.app.inject({ url: "/api/custom-fields?entityType=contacts" })).json<CustomFieldDefinition[]>();
   expect(contactFields.some((field) => field.kind === "date" && field.time && field.showOnCalendar)).toBe(true);
@@ -261,8 +262,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
       series: string | null;
       seriesDay: string | null;
       skipped: boolean;
-      application: string | null;
-      contact: string | null;
+      links: RecordRef[];
       notes: unknown;
     };
   };
@@ -281,9 +281,11 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   const parts = allBlocks.filter((values) => values.series !== null);
   const byId = new Map(blockRecords.map((record) => [record.id, record.values]));
   expect(parts.some((part) => !part.skipped && part.color !== null && byId.get(part.series ?? "")?.color === part.color && byId.get(part.series ?? "")?.name !== part.name)).toBe(true);
-  expect(allBlocks.some((values) => values.application !== null && values.contact !== null && JSON.stringify(values.notes).includes('"mention"'))).toBe(true);
+  expect(allBlocks.some((values) => new Set(linkTypes(values)).size === 3 && JSON.stringify(values.notes).includes('"mention"'))).toBe(true);
+  expect(series.some((values) => values.links.length > 0 && parts.some((part) => byId.get(part.series ?? "") === values))).toBe(true);
+  expect(week.items.some((item) => item.type === "blocks" && item.occurrence !== undefined && item.linked !== undefined)).toBe(true);
   expect(series.some((values) => values.notes !== null && parts.some((part) => byId.get(part.series ?? "") === values))).toBe(true);
-  expect(parts.every((part) => part.notes === null)).toBe(true);
+  expect(parts.every((part) => part.notes === null && part.links.length === 0)).toBe(true);
   expect(parts.map((values) => [values.skipped, (values.seriesDay ?? "") > today])).toEqual(
     expect.arrayContaining([
       [false, true],
@@ -303,5 +305,6 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   const days = [...new Set(strip.map((item) => item.day))];
   expect(days.some((on) => tasksOn(on).length > 1 && stripOn(on).length > tasksOn(on).length)).toBe(true);
   expect(days.some((on) => tasksOn(on).length > 0 && tasksOn(on).every((item) => item.done) && stripOn(on).length === tasksOn(on).length)).toBe(true);
-  expect(openTasks.filter((values) => values.day === null && values.application).length).toBeGreaterThan(0);
+  expect(openTasks.filter((values) => values.day === null && values.links.length > 0).length).toBeGreaterThan(0);
+  expect(week.items.some((item) => item.type === "tasks" && item.linked !== undefined && item.linked.more > 0)).toBe(true);
 });

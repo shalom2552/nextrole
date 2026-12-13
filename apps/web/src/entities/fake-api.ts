@@ -109,7 +109,13 @@ import {
   isArchived,
   cutPerDay,
   datedFieldsOf,
-  type DatedLink,
+  type DatedFields,
+  type DatedLinked,
+  idsOf,
+  linkableTypeOf,
+  linkHolder,
+  readRecordLinks,
+  type UnnamedDatedItem,
   datedItemsOf,
   datedPath,
   dayOf,
@@ -178,10 +184,10 @@ function relatedIn(world: RecordsAndLists, values: EntityValues): Record<string,
   const all = new Map(Object.entries(world.records).flatMap(([slug, list]) => list.map((other) => [other.id, { slug, record: other }] as const)));
   const related: Record<string, RelatedRecord> = {};
   for (const value of Object.values(values)) {
-    for (const id of Array.isArray(value) ? value : [value]) {
-      const found = typeof id === "string" ? all.get(id) : undefined;
+    for (const id of idsOf(value)) {
+      const found = all.get(id);
       const type = found && entityTypeOf(found.slug);
-      if (found && type) related[id as string] = relatedRecord(type, { ...found.record, title: titleIn(world, type, found.record), subtitleText: subtitleIn(world, type, found.record) });
+      if (found && type) related[id] = relatedRecord(type, { ...found.record, title: titleIn(world, type, found.record), subtitleText: subtitleIn(world, type, found.record) });
     }
   }
   return related;
@@ -380,8 +386,8 @@ export function fakeEntitiesApi({
     if (history) return stageHistoryRoute(api, history[1] as string, history[2], init, () => nextId++, nextChangeId);
     const timeline = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/([^/]+)\/([^/]+)\/interactions$/);
     if (timeline && timelineLinks.some((field) => linksTo(field, timeline[1] as string))) return timelineRoute(api, timeline[1] as string, timeline[2] as string);
-    const linkedTasks = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/(applications|contacts)\/([^/]+)\/tasks$/);
-    if (linkedTasks) return linkedTasksRoute(api, linkedTasks[1] as string, linkedTasks[2] as string);
+    const linkedTasks = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/([^/]+)\/([^/]+)\/tasks$/);
+    if (linkedTasks && linkableTypeOf(linkedTasks[1])) return linkedTasksRoute(api, linkedTasks[1] as string, linkedTasks[2] as string);
     const owned = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/([^/]+)\/([^/]+)\/([^/]+)$/);
     const dependents = owned && dependentsOf(owned[1] as string).find(({ dependent }) => dependent.slug === owned[3]);
     if (owned && dependents) return dependentsRoute(api, owned[1] as string, owned[2] as string, dependents);
@@ -635,6 +641,15 @@ function removeRecords(world: RecordsAndLists, type: EntityType, ids: readonly s
   }
   const gone = (world.records[type.slug] ?? []).filter((record) => ids.includes(record.id));
   for (const [slug, removed] of going) world.records[slug] = (world.records[slug] ?? []).filter((record) => !removed.has(record.id));
+  const removedIds = new Set([...going.values()].flatMap((removed) => [...removed]));
+  for (const holder of entityTypes) {
+    const linkKeys = holder.fields.filter((field) => field.kind === "recordLinks").map((field) => field.key);
+    if (linkKeys.length === 0) continue;
+    world.records[holder.slug] = (world.records[holder.slug] ?? []).map((record) => {
+      if (!linkKeys.some((key) => readRecordLinks(record.values[key]).some((link) => removedIds.has(link.id)))) return record;
+      return { ...record, values: { ...record.values, ...Object.fromEntries(linkKeys.map((key) => [key, readRecordLinks(record.values[key]).filter((link) => !removedIds.has(link.id))])) } };
+    });
+  }
   const types: readonly EntityType[] = entityTypes;
   for (const swept of types) {
     const links = swept.fields.flatMap((field) => {
@@ -675,8 +690,9 @@ function dependentsRoute(world: RecordsAndLists, slug: string, id: string, { dep
 function linkedTasksRoute(world: RecordsAndLists, slug: string, id: string): Response {
   const type = entityTypeOf(slug) as EntityType;
   if (!(world.records[slug] ?? []).some((record) => record.id === id)) return Response.json({ message: copy.server.records.noRecordError(type.labels) }, { status: 404 });
-  const field = taskType.fields.find((candidate) => candidate.kind === "relation" && candidate.target === slug);
-  const found = (world.records[taskType.slug] ?? []).filter((record) => record.archivedAt === null && field !== undefined && record.values[field.key] === id);
+  const fields = taskType.fields.filter((candidate) => candidate.kind === "recordLinks");
+  const holds = (record: EntityRecord) => fields.some((field) => readRecordLinks(record.values[field.key]).some((link) => link.type === slug && link.id === id));
+  const found = (world.records[taskType.slug] ?? []).filter((record) => record.archivedAt === null && holds(record));
   return Response.json(found.map((record) => withRelated(record, world, taskType)));
 }
 
@@ -949,17 +965,20 @@ function datedRoute(world: RecordsAndLists, params: URLSearchParams): Response {
       fields,
       records,
       records.flatMap((record) =>
-        datedItemsOf(fields, record, range, today).map(({ link, ...item }) => ({ ...item, title: oneLineIn(world, type, record), made: record.createdAt, ...linkedIn(world, link) })),
+        datedItemsOf(fields, record, range, today).map((item) => ({ ...item, title: oneLineIn(world, type, record), made: record.createdAt, ...linkedIn(world, fields, records, item) })),
       ),
     );
   });
   return Response.json(cutPerDay(named, range));
 }
 
-function linkedIn(world: RecordsAndLists, link: DatedLink | undefined): { linked?: string } {
-  const type = link && entityTypeOf(link.type);
-  const record = type && (world.records[type.slug] ?? []).find((candidate) => candidate.id === link.id);
-  return type && record ? { linked: oneLineIn(world, type, record) } : {};
+function linkedIn(world: RecordsAndLists, fields: DatedFields, holders: readonly EntityRecord[], item: Pick<UnnamedDatedItem, "id" | "series">): { linked?: DatedLinked } {
+  const holderId = linkHolder(fields, item);
+  const holder = holders.find((record) => record.id === holderId);
+  const [first, ...more] = holder && fields.links ? readRecordLinks(holder.values[fields.links.key]) : [];
+  const type = first && linkableTypeOf(first.type);
+  const record = type && (world.records[type.slug] ?? []).find((candidate) => candidate.id === first.id);
+  return type && record ? { linked: { title: oneLineIn(world, type, record), more: more.length } } : {};
 }
 
 function todayRoute(world: RecordsAndLists, params: URLSearchParams): Response {
@@ -973,9 +992,9 @@ function todayRoute(world: RecordsAndLists, params: URLSearchParams): Response {
     records.flatMap((record) => datedItemsOf(fields, record, span, today).map((item) => ({ ...item, made: record.createdAt }))),
   );
   const { items, total } = todayCut(found, Number(params.get("show")), span.timeZone);
-  const titled = items.flatMap(({ link, ...item }) => {
+  const titled = items.flatMap((item) => {
     const record = records.find((candidate) => candidate.id === item.id);
-    return record ? [{ ...item, title: oneLineIn(world, blockType, record), ...linkedIn(world, link) }] : [];
+    return record ? [{ ...item, title: oneLineIn(world, blockType, record), ...linkedIn(world, fields, records, item) }] : [];
   });
   return Response.json({ items: titled, total } satisfies TodayCut);
 }

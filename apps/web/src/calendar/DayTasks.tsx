@@ -193,7 +193,8 @@ function whenOf(item: DatedItem, today: string, timeZone: string): { text: strin
 function Trailing({ task, today, timeZone }: { task: DatedItem; today: string; timeZone: string }) {
   const { text, tone } = whenOf(task, today, timeZone);
   const timed = text !== "" || task.rule !== undefined;
-  if (!timed && task.linked === undefined) return null;
+  const { linked } = task;
+  if (!timed && !linked) return null;
   return (
     <span className="flex min-w-0 items-center gap-inline">
       {timed && (
@@ -203,9 +204,10 @@ function Trailing({ task, today, timeZone }: { task: DatedItem; today: string; t
           </RowWhen>
         </span>
       )}
-      {task.linked !== undefined && (
-        <span data-slot="task-linked" title={task.linked} className="truncate text-faint">
-          {task.linked}
+      {linked && (
+        <span data-slot="task-linked" title={copy.calendar.linked(linked.title, linked.more)} className="flex min-w-0 gap-inline text-faint">
+          <span className="truncate">{linked.title}</span>
+          {linked.more > 0 && <span className="shrink-0">{copy.calendar.linkedMore(linked.more)}</span>}
         </span>
       )}
     </span>

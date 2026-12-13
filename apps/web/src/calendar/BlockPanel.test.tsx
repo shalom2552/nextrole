@@ -1,4 +1,4 @@
-import { changeToast, blockType, blockValues, copy, type EntityRecord, optionLists, reminderOf, settingDefaults, wallInstant } from "@nextrole/shared";
+import { changeToast, blockType, blockValues, copy, type EntityRecord, emptyEntityValues, noteType, optionLists, reminderOf, settingDefaults, wallInstant } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
 import { toast } from "sonner";
@@ -19,11 +19,13 @@ const newBlock = copy.records.page.new(copy.terms.block);
 const deleteBlock = copy.records.delete.action(copy.terms.block);
 
 const dana = testRecord(90, { name: "Dana Levi" });
+const plan = testRecord(91, { ...emptyEntityValues(noteType), title: "Interview plan" });
+const danaLink = { type: "contacts", id: dana.id };
 
 function setup(blocks: EntityRecord[] = [outreach]) {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
   Object.assign(lists.settings, settingDefaults);
-  serve({ records: { blocks: structuredClone(blocks), contacts: [structuredClone(dana)] }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
+  serve({ records: { blocks: structuredClone(blocks), contacts: [structuredClone(dana)], notes: [structuredClone(plan)] }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
 }
 
 beforeEach(() => {
@@ -43,6 +45,16 @@ const address = () => `${window.location.pathname}${window.location.search}`;
 const blockButton = (title: string) => screen.getByRole("button", { name: new RegExp(`^${title}, ${copy.terms.block.title.one}, `), hidden: true });
 const blockWrites = () => api.writes.filter((write) => write.url.startsWith(`/api/entities/${blockType.slug}`));
 const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
+
+async function addLink(panel: HTMLElement, name: RegExp) {
+  fireEvent.click(within(panel).getByRole("button", { name: copy.records.relation.addLink }));
+  fireEvent.click(await screen.findByRole("option", { name }));
+}
+
+const linkNames = (panel: HTMLElement) =>
+  within(within(panel).getByRole("group", { name: copy.records.fields.links }))
+    .queryAllByRole("link")
+    .map((link) => link.textContent);
 
 async function openBlock(path = `/calendar?block=${outreach.id}`) {
   await openAddress(path);
@@ -184,15 +196,21 @@ test("in Day view the panel docks beside the Calendar from lg; in Week only from
   }
 });
 
-test("a Block links an Application and a Contact with the pickers a Task uses, and its notes save in place", async () => {
+test("a Block's Links take records of any type, each pick saved at once, a removed one saved without it, and its notes save in place", async () => {
   const panel = await openBlock();
   const url = `/api/entities/blocks/${outreach.id}`;
-  expect(within(panel).getByRole("button", { name: copy.terms.application.title.one }).textContent).toBe(copy.common.none);
+  expect(linkNames(panel)).toEqual([]);
 
-  fireEvent.click(within(panel).getByRole("button", { name: copy.terms.contact.title.one }));
-  fireEvent.click(await screen.findByRole("option", { name: /Dana Levi/ }));
-  await waitFor(() => expect(blockWrites()).toEqual([{ method: "PATCH", url, body: { contact: dana.id } }]));
-  await waitFor(() => expect(within(panel).getByRole("button", { name: copy.terms.contact.title.one }).textContent).toBe("Dana Levi"));
+  await addLink(panel, /Dana Levi/);
+  await waitFor(() => expect(blockWrites()).toEqual([{ method: "PATCH", url, body: { links: [danaLink] } }]));
+  await waitFor(() => expect(linkNames(panel)).toEqual(["Dana Levi"]));
+  await addLink(panel, /Interview plan/);
+  await waitFor(() => expect(blockWrites().at(-1)).toEqual({ method: "PATCH", url, body: { links: [danaLink, { type: "notes", id: plan.id }] } }));
+  await waitFor(() => expect(linkNames(panel)).toEqual(["Dana Levi", "Interview plan"]));
+
+  fireEvent.click(within(panel).getByRole("button", { name: copy.records.relation.remove("Dana Levi") }));
+  await waitFor(() => expect(blockWrites().at(-1)).toEqual({ method: "PATCH", url, body: { links: [{ type: "notes", id: plan.id }] } }));
+  await waitFor(() => expect(linkNames(panel)).toEqual(["Interview plan"]));
 
   const { editor } = within(panel).getByRole("textbox", { name: copy.terms.notes.title }) as HTMLElement & { editor: Editor };
   act(() => {
@@ -204,14 +222,13 @@ test("a Block links an Application and a Contact with the pickers a Task uses, a
   await waitFor(() => expect(blockWrites().at(-1)).toEqual({ method: "PATCH", url, body: { notes } }));
 });
 
-test("a new Block's panel has the parts a saved one has, and a Contact and notes set before the name go out with it in one save", async () => {
+test("a new Block's panel has the parts a saved one has, and a Link and notes set before the name go out with it in one save", async () => {
   await openAddress("/calendar");
   fireEvent.click(await screen.findByRole("button", { name: newBlock }));
   const panel = await screen.findByRole("dialog", { name: newBlock });
 
-  fireEvent.click(within(panel).getByRole("button", { name: copy.terms.contact.title.one }));
-  fireEvent.click(await screen.findByRole("option", { name: /Dana Levi/ }));
-  await waitFor(() => expect(within(panel).getByRole("button", { name: copy.terms.contact.title.one }).textContent).toBe("Dana Levi"));
+  await addLink(panel, /Dana Levi/);
+  await waitFor(() => expect(linkNames(panel)).toEqual(["Dana Levi"]));
   const notesBox = within(panel).getByRole("textbox", { name: copy.terms.notes.title }) as HTMLElement & { editor: Editor };
   act(() => {
     notesBox.focus();
@@ -227,10 +244,10 @@ test("a new Block's panel has the parts a saved one has, and a Contact and notes
 
   const notes = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Bring the brief" }] }] };
   await waitFor(() =>
-    expect(blockWrites().map((write) => write.body)).toEqual([{ name: "Prep", color: null, contact: dana.id, notes, ...blockValues({ start: at("2026-12-09", 13), end: at("2026-12-09", 14) }) }]),
+    expect(blockWrites().map((write) => write.body)).toEqual([{ name: "Prep", color: null, links: [danaLink], notes, ...blockValues({ start: at("2026-12-09", 13), end: at("2026-12-09", 14) }) }]),
   );
   const saved = await screen.findByRole("dialog", { name: "Prep" });
-  expect(within(saved).getByRole("button", { name: copy.terms.contact.title.one }).textContent).toBe("Dana Levi");
+  expect(linkNames(saved)).toEqual(["Dana Levi"]);
 });
 
 test("a new Block's panel shows Repeat before it is saved, and a repeat picked there goes out with the name", async () => {
@@ -262,25 +279,24 @@ const closings = {
   Back: () => act(() => window.history.back()),
 };
 
-async function draftWithContact() {
+async function draftWithLink() {
   await openAddress("/calendar");
   fireEvent.click(await screen.findByRole("button", { name: newBlock }));
   const panel = await screen.findByRole("dialog", { name: newBlock });
-  fireEvent.click(within(panel).getByRole("button", { name: copy.terms.contact.title.one }));
-  fireEvent.click(await screen.findByRole("option", { name: /Dana Levi/ }));
-  await waitFor(() => expect(within(panel).getByRole("button", { name: copy.terms.contact.title.one }).textContent).toBe("Dana Levi"));
+  await addLink(panel, /Dana Levi/);
+  await waitFor(() => expect(linkNames(panel)).toEqual(["Dana Levi"]));
   return panel;
 }
 
-test.each(["Escape", "Close", "Back"] as const)("%s on a new Block with a Contact and no name asks: Keep Editing keeps it, Discard drops it with nothing saved", async (how) => {
-  const panel = await draftWithContact();
+test.each(["Escape", "Close", "Back"] as const)("%s on a new Block with a Link and no name asks: Keep Editing keeps it, Discard drops it with nothing saved", async (how) => {
+  const panel = await draftWithLink();
   const discard = copy.common.components.discardChanges;
 
   closings[how](panel);
   fireEvent.click(within(await screen.findByRole("alertdialog", { name: discard.title })).getByRole("button", { name: discard.cancelButton }));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(screen.getByRole("dialog", { name: newBlock })).toBeDefined();
-  expect(within(panel).getByRole("button", { name: copy.terms.contact.title.one }).textContent).toBe("Dana Levi");
+  expect(linkNames(panel)).toEqual(["Dana Levi"]);
 
   closings[how](panel);
   fireEvent.click(within(await screen.findByRole("alertdialog", { name: discard.title })).getByRole("button", { name: discard.confirmButton }));
@@ -290,7 +306,7 @@ test.each(["Escape", "Close", "Back"] as const)("%s on a new Block with a Contac
 });
 
 test.each(["Escape", "Close", "Back"] as const)("%s on a new Block with a name saves it once and closes with no question", async (how) => {
-  const panel = await draftWithContact();
+  const panel = await draftWithLink();
   fireEvent.change(within(panel).getByRole("textbox", { name: words.name }), { target: { value: "Prep" } });
 
   closings[how](panel);
@@ -298,7 +314,7 @@ test.each(["Escape", "Close", "Back"] as const)("%s on a new Block with a name s
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await waitFor(() =>
     expect(blockWrites().map(({ method, body }) => [method, body])).toEqual([
-      ["POST", { name: "Prep", color: null, contact: dana.id, ...blockValues({ start: at("2026-12-09", 13), end: at("2026-12-09", 14) }) }],
+      ["POST", { name: "Prep", color: null, links: [danaLink], ...blockValues({ start: at("2026-12-09", 13), end: at("2026-12-09", 14) }) }],
     ]),
   );
   expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -306,8 +322,8 @@ test.each(["Escape", "Close", "Back"] as const)("%s on a new Block with a name s
   expect(blockButton("Prep")).toBeDefined();
 });
 
-test.each(["Escape", "Close", "Back"] as const)("%s on a new Block whose save then fails brings it back open with its name, its Contact and the error", async (how) => {
-  const panel = await draftWithContact();
+test.each(["Escape", "Close", "Back"] as const)("%s on a new Block whose save then fails brings it back open with its name, its Link and the error", async (how) => {
+  const panel = await draftWithLink();
   fireEvent.change(within(panel).getByRole("textbox", { name: words.name }), { target: { value: "Prep" } });
   const answered = hold();
   const rest = globalThis.fetch;
@@ -325,11 +341,11 @@ test.each(["Escape", "Close", "Back"] as const)("%s on a new Block whose save th
   const back = await screen.findByRole("dialog", { name: newBlock });
   await waitFor(() => expect(within(back).getByText("The server is down")).toBeDefined());
   expect((within(back).getByRole("textbox", { name: words.name }) as HTMLTextAreaElement).value).toBe("Prep");
-  expect(within(back).getByRole("button", { name: copy.terms.contact.title.one }).textContent).toBe("Dana Levi");
+  expect(linkNames(back)).toEqual(["Dana Levi"]);
 });
 
 test("a link away while a closed new Block's save is on its way waits for it, and when it fails stays with the Block open and asks", async () => {
-  const panel = await draftWithContact();
+  const panel = await draftWithLink();
   fireEvent.change(within(panel).getByRole("textbox", { name: words.name }), { target: { value: "Prep" } });
   const answered = hold();
   const rest = globalThis.fetch;
@@ -355,7 +371,7 @@ test("a link away while a closed new Block's save is on its way waits for it, an
   expect(window.location.pathname).toBe("/calendar");
 });
 
-test("a Contact picked while a new Block's first save is on its way is saved after it, also when the panel closed first", async () => {
+test("a Link picked while a new Block's first save is on its way is saved after it, also when the panel closed first", async () => {
   await openAddress("/calendar");
   fireEvent.click(await screen.findByRole("button", { name: newBlock }));
   const panel = await screen.findByRole("dialog", { name: newBlock });
@@ -369,9 +385,8 @@ test("a Contact picked while a new Block's first save is on its way is saved aft
   act(() => name.focus());
   fireEvent.change(name, { target: { value: "Prep" } });
   fireEvent.keyDown(name, { key: "Enter" });
-  fireEvent.click(within(panel).getByRole("button", { name: copy.terms.contact.title.one }));
-  fireEvent.click(await screen.findByRole("option", { name: /Dana Levi/ }));
-  await waitFor(() => expect(within(panel).getByRole("button", { name: copy.terms.contact.title.one }).textContent).toBe("Dana Levi"));
+  await addLink(panel, /Dana Levi/);
+  await waitFor(() => expect(linkNames(panel)).toEqual(["Dana Levi"]));
 
   closings.Escape(panel);
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -380,7 +395,7 @@ test("a Contact picked while a new Block's first save is on its way is saved aft
   await waitFor(() =>
     expect(blockWrites().map(({ method, body }) => [method, body])).toEqual([
       ["POST", { name: "Prep", color: null, ...blockValues({ start: at("2026-12-09", 13), end: at("2026-12-09", 14) }) }],
-      ["PATCH", { contact: dana.id }],
+      ["PATCH", { links: [danaLink] }],
     ]),
   );
   expect(screen.queryByRole("dialog")).toBeNull();

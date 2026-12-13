@@ -39,15 +39,15 @@ export interface DatedItem {
   series?: string;
   rule?: Reminder;
   ahead?: true;
-  linked?: string;
+  linked?: DatedLinked;
 }
 
-export interface DatedLink {
-  type: EntitySlug;
-  id: string;
+export interface DatedLinked {
+  title: string;
+  more: number;
 }
 
-export type UnnamedDatedItem = Omit<DatedItem, "title" | "linked"> & { link?: DatedLink };
+export type UnnamedDatedItem = Omit<DatedItem, "title" | "linked">;
 
 export interface DatedAnswer {
   items: DatedItem[];
@@ -65,7 +65,7 @@ export interface DatedFields {
   color: ResolvedField | undefined;
   done: DoneRule | undefined;
   series: SeriesFields | undefined;
-  links: ResolvedField[];
+  links: ResolvedField | undefined;
   reads: ResolvedField[];
 }
 
@@ -81,8 +81,8 @@ export function datedFieldsOf(type: ResolvedEntityType): DatedFields {
   const series = type.series;
   const seriesKeys: string[] = series ? [series.link, series.day, series.skipped] : [];
   const seriesReads = type.fields.filter((field) => field.custom === null && seriesKeys.includes(field.key));
-  const links = type.fields.filter((field) => field.custom === null && field.kind === "relation" && !field.several && field.internal !== true && field.key !== type.titleField);
-  const reads = [...new Set([...dates, end, color, ...doneReads, ...seriesReads, ...links].filter((field) => field !== undefined))];
+  const links = type.fields.find((field) => field.custom === null && field.kind === "recordLinks" && field.internal !== true);
+  const reads = [...new Set([...dates, end, color, ...doneReads, ...seriesReads].filter((field) => field !== undefined))];
   return { type: type.slug as EntitySlug, dates, end, color, done: type.done, series, links, reads };
 }
 
@@ -174,12 +174,9 @@ const repeatsDue = (dated: DatedFields, field: ResolvedField, when: Reminder) =>
 
 const isDone = (dated: DatedFields, field: ResolvedField, record: DatedRecord) => isDoneField(dated, field) && (dated.done?.is(record.values) ?? false);
 
-function linkOf({ links }: DatedFields, { values }: DatedRecord): { link: DatedLink } | null {
-  for (const field of links) {
-    const id = values[field.key];
-    if (field.kind === "relation" && typeof id === "string") return { link: { type: field.target as EntitySlug, id } };
-  }
-  return null;
+export function linkHolder({ links, series }: DatedFields, item: Pick<UnnamedDatedItem, "id" | "series">): string | null {
+  if (!links) return null;
+  return item.series !== undefined && series?.whole.includes(links.key) ? item.series : item.id;
 }
 
 const marks = (allDay: boolean, done: boolean) => ({ ...(allDay && { allDay: true as const }), ...(done && { done: true as const }) });
@@ -190,7 +187,6 @@ export function datedItemsOf(dated: DatedFields, record: DatedRecord, range: Dat
   if (part?.skipped) return [];
   const ends = endField && whenOf(endField, record.values[endField.key]);
   const color = datedColor(dated, record);
-  const link = linkOf(dated, record);
   return dates.flatMap((field) => {
     const when = whenOf(field, record.values[field.key]);
     if (when === null) return [];
@@ -210,7 +206,7 @@ export function datedItemsOf(dated: DatedFields, record: DatedRecord, range: Dat
       if (moves && day !== stored && !ahead) return [];
       const named = part ? { occurrence: part.day, series: part.series } : repeating && { occurrence: day };
       const own = ahead ? { ahead: true as const } : moves && { rule: when };
-      return [{ type, id: record.id, field: field.key, day: before ? range.from : day, at: when.timed ? at : null, end, color, ...marks(allDay, done), ...named, ...own, ...link }];
+      return [{ type, id: record.id, field: field.key, day: before ? range.from : day, at: when.timed ? at : null, end, color, ...marks(allDay, done), ...named, ...own }];
     });
   });
 }

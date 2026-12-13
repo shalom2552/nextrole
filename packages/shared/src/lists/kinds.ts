@@ -257,6 +257,17 @@ export function docText(node: unknown, mentionMark = ""): string {
   return `${content.map((child) => docText(child, mentionMark)).join("")}\n`;
 }
 
+const relatedNames = (value: unknown, _field: FieldDefinition, record: EntityRecord) =>
+  idsOf(value)
+    .map((id) => record.related?.[id]?.oneLine ?? "")
+    .join("\n");
+
+const linkedFilter = {
+  filter: "options",
+  filterValue: (_value: unknown, field: FieldDefinition, record: EntityRecord) => linkedIds(record, field.key),
+  options: (field: FieldDefinition, context: ListContext) => context.linked(field.key),
+} as const;
+
 const textKind: ListKind<"text" | "longText" | "url" | "email" | "phone"> = {
   text: asText,
   sortKey: textKey,
@@ -317,18 +328,14 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
     column: true,
   },
   relation: {
-    text: (value, _field, record) =>
-      idsOf(value)
-        .map((id) => record.related?.[id]?.oneLine ?? "")
-        .join("\n"),
+    text: relatedNames,
     sortKey: (value, _field, record) => textKey(typeof value === "string" ? record.related?.[value]?.oneLine : null),
     sortable: (field) => !field.several,
-    filter: "options",
-    filterValue: (_value, field, record) => linkedIds(record, field.key),
-    options: (field, context) => context.linked(field.key),
+    ...linkedFilter,
     grouping: byRecord,
     column: true,
   },
+  recordLinks: { text: relatedNames, sortKey: null, ...linkedFilter, grouping: null, column: true },
   salary: { text: null, sortKey: yearlySalary, filter: "number", filterValue: yearlySalary, filterHint: lists.filter.salaryHint, grouping: null, column: true },
   followUp: atKind,
   reminder: atKind,

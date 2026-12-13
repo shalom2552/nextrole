@@ -60,7 +60,7 @@ const words = copy.records.blocks;
 const fieldOf = (key: PanelKey) => blockType.fields.find((field) => field.key === key) as FieldDefinition;
 const nameField = fieldOf("name");
 const colorField = fieldOf("color");
-const linkFields = [fieldOf("application"), fieldOf("contact")];
+const linksField = fieldOf("links");
 const notesField = fieldOf("notes");
 const dayField = { key: "day", label: copy.common.date, kind: "date" } as const;
 
@@ -173,7 +173,7 @@ function PanelFields({ block, instant, timeZone, nameError, onName, onCommitName
       <div data-slot="record-properties" className="flex flex-col">
         {block.rule && <RepeatField rule={block.rule} instant={instant || !saved} onSave={(rule) => onRule(rule, block.name)} />}
         {property(colorField)}
-        {linkFields.map(property)}
+        {property(linksField)}
       </div>
       <section aria-labelledby={notesId} className="flex flex-col gap-label">
         <h3 id={notesId} className="text-field-label text-faint">

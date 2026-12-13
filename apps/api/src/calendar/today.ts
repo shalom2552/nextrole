@@ -2,17 +2,15 @@ import { blockType, resolveEntityType, type TodayCut, todayCut, todayPath } from
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import { type EntityRegistration, registrationOf } from "../entities/registration.js";
-import type { EntityStore } from "../entities/store.js";
 import { queryOf, weekStartIn } from "../query.js";
 import { askedOf, type CutQuery } from "../views/cut.js";
-import { datedOf, withTitles } from "./dated.js";
+import { datedOf, type Titles, withTitles } from "./dated.js";
 
-interface TodayParts {
+interface TodayParts extends Titles {
   registrations: readonly EntityRegistration[];
-  stores: readonly Pick<EntityStore, "type" | "related">[];
 }
 
-export function todayRoutes(db: Db, { registrations, stores }: TodayParts) {
+export function todayRoutes(db: Db, { registrations, stores, links }: TodayParts) {
   const blocks = registrationOf(registrations, blockType.slug);
   const type = resolveEntityType(blocks.type, []);
   return async (app: FastifyInstance) => {
@@ -20,7 +18,7 @@ export function todayRoutes(db: Db, { registrations, stores }: TodayParts) {
       const { show, today, timeZone } = askedOf(request.query);
       const span = { from: today, to: today, timeZone, weekStart: weekStartIn(request.query.weekStart), today };
       const { items, total } = todayCut(await datedOf(db, blocks, type, span), show, timeZone);
-      return { items: await withTitles(db, stores, items), total };
+      return { items: await withTitles(db, { stores, links }, items), total };
     });
   };
 }

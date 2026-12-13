@@ -15,6 +15,7 @@ import {
   daysAfter,
   type DatedFields,
   isCalendarDay,
+  linkHolder,
   type Repeat,
   type ResolvedEntityType,
   type ResolvedField,
@@ -34,6 +35,7 @@ import type { EntityStore } from "../entities/store.js";
 import { type EntityTable, live } from "../entities/table.js";
 import { Refusal } from "../errors.js";
 import { queryOf, timeZoneOf, weekStartIn } from "../query.js";
+import type { FirstLink, RecordLinks } from "../record-links/store.js";
 
 interface DatedQuery {
   from?: string;
@@ -42,9 +44,8 @@ interface DatedQuery {
   weekStart?: string;
 }
 
-interface DatedParts {
+interface DatedParts extends Titles {
   registrations: readonly EntityRegistration[];
-  stores: readonly Pick<EntityStore, "type" | "related">[];
   now?: () => Date;
 }
 
@@ -119,23 +120,44 @@ export async function datedOf(db: Db, registration: EntityRegistration, type: Re
   );
 }
 
-export async function withTitles(db: Db, stores: DatedParts["stores"], items: readonly UnnamedDatedItem[]): Promise<DatedItem[]> {
+export interface Titles {
+  stores: readonly Pick<EntityStore, "type" | "related">[];
+  links: RecordLinks;
+}
+
+export async function withTitles(db: Db, { stores, links }: Titles, items: readonly UnnamedDatedItem[]): Promise<DatedItem[]> {
+  const datedOf = new Map(stores.map((store) => [store.type.slug, datedFieldsOf(resolveEntityType(store.type, []))]));
+  const holderOf = (item: UnnamedDatedItem) => {
+    const dated = datedOf.get(item.type);
+    const id = dated && linkHolder(dated, item);
+    return dated?.links && id ? { field: dated.links.key, id } : null;
+  };
+  const holders = new Map<string, Set<string>>();
+  for (const item of items) {
+    const holder = holderOf(item);
+    if (holder) holders.set(holder.field, (holders.get(holder.field) ?? new Set()).add(holder.id));
+  }
+  const firsts = new Map<string, Map<string, FirstLink>>();
+  for (const [field, ids] of holders) firsts.set(field, await links.first(db, field, [...ids]));
+  const firstOf = (item: UnnamedDatedItem) => {
+    const holder = holderOf(item);
+    return holder ? firsts.get(holder.field)?.get(holder.id) : undefined;
+  };
   const idsByType = new Map<string, Set<string>>();
   const want = ({ type, id }: { type: string; id: string }) => idsByType.set(type, (idsByType.get(type) ?? new Set()).add(id));
-  for (const item of items) {
-    want(item);
-    if (item.link) want(item.link);
-  }
+  for (const item of items) want(item);
+  for (const found of firsts.values()) for (const { link } of found.values()) want(link);
   const names = new Map(await Promise.all([...idsByType].map(async ([slug, ids]) => [slug, await registrationOf(stores, slug).related(db, [...ids])] as const)));
   const nameOf = ({ type, id }: { type: string; id: string }) => names.get(type)?.get(id)?.oneLine;
-  return items.flatMap(({ link, ...item }) => {
+  return items.flatMap((item) => {
     const title = nameOf(item);
-    const linked = link && nameOf(link);
-    return title === undefined ? [] : [{ ...item, title, ...(linked && { linked }) }];
+    const first = firstOf(item);
+    const linked = first && nameOf(first.link);
+    return title === undefined ? [] : [{ ...item, title, ...(first && linked !== undefined && { linked: { title: linked, more: first.count - 1 } }) }];
   });
 }
 
-export function datedRoutes(db: Db, { registrations, stores, now = () => new Date() }: DatedParts) {
+export function datedRoutes(db: Db, { registrations, stores, links, now = () => new Date() }: DatedParts) {
   return async (app: FastifyInstance) => {
     app.get<{ Querystring: DatedQuery }>(datedPath, { schema: queryOf("from", "to", "timeZone", "weekStart") }, async (request): Promise<DatedAnswer> => {
       const range = rangeOf(request.query);
@@ -143,7 +165,7 @@ export function datedRoutes(db: Db, { registrations, stores, now = () => new Dat
       const definitions = await readDefinitions(db);
       const found = await Promise.all(registrations.map((registration) => datedOf(db, registration, resolveEntityType(registration.type, definitions), span)));
       const { items, more } = cutPerDay(found.flat(), range);
-      return { items: await withTitles(db, stores, items), more };
+      return { items: await withTitles(db, { stores, links }, items), more };
     });
   };
 }

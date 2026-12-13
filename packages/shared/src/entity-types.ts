@@ -15,6 +15,7 @@ export type FieldKind =
   | "singleOption"
   | "multiOption"
   | "relation"
+  | "recordLinks"
   | "salary"
   | "followUp"
   | "reminder"

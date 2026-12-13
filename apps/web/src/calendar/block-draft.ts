@@ -1,9 +1,8 @@
-import { type BlockTimes, blockValues, type EntityValues, type OccurrenceScope, type Reminder, type RichTextDoc, sameRule } from "@nextrole/shared";
+import { type BlockTimes, blockValues, type EntityValues, type OccurrenceScope, type RecordRef, type Reminder, type RichTextDoc, sameRule } from "@nextrole/shared";
 
 export interface BlockValues {
   color: string | null;
-  application: string | null;
-  contact: string | null;
+  links: readonly RecordRef[];
   notes: RichTextDoc | null;
 }
 
