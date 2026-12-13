@@ -600,13 +600,16 @@ const displayButton = (page) => page.getByRole("button", { name: /^Display\b/ })
 const unpicked = { sort: "Relevance", group: "No Grouping" };
 
 async function display(session, path, row, option) {
-  const { page } = session;
+  const { page, net } = session;
+  const opener = page.locator(`[data-sub-view-row=${row}]`);
   await goto(session, path);
   await displayButton(page).click();
-  const opener = page.locator(`[data-sub-view-row=${row}]`);
   if ((await opener.textContent()) === option) {
     await opener.click();
     await page.getByRole("option", { name: unpicked[row], exact: true }).click();
+    await net.idle(500, 30000);
+    await goto(session, path);
+    await displayButton(page).click();
   }
   await opener.click();
   await page.getByRole("option", { name: option, exact: true }).waitFor();
