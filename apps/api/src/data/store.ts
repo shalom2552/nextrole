@@ -19,6 +19,8 @@ import { mentions } from "../mentions/table.js";
 import { notificationStates } from "../notifications/table.js";
 import { recordLinks } from "../record-links/table.js";
 import { writeBuiltInViews } from "../views/built-in.js";
+import { savedViews } from "../views/table.js";
+import { withOlderLinks } from "./older-links.js";
 import { readableRecords } from "./records.js";
 
 export interface DataStore {
@@ -100,6 +102,11 @@ export function createDataStore(db: JournalDb, { tables, entities, stores, links
     mentions,
     recordLinks,
   ]);
+  const linkTables = {
+    links: nameOf(recordLinks),
+    views: nameOf(savedViews),
+    holders: new Map(entities.filter(({ type }) => type.fields.some((field) => field.kind === "recordLinks")).map(({ type, table }) => [type, nameOf(table)])),
+  };
   const inLockOrder = parentsFirst.toSorted((a, b) => lockRank(nameOf(a), true) - lockRank(nameOf(b), true));
   const lockAll = sql`LOCK TABLE ${sql.join(
     inLockOrder.map((table) => sql.identifier(nameOf(table))),
@@ -146,7 +153,7 @@ export function createDataStore(db: JournalDb, { tables, entities, stores, links
       if (!Array.isArray(rows)) throw new Refusal(400, errors.rowsError(name));
       if (!rows.every((row) => isRecord(row) && isUuid(row.id))) throw new Refusal(400, errors.rowIdError(name));
     }
-    const tables = body.tables as TableRows;
+    const tables = withOlderLinks(body.tables as TableRows, linkTables);
     const dashboardName = nameOf(dashboard);
     const dashboardRows = tables[dashboardName];
     if (!dashboardRows) return tables;
