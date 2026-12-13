@@ -5,6 +5,7 @@ const BASE = process.env.UI_FLOWS_BASE || "http://web-dev:5173";
 const THROTTLED = process.env.UI_FLOWS_THROTTLE !== "0";
 const QUIET_MS = 1000;
 const SETTLE_MS = 15000;
+const SLOW_MS = 60000;
 const HOLD_MS = 1500;
 const AIM_MS = 400;
 const TAG = "ui-flows";
@@ -121,6 +122,14 @@ function mentionState(h) {
   };
 }
 
+function mentionTapState(h, id) {
+  return {
+    list: [...document.querySelectorAll("[cmdk-item]")].some(h.visible),
+    mention: [...document.querySelectorAll(`[contenteditable=true] a[href$="/${id}"]`)].some(h.visible),
+    panel: [...document.querySelectorAll("[role=dialog]")].some(h.visible),
+  };
+}
+
 function closeState(h) {
   return {
     panel: [...document.querySelectorAll("[role=dialog]")].some(h.visible),
@@ -161,6 +170,34 @@ const mentionEditors = {
     return { box: f.page.locator("main [contenteditable=true]"), panel: false };
   },
 };
+
+function mentionTapFlow(where) {
+  return {
+    name: `a tap on a name in the mention list in ${where} puts the mention in`,
+    async run(f) {
+      const { page } = f;
+      const word = `Zyx${Math.random().toString(36).slice(2, 8)}`;
+      const contact = await f.make("contacts", { name: `${word} ${TAG}` });
+      const { box, panel } = await mentionEditors[where](f);
+      await box.filter({ visible: true }).first().tap();
+      await page.keyboard.type(`ask @${word}`);
+      const option = page.locator("[cmdk-item]").filter({ visible: true, hasText: word }).first();
+      await option.waitFor({ timeout: SLOW_MS });
+      await f.watch(mentionTapState, contact.id);
+      await option.tap();
+      await page
+        .locator(`[contenteditable=true] a[href$="/${contact.id}"]`)
+        .filter({ visible: true })
+        .first()
+        .waitFor({ timeout: SLOW_MS })
+        .catch(() => {});
+      const states = await f.settle();
+      const end = states.at(-1).state;
+      f.expect(end.mention && !end.list && end.panel === panel, `the tap should put the mention in and close only the list, it ended ${JSON.stringify(end)}`);
+      return states;
+    },
+  };
+}
 
 function mentionCloseFlow(how, close, where) {
   return {
@@ -240,6 +277,153 @@ function namedCloseFlow(how) {
     },
   };
 }
+
+function failedState(h, message) {
+  const box = [...document.querySelectorAll("[role=dialog] [name=blocks-name]")].find(h.visible);
+  return {
+    panel: [...document.querySelectorAll("[role=dialog]")].some(h.visible),
+    name: box?.value ?? null,
+    error: [...document.querySelectorAll("[role=dialog]")].some((dialog) => h.visible(dialog) && dialog.textContent.includes(message)),
+  };
+}
+
+function sheetState(h) {
+  const sheet = [...document.querySelectorAll("[data-slot=drawer-content]")].find(h.visible);
+  const scroller = sheet && [...sheet.querySelectorAll("*")].find((e) => e.scrollHeight > e.clientHeight + 1 && ["auto", "scroll"].includes(getComputedStyle(e).overflowY));
+  return { open: Boolean(sheet), scrolled: Math.round(scroller?.scrollTop ?? 0) };
+}
+
+async function slowDrag(f, x, fromY, by) {
+  const steps = 24;
+  await f.cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: fromY }] });
+  for (let step = 1; step <= steps; step += 1) {
+    await f.page.waitForTimeout(40);
+    await f.cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: fromY + (by * step) / steps }] });
+  }
+  await f.page.waitForTimeout(40);
+  await f.cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
+const sheetDragFlow = {
+  name: "a slow drag down of an eighth of a sheet closes it, a sixteenth does not, and a scroll in a tall sheet never closes it",
+  async run(f) {
+    const { page } = f;
+    const notes = { type: "doc", content: Array.from({ length: 40 }, (_, at) => ({ type: "paragraph", content: [{ type: "text", text: `Line ${at + 1} of a long note` }] })) };
+    const block = await f.make("blocks", { ...blockOn(f.today, 10, 11, `${TAG} sheet drag`), notes });
+    const open = async () => {
+      await page.goto(`${BASE}/calendar?view=day&day=${f.today}&block=${block.id}`);
+      const sheet = page.locator("[data-slot=drawer-content]").filter({ visible: true });
+      await sheet.waitFor();
+      await page.waitForFunction(() => !document.querySelector("[data-slot=drawer-content][data-entering]"));
+      await page.waitForTimeout(AIM_MS);
+      return sheet.boundingBox();
+    };
+    let box = await open();
+    await f.watch(sheetState);
+    const scroller = await page.evaluate(() => {
+      const sheet = document.querySelector("[data-slot=drawer-content]");
+      const found = [...sheet.querySelectorAll("*")].find((e) => e.scrollHeight > e.clientHeight + 1 && ["auto", "scroll"].includes(getComputedStyle(e).overflowY));
+      const r = found?.getBoundingClientRect();
+      return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+    });
+    f.expect(scroller !== null, "the sheet should be tall enough to scroll");
+    if (scroller) {
+      await slowDrag(f, scroller.x, scroller.y + 120, -240);
+      await slowDrag(f, scroller.x, scroller.y - 120, 400);
+    }
+    const scrolledStates = await f.settle();
+    f.expect(
+      scrolledStates.some((s) => s.state.scrolled > 0),
+      "the sheet never scrolled",
+    );
+    f.expect(
+      scrolledStates.every((s) => s.state.open),
+      "a scroll in the sheet closed it",
+    );
+    box = await open();
+    await f.watch(sheetState);
+    await slowDrag(f, box.x + box.width / 2, box.y + 8, box.height / 16);
+    const short = await f.settle();
+    f.expect(short.at(-1).state.open, `a slow drag of ${Math.round(box.height / 16)}px closed the ${Math.round(box.height)}px sheet`);
+    await f.watch(sheetState);
+    await slowDrag(f, box.x + box.width / 2, box.y + 8, box.height / 8 + 8);
+    const long = await f.settle();
+    f.expect(!long.at(-1).state.open, `a slow drag of ${Math.round(box.height / 8 + 8)}px left the ${Math.round(box.height)}px sheet open`);
+    return [...scrolledStates, ...short, ...long];
+  },
+};
+
+async function holdCreate(page, answer) {
+  let release = () => {};
+  const released = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/entities/blocks", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await released;
+    await answer(route);
+  });
+  return release;
+}
+
+const failedCreateFlow = {
+  name: "Back on a new Block whose save then fails brings it back open with its name and the error",
+  async run(f) {
+    const { page } = f;
+    const refused = `${TAG} refused this save`;
+    const release = await holdCreate(page, (route) => route.fulfill({ status: 500, json: { message: refused } }));
+    const panel = await openNewBlock(f);
+    await page.locator("[name=blocks-name]").filter({ visible: true }).first().tap();
+    const name = `${TAG} refused`;
+    await page.keyboard.type(name);
+    await f.watch(failedState, refused);
+    await closings.Back(page);
+    await panel.waitFor({ state: "hidden", timeout: SLOW_MS });
+    release();
+    await page.locator("[role=dialog]").filter({ visible: true, hasText: refused }).waitFor({ timeout: SLOW_MS });
+    const states = await f.settle();
+    const end = states.at(-1).state;
+    f.expect(
+      states.some((s) => !s.state.panel),
+      "the panel never closed",
+    );
+    f.expect(end.panel && end.name === name && end.error, `it should come back open with its name and the error, it ended ${JSON.stringify(end)}`);
+    return states;
+  },
+};
+
+const slowCreateFlow = {
+  name: "Notes typed while a new Block's save is on its way are saved after it, also once Back closed it",
+  async run(f) {
+    const { page } = f;
+    const release = await holdCreate(page, (route) => route.continue());
+    const created = page
+      .waitForResponse((response) => response.url().endsWith("/api/entities/blocks") && response.request().method() === "POST", { timeout: SLOW_MS })
+      .then((response) => response.json());
+    const panel = await openNewBlock(f);
+    await page.locator("[name=blocks-name]").filter({ visible: true }).first().tap();
+    await page.keyboard.type(`${TAG} slow`);
+    await panel.locator("[contenteditable=true]").tap();
+    await page.waitForFunction(() => document.activeElement?.closest("[contenteditable=true]"));
+    f.expect(f.writes.includes("POST /api/entities/blocks"), `the name should have gone out on leaving its box, saw ${f.writes.join(", ") || "none"}`);
+    await page.keyboard.type("typed while saving");
+    await f.watch(closeState);
+    await closings.Back(page);
+    await panel.waitFor({ state: "hidden", timeout: SLOW_MS });
+    const patched = page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().includes("/api/entities/blocks/"), { timeout: SLOW_MS }).catch(() => null);
+    release();
+    const { data } = await created;
+    await patched;
+    const states = await f.settle();
+    const saved = await api("GET", `/api/entities/blocks/${data.id}`);
+    f.expect(JSON.stringify(saved.values.notes ?? null).includes("typed while saving"), `the notes should be saved after the create, the Block holds ${JSON.stringify(saved.values.notes ?? null)}`);
+    f.expect(
+      states.every((s) => !s.state.prompt),
+      "it asked to discard",
+    );
+    return states;
+  },
+};
 
 async function newBlockWithContact(f) {
   const { page } = f;
@@ -423,6 +607,32 @@ const flows = [
       return states;
     },
   },
+  {
+    name: "after a hold, a tap on the Block's lower half opens it and changes nothing",
+    async run(f) {
+      const block = await f.make("blocks", blockOn(f.today, 10, 11, `${TAG} tap after hold`));
+      const { page, cdp } = f;
+      await page.goto(`${BASE}/calendar?view=day&day=${f.today}`);
+      const selector = `button[data-slot=calendar-item][data-item-id="${block.id}"]`;
+      await page.waitForFunction((s) => document.querySelector(s), selector);
+      await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: "center", behavior: "instant" }), selector);
+      const box = await page.evaluate((s) => {
+        const r = document.querySelector(s).getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2, bottom: r.bottom };
+      }, selector);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [box] });
+      await page.waitForTimeout(HOLD_MS);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.locator("[data-slot=calendar-handle]").filter({ visible: true }).waitFor();
+      f.writes.length = 0;
+      await f.watch(closeState);
+      await page.touchscreen.tap(box.x, box.bottom - 6);
+      const states = await f.settle();
+      f.expect(states.at(-1).state.panel, `the tap should open the Block, it ended ${JSON.stringify(states.at(-1).state)}`);
+      f.expect(f.writes.length === 0, `a tap saved: ${f.writes.join(", ")}`);
+      return states;
+    },
+  },
   nameEnterFlow("a new Block's name", async (f) => {
     await f.page.goto(`${BASE}/calendar?view=day`);
     await f.page.getByRole("button", { name: "New Block", exact: true }).filter({ visible: true }).first().tap();
@@ -449,16 +659,23 @@ const flows = [
       const { page } = f;
       await newBlockWithContact(f);
       await page.keyboard.press("Escape");
-      await page.getByRole("button", { name: "Discard", exact: true }).tap();
+      const discard = page.getByRole("button", { name: "Discard", exact: true });
+      await discard.waitFor();
       await f.watch(promptState);
+      await discard.tap();
       const states = await f.settle();
-      const prompted = states.filter((s) => s.state.length > 0);
+      const closed = states.findIndex((s) => s.state.length === 0);
+      const prompted = closed < 0 ? [] : states.slice(closed).filter((s) => s.state.length > 0);
+      f.expect(closed >= 0, "the question never closed");
       f.expect(prompted.length === 0, `after Discard it asked again: ${JSON.stringify(prompted[0]?.state)}`);
       const open = await page.locator("[role=dialog]").filter({ visible: true }).count();
       f.expect(open === 0, "the panel should close after Discard");
       return states;
     },
   },
+  failedCreateFlow,
+  slowCreateFlow,
+  sheetDragFlow,
   namedCloseFlow("Back"),
   namedCloseFlow("Escape"),
   namedCloseFlow("a tap outside"),
@@ -514,7 +731,7 @@ const flows = [
       return states;
     },
   },
-  ...Object.keys(mentionEditors).flatMap((where) => [mentionCloseFlow("Back", closings.Back, where), mentionCloseFlow("Escape", closings.Escape, where)]),
+  ...Object.keys(mentionEditors).flatMap((where) => [mentionCloseFlow("Back", closings.Back, where), mentionCloseFlow("Escape", closings.Escape, where), mentionTapFlow(where)]),
   nameEnterFlow("a Task's record name", async (f) => {
     const task = await f.make("tasks", taskOn(f.today, `${TAG} record name`));
     await f.page.goto(`${BASE}/tasks/${task.id}`);
