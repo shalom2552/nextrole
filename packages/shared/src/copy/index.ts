@@ -4,6 +4,7 @@ import { changes } from "./changes.js";
 import { common } from "./common.js";
 import { dashboard } from "./dashboard.js";
 import { fields } from "./fields.js";
+import { goals } from "./goals.js";
 import { lists } from "./lists.js";
 import { optionLists } from "./option-lists.js";
 import { records } from "./records.js";
@@ -11,7 +12,7 @@ import { server } from "./server.js";
 import { starter } from "./starter.js";
 import { terms } from "./terms.js";
 
-export const copy = { terms, common, app, lists, records, fields, optionLists, server, changes, starter, dashboard, calendar } as const;
+export const copy = { terms, common, app, lists, records, fields, optionLists, server, changes, starter, dashboard, calendar, goals } as const;
 
 export {
   article,

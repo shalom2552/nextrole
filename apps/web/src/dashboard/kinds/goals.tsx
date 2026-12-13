@@ -1,14 +1,14 @@
-import { copy, daysAfter, goalActivities, goalNumberKey, goalOnKey, type GoalWeek, type Settings, type WeekAsked } from "@nextrole/shared";
+import { copy, daysAfter, type WeekAsked } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
-import { MinusIcon, PlusIcon, SettingsIcon, TargetIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { SettingsIcon, TargetIcon } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { bothLoaded } from "../../api/query-client";
 import { browserTimeZone } from "../../api/client";
-import { IconButton } from "../../components/IconButton";
 import { Loaded } from "../../components/LoadError";
 import { SegmentedControl, segmentedFill } from "../../components/SegmentedControl";
-import { type GoalPress, useGoalPress, useGoalWeek } from "../../goals/api";
+import { useGoalWeek } from "../../goals/api";
+import { GoalBar, GoalCount, type GoalLine, goalLines, HandButton, type HandCount, useHandCount } from "../../goals/goal-lines";
 import { useToday } from "../../hooks/use-today";
 import { useSettings, useWeekStart } from "../../settings/api";
 import { settingsSections } from "../../settings/layout";
@@ -29,65 +29,17 @@ const weeks = [
   { value: "last", label: words.lastWeek },
 ] as const;
 
-interface GoalLine {
-  key: string;
-  name: string;
-  count: number;
-  number: number;
-  hand: boolean;
-}
-
-function goalLines(settings: Settings, week: GoalWeek): GoalLine[] {
-  const counted = goalActivities
-    .filter(({ key }) => settings[goalOnKey(key)])
-    .map(({ key, label }) => ({ key, name: label, count: week.counts[key], number: settings[goalNumberKey(key)], hand: false }));
-  const hand = week.hand.filter((goal) => goal.on).map((goal) => ({ key: goal.id, name: goal.name, count: goal.count, number: goal.number, hand: true }));
-  return [...counted, ...hand];
-}
-
-function useHandCount(asked: WeekAsked) {
-  const press = useGoalPress();
-  const presses = useRef(0);
-  const [pending, setPending] = useState<Readonly<Record<string, number>>>({});
-  const shift = (id: string, by: number) => setPending((was) => ({ ...was, [id]: (was[id] ?? 0) + by }));
-  return {
-    pending: (id: string) => pending[id] ?? 0,
-    press(id: string, more: boolean) {
-      const by = more ? 1 : -1;
-      presses.current += 1;
-      const sent: GoalPress = { id, more, asked, press: presses.current };
-      shift(id, by);
-      void press.mutateAsync(sent).then(
-        () => shift(id, -by),
-        () => shift(id, -by),
-      );
-    },
-  };
-}
-
-function GoalRow({ line, counting }: { line: GoalLine; counting?: ReturnType<typeof useHandCount> }) {
-  const count = Math.max(0, line.count + (counting?.pending(line.key) ?? 0));
-  const share = Math.min(1, count / line.number);
+function GoalRow({ line, counting }: { line: GoalLine; counting: HandCount | undefined }) {
+  const count = counting ? counting.shown(line) : line.count;
   return (
     <li data-slot="goal-row" className="flex flex-col gap-label border-b px-card py-linked-row-y last:border-b-0">
       <div className="flex min-h-control items-center gap-x-icon-label">
         <span className="min-w-0 flex-1 truncate text-body">{line.name}</span>
-        {counting && <IconButton label={words.fewer(line.name)} tooltip={words.fewer(line.name)} icon={MinusIcon} size="icon" disabled={count === 0} onClick={() => counting.press(line.key, false)} />}
-        <span className="shrink-0 text-body tabular-nums">
-          <span className="sr-only">{words.of(count, line.number)}</span>
-          <span aria-hidden className="text-row-title">
-            {count}
-          </span>
-          <span aria-hidden className="text-faint">
-            {" "}
-            / {line.number}
-          </span>
-        </span>
-        {counting && <IconButton label={words.more(line.name)} tooltip={words.more(line.name)} icon={PlusIcon} size="icon" onClick={() => counting.press(line.key, true)} />}
+        {counting && <HandButton line={line} more={false} counting={counting} size="icon" />}
+        <GoalCount count={count} number={line.number} />
+        {counting && <HandButton line={line} more counting={counting} size="icon" />}
       </div>
-      <div aria-hidden className="h-goal-bar overflow-hidden rounded-full bg-muted">
-        <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${share * 100}%` }} />
-      </div>
+      <GoalBar count={count} number={line.number} />
     </li>
   );
 }
@@ -105,7 +57,7 @@ function GoalsBody() {
       <div className="px-card pt-linked-row-y">
         <SegmentedControl label={words.week} options={weeks} value={week} onChange={setWeek} className={segmentedFill} />
       </div>
-      <Loaded query={bothLoaded(settings, answer)} title={words.loadError} loading={<WidgetLoading show={3} />}>
+      <Loaded query={bothLoaded(settings, answer)} title={copy.goals.loadError} loading={<WidgetLoading show={3} />}>
         {([values, shown]) => {
           const lines = goalLines(values, shown);
           if (lines.length === 0)
@@ -122,7 +74,7 @@ function GoalsBody() {
           return (
             <ul className="flex flex-col">
               {lines.map((line) => (
-                <GoalRow key={line.key} line={line} counting={line.hand && week === "this" ? counting : undefined} />
+                <GoalRow key={line.key} line={line} counting={line.hand && week === "this" && !answer.isPlaceholderData ? counting : undefined} />
               ))}
             </ul>
           );

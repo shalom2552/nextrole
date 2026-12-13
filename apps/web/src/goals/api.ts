@@ -12,7 +12,7 @@ import {
   type WeekAsked,
   type Written,
 } from "@nextrole/shared";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "../api/client";
 import { dropRow, putRow } from "../api/cache";
 import { entitiesKey } from "../api/keys";
@@ -58,7 +58,7 @@ export function useDeleteGoal() {
 }
 
 export function useGoalWeek(asked: WeekAsked) {
-  return useQuery({ queryKey: [...goalWeekRoot, asked], queryFn: () => apiRequest<GoalWeek>(goalWeekQuery(asked)) });
+  return useQuery({ queryKey: [...goalWeekRoot, asked], queryFn: () => apiRequest<GoalWeek>(goalWeekQuery(asked)), placeholderData: keepPreviousData });
 }
 
 export interface GoalPress {
@@ -75,6 +75,6 @@ export function useGoalPress() {
     cache: () => {},
     refetch: [goalWeekRoot],
     waitsForRefetch: true,
-    errorToast: copy.dashboard.kinds.goals.error,
+    errorToast: copy.goals.countError,
   });
 }

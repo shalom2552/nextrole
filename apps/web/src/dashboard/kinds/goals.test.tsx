@@ -48,50 +48,47 @@ function renderGoals(handGoals: HandGoal[] = [gym, read], settings: Record<strin
   return screen.findByRole("region", { name: words.title });
 }
 
-const rows = (box: HTMLElement) =>
-  [...box.querySelectorAll("[data-slot=goal-row]")].map(
-    (row) => `${row.querySelector(".truncate")?.textContent}${[...row.querySelectorAll("[aria-hidden]")].map((part) => part.textContent).join("")}`,
-  );
+const rows = (box: HTMLElement) => [...box.querySelectorAll("[data-slot=goal-row]")].map((row) => `${row.querySelector(".truncate")?.textContent} ${row.querySelector(".sr-only")?.textContent}`);
 const weekAsks = () => api.fetch.mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith(`${goalWeekPath}?`));
 
 test("This Week lists each Goal that is on, counted ones first, with its count of its number; Goals that are off are left out", async () => {
   const box = await renderGoals([gym, read], {}, 4);
   await waitFor(() => expect(rows(box)).toHaveLength(3));
-  expect(rows(box)).toEqual([`${copy.app.settings.goals.applied}4 / 10`, `${copy.app.settings.goals.messagesSent}0 / 20`, "Gym0 / 3"]);
-  expect(within(box).getByText(words.of(0, 3))).toBeDefined();
+  expect(rows(box)).toEqual([`${copy.app.settings.goals.applied} ${copy.goals.of(4, 10)}`, `${copy.app.settings.goals.messagesSent} ${copy.goals.of(0, 20)}`, `Gym ${copy.goals.of(0, 3)}`]);
+  expect(within(box).getByText(copy.goals.of(0, 3))).toBeDefined();
   expect(weekAsks().at(-1)).toContain(`day=${today}`);
 });
 
 test("plus and minus on a Goal you count change its count at once, one write each with no toast, and minus is off at nought", async () => {
   const box = await renderGoals();
-  const minus = await within(box).findByRole("button", { name: words.fewer("Gym") });
+  const minus = await within(box).findByRole("button", { name: copy.goals.fewer("Gym") });
   expect(minus.hasAttribute("disabled")).toBe(true);
-  expect(within(box).queryByRole("button", { name: words.more(copy.app.settings.goals.applied) })).toBeNull();
+  expect(within(box).queryByRole("button", { name: copy.goals.more(copy.app.settings.goals.applied) })).toBeNull();
 
-  const plus = within(box).getByRole("button", { name: words.more("Gym") });
+  const plus = within(box).getByRole("button", { name: copy.goals.more("Gym") });
   fireEvent.click(plus);
   fireEvent.click(plus);
-  expect(rows(box).at(-1)).toBe("Gym2 / 3");
+  expect(rows(box).at(-1)).toBe(`Gym ${copy.goals.of(2, 3)}`);
   await waitFor(() => expect(api.writes.filter((write) => write.method === "POST")).toHaveLength(2));
   await waitFor(() => expect(api.ticks).toHaveLength(2));
 
-  fireEvent.click(within(box).getByRole("button", { name: words.fewer("Gym") }));
-  expect(rows(box).at(-1)).toBe("Gym1 / 3");
+  fireEvent.click(within(box).getByRole("button", { name: copy.goals.fewer("Gym") }));
+  expect(rows(box).at(-1)).toBe(`Gym ${copy.goals.of(1, 3)}`);
   await waitFor(() => expect(api.ticks).toHaveLength(1));
-  await waitFor(() => expect(rows(box).at(-1)).toBe("Gym1 / 3"));
+  await waitFor(() => expect(rows(box).at(-1)).toBe(`Gym ${copy.goals.of(1, 3)}`));
   expect(api.writes.find((write) => write.method === "DELETE")?.url).toContain(`day=${today}`);
   expect(screen.queryByRole("button", { name: copy.common.undo })).toBeNull();
 });
 
 test("Last Week asks for the week before and has no plus or minus", async () => {
   const box = await renderGoals();
-  await within(box).findByRole("button", { name: words.more("Gym") });
+  await within(box).findByRole("button", { name: copy.goals.more("Gym") });
 
   fireEvent.click(within(box).getByRole("radio", { name: words.lastWeek }));
 
   await waitFor(() => expect(weekAsks().at(-1)).toContain(`day=${daysAfter(today, -7)}`));
-  await waitFor(() => expect(within(box).queryByRole("button", { name: words.more("Gym") })).toBeNull());
-  expect(rows(box).at(-1)).toBe("Gym0 / 3");
+  await waitFor(() => expect(within(box).queryByRole("button", { name: copy.goals.more("Gym") })).toBeNull());
+  expect(rows(box).at(-1)).toBe(`Gym ${copy.goals.of(0, 3)}`);
 });
 
 test("with no Goal on, the Widget says so and leads to Goals in Settings", async () => {

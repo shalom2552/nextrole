@@ -141,13 +141,8 @@ export const dashboard = {
       week: "Week",
       thisWeek: "This Week",
       lastWeek: "Last Week",
-      of: (counted: number, number: number) => `${counted} of ${number}`,
-      more: (name: string) => `Count One for ${name}`,
-      fewer: (name: string) => `Take One Off ${name}`,
-      error: `Couldn’t change the count.`,
       empty: { title: `No ${terms.goal.title.many} On`, description: `Switch ${terms.goal.sentence.many} on, or add your own, in Settings.` },
       settings: `${terms.goal.title.many} Settings`,
-      loadError: common.loadError(terms.goal.title.many),
       ...opens,
     },
     stickyNote: {
