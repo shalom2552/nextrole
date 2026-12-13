@@ -12,12 +12,18 @@ export interface Placed {
   span: Span;
   lane: number;
   lanes: number;
-  over: boolean;
+  pin: Pin | null;
+  guests: number;
   continues: boolean;
   ends: boolean;
 }
 
-type Piece = Omit<Placed, "lane" | "lanes" | "over">;
+export interface Pin {
+  top: number;
+  slot: number;
+}
+
+type Piece = Omit<Placed, "lane" | "lanes" | "pin" | "guests">;
 
 const minuteMs = 60_000;
 
@@ -73,7 +79,7 @@ function inLanes(pieces: readonly Piece[], shortest: number): Placed[] {
     const end = drawnEnd(piece, shortest);
     ends[lane] = end;
     reach = Math.max(reach, end);
-    placed.push({ ...piece, lane, lanes: 0, over: false });
+    placed.push({ ...piece, lane, lanes: 0, pin: null, guests: 0 });
   }
   close();
   return placed;
@@ -83,14 +89,27 @@ const isLine = (piece: Piece) => piece.item.end === null;
 
 const meets = (a: Piece, b: Piece, shortest: number) => a.span.top < drawnEnd(b, shortest) && b.span.top < drawnEnd(a, shortest);
 
+const hostOf = (spans: readonly Placed[], line: Piece, shortest: number) =>
+  spans.filter((span) => meets(span, line, shortest)).reduce<Placed | undefined>((best, span) => (best === undefined || span.lane > best.lane ? span : best), undefined);
+
 function placeDay(pieces: readonly Piece[], shortest: number): Placed[] {
   const sorted = pieces.toSorted(byPlace);
   const spans = inLanes(
     sorted.filter((piece) => !isLine(piece)),
     shortest,
   );
-  const lines = inLanes(sorted.filter(isLine), shortest).map((line) => ({ ...line, over: spans.some((span) => meets(span, line, shortest)) }));
-  return [...spans, ...lines].sort(byPlace);
+  const pinned: Placed[] = [];
+  const free: Piece[] = [];
+  for (const line of sorted.filter(isLine)) {
+    const host = hostOf(spans, line, shortest);
+    if (host === undefined) {
+      free.push(line);
+      continue;
+    }
+    pinned.push({ ...line, lane: host.lane, lanes: host.lanes, pin: { top: host.span.top, slot: host.guests }, guests: 0 });
+    host.guests += 1;
+  }
+  return [...spans, ...pinned, ...inLanes(free, shortest)].sort(byPlace);
 }
 
 export function placeTimed(items: readonly DatedItem[], days: readonly string[], timeZone: string, shortest: number): ReadonlyMap<string, Placed[]> {

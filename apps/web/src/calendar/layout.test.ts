@@ -149,8 +149,8 @@ test("items are ordered by start, then title A to Z, whatever order they come in
   const placed = placeTimed(items, days, "UTC", shortest);
   expect(shape(placed.get("2026-12-07"))).toEqual([
     ["Zed", 540, 570, 0, 1, false],
-    ["Alpha", 600, 630, 0, 2, false],
-    ["Alpha", 600, 630, 1, 2, false],
+    ["Alpha", 600, 630, 0, 1, false],
+    ["Alpha", 600, 630, 0, 1, false],
     ["beta", 600, 660, 0, 1, false],
   ]);
   expect(placeTimed(items.toReversed(), days, "UTC", shortest)).toEqual(placed);
@@ -180,7 +180,7 @@ test("lanes go by drawn height: an item shorter than the shortest drawn length s
   expect(shape(placeTimed([sweep], days, "UTC", shortest).get("2026-12-07"))).toEqual([["Sweep", 600, 615, 0, 1, false]]);
 });
 
-test("a one-line item takes no lane from a Block: Blocks share the column only with each other, and a one-line item that meets one lies over it", () => {
+test("a one-line item takes no lane from a Block: Blocks share the column only with each other, and a one-line item that meets one is pinned to its top corner, after the ones before it", () => {
   const at = (time: string) => `2026-12-07T${time}:00.000Z`;
   const placed = placeTimed(
     [block("Applications", at("10:00"), at("12:00")), chip("Call", at("10:10")), chip("Ping", at("10:15")), chip("Later", at("12:00")), chip("Before", at("09:40"))],
@@ -188,12 +188,22 @@ test("a one-line item takes no lane from a Block: Blocks share the column only w
     "UTC",
     shortest,
   ).get("2026-12-07");
-  expect((placed ?? []).map(({ item, lane, lanes, over }) => [item.title, lane, lanes, over])).toEqual([
-    ["Before", 0, 1, true],
-    ["Applications", 0, 1, false],
-    ["Call", 0, 2, true],
-    ["Ping", 1, 2, true],
-    ["Later", 0, 1, false],
+  expect((placed ?? []).map(({ item, lane, lanes, pin, guests }) => [item.title, lane, lanes, pin, guests])).toEqual([
+    ["Before", 0, 1, { top: 600, slot: 0 }, 0],
+    ["Applications", 0, 1, null, 3],
+    ["Call", 0, 1, { top: 600, slot: 1 }, 0],
+    ["Ping", 0, 1, { top: 600, slot: 2 }, 0],
+    ["Later", 0, 1, null, 0],
+  ]);
+});
+
+test("a one-line item meeting Blocks side by side is pinned to the one furthest along", () => {
+  const at = (time: string) => `2026-12-07T${time}:00.000Z`;
+  const placed = placeTimed([block("Left", at("10:00"), at("12:00")), block("Right", at("10:30"), at("11:30")), chip("Call", at("11:00"))], daysFrom("2026-12-07"), "UTC", shortest).get("2026-12-07");
+  expect((placed ?? []).map(({ item, lane, lanes, pin, guests }) => [item.title, lane, lanes, pin, guests])).toEqual([
+    ["Left", 0, 2, null, 0],
+    ["Right", 1, 2, null, 1],
+    ["Call", 1, 2, { top: 630, slot: 0 }, 0],
   ]);
 });
 
@@ -216,7 +226,7 @@ test("on New York's 23-hour day the missing hour stays empty and items keep thei
   expect(shape(placed.get("2026-03-08"))).toEqual([
     ["Whole day", 0, 1440, 0, 2, false],
     ["Across the gap", 90, 210, 1, 2, false],
-    ["After the gap", 180, 210, 0, 1, false],
+    ["After the gap", 180, 210, 1, 2, false],
   ]);
   expect(shape(placed.get("2026-03-09"))).toEqual([]);
 });

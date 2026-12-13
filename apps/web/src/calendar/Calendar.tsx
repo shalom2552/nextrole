@@ -135,7 +135,9 @@ const samePiece = (a: Placed, b: Placed | undefined) =>
   a.span.bottom === b.span.bottom &&
   a.lane === b.lane &&
   a.lanes === b.lanes &&
-  a.over === b.over &&
+  a.pin?.top === b.pin?.top &&
+  a.pin?.slot === b.pin?.slot &&
+  a.guests === b.guests &&
   a.continues === b.continues &&
   a.ends === b.ends;
 
@@ -686,8 +688,13 @@ const WeekColumns = memo(function WeekColumns({ step, days, today, busy, timed, 
   );
 });
 
-const spanStyle = ({ span, lane, lanes }: Omit<Placed, "item">) =>
+const spanStyle = ({ span, lane, lanes }: Pick<Placed, "span" | "lane" | "lanes">) =>
   ({ top: percent(span.top), height: `calc(${percent(span.bottom - span.top)} - var(--spacing-calendar-item-below))`, "--item-lane": lane, "--item-lanes": lanes }) as CSSProperties;
+
+const placeStyle = (place: Omit<Placed, "item">): CSSProperties =>
+  place.pin
+    ? ({ top: percent(place.pin.top), "--item-lane": place.lane, "--item-lanes": place.lanes, "--item-slot": place.pin.slot } as CSSProperties)
+    : ({ ...spanStyle(place), ...(place.guests > 0 && { "--item-guests": place.guests }) } as CSSProperties);
 
 interface DayColumnProps {
   day: string;
@@ -760,8 +767,9 @@ function TimedItem({ item, place, chosen, past, parts }: TimedItemProps) {
         data-continues={place.continues ? "" : undefined}
         data-ends={ends ? "" : undefined}
         data-past={past ? "" : undefined}
-        data-over={place.over ? "" : undefined}
-        style={spanStyle(place)}
+        data-pinned={place.pin ? "" : undefined}
+        data-guests={place.guests > 0 ? "" : undefined}
+        style={placeStyle(place)}
         className={cn("absolute flex flex-col py-calendar-item-y", item.end === null ? "flex-row items-center gap-calendar-chip border-0 text-calendar-chip" : "text-calendar-title")}
       >
         {item.end === null ? (
