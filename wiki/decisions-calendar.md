@@ -50,11 +50,6 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 ## D98 One Calendar component serves the Calendar page and a list's Calendar view type
 - Why: both must look and edit alike; two components drift.
 
-## D99 Phase 2 has no Planner page, Week record or weekly planning Notification
-- Why: the Calendar Week view and Tasks cover planning, and the Goals Widget's Last week covers looking back; a page can come later if missed.
-- A week's review is an ordinary Note.
-- Rejected: the design's Planner, because it brought a page, a hidden type and a Notification for what Widgets already show.
-
 ## D100 The dated read (`GET /api/dated`) answers every dated value in the range, past Interactions and done one-time Reminders included; only archived records are left out
 - Rejected: leaving out past or done items, because the Calendar also shows what happened; done items carry a done mark instead (`DatedItem.done`).
 

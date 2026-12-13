@@ -90,18 +90,18 @@ Blocks and the Routine, Tasks and Goals on one editable Calendar (Day, Week, Mon
 - [x] #35 Goals
 - [ ] #116 Goals counted by hand
 - [ ] #110 Goals Widget
+- [ ] #77 Planner: week plan
 - [x] #112 Focus on Applications (not planned)
 - [x] #32 Block notes
 - [ ] #108 Calendar Month view
 - [ ] #48 Calendar view type
 - [ ] #80 Busy times from another calendar
-- [x] #106 Settings: Calendar (not planned)
-- [x] #38 Mobile quick capture: tick a Block or Task (not planned)
-- [x] #36 Targets auto-counted from activity (not planned)
-- [x] #77 Planner: week plan (not planned)
-- [x] #111 Week Goals Widget (not planned)
+- [x] #106 Settings: Calendar (in #29)
+- [x] #38 Mobile quick capture: tick a Block or Task (in #109)
+- [x] #36 Targets auto-counted from activity (in #35)
+- [x] #111 Week Goals Widget (in #110)
 - [x] #78 Planner: last-week review (not planned)
-- [x] #28 Generic entity links (not planned)
+- [x] #28 Generic entity links (in #27)
 
 ## Phase 3 — Docs
 
