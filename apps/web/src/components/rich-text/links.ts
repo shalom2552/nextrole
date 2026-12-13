@@ -3,14 +3,21 @@ import { Plugin } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 
 function linkAt(view: EditorView, target: EventTarget | null): HTMLAnchorElement | null {
-  const link = target instanceof Element ? target.closest("a[href]") : null;
+  const link = target instanceof Element ? target.closest('a[href]:not([href=""])') : null;
   if (!(link instanceof HTMLAnchorElement) || !view.dom.contains(link) || link.closest("[data-node-view-wrapper]")) return null;
   return link;
 }
 
 const opens = (view: EditorView, event: MouseEvent) => event.button === 0 && (!view.hasFocus() || event.ctrlKey || event.metaKey);
 
-const bareHref = (href: unknown): href is string => typeof href === "string" && href !== "" && !/^([a-z][a-z\d+.-]*:|[/#?.])/i.test(href);
+const schemed = /^[a-z][a-z\d+.-]*:/i;
+const relative = /^[/#?.]/;
+const email = /^[^/?#@\s]+@[^/?#@\s]+$/;
+
+function fullHref(href: unknown): string | null {
+  if (typeof href !== "string" || href === "" || schemed.test(href) || relative.test(href)) return null;
+  return email.test(href) ? `mailto:${href}` : `https://${href}`;
+}
 
 export const links = Extension.create({
   name: "links",
@@ -39,7 +46,8 @@ export const links = Extension.create({
         const tr = state.tr;
         state.doc.descendants((node, pos) => {
           const mark = node.isText ? type.isInSet(node.marks) : undefined;
-          if (mark && bareHref(mark.attrs.href)) tr.addMark(pos, pos + node.nodeSize, type.create({ ...mark.attrs, href: `https://${mark.attrs.href}` }));
+          const href = mark ? fullHref(mark.attrs.href) : null;
+          if (mark && href) tr.addMark(pos, pos + node.nodeSize, type.create({ ...mark.attrs, href }));
         });
         return tr.docChanged ? tr : null;
       },

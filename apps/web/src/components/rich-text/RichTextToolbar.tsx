@@ -21,7 +21,7 @@ const toggled = (type: string, toggle: (editor: Editor) => void): Pick<Action, "
 
 const headingLevels = [1, 2, 3] as const;
 
-const headingLevel = (editor: Editor): number => headingLevels.find((level) => editor.isActive("heading", { level })) ?? 0;
+const headingLevel = (editor: Editor): number => (editor.isActive("heading") ? Math.min(Number(editor.getAttributes("heading").level), headingLevels.length) : 0);
 
 function nextHeading(editor: Editor) {
   const next = headingLevels[headingLevel(editor)];

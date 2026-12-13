@@ -403,13 +403,41 @@ test("the Heading button steps the paragraph through three heading sizes and bac
   expect(steps).toEqual([1, 2, 3, "paragraph"]);
 });
 
-test("the Divider button adds a divider line", () => {
+test("a pasted smaller heading shows the Heading button pressed, and the next press makes it text", async () => {
+  const { textbox, onChange } = renderEditor({ type: "doc", content: [{ type: "heading", attrs: { level: 5 }, content: [{ type: "text", text: "Round one" }] }] });
+  const heading = () => screen.getByRole("button", { name: copy.common.components.richText.heading });
+
+  act(() => editorOf(textbox).commands.focus(3));
+  await waitFor(() => expect(heading().getAttribute("aria-pressed")).toBe("true"));
+  fireEvent.click(heading());
+
+  expect(onChange.mock.lastCall?.[0].content[0].type).toBe("paragraph");
+});
+
+test("the Divider button adds a divider line, and Undo takes it away", () => {
   const { textbox, onChange } = renderEditor(notes("Round one"));
+  const blocks = () => onChange.mock.lastCall?.[0].content.map((block: RichTextDoc) => block.type);
 
   act(() => editorOf(textbox).commands.focus("end"));
   fireEvent.click(screen.getByRole("button", { name: copy.common.components.richText.divider }));
+  expect(blocks()).toContain("horizontalRule");
 
-  expect(onChange.mock.lastCall?.[0].content.map((block: RichTextDoc) => block.type)).toContain("horizontalRule");
+  fireEvent.keyDown(textbox, { key: "z", ctrlKey: true });
+  expect(blocks()).not.toContain("horizontalRule");
+});
+
+test("a link to an address with no scheme saves as a web address, and an email as a mail link", () => {
+  const { textbox, onChange } = renderEditor(notes("Careers"));
+  const saved = () => onChange.mock.lastCall?.[0].content[0].content[0].marks[0].attrs.href;
+
+  for (const [typed, href] of [
+    ["acme.com/jobs", "https://acme.com/jobs"],
+    ["bob@acme.com", "mailto:bob@acme.com"],
+    ["mailto:dana@acme.com", "mailto:dana@acme.com"],
+  ]) {
+    act(() => editorOf(textbox).chain().focus().selectAll().setLink({ href: typed }).run());
+    expect(saved()).toBe(href);
+  }
 });
 
 test("a link opens on click while reading, places the cursor while typing, and opens on Ctrl+click while typing", () => {
