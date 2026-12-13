@@ -30,7 +30,9 @@ export const shortestMinutes = 30;
 const chipShare = 0.4;
 const chipLeastRems = 3.5;
 
-export const chipsFit = (column: number, rem: number) => column * chipShare >= chipLeastRems * rem;
+export const chipsFit = (column: number, rem: number, lanes = 1) => (column / lanes) * chipShare >= chipLeastRems * rem;
+
+export const chipLanes = (timed: ReadonlyMap<string, readonly Placed[]>) => Math.max(1, ...[...timed.values()].flatMap((placed) => placed.filter(({ pin }) => pin !== null).map(({ lanes }) => lanes)));
 
 const minuteMs = 60_000;
 
@@ -96,8 +98,12 @@ const isLine = (piece: Piece) => piece.item.end === null;
 
 const meets = (a: Piece, b: Piece, shortest: number) => a.span.top < drawnEnd(b, shortest) && b.span.top < drawnEnd(a, shortest);
 
-const hostOf = (spans: readonly Placed[], line: Piece, shortest: number) =>
-  spans.filter((span) => meets(span, line, shortest)).reduce<Placed | undefined>((best, span) => (best === undefined || span.lane > best.lane ? span : best), undefined);
+const inner = (spans: readonly Placed[]) => spans.reduce<Placed | undefined>((best, span) => (best === undefined || span.lane > best.lane ? span : best), undefined);
+
+function hostOf(spans: readonly Placed[], line: Piece, shortest: number) {
+  const met = spans.filter((span) => meets(span, line, shortest));
+  return inner(met.filter(({ span }) => span.top <= line.span.top && line.span.top < span.bottom)) ?? inner(met);
+}
 
 function placeDay(pieces: readonly Piece[], shortest: number, chipMinutes: number): Placed[] {
   const sorted = pieces.toSorted(byPlace);
@@ -117,7 +123,8 @@ function placeDay(pieces: readonly Piece[], shortest: number, chipMinutes: numbe
     const stack = stacks.get(host);
     const pin = stack && line.span.top < stack.top + (stack.slot + 1) * chipMinutes ? { top: stack.top, slot: stack.slot + 1 } : { top: line.span.top, slot: 0 };
     stacks.set(host, pin);
-    host.chipFrom ??= pin.top - host.span.top;
+    const top = pin.top + pin.slot * chipMinutes;
+    for (const span of spans) if (span === host || (span.lane === host.lane && span.span.top < top + chipMinutes && top < drawnEnd(span, shortest))) span.chipFrom ??= top - span.span.top;
     pinned.push({ ...line, lane: host.lane, lanes: host.lanes, pin, chipFrom: null });
   }
   return [...spans, ...pinned, ...inLanes(free, shortest)].sort(byPlace);
@@ -147,7 +154,9 @@ export function headDays(items: readonly DatedItem[], days: readonly string[], t
     const day = inStrip(item) ? byDay.get(item.day) : undefined;
     (item.type === taskType.slug ? day?.tasks : day?.chips)?.push(item);
   }
-  if (overBlocks) for (const [day, placed] of placeTimed(items, days, timeZone, shortestMinutes)) for (const { item, pin } of placed) if (pin) byDay.get(day)?.chips.push(item);
+  if (overBlocks)
+    for (const [day, placed] of placeTimed(items, days, timeZone, shortestMinutes))
+      for (const { item, pin } of placed) if (pin) (item.type === taskType.slug ? byDay.get(day)?.tasks : byDay.get(day)?.chips)?.push(item);
   const order = allDayOrder(timeZone);
   for (const { chips, tasks } of byDay.values()) {
     chips.sort(order);

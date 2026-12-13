@@ -434,7 +434,7 @@ test("a link to an address with no scheme saves as a web address, and an email a
     ["acme.com/jobs", "https://acme.com/jobs"],
     ["bob@acme.com", "mailto:bob@acme.com"],
     ["mailto:dana@acme.com", "mailto:dana@acme.com"],
-  ]) {
+  ] as const) {
     act(() => editorOf(textbox).chain().focus().selectAll().setLink({ href: typed }).run());
     expect(saved()).toBe(href);
   }

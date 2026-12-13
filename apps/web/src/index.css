@@ -2858,11 +2858,19 @@ html[data-theme-switching] {
   margin-top: calc(var(--item-slot) * var(--calendar-over-row));
   border-width: var(--spacing-hairline);
   container: none;
-  &::after {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    inset-block: min(0px, (100% - var(--spacing-button-hit)) / 2);
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      inset-block: min(0px, (100% - var(--spacing-button-hit)) / 2);
+    }
+  }
+  &[data-past]:not([data-selected]) {
+    opacity: 1;
+    & > * {
+      opacity: var(--opacity-past);
+    }
   }
 }
 [data-slot="calendar-item"][data-chips] > * {

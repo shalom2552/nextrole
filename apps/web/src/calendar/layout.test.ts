@@ -1,6 +1,6 @@
 import { type DatedItem, daysAfter } from "@nextrole/shared";
 import { expect, test } from "vitest";
-import { chipsFit, clickSpan, dayAt, grabOf, minutesAt, moveTimes, headDays, nextHourSpan, type Placed, placeTimed, rangeSpan, resizeTimes, snapTo, spanOf, spanTimes } from "./layout";
+import { chipLanes, chipsFit, clickSpan, dayAt, grabOf, minutesAt, moveTimes, headDays, nextHourSpan, type Placed, placeTimed, rangeSpan, resizeTimes, snapTo, spanOf, spanTimes } from "./layout";
 
 const shortest = 30;
 
@@ -247,9 +247,37 @@ test("where chips do not fit, an item over a Block goes to its day's head instea
   ).toEqual(["Call"]);
 });
 
-test("chips fit where 40% of the column holds 3.5 rem", () => {
-  expect(chipsFit(140, 16)).toBe(true);
-  expect(chipsFit(139, 16)).toBe(false);
+test("a timed Task over a Block goes to its day's Tasks in the head, where chips do not fit", () => {
+  const at = (time: string) => `2026-12-07T${time}:00.000Z`;
+  const task: DatedItem = { type: "tasks", id: "t-Prep", title: "Prep", field: "day", day: "2026-12-07", at: at("10:20"), end: null, color: null };
+  const head = headDays([block("Applications", at("10:00"), at("12:00")), task], daysFrom("2026-12-07"), "UTC", true).get("2026-12-07");
+  expect(head?.tasks.map(({ title }) => title)).toEqual(["Prep"]);
+  expect(head?.chips).toEqual([]);
+});
+
+test("a chip sits on the Block it starts in, and a Block below that it reaches makes room for it too", () => {
+  const at = (time: string) => `2026-12-07T${time}:00.000Z`;
+  const placed = placeTimed(
+    [block("First", at("10:00"), at("10:30")), block("Second", at("10:30"), at("11:00")), chip("Late", at("10:25")), chip("Next", at("10:45"))],
+    daysFrom("2026-12-07"),
+    "UTC",
+    shortest,
+  ).get("2026-12-07");
+  expect((placed ?? []).map(({ item, pin, chipFrom }) => [item.title, pin, chipFrom])).toEqual([
+    ["First", null, 25],
+    ["Late", { top: 625, slot: 0 }, null],
+    ["Second", null, -5],
+    ["Next", { top: 645, slot: 0 }, null],
+  ]);
+});
+
+test("chips on Blocks side by side need room in their lane, not the whole column", () => {
+  const at = (time: string) => `2026-12-07T${time}:00.000Z`;
+  const days = daysFrom("2026-12-07");
+  const alone = placeTimed([block("Left", at("10:00"), at("12:00")), chip("Call", at("11:00"))], days, "UTC", shortest);
+  const sideBySide = placeTimed([block("Left", at("10:00"), at("12:00")), block("Right", at("10:30"), at("11:30")), chip("Call", at("11:00"))], days, "UTC", shortest);
+  expect(chipsFit(200, 16, chipLanes(alone))).toBe(true);
+  expect(chipsFit(200, 16, chipLanes(sideBySide))).toBe(false);
 });
 
 test("day-only items are left to the all-day row", () => {
