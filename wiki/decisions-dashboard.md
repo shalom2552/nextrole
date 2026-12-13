@@ -26,7 +26,7 @@ Decisions on Notifications and the Dashboard, split out of [decisions](decisions
 - Why: a Widget lists what the records say, like the Applications list, so dismissing a Follow-Up or Reminder in the bell does not hide its row.
 - The Reminders Widget lists every open Reminder, due ones first, then the ones ahead, from `GET /api/reminders`; Choose a Note reads `GET /api/notes/choices`.
 - Each route answers a fixed, cut amount with totals: the full waiting list was 362 KB decoded at the L speed seed, the cut 9 KB (as of 2026-11-27).
-- `GET /api/today` answers open Tasks only; a row ticked in the Today Widget stays, done, until the Widget loads again (`keptTicks`), so a tick never makes rows jump.
+- `GET /api/tasks/open` answers open Tasks only; a row ticked in the Tasks Widget stays, done, until the Widget loads again (`keptTicks`), so a tick never makes rows jump.
 - Rejected: reading the bell's list, because a dismiss would hide a row the record still has.
 - Rejected: the web reading full lists and cutting them, because bytes on `/` then grow with the records (wiki `engineering` "Speed").
 
@@ -68,3 +68,11 @@ Decisions on Notifications and the Dashboard, split out of [decisions](decisions
 - During a drag the board draws the layout the drop would save, with the lifted card in place as the slot (`data-drop-slot`), so slot and neighbors sit where release puts them; sides, wide cards, Masonry, Stacks and the phone column share one path.
 - A place is offered only where `dropCard` lands the card exactly; others return `null`, because a card landing away from the slot surprises.
 - Rejected: dnd-kit sortable strategies, because they move siblings with transforms that assume equal sizes.
+
+## D110 Today lists today's Blocks only, the Tasks Widget the open Tasks, and Timeline draws today's Calendar column read-only
+- Why: with Tasks in it, overdue Tasks led and the row cut hid the day's Blocks, so Today read as a Tasks list. (user)
+- The Tasks Widget is tied to no saved view, so editing or deleting To Do cannot break it. (user)
+- Today has no time grid: a grid in a Widget is tall, mostly empty and traps the page scroll on a phone. (user)
+- Timeline is the shared Calendar in `glance` mode: no drag, resize, create or all-day band; a press opens the Calendar's Day view. (user)
+- Timeline Size: Compact (default) and Tall open an hour before now and scroll inside from `md`, not on phones, where it would trap the page scroll; Full Day fits Day Starts to Day Ends, widened to any Block outside them, in the Tall height with no inner scroll. (user)
+- Timeline reads today only, not the Calendar's week: the week was 104 KB at the L speed seed (as of 2026-12-12).

@@ -1,4 +1,4 @@
-import { copy, type EntityValues, taskType } from "@nextrole/shared";
+import { copy, type EntityValues, type Said, taskType } from "@nextrole/shared";
 import { PlusIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "../api/client";
@@ -10,9 +10,10 @@ import { useCreateEntity } from "../entities/api";
 import { useAddedHere } from "../lists/kept-places";
 
 const label = copy.records.tasks.add;
+const shownInPlace: Said = { kind: "saved" };
 
 export function AddTaskRow({ values, inCard = false }: { values?: EntityValues; inCard?: boolean }) {
-  const { mutateAsync } = useCreateEntity(taskType);
+  const { mutateAsync } = useCreateEntity(taskType, shownInPlace);
   const added = useAddedHere();
   const { error, errorId, input } = useAddLine((typed) =>
     mutateAsync({ ...values, [taskType.titleField]: typed.trim() }).then(

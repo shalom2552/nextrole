@@ -29,7 +29,7 @@ async function openBackend(day = "2026-11-05") {
   await waitFor(() => expect(box().value).toBe(day));
 }
 
-const toasts = () => within(screen.getByRole("region", { name: /notifications/i })).queryAllByRole("listitem");
+const toasts = () => within(screen.getByRole("region", { name: new RegExp(copy.app.undo.region, "i") })).queryAllByRole("listitem");
 
 function pick(day: string) {
   fireEvent.focus(box());

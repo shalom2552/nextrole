@@ -1,4 +1,4 @@
-import { type BlockTimes, blockType, blockValues, copy, type DatedAnswer, type DatedItem } from "@nextrole/shared";
+import { type BlockTimes, blockType, blockValues, changeToast, copy, type DatedAnswer, type DatedItem, type DatedRange, settingDefaults } from "@nextrole/shared";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
@@ -8,8 +8,8 @@ import { notificationsKey, searchKey } from "../api/keys";
 import { recordKey } from "../entities/api";
 import { type DatedWeek, datedKey, itemValues, useBlockWrites, useDated } from "./api";
 
-const range = { from: "2026-12-07", to: "2026-12-13", timeZone: "UTC" };
-const nextWeek = { from: "2026-12-14", to: "2026-12-20", timeZone: "UTC" };
+const range = { from: "2026-12-07", to: "2026-12-13", timeZone: "UTC", weekStart: "monday" } satisfies DatedRange;
+const nextWeek = { from: "2026-12-14", to: "2026-12-20", timeZone: "UTC", weekStart: "monday" } satisfies DatedRange;
 
 const block = (id: string, title: string, start: string, end: string): DatedItem => ({ type: "blocks", id, title, field: "start", day: start.slice(0, 10), at: start, end, color: null });
 
@@ -46,6 +46,7 @@ beforeEach(() => {
       const url = new URL(path, "http://test");
       const method = init?.method ?? "GET";
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      if (url.pathname === "/api/settings") return json(settingDefaults);
       calls.push({ method, url: url.pathname, ...(body === undefined ? {} : { body }) });
       if (url.pathname === "/api/dated") return json({ items: itemsOn(url.searchParams.get("from") ?? "", url.searchParams.get("to") ?? ""), more: {}, overdueMore: [] });
       if (method === "GET") return json({});
@@ -133,7 +134,7 @@ test("a saved move reads again only the dated weeks, not the open Block or the b
 });
 
 test("once the week is read the weeks around it are read ahead, and a move updates them without reading them again", async () => {
-  const lastWeek = { from: "2026-11-30", to: "2026-12-06", timeZone: "UTC" };
+  const lastWeek = { from: "2026-11-30", to: "2026-12-06", timeZone: "UTC", weekStart: "monday" } satisfies DatedRange;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children);
   const ahead = [lastWeek, nextWeek];
@@ -204,13 +205,20 @@ test("a move or a delete marks a closed Search stale, so the move reads only the
   await waitFor(() => expect(client.getQueryState(search)?.isInvalidated).toBe(true));
 });
 
-test("a resize sends only the new end", async () => {
+test("a resize sends only the new end and says the Block was resized; a move says it moved", async () => {
   const { writes } = await loaded();
+  const said = vi.spyOn(toast, "message");
 
   act(() => writes().place(outreach, { start: outreach.at ?? "", end: "2026-12-07T10:30:00.000Z" }));
 
   await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: "/api/entities/blocks/b1", body: { end: "2026-12-07T10:30:00.000Z" } }]));
   await answer();
+  await waitFor(() => expect(JSON.stringify(said.mock.calls.at(-1)?.[0])).toContain(changeToast({ kind: "resized", thing: copy.terms.block })));
+
+  act(() => writes().place(prep, { start: "2026-12-08T15:00:00.000Z", end: "2026-12-08T16:00:00.000Z" }));
+  await waitFor(() => expect(patches()).toHaveLength(2));
+  await answer();
+  await waitFor(() => expect(JSON.stringify(said.mock.calls.at(-1)?.[0])).toContain(changeToast({ kind: "moved", thing: copy.terms.block })));
 });
 
 test("a failed drop puts the Block back where it was with an error toast, and leaves another drop in place", async () => {

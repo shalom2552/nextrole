@@ -1,14 +1,15 @@
-import { copy, type EntityRecord, entityTitle, isDoneReminder, noteType } from "@nextrole/shared";
+import { copy, type EntityRecord, isDoneReminder, noteType } from "@nextrole/shared";
 import { CheckIcon } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { DoneAction } from "../components/DoneAction";
 import { RowActionButton, useRowWrite } from "../components/RowActions";
-import { type MarkableNote, markableNote, useMarkDone, useMarkNotDone } from "./use-mark-done";
+import { type Markable, useMarkDone } from "../entities/use-mark-done";
+import { markableNote, useMarkNotDone } from "./use-mark-done";
 
 const words = copy.records.notes;
 
-export function MarkDoneButton({ note }: { note: MarkableNote }) {
-  const markDone = useMarkDone();
+export function MarkDoneButton({ note }: { note: Markable }) {
+  const markDone = useMarkDone(noteType);
   const write = useRowWrite();
   const button = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -36,14 +37,14 @@ export function MarkDoneButton({ note }: { note: MarkableNote }) {
 }
 
 export function RecordMarkDone({ record }: { record: EntityRecord }) {
-  const markDone = useMarkDone();
+  const markDone = useMarkDone(noteType);
   const markNotDone = useMarkNotDone();
   const write = useRowWrite();
   const note = markableNote(record);
   const done = isDoneReminder(record.values);
   if (!done && note === null) return null;
   function press() {
-    if (done) write.run(() => markNotDone({ id: record.id, title: entityTitle(noteType, record) }), words.markNotDone.error);
+    if (done) write.run(() => markNotDone({ id: record.id }), words.markNotDone.error);
     else if (note) write.run(() => markDone(note), words.markDone.error);
   }
   return <DoneAction done={done} busy={write.busy} onPress={press} />;

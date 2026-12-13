@@ -1,4 +1,4 @@
-import { blockType, blockValues, copy, type EntityRecord, optionLists, settingDefaults, wallInstant } from "@nextrole/shared";
+import { changeToast, blockType, blockValues, copy, type EntityRecord, optionLists, settingDefaults, wallInstant } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { browserTimeZone } from "../api/client";
@@ -157,7 +157,7 @@ test("a color pick saves at once", async () => {
   const panel = await openBlock();
 
   fireEvent.click(within(panel).getByRole("combobox", { name: words.color }));
-  fireEvent.click(within(await screen.findByRole("radiogroup")).getByRole("radio", { name: red?.name }));
+  fireEvent.click(await screen.findByRole("radio", { name: red?.name }));
 
   await waitFor(() => expect(blockWrites().map((write) => write.body)).toEqual([{ color: red?.id }]));
 });
@@ -178,7 +178,7 @@ test("Delete in the panel deletes at once and closes it, and Undo brings the Blo
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(address()).toBe("/calendar");
   expect(blockWrites()).toEqual([{ method: "DELETE", url: `/api/entities/blocks/${outreach.id}`, body: undefined }]);
-  const toast = toastOf(await screen.findByText(copy.changes.deleted(copy.terms.block, "Outreach")));
+  const toast = toastOf(await screen.findByText(changeToast({ kind: "deleted", thing: copy.terms.block }) as string));
   expect(screen.queryByRole("button", { name: /^Outreach, / })).toBeNull();
 
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
@@ -206,7 +206,7 @@ test("Delete on a focused Block deletes it with Undo and moves focus to the next
   await waitFor(() => expect(screen.queryByRole("button", { name: /^Outreach, / })).toBeNull());
   expect(document.activeElement).toBe(blockButton("Review"));
   expect(blockWrites()).toEqual([{ method: "DELETE", url: `/api/entities/blocks/${outreach.id}`, body: undefined }]);
-  expect(await screen.findByText(copy.changes.deleted(copy.terms.block, "Outreach"))).toBeDefined();
+  expect(await screen.findByText(changeToast({ kind: "deleted", thing: copy.terms.block }) as string)).toBeDefined();
 });
 
 test("New Block drafts at the next whole hour today with Name focused, and Escape drops it with nothing saved", async () => {
@@ -254,7 +254,7 @@ test("a draft's color and times are kept until the name saves them all in one go
 
   edit(words.end, "15:30");
   fireEvent.click(within(panel).getByRole("combobox", { name: words.color }));
-  fireEvent.click(within(await screen.findByRole("radiogroup")).getByRole("radio", { name: red?.name }));
+  fireEvent.click(await screen.findByRole("radio", { name: red?.name }));
   await waitFor(() => expect(within(panel).getByRole("combobox", { name: words.color }).textContent).toContain(red?.name));
   expect(blockWrites()).toEqual([]);
 
@@ -292,7 +292,7 @@ test("edits made to a draft while it is being saved are sent once it is", async 
 
   edit(words.start, "15:00");
   fireEvent.click(within(panel).getByRole("combobox", { name: words.color }));
-  fireEvent.click(within(await screen.findByRole("radiogroup")).getByRole("radio", { name: red?.name }));
+  fireEvent.click(await screen.findByRole("radio", { name: red?.name }));
   await waitFor(() => expect(field(words.end).value).toBe("16:00"));
   act(() => post.release());
 

@@ -248,6 +248,15 @@ test("a Block is found only when Blocks are named, and a deleted one is not", as
   expect(await search("?q=deep&types=blocks")).toEqual([]);
 });
 
+test("a repeating Block is found once, by its series, not by the days changed or deleted in it", async () => {
+  const series = await create("blocks", { name: "Deep work", start: { ...morning.start, repeat: "daily" }, end: morning.end });
+  await create("blocks", { name: "Deep work", ...morning, series: series.id, seriesDay: "2026-12-08" });
+  await create("blocks", { name: "Deep work", ...morning, series: series.id, seriesDay: "2026-12-09", skipped: true });
+
+  expect(titles(await search("?q=deep&types=blocks"))).toEqual(["blocks:Deep work"]);
+  expect((await search("?types=blocks")).map((hit) => hit.record.id)).toEqual([series.id]);
+});
+
 test("a search with Blocks runs as many statements for many Blocks as for one", async () => {
   await create("blocks", { name: "Focus 0", ...morning });
   const read = () => request("GET", "/api/search?q=focus&types=organizations,blocks&limit=50");

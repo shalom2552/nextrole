@@ -26,7 +26,7 @@ function kindText(field: FieldDefinition): string {
     case "followUp":
       return copy.fields.types.followUp;
     case "reminder":
-      return field.once ? copy.fields.types.reminderOnce : copy.fields.types.reminder;
+      return copy.fields.types.reminder;
     case "fixedOption":
       return copy.fields.kindWith(copy.fields.types.list, fixedListOf(field.fixedList).title);
     default:

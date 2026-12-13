@@ -4,13 +4,20 @@ import type { LucideIcon } from "lucide-react";
 import type { ComponentProps, ReactNode, Ref } from "react";
 import { cn } from "@/lib/utils";
 import { MarkedName } from "../components/ArchivedMark";
+import { RepeatMark } from "../components/RepeatMark";
 import { type WhenTone, whenTones } from "../components/when-tone";
 import { EntityAvatar } from "../entities/look";
 import { recordPath } from "../entities/paths";
 
+export interface RowLink {
+  to: string;
+  search: Record<string, string>;
+}
+
 interface LinkedRecordRowProps {
   type: EntityType;
   id: string;
+  link?: RowLink | undefined;
   title: string;
   emptyTitle?: string;
   subtitle?: ReactNode;
@@ -25,6 +32,7 @@ interface LinkedRecordRowProps {
   icon?: LucideIcon;
   archived?: boolean;
   done?: boolean;
+  muted?: boolean;
   ref?: Ref<HTMLLIElement>;
   item?: Omit<ComponentProps<"li">, "className" | "children" | "ref">;
 }
@@ -32,6 +40,7 @@ interface LinkedRecordRowProps {
 export function LinkedRecordRow({
   type,
   id,
+  link,
   title,
   emptyTitle,
   subtitle,
@@ -46,6 +55,7 @@ export function LinkedRecordRow({
   icon,
   archived = false,
   done = false,
+  muted = false,
   ref,
   item,
 }: LinkedRecordRowProps) {
@@ -70,7 +80,7 @@ export function LinkedRecordRow({
         </span>
       )}
       <Link
-        to={recordPath(type, id)}
+        {...(link ?? { to: recordPath(type, id) })}
         className={cn(
           "flex min-w-0 flex-1 items-center gap-linked-row self-stretch py-linked-row-y",
           lead ? "ps-linked-row" : inCard ? "ps-card" : "ps-linked-row-x",
@@ -83,7 +93,7 @@ export function LinkedRecordRow({
           <MarkedName
             archived={archived}
             name={
-              <span data-slot="linked-row-title" className={cn("truncate text-row-title", (!title || done) && "text-faint", done && "line-through")} title={title || undefined}>
+              <span data-slot="linked-row-title" className={cn("truncate text-row-title", (!title || done || muted) && "text-faint", done && "line-through")} title={title || undefined}>
                 {title || emptyTitle}
               </span>
             }
@@ -120,10 +130,13 @@ export function LinkedRecordRow({
   );
 }
 
-export function RowWhen({ tone, children }: { tone?: WhenTone | undefined; children: string }) {
+export function RowWhen({ tone, rule, children }: { tone?: WhenTone | undefined; rule?: unknown; children: string }) {
   return (
-    <span data-tone={tone} className={cn("truncate text-caption tabular-nums", whenTones[tone ?? "due"])}>
-      {children}
+    <span className="flex min-w-0 items-center gap-inline text-caption tabular-nums">
+      <span data-tone={tone} className={cn("truncate", whenTones[tone ?? "due"])}>
+        {children}
+      </span>
+      <RepeatMark value={rule} />
     </span>
   );
 }

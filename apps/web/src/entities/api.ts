@@ -2,6 +2,7 @@ import {
   type ArchiveCounts,
   archiveCountsPath,
   type BulkSet,
+  type ChangeKind,
   type ClearedFollowUp,
   copy,
   type EntityRecord,
@@ -15,6 +16,8 @@ import {
   withImplied,
   type Written,
   isArchived,
+  type Noun,
+  type Said,
 } from "@nextrole/shared";
 import { type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
@@ -136,7 +139,7 @@ export function useKeepFollowUps() {
       );
       return { data: answers.map((answer) => answer.data), change: answers.at(-1)?.change ?? null };
     },
-    toastLabel: () => null,
+    said: { kind: "edited" },
     errorToast: (cleared) => copy.records.followUps.keepError(cleared.length),
     cache: (client, records, cleared) => {
       for (const [index, record] of records.entries()) {
@@ -169,9 +172,10 @@ export function useKeepFollowUps() {
   );
 }
 
-export function useCreateEntity(type: EntityType) {
+export function useCreateEntity(type: EntityType, said: Said = { kind: "added", thing: type.labels }) {
   return useUndoableMutation({
     mutationFn: (values: EntityValues) => apiRequest<Created>(typePath(type), { method: "POST", body: values }),
+    said,
     cache: (queryClient, record) => cacheRecord(queryClient, type, record),
     refetch: entityWrites,
     offer: useKeepFollowUps(),
@@ -181,28 +185,34 @@ export function useCreateEntity(type: EntityType) {
 export function useDuplicateEntity(type: EntityType, name: string) {
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<EntityRecord>>(`${recordApiPath(type, id)}/duplicate`, { method: "POST", body: {} }),
+    said: { kind: "duplicated", thing: type.labels },
     errorToast: copy.records.delete.duplicateError(name),
     cache: (queryClient, record) => cacheRecord(queryClient, type, record),
     refetch: entityWrites,
   });
 }
 
+export interface EntityEdit {
+  kind: ChangeKind;
+  thing?: Noun;
+  note?: string;
+}
+
+const editSaid = (type: EntityType, { kind, thing = type.labels, note }: EntityEdit): Said => (kind === "edited" || kind === "saved" ? { kind } : { kind, thing, ...(note !== undefined && { note }) });
+
 export function useUpdateEntity(type: EntityType) {
   return useUndoableMutation({
-    mutationFn: ({ id, values }: { id: string; values: EntityValues; undoable?: boolean; said?: { label: string; note?: string } }) =>
-      apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "PATCH", body: values }),
-    undoable: ({ undoable = false, said }) => undoable || said !== undefined,
-    toastLabel: ({ undoable, said }) => said?.label ?? (undoable ? undefined : null),
-    toastNote: ({ said }) => said?.note,
+    mutationFn: ({ id, values }: { id: string; values: EntityValues; said?: EntityEdit }) => apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "PATCH", body: values }),
+    said: ({ said }) => editSaid(type, said ?? { kind: "edited" }),
     cache: (queryClient, record, { values }) => cacheRecord(queryClient, type, record, values),
     refetch: updateWrites(type),
   });
 }
 
-export function useBulkUpdateEntities(type: EntityType) {
+export function useBulkUpdateEntities(type: EntityType, kind: ChangeKind) {
   return useUndoableMutation({
-    mutationFn: (set: BulkSet) => apiRequest<Written<EntityRecord[]>>(typePath(type), { method: "PATCH", body: set }),
-    undoable: true,
+    mutationFn: ({ ids, values }: BulkSet & { note?: string }) => apiRequest<Written<EntityRecord[]>>(typePath(type), { method: "PATCH", body: { ids, values } }),
+    said: ({ note }, records) => ({ kind, thing: type.labels, n: records.length, ...(note && { note }) }),
     cache: (queryClient, records, { values }) => {
       for (const record of records) cacheRecord(queryClient, type, record, values);
     },
@@ -222,7 +232,7 @@ function dropDeleted(queryClient: QueryClient, type: EntityType, id: string) {
 export function useBulkDeleteEntities(type: EntityType) {
   return useUndoableMutation({
     mutationFn: (ids: readonly string[]) => apiRequest<Written<EntityRecord[]>>(`${typePath(type)}/delete`, { method: "POST", body: { ids } }),
-    undoable: true,
+    said: (_, records) => ({ kind: "deleted", thing: type.labels, n: records.length }),
     cache: (queryClient, records) => {
       for (const record of records) {
         dropDeleted(queryClient, type, record.id);
@@ -242,7 +252,7 @@ export function useDeleteEntity(type: EntityType, { errorToast, onDeleted }: Del
   const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "DELETE" }),
-    undoable: true,
+    said: { kind: "deleted", thing: type.labels },
     errorToast,
     cache: (queryClient, record) => dropDeleted(queryClient, type, record.id),
     onSuccess: async (record) => {
@@ -272,7 +282,7 @@ export interface ArchiveTarget {
 export function useArchiveEntity(type: EntityType, archived: boolean) {
   return useUndoableMutation({
     mutationFn: ({ id }: ArchiveTarget) => apiRequest<Written<EntityRecord>>(`${recordApiPath(type, id)}/${archiveSegment(archived)}`, { method: "POST", body: {} }),
-    undoable: true,
+    said: { kind: archived ? "archived" : "restored", thing: type.labels },
     errorToast: ({ name }) => (archived ? copy.records.archiving.archiveError(name) : copy.records.archiving.restoreError(name)),
     cache: (queryClient, record) => cacheRecord(queryClient, type, record),
     refetch: [entitiesKey],
@@ -282,7 +292,7 @@ export function useArchiveEntity(type: EntityType, archived: boolean) {
 export function useBulkArchiveEntities(type: EntityType, archived: boolean) {
   return useUndoableMutation({
     mutationFn: (ids: readonly string[]) => apiRequest<Written<EntityRecord[]>>(`${typePath(type)}/${archiveSegment(archived)}`, { method: "POST", body: { ids } }),
-    undoable: true,
+    said: (_, records) => ({ kind: archived ? "archived" : "restored", thing: type.labels, n: records.length }),
     cache: (queryClient, records) => {
       for (const record of records) cacheRecord(queryClient, type, record);
     },

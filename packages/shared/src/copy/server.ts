@@ -34,11 +34,13 @@ export const server = {
     relationGoneError: `A linked ${record.sentence.one} doesn’t exist. ${reload}`,
     requiredError: common.requiredError,
     endAfterStartError: (end: string, start: string) => `${end} must be after ${start}.`,
+    seriesDayTaken: (type: Noun) => `This day of the series already has its own ${type.sentence.one}.`,
   },
 
   fields: {
     nameTakenError: fields.errors.nameTaken,
     timeZoneError: (zone: string) => `Unknown time zone ${quote(zone)}.`,
+    weekStartError: (start: string) => `Unknown week start ${quote(start)}.`,
     lostError: `The ${value.sentence.many} to clear must be the list the preview returned.`,
     pickListError: `The chosen ${list.sentence.one} doesn’t exist. ${reload}`,
     notFoundError: `${field.title.one} not found.`,
@@ -74,6 +76,15 @@ export const server = {
     dayError: "Name from and to as dates (YYYY-MM-DD).",
     orderError: "End the range on or after its first day.",
     lengthError: (max: number) => `Ask for at most ${max} days at a time.`,
+  },
+
+  occurrences: {
+    dayError: "Name the day as a date (YYYY-MM-DD).",
+    scopeError: "Name the scope as day, after or all.",
+    notOccurrenceError: "That day isn’t part of the series.",
+    deletedError: "That day was deleted.",
+    repeatError: `The repeat can’t change on one ${terms.block.sentence.one} alone.`,
+    pastError: "A past day can change only on its own.",
   },
 
   followUps: {

@@ -41,6 +41,7 @@ test("a second change made while the first saves goes after it, so the last choi
   render(<Harness initial={false} onSave={onSave} />, { wrapper: WithQueries });
 
   fireEvent.click(box());
+  await waitFor(() => expect(saved).toEqual([true]));
   fireEvent.click(box());
   expect(saved).toEqual([true]);
 

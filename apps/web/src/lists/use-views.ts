@@ -42,7 +42,7 @@ export function useViews(type: EntityType, views: LoadingQuery<readonly SavedVie
     const settle = settleAfter();
     const state = viewState({ ...view, state: saving });
     const filtered = JSON.stringify(state.filters) !== JSON.stringify(viewState(view).filters);
-    const { data: saved } = await update({ id: view.id, patch: { state }, ...(filtered && { said: copy.lists.views.filtersChanged(view.key === null ? view.name : copy.lists.views.all) }) });
+    const { data: saved } = await update({ id: view.id, patch: { state }, filtered });
     await settle(saved);
   }, [view, saving, update, settleAfter]);
 

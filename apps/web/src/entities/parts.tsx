@@ -31,7 +31,8 @@ import { LinksSection } from "../links/LinksSection";
 import { EditedLine } from "../notes/EditedLine";
 import { RecordMarkDone } from "../notes/MarkDoneButton";
 import { NotesPage } from "../notes/NotesPage";
-import { type MarkableNote, useNoteDueDone, useNoteMenu } from "../notes/use-mark-done";
+import { useNoteDueDone, useNoteMenu } from "../notes/use-mark-done";
+import type { Markable } from "./use-mark-done";
 import type { EntityNav, NavItem, PageRoute } from "../shell/nav";
 import { RecordTick, rowTick } from "../tasks/TaskTick";
 import { AddTaskRow } from "../tasks/AddTaskRow";
@@ -74,7 +75,7 @@ export interface WebEntityPart {
 }
 
 export interface DueDone {
-  run: (due: MarkableNote) => Promise<unknown>;
+  run: (due: Markable) => Promise<unknown>;
   error: string;
 }
 

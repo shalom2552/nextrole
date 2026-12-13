@@ -81,7 +81,6 @@ export const dashboard = {
         label: (title: string) => `Push ${reminder.title.one} ${title}`,
         error: `Couldn’t push the ${reminder.sentence.one}.`,
         submit: `Push ${reminder.title.one}`,
-        done: (title: string, when: string) => `${reminder.title.one} ${quote(title)} pushed to ${when}`,
       },
     },
     quiet: {
@@ -113,13 +112,27 @@ export const dashboard = {
     },
     today: {
       title: common.when.today,
-      description: `${capitalized(common.near.today)}’s ${block.sentence.many} and ${task.sentence.many} in time order, overdue ${task.sentence.many} first.`,
-      shown: (n: number) => count(n, rows),
-      empty: {
-        title: `No ${block.title.many} or ${task.title.many} ${common.when.today}`,
-        description: `${capitalized(task.sentence.many)} due ${common.near.today} and ${block.sentence.many} on ${common.near.today}’s ${app.nav.calendar} show here.`,
-      },
-      loadError: common.loadError(`${block.title.many} and ${task.title.many}`),
+      description: `${capitalized(common.near.today)}’s ${block.sentence.many} in time order.`,
+      shown: (n: number) => count(n, block.title),
+      empty: { title: `No ${block.title.many} ${common.when.today}` },
+      openCalendar: `${common.open} ${app.nav.calendar}`,
+      loadError: common.loadError(block.title.many),
+      ...opens,
+    },
+    timeline: {
+      title: "Timeline",
+      description: `${capitalized(common.near.today)}’s hours as the ${app.nav.calendar} draws them, from the current hour.`,
+      size: "Size",
+      sizes: { compact: "Compact", tall: "Tall", day: "Full Day" },
+      loadError: common.loadError(common.when.today),
+      ...opens,
+    },
+    tasks: {
+      title: task.title.many,
+      description: `Open ${task.sentence.many}, overdue first, then by date, those with no date last.`,
+      shown: (n: number) => count(n, task.title),
+      empty: { title: `No Open ${task.title.many}`, description: `${capitalized(task.sentence.many)} you add show here until they’re done.` },
+      loadError: common.loadError(task.title.many),
       ...opens,
     },
     stickyNote: {

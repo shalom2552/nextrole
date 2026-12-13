@@ -1,4 +1,18 @@
-import { copy, dayOf, emptyEntityValues, type EntityRecord, formatDayDate, localInstant, nextReminder, noteType, remindersPath, showMax, type Widget, defaultDashboard } from "@nextrole/shared";
+import {
+  changeToast,
+  copy,
+  dayOf,
+  emptyEntityValues,
+  type EntityRecord,
+  formatDayDate,
+  localInstant,
+  nextReminder,
+  noteType,
+  remindersPath,
+  showMax,
+  type Widget,
+  defaultDashboard,
+} from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -141,8 +155,8 @@ test("it lists the open Reminders, the due ones oldest first in the overdue and 
   expect(whens.slice(0, 4).map((when) => when.textContent)).toEqual([due.overdue(2), due.overdue(1), due.overdue(1), due.dueToday]);
   expect(whens[4]?.textContent).toBe(new Date(midnight(2)).toLocaleDateString(undefined, { weekday: "long" }));
   expect(whens[5]?.textContent).toBe(new Date(localInstant("2026-12-04", 9, 0)).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }));
-  expect(within(links[1] as HTMLElement).getByText(notes.repeats("weekly"))).toBeDefined();
-  expect(links[0]?.textContent).not.toContain("Repeats");
+  expect(within(links[1] as HTMLElement).getByText(notes.rule.every(1, notes.rule.units.weekly), { exact: false })).toBeDefined();
+  expect(links[0]?.textContent).not.toContain(notes.rule.every(1, notes.rule.units.weekly));
   expect(box.textContent).not.toContain(copy.dashboard.more(6, 6));
 });
 
@@ -236,7 +250,7 @@ test("Done writes Done and its toast offers Undo, which undoes that change", asy
 
   await waitFor(() => expect(rowTitles(box)).toEqual(["Update CV", "Send thank-you notes"]));
   expect(noteWrites()).toEqual([{ method: "PATCH", url: `/api/entities/notes/${testId(2)}`, body: { state: "done" } }]);
-  const toast = (await screen.findByText(notes.markDone.done("Pay rent"))).closest("li") as HTMLElement;
+  const toast = (await screen.findByText(changeToast({ kind: "done", thing: copy.terms.reminder }) as string)).closest("li") as HTMLElement;
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(api.fetch).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/changes\/.+\/undo$/), expect.objectContaining({ method: "POST" })));
 });
@@ -252,9 +266,9 @@ test("Done on a repeating Reminder moves it to its next date, and the row moves 
   fireEvent.click(doneButton(box, "Weekly review"));
 
   await waitFor(() => expect(rowTitles(box)).toEqual(["Update CV", "Renew the domain", "Weekly review"]));
-  const next = nextReminder({ at: midnight(-1), timed: false, repeat: "weekly", days: [], anchor: null }, dayOf(now), browserTimeZone());
+  const next = nextReminder({ at: midnight(-1), timed: false, repeat: "weekly", days: [], anchor: null }, dayOf(now), browserTimeZone(), "monday");
   expect(noteWrites()).toEqual([{ method: "PATCH", url: `/api/entities/notes/${testId(1)}`, body: { reminder: next, state: "open" } }]);
-  expect(await screen.findByText(notes.markDone.done("Weekly review"))).toBeDefined();
+  expect(await screen.findByText(changeToast({ kind: "done", thing: copy.terms.reminder }) as string)).toBeDefined();
   expect(document.activeElement).toBe(doneButton(box, "Weekly review"));
 });
 
@@ -274,7 +288,7 @@ test("Push opens the day menu, and a day moves the Reminder there in one write, 
   expect(noteWrites()).toEqual([
     { method: "PATCH", url: `/api/entities/notes/${testId(1)}`, body: { reminder: { at: localInstant("2026-11-28", 15, 45).toISOString(), timed: true, repeat: "never", days: [], anchor: null } } },
   ]);
-  const toast = (await screen.findByText(new RegExp(`^${copy.terms.reminder.title.one} “Update CV” pushed to`))).closest("li") as HTMLElement;
+  const toast = (await screen.findByText(changeToast({ kind: "pushed", thing: copy.terms.reminder }) as string)).closest("li") as HTMLElement;
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(api.fetch).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/changes\/.+\/undo$/), expect.objectContaining({ method: "POST" })));
 });
@@ -354,7 +368,7 @@ test("after Undo brings a row back with focus on its Done, the toasts closing mo
       if (!/^\/api\/changes\/.+\/undo$/.test(url)) return served(url, init);
       undone = true;
       api.records.notes = (api.records.notes ?? []).map((record) => (record.id === testId(2) ? { ...record, values: { ...record.values, state: "open" } } : record));
-      return Response.json({ undone: { id: "change-1", label: notes.markDone.done("Pay rent") } });
+      return Response.json({ undone: { id: "change-1", label: changeToast({ kind: "done", thing: copy.terms.reminder }) as string } });
     }),
   );
   const box = await region();
@@ -363,7 +377,7 @@ test("after Undo brings a row back with focus on its Done, the toasts closing mo
   act(() => doneButton(box, "Pay rent").focus());
   fireEvent.click(doneButton(box, "Pay rent"));
   await waitFor(() => expect(document.activeElement).toBe(doneButton(box, "Send thank-you notes")));
-  const toast = (await screen.findByText(notes.markDone.done("Pay rent"))).closest("li") as HTMLElement;
+  const toast = (await screen.findByText(changeToast({ kind: "done", thing: copy.terms.reminder }) as string)).closest("li") as HTMLElement;
   const undo = within(toast).getByRole("button", { name: copy.common.undo });
   act(() => undo.focus());
   fireEvent.click(undo);

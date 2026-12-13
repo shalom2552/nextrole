@@ -1,4 +1,4 @@
-import { copy, count as countOf, defaultListState, type EntityType, entityTypes, type Option, optionLists, type SavedView } from "@nextrole/shared";
+import { changeToast, copy, count as countOf, defaultListState, type EntityType, entityTypes, type Option, optionLists, type SavedView } from "@nextrole/shared";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
@@ -107,7 +107,7 @@ test("Save as view keeps a one-ended filter, sort, group, view type and columns;
 
   await waitFor(() => expect(selected()).toBe(copy.lists.views.defaultName(1)));
   expect(views.views).toHaveLength(1);
-  expect(screen.queryByText(copy.changes.added(copy.terms.view, copy.lists.views.defaultName(1)))).toBeNull();
+  expect(screen.queryByText(changeToast({ kind: "added", thing: copy.terms.view }) as string)).toBeNull();
   expect(views.views[0]?.state).toEqual({ ...settings, search: "", viewType: "table", hiddenColumns: [], hideEmpty: false, cardFields: null, showArchived: false });
   expect(params()).toEqual({ view: views.views[0]?.id });
   expect(screen.queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
@@ -171,7 +171,7 @@ test("a filter added to or removed from a view is kept with an Undo toast; Undo 
   fireEvent.click(screen.getByRole("button", { name: copy.lists.filter.removeChip("Score") }));
 
   await waitFor(() => expect(views.views[0]?.state.filters).toEqual([]));
-  const toast = toastOf(await screen.findByText(copy.lists.views.filtersChanged("Mine")));
+  const toast = toastOf(await screen.findByText(changeToast({ kind: "changed", thing: copy.terms.view }) as string));
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(api.fetch.mock.calls.map(([url]) => String(url))).toContain("/api/changes/view-change-1/undo"));
 });

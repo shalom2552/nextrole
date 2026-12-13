@@ -26,7 +26,7 @@ function sharedValue(records: readonly EntityRecord[], key: string): string | nu
 }
 
 function useSetOption({ type, records, done }: BulkActionProps) {
-  const update = useBulkUpdateEntities(type);
+  const update = useBulkUpdateEntities(type, "changed");
   return async (field: OptionField, value: string | null) => {
     try {
       await update.mutateAsync({ ids: records.map((record) => record.id), values: { [field.key]: value } });

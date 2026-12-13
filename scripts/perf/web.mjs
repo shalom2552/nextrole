@@ -409,6 +409,8 @@ async function screens() {
   return [
     { path: "/", label: "/ (startup, Dashboard)" },
     { path: "/calendar" },
+    { path: "/calendar?view=day" },
+    { path: "/calendar?view=week" },
     { path: "/pipeline" },
     { path: "/organizations" },
     { path: `/organizations/${bigOrg}`, label: "/organizations/:id (most applications)" },
@@ -879,6 +881,24 @@ if (flowsWanted) {
     act: () => page.keyboard.press("Enter"),
     done: answered("PATCH", "/api/entities/blocks/"),
   });
+  const series = (await getJson("/api/entities/blocks")).find((each) => each.values.series === null && each.values.start.repeat === "weekly");
+  if (series) {
+    const first = Date.parse(series.values.start.at);
+    const weeks = Math.max(3, Math.ceil((now - first) / (7 * 86_400_000)));
+    const on = new Date(first + weeks * 7 * 86_400_000).toISOString().slice(0, 10);
+    await visit(`/calendar?day=${on}&block=${series.id}&on=${on}`);
+    await flow(session, "calendar: move one day of a repeating Block (start time, Enter)", {
+      setup: () =>
+        page.locator("input[name=blocks-start]").evaluate((input) => {
+          const clock = input.value === "07:00" ? "07:30" : "07:00";
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, clock);
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          input.focus();
+        }),
+      act: () => page.keyboard.press("Enter"),
+      done: answered("PATCH", "/days/"),
+    });
+  }
   await session.close();
 }
 

@@ -3,7 +3,7 @@ import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import { shownSpan } from "../components/page-scroller";
 import { edgeScroll, keepTouchesCancelable, type Press, type PressEnd, pressOn } from "../components/press";
 import { tokenWidth } from "../hooks/use-main-reaches";
-import { clickSpan, dayAt, grabOf, minutesAt, moveTimes, type Placed, rangeSpan, resizeTimes, type Span, snapTo, spanTimes } from "./layout";
+import { clickSpan, dayAt, grabOf, minutesAt, moveTimes, pieceKey, type Placed, rangeSpan, resizeTimes, type Span, snapTo, spanTimes } from "./layout";
 
 export interface GridDragOptions {
   days: readonly string[];
@@ -13,7 +13,7 @@ export interface GridDragOptions {
   drafted: ReadonlyMap<string, Placed[]> | null;
   held: string | null;
   onDraft: (times: BlockTimes) => void;
-  onPlace: (item: DatedItem, times: BlockTimes) => void;
+  onPlace: (item: DatedItem, times: BlockTimes) => Promise<boolean> | undefined;
   onLift: () => () => void;
   onHeld: (id: string | null) => void;
 }
@@ -68,8 +68,8 @@ function swallowClick(afterRelease: boolean) {
   window.addEventListener("pointercancel", () => off.abort(), { capture: true, signal: off.signal });
 }
 
-function pieceOf(timed: ReadonlyMap<string, Placed[]>, day: string, id: string): Placed | null {
-  return timed.get(day)?.find(({ item }) => isBlockItem(item, id)) ?? null;
+function pieceOf(timed: ReadonlyMap<string, Placed[]>, day: string, key: string): Placed | null {
+  return timed.get(day)?.find(({ item }) => isBlockItem(item) && pieceKey(item) === key) ?? null;
 }
 
 function aimAt(target: Element, down: PointerEvent, timed: ReadonlyMap<string, Placed[]>): Aim | null {
@@ -255,7 +255,7 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
     }
     if (column !== width) {
       width = column;
-      ghost.style.width = `calc(${column}px - var(--spacing-calendar-item-gap))`;
+      ghost.style.width = `calc(${column}px - var(--spacing-calendar-item-gap) - var(--calendar-end-inset))`;
     }
     clock.data = formatClockRange(next.times.start, next.times.end, timeZone);
   };
@@ -344,7 +344,12 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
       const placed = landed && item && times && changed && !sameTimes(landed.times, times) ? landed : null;
       if (placed && item) {
         settle.current = clear;
-        options.onPlace(item, placed.times);
+        const placing = options.onPlace(item, placed.times);
+        void placing?.then((kept) => {
+          if (kept || settle.current !== clear) return;
+          clear();
+          said(words.putBack(item.title));
+        });
         said(
           aim.kind === "move"
             ? words.movedTo(item.title, formatLongDay(placed.span.day), words.timeRange(formatClock(placed.times.start, timeZone), formatClock(placed.times.end, timeZone)))
@@ -358,7 +363,7 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
         if (how === "back" && item) said(words.putBack(item.title));
       }
       release();
-      if (touch && item && how !== "gone") options.onHeld(item.id);
+      if (touch && item && how !== "gone") options.onHeld(pieceKey(item));
     },
   };
 }

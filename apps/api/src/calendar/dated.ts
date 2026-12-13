@@ -13,6 +13,8 @@ import {
   datedPath,
   dayMs,
   dayOf,
+  daysAfter,
+  type DatedFields,
   isCalendarDay,
   overdueItemsOf,
   overdueMax,
@@ -21,8 +23,9 @@ import {
   type ResolvedField,
   resolveEntityType,
   type UnnamedDatedItem,
+  withParts,
 } from "@nextrole/shared";
-import { and, between, eq, gt, gte, lt, ne, or, type SQL, sql } from "drizzle-orm";
+import { and, between, eq, gt, gte, isNotNull, isNull, lt, ne, or, type SQL, sql } from "drizzle-orm";
 import { type PgColumn, unionAll } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
 import { readDefinitions } from "../custom-fields/store.js";
@@ -34,12 +37,13 @@ import type { EntityStore } from "../entities/store.js";
 import { type EntityTable, live } from "../entities/table.js";
 import { Refusal } from "../errors.js";
 import { reminderColumns } from "../notes/reminders.js";
-import { queryOf, timeZoneOf } from "../query.js";
+import { queryOf, timeZoneOf, weekStartIn } from "../query.js";
 
 interface DatedQuery {
   from?: string;
   to?: string;
   timeZone?: string;
+  weekStart?: string;
 }
 
 interface DatedParts {
@@ -59,11 +63,11 @@ interface Found {
 
 const halfDay = dayMs / 2;
 
-function rangeOf({ from, to, timeZone }: DatedQuery): DatedRange {
+function rangeOf({ from, to, timeZone, weekStart }: DatedQuery): DatedRange {
   if (!isCalendarDay(from) || !isCalendarDay(to)) throw new Refusal(400, copy.server.dated.dayError);
   if (to < from) throw new Refusal(400, copy.server.dated.orderError);
   if (datedDays({ from, to }) > datedMaxDays) throw new Refusal(400, copy.server.dated.lengthError(datedMaxDays));
-  return { from, to, timeZone: timeZoneOf(timeZone) };
+  return { from, to, timeZone: timeZoneOf(timeZone), weekStart: weekStartIn(weekStart) };
 }
 
 function columnKeys(field: ResolvedField): string[] {
@@ -88,8 +92,17 @@ function inRange(field: ResolvedField, table: EntityTable, bounds: Bounds, ends:
   const at = column(dayTimeKeys(field).at);
   const [dayStart, dayEnd] = [new Date(start.getTime() - dayMs), new Date(end.getTime() + dayMs)];
   if (field.kind === "followUp") return and(lt(at, dayEnd), or(gte(at, dayStart), overlaps));
-  if (field.kind === "reminder") return and(lt(at, dayEnd), or(gte(at, dayStart), overlaps, ne(column(reminderKeys(field).repeat), "never" satisfies Repeat)));
+  if (field.kind === "reminder") {
+    const { repeat, until } = reminderKeys(field);
+    const repeating = and(ne(column(repeat), "never" satisfies Repeat), or(isNull(column(until)), gte(column(until), daysAfter(bounds.from, -1))));
+    return and(lt(at, dayEnd), or(gte(at, dayStart), overlaps, repeating));
+  }
   throw new Error(`${field.key} is a ${field.kind}, which holds no date`);
+}
+
+function partsInRange({ series }: DatedFields, table: EntityTable, { from, to }: Bounds): SQL | undefined {
+  if (!series) return undefined;
+  return and(isNotNull(table[series.link] as PgColumn), between(table[series.day] as PgColumn, daysAfter(from, -1), daysAfter(to, 1)));
 }
 
 function overdueOf({ table, type }: EntityRegistration, field: ResolvedField, { timeZone, today }: Span) {
@@ -98,7 +111,7 @@ function overdueOf({ table, type }: EntityRegistration, field: ResolvedField, { 
   const dayStart = datedBounds({ from: today, to: today, timeZone }).start;
   const before = or(and(eq(timed, true), lt(at, new Date(dayStart))), and(eq(timed, false), lt(at, new Date(Date.parse(`${today}T00:00:00.000Z`) - halfDay))));
   const localDay = sql`CASE WHEN ${timed} THEN (${at} AT TIME ZONE ${timeZone})::date ELSE ((${at} + interval '12 hours') AT TIME ZONE 'UTC')::date END`;
-  return { where: and(live(table), open, eq(column(keys.repeat), "never" satisfies Repeat), before), order: [localDay, timed, at, table.createdAt, table.id] };
+  return { where: and(live(table), open, before), order: [localDay, timed, at, table.createdAt, table.id] };
 }
 
 export async function datedOf(db: Db, registration: EntityRegistration, type: ResolvedEntityType, span: Span, overdue = overdueMax): Promise<Found> {
@@ -116,7 +129,7 @@ export async function datedOf(db: Db, registration: EntityRegistration, type: Re
   const inRangeRows = db
     .select({ ...columns, overdue: sql<string | null>`null::text`, total: sql<string | null>`null::bigint` })
     .from(table)
-    .where(and(live(table), or(...dated.dates.map((field) => inRange(field, table, bounds, dated.end)))));
+    .where(and(live(table), or(...dated.dates.map((field) => inRange(field, table, bounds, dated.end)), partsInRange(dated, table, bounds))));
   const overdueRows = overdueFields.map((field) => {
     const { where, order } = overdueOf(registration, field, span);
     return db
@@ -129,9 +142,11 @@ export async function datedOf(db: Db, registration: EntityRegistration, type: Re
   const [first, ...more] = overdueRows;
   const rows = (await (first ? unionAll(inRangeRows, first, ...more) : inRangeRows)) as Row[];
   const rests = new Map<string, number>();
-  const items = rows.flatMap((row) => {
-    const values = Object.fromEntries(dated.reads.map((field) => [field.key, field.custom !== null ? row[field.key] : kindPart(field).read(field, row)]));
-    const record = { id: row.id as string, values };
+  const read = rows.map((row) => ({
+    row,
+    record: { id: row.id as string, values: Object.fromEntries(dated.reads.map((field) => [field.key, field.custom !== null ? row[field.key] : kindPart(field).read(field, row)])) },
+  }));
+  const items = read.flatMap(({ row, record }) => {
     const made = (row.made as Date).toISOString();
     const marked = (found: UnnamedDatedItem[]) => found.map((item) => ({ ...item, made }));
     if (typeof row.overdue !== "string") return marked(datedItemsOf(dated, record, span, span.today));
@@ -139,7 +154,14 @@ export async function datedOf(db: Db, registration: EntityRegistration, type: Re
     rests.set(field, (rests.get(field) ?? Number(row.total)) - 1);
     return marked(overdueItemsOf(dated, record, span, span.today).filter((item) => item.field === field));
   });
-  return { items, rests: [...rests].flatMap(([field, more]) => (more > 0 ? [{ type: dated.type, field, day: span.today, more }] : [])) };
+  return {
+    items: withParts(
+      dated,
+      read.map(({ record }) => record),
+      items,
+    ),
+    rests: [...rests].flatMap(([field, more]) => (more > 0 ? [{ type: dated.type, field, day: span.today, more }] : [])),
+  };
 }
 
 export async function withTitles(db: Db, stores: DatedParts["stores"], items: readonly UnnamedDatedItem[]): Promise<DatedItem[]> {
@@ -154,7 +176,7 @@ export async function withTitles(db: Db, stores: DatedParts["stores"], items: re
 
 export function datedRoutes(db: Db, { registrations, stores, now = () => new Date() }: DatedParts) {
   return async (app: FastifyInstance) => {
-    app.get<{ Querystring: DatedQuery }>(datedPath, { schema: queryOf("from", "to", "timeZone") }, async (request): Promise<DatedAnswer> => {
+    app.get<{ Querystring: DatedQuery }>(datedPath, { schema: queryOf("from", "to", "timeZone", "weekStart") }, async (request): Promise<DatedAnswer> => {
       const range = rangeOf(request.query);
       const span = { ...range, today: dayOf(now(), range.timeZone) };
       const definitions = await readDefinitions(db);

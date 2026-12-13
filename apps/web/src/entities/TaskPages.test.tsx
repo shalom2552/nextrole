@@ -1,18 +1,20 @@
-import { contactType, copy, emptyEntityValues, fieldTextLimits, optionLists, reminderStates, starterViews } from "@nextrole/shared";
+import { changeToast, contactType, copy, emptyEntityValues, type EntityRecord, fieldTextLimits, optionLists, reminderStates, starterViews } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { dragByKeys, mouseDrag, stubColumnHeight } from "../components/kanban-fixtures";
 import { fakeOptionListsApi, testId } from "../option-lists/fake-api";
 import { fakeViewsApi, testView } from "../views/fake-api";
-import { api, backend, elsewhere, loadedRows, openAddress, resetPage, serve, setupApplications, titles, toastOf, typeInto } from "./entity-pages-fixtures";
+import { api, backend, elsewhere, loadedRows, openAddress, resetPage, serve, setupApplications, titles, toastOf, typeInto, watchUndo } from "./entity-pages-fixtures";
 import { testRecord } from "./fake-api";
+import { dayTimeText } from "./fields/cells";
 
 const words = copy.records.tasks;
+const taskSaid = (kind: "done" | "reopened", n?: number) => changeToast({ kind, thing: copy.terms.task, n }) as string;
 const day = (date: string) => ({ at: `${date}T00:00:00.000Z`, timed: false, repeat: "never", days: [], anchor: null });
 const todoState = starterViews.find((view) => view.entityType === "tasks")?.state;
 const todo = testView(1, { entityType: "tasks", name: copy.lists.views.todo, ...(todoState && { state: todoState }) });
 
-beforeEach(() => {
+function serveTasks(more: EntityRecord[] = []) {
   const lists = fakeOptionListsApi(optionLists, {});
   serve({
     records: {
@@ -20,12 +22,15 @@ beforeEach(() => {
         testRecord(1, { title: "Send the portfolio", day: day("2026-12-09"), state: "open", notes: null }),
         testRecord(2, { title: "Book the mock interview", day: day("2026-12-01"), state: "open", notes: null }),
         testRecord(3, { title: "Thank Dana", day: day("2026-12-02"), state: "done", notes: null }),
+        ...more,
       ],
     },
     fallback: fakeViewsApi([todo], lists.fetch).fetch,
     lists: lists.lists,
   });
-});
+}
+
+beforeEach(() => serveTasks());
 
 afterEach(resetPage);
 
@@ -43,7 +48,7 @@ test("Tasks opens on All in To Do order, open Tasks earliest day first and done 
   expect(screen.getByRole("link", { name: "Send the portfolio" }).className).not.toContain("line-through");
 });
 
-test("a New Task's Due card takes a day and time but offers no Repeat, and Save sends them with the title in one write", async () => {
+test("a New Task's Due card takes a day, a time and a Repeat, and Save sends them with the title in one write", async () => {
   await openAddress("/tasks/new");
   await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.task) });
 
@@ -53,12 +58,16 @@ test("a New Task's Due card takes a day and time but offers no Repeat, and Save 
   act(() => date.focus());
   fireEvent.change(date, { target: { value: "2026-12-03" } });
   fireEvent.keyDown(date, { key: "Enter" });
-  expect(screen.queryByRole("radiogroup", { name: copy.records.notes.repeat })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${copy.records.notes.repeat}`) }));
+  const repeat = screen.getByRole("radiogroup", { name: copy.records.notes.repeat });
+  const daily = within(repeat).getByRole("radio", { name: copy.optionLists.fixed.repeats.daily });
+  fireEvent.click(daily);
+  await waitFor(() => expect(daily.getAttribute("aria-checked")).toBe("true"));
   fireEvent.click(screen.getByRole("button", { name: copy.common.save }));
 
   const posts = () => api.writes.filter((write) => write.method === "POST" && write.url === "/api/entities/tasks");
   await waitFor(() => expect(posts()).toHaveLength(1));
-  expect(posts()[0]?.body).toMatchObject({ title: "Call Acme", day: { timed: false, repeat: "never" } });
+  expect(posts()[0]?.body).toMatchObject({ title: "Call Acme", day: { timed: false, repeat: "daily" } });
 });
 
 const undoCalls = () => api.fetch.mock.calls.map(([url]) => String(url)).filter((url) => /^\/api\/changes\/.+\/undo$/.test(url));
@@ -77,7 +86,7 @@ test("in All a row's round tick marks its Task done in one write without opening
   const patches = () => api.writes.filter((write) => write.method === "PATCH");
   await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(1)}`, body: { state: "done" } }]));
   expect(window.location.pathname).toBe("/tasks");
-  const toast = toastOf(await screen.findByText(words.markDone("Send the portfolio")));
+  const toast = toastOf(await screen.findByText(taskSaid("done")));
   await waitFor(() => expect(screen.getByRole("link", { name: "Send the portfolio" }).className).toContain("line-through"));
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
   expect(titles()).toEqual(["Book the mock interview", "Send the portfolio", "Thank Dana"]);
@@ -95,7 +104,7 @@ test("in To Do a ticked row leaves with an Undo toast", async () => {
 
   fireEvent.click(tickOf("Send the portfolio"));
 
-  const toast = toastOf(await screen.findByText(words.markDone("Send the portfolio")));
+  const toast = toastOf(await screen.findByText(taskSaid("done")));
   await waitFor(() => expect(titles()).toEqual(["Book the mock interview"]));
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(undoCalls()).toHaveLength(1));
@@ -138,19 +147,48 @@ test("a press on a card's tick never starts a drag or opens the Task; a click ti
   fireEvent.click(tick);
   await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(1)}`, body: { state: "done" } }]));
   expect(window.location.pathname).toBe("/tasks");
-  await screen.findByText(words.markDone("Send the portfolio"));
+  await screen.findByText(taskSaid("done"));
 });
 
-test("a card moved from Open to Done is one write of Done, with Undo on its toast", async () => {
+test("a card moved from Open to Done is one write of Done, its toast says the Task is done, and its Undo takes back that change by its id", async () => {
   await openBoard();
+  const watched = watchUndo();
 
   await dragByKeys(within(boardColumn("Open")).getByRole("link", { name: /^Send the portfolio/ }), ["Space", "ArrowRight", "Space"]);
 
   await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(1)}`, body: { state: "done" } }]));
   expect(cardTitles("Done")).toContain("Send the portfolio");
-  const undo = await screen.findByRole("button", { name: copy.common.undo });
-  fireEvent.click(undo);
-  await waitFor(() => expect(undoCalls()).toHaveLength(1));
+  const toast = toastOf(await screen.findByText(taskSaid("done")));
+  fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
+  await waitFor(() => expect(watched.undone).toEqual(watched.written));
+  expect(watched.written).toHaveLength(1);
+});
+
+test("a repeating Task moved to Done goes through Done: one write moves its Due to the next date and keeps it open, and the toast says when it is next", async () => {
+  onFriday();
+  serveTasks([boards]);
+  await openBoard();
+
+  await dragByKeys(within(boardColumn("Open")).getByRole("link", { name: /^Check the job boards/ }), ["Space", "ArrowRight", "Space"]);
+
+  const next = repeating("2026-12-12", "daily");
+  await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(4)}`, body: { day: next, state: "open" } }]));
+  const toast = toastOf(await screen.findByText(taskSaid("done")));
+  expect(within(toast).getByText(copy.fields.reminder.next(dayTimeText({ at: next.at, timed: false }, "2026-12-11") ?? ""))).toBeDefined();
+  await waitFor(() => expect(cardTitles("Open")).toContain("Check the job boards"));
+  expect(cardTitles("Done")).not.toContain("Check the job boards");
+});
+
+test("a repeating Task moved to Done on a board keeps its place in Open while the board stays open", async () => {
+  onFriday();
+  serveTasks([boards, testRecord(5, { title: "Write the cover letter", day: day("2026-12-11"), state: "open", notes: null })]);
+  await openBoard();
+  const before = cardTitles("Open");
+
+  await dragByKeys(within(boardColumn("Open")).getByRole("link", { name: /^Check the job boards/ }), ["Space", "ArrowRight", "Space"]);
+
+  await screen.findByText(taskSaid("done"));
+  await waitFor(() => expect(cardTitles("Open")).toEqual(before));
 });
 
 test("New Task in the Done column opens New on Status Done", async () => {
@@ -200,6 +238,97 @@ test("the bulk bar marks picked Tasks done in one write and offers Mark as Open 
   expect(copy.lists.bulk.markOpen).toBe(words.reopen);
 });
 
+const repeating = (date: string, repeat: string, more: object = {}) => ({ ...day(date), repeat, ...more });
+
+function onFriday() {
+  vi.useFakeTimers({ now: new Date(2026, 11, 11, 12), toFake: ["Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+}
+
+const boards = testRecord(4, { title: "Check the job boards", day: repeating("2026-12-09", "daily"), state: "open", notes: null });
+
+test("a tick on a repeating Task moves its Due to the next date and leaves it open, in one write; the toast says when it is next, and one Undo restores it", async () => {
+  onFriday();
+  serveTasks([boards]);
+  await openAddress("/tasks");
+  await loadedRows();
+
+  fireEvent.click(await waitFor(() => tickOf("Check the job boards")));
+
+  const next = repeating("2026-12-12", "daily");
+  const patches = () => api.writes.filter((write) => write.method === "PATCH");
+  await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(4)}`, body: { day: next, state: "open" } }]));
+  const toast = toastOf(await screen.findByText(taskSaid("done")));
+  expect(within(toast).getByText(copy.fields.reminder.next(dayTimeText({ at: next.at, timed: false }, "2026-12-11") ?? ""))).toBeDefined();
+  await waitFor(() => expect(tickOf("Check the job boards").getAttribute("aria-checked")).toBe("false"));
+  fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
+  await waitFor(() => expect(undoCalls()).toHaveLength(1));
+  expect(patches()).toHaveLength(1);
+});
+
+test("a tick on a repeating Task stays ticked for a beat once the write answers, then the row shows it open on its next date", async () => {
+  onFriday();
+  serveTasks([boards]);
+  document.documentElement.style.setProperty("--duration-page", "400ms");
+  onTestFinished(() => {
+    document.documentElement.style.removeProperty("--duration-page");
+  });
+  await openAddress("/tasks");
+  await loadedRows();
+
+  fireEvent.click(await waitFor(() => tickOf("Check the job boards")));
+  await screen.findByText(taskSaid("done"));
+  expect(tickOf("Check the job boards").getAttribute("aria-checked")).toBe("true");
+  await waitFor(() => expect(tickOf("Check the job boards").getAttribute("aria-checked")).toBe("false"));
+});
+
+test("Done on a repeating Task's page moves it on", async () => {
+  onFriday();
+  serveTasks([boards]);
+  await openAddress(`/tasks/${testId(4)}`);
+  await screen.findByRole("heading", { level: 1, name: "Check the job boards" });
+  fireEvent.click(screen.getByRole("button", { name: copy.records.notes.markDone.tooltip }));
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${testId(4)}`, body: { day: repeating("2026-12-12", "daily"), state: "open" } }));
+});
+
+test("Done on a repeating Task past its end day makes it done on the date it had and keeps its repeat, so a reopen gives back the repeating Task", async () => {
+  onFriday();
+  const rule = repeating("2026-12-04", "weekly", { days: [5], until: "2026-12-10" });
+  serveTasks([testRecord(5, { title: "Send the weekly update", day: rule, state: "open", notes: null })]);
+  await openAddress(`/tasks/${testId(5)}`);
+  await screen.findByRole("heading", { level: 1, name: "Send the weekly update" });
+  fireEvent.click(screen.getByRole("button", { name: copy.records.notes.markDone.tooltip }));
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${testId(5)}`, body: { state: "done" } }));
+  fireEvent.click(await screen.findByRole("button", { name: words.reopen }));
+  await waitFor(() => expect(api.writes.at(-1)).toEqual({ method: "PATCH", url: `/api/entities/tasks/${testId(5)}`, body: { state: "open", day: rule } }));
+});
+
+test("the bulk bar leaves repeating Tasks out of Mark as Done, and its toast counts the ones marked; with only repeating ones picked it keeps its place and says why nothing was ticked", async () => {
+  serveTasks([boards]);
+  await openAddress("/tasks");
+  await loadedRows();
+  pick("Check the job boards");
+  const alone = await screen.findByRole("toolbar", { name: copy.lists.bulk.selected(1) });
+  const firstButton = (bar: HTMLElement) => within(bar).getAllByRole("button")[0]?.textContent;
+  expect(firstButton(alone)).toBe(copy.lists.bulk.markDone);
+  fireEvent.click(within(alone).getByRole("button", { name: copy.lists.bulk.markDone }));
+  expect(await screen.findByText(copy.lists.bulk.repeatingLeftOpen(1))).toBeDefined();
+  expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([]);
+  expect(screen.getByRole("toolbar", { name: copy.lists.bulk.selected(1) })).toBeDefined();
+
+  pick("Send the portfolio");
+  pick("Book the mock interview");
+  const bar = await screen.findByRole("toolbar", { name: copy.lists.bulk.selected(3) });
+  fireEvent.click(within(bar).getByRole("button", { name: copy.lists.bulk.markDone }));
+
+  const patches = () => api.writes.filter((write) => write.method === "PATCH");
+  await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: "/api/entities/tasks", body: { ids: [testId(2), testId(1)], values: { state: "done" } } }]));
+  const toast = toastOf(await screen.findByText(taskSaid("done", 2)));
+  expect(within(toast).getByText(copy.lists.bulk.repeatingLeftOpen(1))).toBeDefined();
+});
+
 test("on a phone Display offers Select Tasks: the bar opens with nothing picked, each tick turns to a box, a tap picks a row, and the bar's close ends it", async () => {
   const width = window.innerWidth;
   onTestFinished(() => {
@@ -233,7 +362,7 @@ test("a done Task's page offers Mark as Not Done, which reopens it with an Undo 
   fireEvent.click(screen.getByRole("button", { name: words.reopen }));
 
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${testId(3)}`, body: { state: "open" } }));
-  const toast = toastOf(await screen.findByText(words.markOpen("Thank Dana")));
+  const toast = toastOf(await screen.findByText(taskSaid("reopened")));
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(undoCalls()).toHaveLength(1));
 });
@@ -245,7 +374,7 @@ test("an open Task's page has Done in its header and Status in Details, not a se
   fireEvent.click(screen.getByRole("button", { name: copy.records.notes.markDone.tooltip }));
 
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${testId(1)}`, body: { state: "done" } }));
-  expect(await screen.findByText(words.markDone("Send the portfolio"))).toBeDefined();
+  expect(await screen.findByText(taskSaid("done"))).toBeDefined();
   const statuses = screen.getAllByRole("radiogroup", { name: words.state });
   expect(statuses).toHaveLength(1);
   expect(screen.getByRole("region", { name: copy.records.page.detailsTitle }).contains(statuses[0] as HTMLElement)).toBe(true);
@@ -259,7 +388,7 @@ function typeAndEnter(text: string) {
   fireEvent.keyDown(addBox(), { key: "Enter" });
 }
 
-test("the Add Task row makes a Task from its title on Enter, one write each, clears and keeps focus for the next; the new Tasks show right under it in the order typed", async () => {
+test("the Add Task row makes a Task from its title on Enter, one write each, clears and keeps focus for the next; the new Tasks show right under it in the order typed, with no toast", async () => {
   await openAddress("/tasks");
   await loadedRows();
   expect(document.activeElement).not.toBe(addBox());
@@ -272,6 +401,7 @@ test("the Add Task row makes a Task from its title on Enter, one write each, cle
   await waitFor(() => expect(creates().map((write) => write.body)).toEqual([{ title: "Call Acme" }, { title: "Email Dana" }]));
   expect(document.activeElement).toBe(addBox());
   await waitFor(() => expect(titles()).toEqual(["Call Acme", "Email Dana", "Book the mock interview", "Send the portfolio", "Thank Dana"]));
+  expect(document.querySelector("[data-sonner-toast]")).toBeNull();
 });
 
 test("the Add Task row sends nothing for an empty line, Escape clears it, and a refused title stays with the reason at the field", async () => {
@@ -335,7 +465,7 @@ test("on an Application's page a tick stays ticked and in place once its write i
   fireEvent.click(within(section).getByRole("checkbox", { name: "Ask about the team" }));
 
   await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH")).toHaveLength(1));
-  await screen.findByText(words.markDone("Ask about the team"));
+  await screen.findByText(taskSaid("done"));
   expect(within(section).getByRole("checkbox", { name: "Ask about the team" }).getAttribute("aria-checked")).toBe("true");
   expect(shown()).toEqual(["Ask about the team", "Send the take-home"]);
 });

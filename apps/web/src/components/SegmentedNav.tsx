@@ -2,7 +2,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { type MouseEvent, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { isCurrentItem, type PageNavItem, plainClick, useFocusPanelAfterNavigate } from "./PageNav";
-import { segmentedChoice, segmentedCurrent, segmentedTrack } from "./SegmentedControl";
+import { segmentedChoice, segmentedCurrent, segmentedHit, segmentedTrack } from "./SegmentedControl";
 import { SegmentedScroller, segmentedScrollChoice } from "./SegmentedScroller";
 
 interface SegmentedNavProps {
@@ -52,7 +52,7 @@ function SegmentedNavLink({ item, current, shown, pick }: { item: PageNavItem; c
       aria-current={current ? "page" : undefined}
       data-current={shown ? "" : undefined}
       data-slot="segmented-choice"
-      className={cn(segmentedChoice, segmentedScrollChoice, "text-view-tab", shown && segmentedCurrent)}
+      className={cn(segmentedChoice, segmentedHit, segmentedScrollChoice, "text-view-tab", shown && segmentedCurrent)}
     >
       {item.label}
       {item.count !== undefined && <span className="ms-chips tabular-nums">{item.count}</span>}

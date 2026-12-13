@@ -20,6 +20,8 @@ type Piece = Omit<Placed, "lane" | "lanes">;
 
 const minuteMs = 60_000;
 
+export const pieceKey = (item: Pick<DatedItem, "id" | "series" | "occurrence">) => (item.occurrence === undefined ? item.id : `${item.series ?? item.id}:${item.occurrence}`);
+
 const draftMinutes = 60;
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
@@ -98,8 +100,6 @@ export function packAllDay(items: readonly DatedItem[], days: readonly string[],
 export const snapTo = (minutes: number, step: number) => Math.round(minutes / step) * step;
 
 export const minutesAt = (y: number, hour: number) => (hour > 0 ? clamp((y * 60) / hour, 0, minutesInDay) : 0);
-
-export const openingScroll = (from: number, height: number, above: number) => Math.max(0, Math.floor((from / minutesInDay) * height - above));
 
 export const dayAt = (x: number, width: number, count: number) => (width > 0 ? clamp(Math.floor((x * count) / width), 0, count - 1) : 0);
 

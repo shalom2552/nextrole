@@ -1,58 +1,32 @@
-import { copy, type EntityRecord, entityTitle, isDoneReminder, nextReminder, noteType, type Reminder, readReminder, type ReminderState } from "@nextrole/shared";
+import { copy, type EntityRecord, entityTitle, isDoneReminder, noteType, readReminder } from "@nextrole/shared";
 import { PinIcon, PinOffIcon } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { useRowWrite } from "../components/RowActions";
-import { browserTimeZone } from "../api/client";
-import { useUpdateEntity } from "../entities/api";
 import type { Action } from "../components/Actions";
-import { dayTimeText } from "../entities/fields/cells";
-import { useToday } from "../hooks/use-today";
+import { type Markable, useMarkDone, useMarkOpen } from "../entities/use-mark-done";
 import { pinError, pinnableNote, usePin } from "./use-pin";
 
 const words = copy.records.notes;
 
-export interface MarkableNote {
-  id: string;
-  title: string;
-  reminder: Reminder;
-}
-
-export function markableNote(record: Pick<EntityRecord, "id" | "values">): MarkableNote | null {
+export function markableNote(record: Pick<EntityRecord, "id" | "values">): Markable | null {
   const { values } = record;
   const reminder = readReminder(values.reminder);
   if (!reminder || isDoneReminder(values)) return null;
   return { id: record.id, title: entityTitle(noteType, record), reminder };
 }
 
-export function useMarkDone(): (note: MarkableNote) => Promise<void> {
-  const { mutateAsync } = useUpdateEntity(noteType);
-  const today = useToday();
-  return useCallback(
-    async ({ id, title, reminder }: MarkableNote) => {
-      const label = words.markDone.done(title);
-      if (reminder.repeat === "never") {
-        await mutateAsync({ id, values: { state: "done" satisfies ReminderState }, said: { label } });
-        return;
-      }
-      const next = nextReminder(reminder, today, browserTimeZone());
-      await mutateAsync({ id, values: { reminder: next, state: "open" satisfies ReminderState }, said: { label, note: words.markDone.next(dayTimeText(next, today) ?? "") } });
-    },
-    [mutateAsync, today],
-  );
-}
-
 export function useNoteDueDone() {
-  const markDone = useMarkDone();
+  const markDone = useMarkDone(noteType);
   return useMemo(() => ({ run: markDone, error: words.markDone.error }), [markDone]);
 }
 
-export function useMarkNotDone(): (note: Pick<MarkableNote, "id" | "title">) => Promise<void> {
-  const { mutateAsync } = useUpdateEntity(noteType);
+export function useMarkNotDone(): (note: Pick<Markable, "id">) => Promise<void> {
+  const markOpen = useMarkOpen(noteType);
   return useCallback(
-    async ({ id, title }) => {
-      await mutateAsync({ id, values: { state: "open" satisfies ReminderState }, said: { label: words.markNotDone.done(title) } });
+    async ({ id }) => {
+      await markOpen({ id, reminder: null });
     },
-    [mutateAsync],
+    [markOpen],
   );
 }
 

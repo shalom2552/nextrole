@@ -95,6 +95,16 @@ const notificationTimes = defineSettings({
 const calendar = copy.app.settings.calendar;
 
 const calendarSettings = defineSettings({
+  calendarView: {
+    kind: "select",
+    label: calendar.calendarView.label,
+    description: calendar.calendarView.description,
+    options: [
+      { value: "day", label: calendar.calendarView.day },
+      { value: "week", label: calendar.calendarView.week },
+    ],
+    default: "week",
+  },
   weekStart: {
     kind: "select",
     label: calendar.weekStart.label,

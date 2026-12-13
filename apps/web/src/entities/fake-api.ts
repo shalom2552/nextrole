@@ -94,6 +94,7 @@ import {
   recordKey,
   type ThreadOutlook,
   type WaitingFacts,
+  type WeekStart,
   type WaitingInput,
   type WaitingSubjectType,
   waitingNotices,
@@ -114,18 +115,23 @@ import {
   dayOf,
   overdueItemsOf,
   overdueMax,
-  type EntitySlug,
   type OverdueRest,
   resolveEntityType,
   type TodayCut,
   todayCut,
+  blockType,
   todayPath,
-  todayTypes,
   type UndatedCut,
   undatedMax,
   undatedPath,
+  openTasksCut,
+  openTasksPath,
   endBeforeStartErrors,
   searchTypes,
+  withParts,
+  isOccurrenceRefusal,
+  isOccurrenceScope,
+  occurrenceWrite,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { stageCountsPath } from "../applications/stage-counts-api";
@@ -363,6 +369,7 @@ export function fakeEntitiesApi({
     if (url.startsWith(`${todayPath}?`)) return todayRoute(api, new URLSearchParams(url.slice(todayPath.length + 1)));
     if (url.startsWith(`${noteChoicesPath}?`)) return noteChoicesRoute(api, new URLSearchParams(url.slice(noteChoicesPath.length + 1)));
     if (url === undatedPath) return undatedRoute(api);
+    if (url.startsWith(`${openTasksPath}?`)) return openTasksRoute(api, new URLSearchParams(url.slice(openTasksPath.length + 1)));
     if (url === stageCountsPath) return stageCountsRoute(api);
     if (url === archiveCountsPath) return archiveCountsRoute(api);
     const archivedList = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/([^/?]+)\?archived=(true|false)$/);
@@ -394,6 +401,13 @@ export function fakeEntitiesApi({
     }
     const bulk = init?.method === "POST" && url.match(/^\/api\/entities\/([^/]+)\/(delete|references)$/);
     if (bulk) return bulkRoute(api, bulk[1] as string, bulk[2] as "delete" | "references", JSON.parse(String(init?.body)), references, nextChangeId);
+    const day = url.match(/^\/api\/entities\/([^/]+)\/([^/]+)\/days\/([^/?]+)(?:\?(.*))?$/);
+    if (day) {
+      const [, slug = "", id = "", on = "", query = ""] = day;
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      writes.push({ method: init?.method ?? "GET", url, body });
+      return occurrenceRoute(api, slug, id, on, init?.method === "PATCH" ? body : Object.fromEntries(new URLSearchParams(query)), init?.method === "PATCH", () => nextId++, nextChangeId);
+    }
     const match = url.match(/^\/api\/entities\/([^/]+)(?:\/([^/]+))?(\/references|\/duplicate)?$/);
     if (!match) return fallback(url, init);
     const [, slug = "", id, subPath] = match;
@@ -451,6 +465,53 @@ export function fakeEntitiesApi({
 
   api.fetch = fetch;
   return api;
+}
+
+const weekStartSent = (value: unknown): WeekStart => (value === "sunday" || value === "monday" ? value : settingDefaults.weekStart);
+
+function occurrenceRoute(world: RecordsAndLists, slug: string, id: string, day: string, sent: unknown, changing: boolean, newId: () => number, changeId: () => string): Response {
+  const type = entityTypeOf(slug);
+  const list = world.records[slug] ?? [];
+  const found = list.find((record) => record.id === id);
+  if (!type?.series || !found) return Response.json({ message: copy.server.notFoundError }, { status: 404 });
+  const { scope, timeZone, weekStart, values } = isRecord(sent) ? sent : {};
+  if (!isOccurrenceScope(scope)) return Response.json({ message: copy.server.occurrences.scopeError }, { status: 400 });
+  if (typeof timeZone !== "string") return Response.json({ message: copy.server.noTimeZoneError }, { status: 400 });
+  const { link, day: dayKey } = type.series;
+  const linked = found.values[link];
+  const series = typeof linked !== "string" ? found : found.values[dayKey] === day ? list.find((record) => record.id === linked) : undefined;
+  if (!series) return Response.json({ message: copy.server.occurrences.notOccurrenceError }, { status: 400 });
+  const part = series === found ? (list.find((record) => record.values[link] === series.id && record.values[dayKey] === day) ?? null) : found;
+  const edits = changing ? refusedOrSent(type, values, "update") : null;
+  if (edits instanceof Response) return edits;
+  const planned = occurrenceWrite(type, { series, part, day, today: dayOf(new Date(), timeZone), timeZone, weekStart: weekStartSent(weekStart) }, scope, edits);
+  if (isOccurrenceRefusal(planned)) return Response.json({ message: planned.message }, { status: planned.status });
+  const label = changeLabel.occurrence(type.labels, oneLineIn(world, type, part ?? series), day, scope, changing ? "changed" : "deleted");
+  const updatedAt = new Date().toISOString();
+  const put = (record: EntityRecord, values: EntityValues) => ({ ...record, updatedAt, values: settled(world, type, { ...record.values, ...values }) });
+  let data = series;
+  if (planned.kind === "part") {
+    data = part ? put(part, planned.values) : testRecord(newId(), settled(world, type, { ...emptyEntityValues(type), ...planned.values }));
+    world.records[slug] = [...list.filter((record) => record.id !== data.id), data];
+  } else if (planned.kind === "delete") {
+    world.records[slug] = list.filter((record) => record.id !== series.id && record.values[link] !== series.id);
+  } else if (planned.kind === "series") {
+    data = put(series, planned.series);
+    const written = data;
+    world.records[slug] = list.flatMap((record) => {
+      if (record.id === series.id) return [written];
+      if (record.values[link] !== series.id) return [record];
+      const values = planned.part(record.values);
+      return values === null ? [] : [Object.keys(values).length > 0 ? put(record, values) : record];
+    });
+  } else {
+    const ended = put(series, planned.series);
+    const next = planned.next && testRecord(newId(), settled(world, type, { ...emptyEntityValues(type), ...planned.next }));
+    const kept = list.filter((record) => record.values[link] !== series.id || String(record.values[dayKey]) < planned.from);
+    world.records[slug] = [...kept.map((record) => (record.id === series.id ? ended : record)), ...(next ? [next] : [])];
+    data = next ?? ended;
+  }
+  return Response.json({ data: withRelated(data, world, type), change: { id: changeId(), label } });
 }
 
 function listRoute(world: RecordsAndLists, slug: string, archived: boolean): Response {
@@ -634,6 +695,12 @@ function undatedRoute(world: RecordsAndLists): Response {
   return Response.json({ items, total: open.length } satisfies UndatedCut);
 }
 
+function openTasksRoute(world: RecordsAndLists, params: URLSearchParams): Response {
+  const open = (world.records[taskType.slug] ?? []).filter((record) => !isArchived(record) && record.values.state === "open");
+  const tasks = open.map((record) => ({ id: record.id, title: String(record.values.title ?? ""), due: readReminder(record.values.day), made: record.createdAt }));
+  return Response.json(openTasksCut(tasks, params.get("timeZone") ?? "UTC"));
+}
+
 function stageCountsRoute(world: RecordsAndLists): Response {
   const now = new Date();
   const applications = (world.records[applicationType.slug] ?? []).map((record) => ({ record, input: waitingInputIn(world, "applications", record, now) }));
@@ -708,7 +775,7 @@ function bulkSet(api: FakeEntitiesApi, type: EntityType, { ids, values: body }: 
     written.push(updated);
     return updated;
   });
-  return Response.json({ data: written.map((record) => withRelated(record, api, type)), change: written.length === 0 ? null : { id: changeId(), label: countedLabel(api, type, written, "edited") } });
+  return Response.json({ data: written.map((record) => withRelated(record, api, type)), change: written.length === 0 ? null : { id: changeId(), label: setLabel(api, type, written, values) } });
 }
 
 function followUpsRoute(api: FakeEntitiesApi, body: unknown, changeId: () => string): Response {
@@ -735,6 +802,12 @@ function followUpsRoute(api: FakeEntitiesApi, body: unknown, changeId: () => str
     followUp === null,
   );
   return Response.json({ data: written, change: changed ? { id: changeId(), label } : null });
+}
+
+function setLabel(api: FakeEntitiesApi, type: EntityType, written: readonly EntityRecord[], values: EntityValues): string {
+  const [one] = written;
+  const said = written.length === 1 && one ? type.editLabel?.(values, oneLineIn(api, type, one), one.values) : type.bulkLabel?.(values, written.length);
+  return said ?? countedLabel(api, type, written, "edited");
 }
 
 function countedLabel(api: FakeEntitiesApi, type: EntityType, records: readonly EntityRecord[], how: "edited" | "deleted"): string {
@@ -882,14 +955,17 @@ function linkRoute(api: FakeEntitiesApi, store: LinkStore, link: LinkDefinition,
 }
 
 function datedRoute(world: RecordsAndLists, params: URLSearchParams): Response {
-  const range = { from: params.get("from") ?? "", to: params.get("to") ?? "", timeZone: params.get("timeZone") ?? "UTC" };
+  const range = { from: params.get("from") ?? "", to: params.get("to") ?? "", timeZone: params.get("timeZone") ?? "UTC", weekStart: weekStartSent(params.get("weekStart")) };
   const today = dayOf(new Date(), range.timeZone);
   const named = (pick: typeof datedItemsOf) =>
     entityTypes.flatMap((type) => {
       const fields = datedFieldsOf(resolveEntityType(type, []));
-      return (world.records[type.slug] ?? [])
-        .filter((record) => !isArchived(record))
-        .flatMap((record) => pick(fields, record, range, today).map((item) => ({ ...item, title: oneLineIn(world, type, record), made: record.createdAt })));
+      const records = (world.records[type.slug] ?? []).filter((record) => !isArchived(record));
+      return withParts(
+        fields,
+        records,
+        records.flatMap((record) => pick(fields, record, range, today).map((item) => ({ ...item, title: oneLineIn(world, type, record), made: record.createdAt }))),
+      );
     });
   const overdue = named((fields, record, span, day) => overdueItemsOf(fields, record, span, day ?? today)).sort(datedDueOrder(range.timeZone));
   const { items, more } = cutPerDay([...named(datedItemsOf), ...overdue.slice(0, overdueMax)], range);
@@ -900,20 +976,18 @@ function datedRoute(world: RecordsAndLists, params: URLSearchParams): Response {
 
 function todayRoute(world: RecordsAndLists, params: URLSearchParams): Response {
   const today = params.get("today") ?? "";
-  const span = { from: today, to: today, timeZone: params.get("timeZone") ?? "UTC" };
-  const found = entityTypes
-    .filter((type) => todayTypes.includes(type.slug as EntitySlug))
-    .flatMap((type) => {
-      const fields = datedFieldsOf(resolveEntityType(type, []));
-      return (world.records[type.slug] ?? [])
-        .filter((record) => !isArchived(record))
-        .flatMap((record) => [...datedItemsOf(fields, record, span, today), ...overdueItemsOf(fields, record, span, today)].map((item) => ({ ...item, made: record.createdAt })));
-    });
-  const { items, total } = todayCut(found, 0, Number(params.get("show")), span.timeZone);
+  const span = { from: today, to: today, timeZone: params.get("timeZone") ?? "UTC", weekStart: weekStartSent(params.get("weekStart")) };
+  const fields = datedFieldsOf(resolveEntityType(blockType, []));
+  const records = (world.records[blockType.slug] ?? []).filter((record) => !isArchived(record));
+  const found = withParts(
+    fields,
+    records,
+    records.flatMap((record) => datedItemsOf(fields, record, span, today).map((item) => ({ ...item, made: record.createdAt }))),
+  );
+  const { items, total } = todayCut(found, Number(params.get("show")), span.timeZone);
   const titled = items.flatMap((item) => {
-    const type = entityTypes.find((candidate) => candidate.slug === item.type);
-    const record = world.records[item.type]?.find((candidate) => candidate.id === item.id);
-    return type && record ? [{ ...item, title: oneLineIn(world, type, record) }] : [];
+    const record = records.find((candidate) => candidate.id === item.id);
+    return record ? [{ ...item, title: oneLineIn(world, blockType, record) }] : [];
   });
   return Response.json({ items: titled, total } satisfies TodayCut);
 }

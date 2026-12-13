@@ -9,6 +9,18 @@ export const dayText = (year: number, month: number, date: number) => `${pad(yea
 
 export const dayParts = (day: string) => day.split("-").map(Number) as [number, number, number];
 
+export const datePattern = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function calendarDate(value: string): string | null {
+  const match = datePattern.exec(value);
+  if (!match) return null;
+  const [, year, month, day] = match.map(Number) as [number, number, number, number];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? value : null;
+}
+
+export const isCalendarDay = (value: unknown): value is string => typeof value === "string" && calendarDate(value) !== null;
+
 function utcDay(year: number, month: number, date: number): Date {
   const at = new Date(0);
   at.setUTCFullYear(year, month, date);

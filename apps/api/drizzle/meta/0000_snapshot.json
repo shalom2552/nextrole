@@ -1,5 +1,5 @@
 {
-  "id": "2193d189-9825-441d-a2c1-50408b3de786",
+  "id": "1cbd6dda-a8ed-4242-ae25-f4f095e53223",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -381,6 +381,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "start_until": {
+          "name": "start_until",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "start_every": {
+          "name": "start_every",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "end": {
           "name": "end",
           "type": "timestamp with time zone",
@@ -392,9 +404,49 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "series_id": {
+          "name": "series_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "series_day": {
+          "name": "series_day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "skipped": {
+          "name": "skipped",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
+        "blocks_series_unique": {
+          "name": "blocks_series_unique",
+          "columns": [
+            {
+              "expression": "series_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "series_day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "blocks_color_id": {
           "name": "blocks_color_id",
           "columns": [
@@ -424,6 +476,19 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "blocks_series_id_blocks_id_fk": {
+          "name": "blocks_series_id_blocks_id_fk",
+          "tableFrom": "blocks",
+          "tableTo": "blocks",
+          "columnsFrom": [
+            "series_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -445,6 +510,14 @@
         "blocks_start_anchor_known": {
           "name": "blocks_start_anchor_known",
           "value": "\"blocks\".\"start_anchor\" IS NULL OR (\"blocks\".\"start_repeat\" = 'monthly' AND \"blocks\".\"start_anchor\" BETWEEN 1 AND 31)"
+        },
+        "blocks_start_until_known": {
+          "name": "blocks_start_until_known",
+          "value": "\"blocks\".\"start_until\" IS NULL OR (\"blocks\".\"start_repeat\" IS NOT NULL AND \"blocks\".\"start_repeat\" <> 'never')"
+        },
+        "blocks_start_every_known": {
+          "name": "blocks_start_every_known",
+          "value": "\"blocks\".\"start_every\" IS NULL OR (\"blocks\".\"start_at\" IS NOT NULL AND \"blocks\".\"start_every\" BETWEEN 1 AND 99)"
         }
       },
       "isRLSEnabled": false
@@ -2364,6 +2437,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "reminder_until": {
+          "name": "reminder_until",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reminder_every": {
+          "name": "reminder_every",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "state": {
           "name": "state",
           "type": "text",
@@ -2435,6 +2520,14 @@
         "notes_reminder_anchor_known": {
           "name": "notes_reminder_anchor_known",
           "value": "\"notes\".\"reminder_anchor\" IS NULL OR (\"notes\".\"reminder_repeat\" = 'monthly' AND \"notes\".\"reminder_anchor\" BETWEEN 1 AND 31)"
+        },
+        "notes_reminder_until_known": {
+          "name": "notes_reminder_until_known",
+          "value": "\"notes\".\"reminder_until\" IS NULL OR (\"notes\".\"reminder_repeat\" IS NOT NULL AND \"notes\".\"reminder_repeat\" <> 'never')"
+        },
+        "notes_reminder_every_known": {
+          "name": "notes_reminder_every_known",
+          "value": "\"notes\".\"reminder_every\" IS NULL OR (\"notes\".\"reminder_at\" IS NOT NULL AND \"notes\".\"reminder_every\" BETWEEN 1 AND 99)"
         },
         "notes_state_known": {
           "name": "notes_state_known",
@@ -3577,6 +3670,13 @@
           "notNull": true,
           "default": "'60'"
         },
+        "calendar_view": {
+          "name": "calendar_view",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'week'"
+        },
         "week_start": {
           "name": "week_start",
           "type": "text",
@@ -3821,6 +3921,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "day_until": {
+          "name": "day_until",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "day_every": {
+          "name": "day_every",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "state": {
           "name": "state",
           "type": "text",
@@ -3931,6 +4043,14 @@
         "tasks_day_anchor_known": {
           "name": "tasks_day_anchor_known",
           "value": "\"tasks\".\"day_anchor\" IS NULL OR (\"tasks\".\"day_repeat\" = 'monthly' AND \"tasks\".\"day_anchor\" BETWEEN 1 AND 31)"
+        },
+        "tasks_day_until_known": {
+          "name": "tasks_day_until_known",
+          "value": "\"tasks\".\"day_until\" IS NULL OR (\"tasks\".\"day_repeat\" IS NOT NULL AND \"tasks\".\"day_repeat\" <> 'never')"
+        },
+        "tasks_day_every_known": {
+          "name": "tasks_day_every_known",
+          "value": "\"tasks\".\"day_every\" IS NULL OR (\"tasks\".\"day_at\" IS NOT NULL AND \"tasks\".\"day_every\" BETWEEN 1 AND 99)"
         },
         "tasks_state_known": {
           "name": "tasks_state_known",

@@ -1,6 +1,7 @@
 import { records } from "../copy/records.js";
 import { terms } from "../copy/terms.js";
 import { defineEntityType, type FieldDefinition, type FieldOfKind } from "../entity-types.js";
+import { readReminder } from "../fields/reminder.js";
 import type { ReminderState } from "../fixed-lists.js";
 
 const words = records.tasks;
@@ -10,8 +11,12 @@ type Values = Readonly<Record<string, unknown>>;
 const done: ReminderState = "done";
 const open: ReminderState = "open";
 
-function editLabel(written: Values, name: string): string | undefined {
-  if (Object.keys(written).length !== 1) return undefined;
+const dayAt = (value: unknown) => Date.parse(readReminder(value)?.at ?? "");
+
+function editLabel(written: Values, name: string, before: Values): string | undefined {
+  const keys = Object.keys(written);
+  if (keys.length === 2 && written.day !== undefined && written.state !== undefined) return dayAt(written.day) > dayAt(before.day) ? words.markDone(name) : words.markOpen(name);
+  if (keys.length !== 1) return undefined;
   if (written.state === done) return words.markDone(name);
   if (written.state === open) return words.markOpen(name);
   return undefined;
@@ -30,7 +35,7 @@ export const taskType = defineEntityType({
   titleField: "title",
   fields: [
     { key: "title", label: words.title, kind: "text" },
-    { key: "day", label: words.day, kind: "reminder", role: "due", calendarNoun: terms.task, allDay: true, rings: "timed", once: true },
+    { key: "day", label: words.day, kind: "reminder", role: "due", calendarNoun: terms.task, allDay: true, rings: "timed" },
     { key: "state", label: words.state, kind: "fixedOption", fixedList: "reminder-states", required: true },
     { key: "application", label: terms.application.title.one, kind: "relation", target: "applications", several: false },
     { key: "contact", label: terms.contact.title.one, kind: "relation", target: "contacts", several: false },

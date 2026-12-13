@@ -1,7 +1,7 @@
 import { copy, moveLabel } from "@nextrole/shared";
 import { asc, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { baseColumns } from "../db/columns.js";
@@ -29,7 +29,12 @@ const badges = pgTable("badges", {
     .notNull()
     .references(() => orgs.id),
 });
-const fixtureTables = [orgs, people, memos, badges];
+const steps = pgTable("steps", {
+  ...baseColumns(),
+  name: text("name").notNull(),
+  partOf: uuid("part_of").references((): AnyPgColumn => steps.id, { onDelete: "cascade" }),
+});
+const fixtureTables = [orgs, people, memos, badges, steps];
 
 let testDatabase: TestDatabase;
 let pool: pg.Pool;
@@ -40,7 +45,7 @@ beforeAll(async () => {
   testDatabase = await createTestDatabase();
   pool = new pg.Pool(testDatabase.config);
   db = drizzle({ client: pool });
-  await createSchemaTables((statement) => pool.query(statement), {}, { orgs, people, memos, badges, changes, changeRows });
+  await createSchemaTables((statement) => pool.query(statement), {}, { orgs, people, memos, badges, steps, changes, changeRows });
   await installJournal(db, fixtureTables);
   journal = createJournal(db, { tables: fixtureTables });
 });
@@ -55,6 +60,7 @@ beforeEach(async () => {
     await tx.delete(badges);
     await tx.delete(orgs);
     await tx.delete(memos);
+    await tx.delete(steps);
   });
 });
 
@@ -324,4 +330,20 @@ test("undo of a change to a table that is no longer journaled is refused, and no
   expect(await narrower.undo(changeId(written))).toMatchObject({ ok: false, reason: "conflict" });
   expect(await snapshot()).toEqual(current);
   expect(await journal.undo(changeId(written))).toMatchObject({ ok: true });
+});
+
+test("undo of a delete that cascaded within one table puts each row back after the row it points at, over more rows than one write takes", async () => {
+  const parts = 1_200;
+  const [first] = await withoutJournal(db, (tx) => tx.insert(steps).values({ name: "Series" }).returning());
+  if (!first) throw new Error("no step");
+  await withoutJournal(db, (tx) => tx.execute(sql`INSERT INTO steps (name, part_of) SELECT 'Part ' || n, ${first.id}::uuid FROM generate_series(1, ${parts}) AS n`));
+  const count = async () => (await db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM steps`)).rows[0]?.n;
+
+  const written = await journal.record("Deleted the series", (tx) => tx.delete(steps).where(eq(steps.id, first.id)));
+  expect(await count()).toBe(0);
+
+  expect(await journal.undo(changeId(written))).toMatchObject({ ok: true });
+  expect(await count()).toBe(parts + 1);
+  expect(await journal.redoLatest()).toMatchObject({ ok: true });
+  expect(await count()).toBe(0);
 });

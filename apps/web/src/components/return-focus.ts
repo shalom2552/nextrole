@@ -8,6 +8,7 @@ const control =
 let latest: HTMLElement[] = [];
 let fieldAtPress: HTMLElement | null = null;
 let afterPointerDown = false;
+let byKey = false;
 let fresh = false;
 let listening = false;
 
@@ -18,6 +19,7 @@ function note(event: Event) {
   latest = openerChain(event.type === "keydown" ? target : (target?.closest(control) ?? null));
   if (event.type !== "click" || !afterPointerDown) fieldAtPress = textField(document.activeElement);
   afterPointerDown = event.type === "pointerdown";
+  if (event.type !== "click") byKey = event.type === "keydown";
   fresh = true;
 }
 
@@ -69,6 +71,8 @@ function focusAtEnd(field: HTMLElement): boolean {
   }
   return true;
 }
+
+export const openedByKey = () => byKey;
 
 export function pressedOpener(): HTMLElement[] {
   return [...latest];

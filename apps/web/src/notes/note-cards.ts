@@ -144,7 +144,7 @@ export function openLine(reminder: DayTime, today: string, now: Date): WhenLine 
 
 const repeatText = (values: EntityValues) => {
   const reminder = readReminder(values.reminder);
-  return reminder && repeatWords(reminder.repeat, reminder.days);
+  return reminder && repeatWords(reminder, whenDay(reminder));
 };
 
 export function reminderState(value: unknown, done: boolean, today: string, now: Date, keepsDay = false): WhenLine | null {

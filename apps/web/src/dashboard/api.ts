@@ -1,4 +1,4 @@
-import { copy, type Dashboard, type OptionsEdit, type Written } from "@nextrole/shared";
+import { copy, type Dashboard, type OptionsEdit, sameDashboard, type Written } from "@nextrole/shared";
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiRequest } from "../api/client";
 import { isGone } from "../api/query-client";
@@ -27,7 +27,7 @@ export function useOptionsSave(id: string) {
         throw new ApiError(copy.dashboard.editGone, 404);
       }
     },
-    toastLabel: () => null,
+    said: { kind: "edited" },
     cache: putDashboard,
     refetch: [dashboardKey],
     errorToast: copy.dashboard.optionsError,
@@ -39,10 +39,23 @@ export function useOptionsSave(id: string) {
     );
 }
 
+const { dashboard: place } = copy.terms;
+const dashboardNoun = { title: { one: place.title, many: place.title }, sentence: { one: place.sentence, many: place.sentence } };
+
+function onlyMoved(before: Dashboard | undefined, after: Dashboard): boolean {
+  if (!before || before.widgets.length !== after.widgets.length || sameDashboard(before, after)) return false;
+  const kept = before.widgets.flatMap((widget) => {
+    const now = after.widgets.find((each) => each.id === widget.id);
+    return now ? [{ ...now, home: widget.home, stack: widget.stack }] : [];
+  });
+  return kept.length === before.widgets.length && sameDashboard(before, { ...after, widgets: kept });
+}
+
 export function useSaveDashboard() {
+  const queryClient = useQueryClient();
   const save = useUndoableMutation({
     mutationFn: (dashboard: Dashboard) => apiRequest<Written<Dashboard>>(dashboardPath, { method: "PUT", body: dashboard }),
-    undoable: true,
+    said: (dashboard) => (onlyMoved(queryClient.getQueryData<Dashboard>(dashboardKey), dashboard) ? { kind: "reordered", thing: copy.terms.widget } : { kind: "changed", thing: dashboardNoun }),
     cache: putDashboard,
     refetch: [dashboardKey],
     errorToast: copy.dashboard.saveError,

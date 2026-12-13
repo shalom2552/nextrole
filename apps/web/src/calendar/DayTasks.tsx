@@ -1,6 +1,6 @@
-import { copy, type DatedAnswer, type DatedItem, type EntityValues, entityTypeOf, formatClock, formatClockRange, readDate, reminderOf, taskDayField, taskType } from "@nextrole/shared";
-import { CheckIcon } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { copy, type DatedAnswer, type DatedItem, type EntityValues, entityTypeOf, formatClock, formatClockRange, readDate, type Reminder, reminderOf, taskDayField, taskType } from "@nextrole/shared";
+import { CheckIcon, ChevronRightIcon, PlusIcon, RepeatIcon } from "lucide-react";
+import { type MouseEvent, type ReactNode, useId } from "react";
 import { cn } from "@/lib/utils";
 import { GroupBand } from "../components/GroupBand";
 import { bleedVar, MenuScroller, pickerNote } from "../components/picker/PickerMenu";
@@ -72,7 +72,7 @@ export function dayTasksOf(answer: DatedAnswer | undefined, timeZone: string): R
 export const withoutTasks = (items: readonly DatedItem[]) => items.filter((item) => !isTask(item));
 
 function countOf(tasks: DayTasks | undefined, pending: ReadonlyMap<string, boolean>) {
-  const open = tasks?.tasks.filter((task) => !(pending.get(taskTickKey(task.id)) ?? task.done === true)) ?? [];
+  const open = tasks?.tasks.filter((task) => task.ahead === true || !(pending.get(taskTickKey(task.id)) ?? task.done === true)) ?? [];
   const rest = tasks?.rest ?? 0;
   return { open: open.length + rest, overdue: open.filter((task) => task.overdue !== undefined).length + rest, done: (tasks?.tasks.length ?? 0) - open.length };
 }
@@ -87,22 +87,63 @@ function chipLabel(tasks: ReturnType<typeof countOf>, others: OthersCount) {
 
 const TaskIcon = entityLooks.tasks.icon;
 
+const dayRowLook =
+  "flex min-h-button-hit w-full min-w-0 items-center gap-icon-label ps-calendar-text-x pe-edge text-start text-calendar-chip outline-none transition-colors hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-muted";
+const dayRowIcon = "size-icon shrink-0";
+const dayRowChevron = <ChevronRightIcon aria-hidden className="size-icon shrink-0 text-faint" />;
+
 interface DayChipProps {
   day: string;
   tasks: DayTasks | undefined;
   others?: OthersCount;
   onOpen: (day: string, opener: HTMLElement) => void;
+  button?: boolean;
+  adds?: boolean;
 }
 
-export function DayChip({ day, tasks, others = noOthers, onOpen }: DayChipProps) {
+export function DayChip({ day, tasks, others = noOthers, onOpen, button = false, adds = false }: DayChipProps) {
   const counts = countOf(tasks, usePendingTicks());
+  const detailId = useId();
   const shown = counts.open + others.open;
   const done = counts.done + others.done;
-  if (shown === 0 && done === 0) return null;
+  const empty = shown === 0 && done === 0;
+  if (empty && !(button && adds)) return null;
   const tone = counts.overdue > 0 ? "overdue" : shown > 0 ? "open" : "done";
+  const allLate = counts.overdue > 0 && counts.overdue >= shown;
   const Icon = shown > 0 ? TaskIcon : CheckIcon;
   const number = shown > 0 ? shown : done;
   const { labels } = taskType;
+  if (button) {
+    const open = (event: MouseEvent<HTMLButtonElement>) => onOpen(day, event.currentTarget);
+    if (empty)
+      return (
+        <button type="button" data-slot="calendar-day-chip" data-row="" data-day={day} data-tone="empty" onClick={open} className={cn(dayRowLook, "text-muted-foreground")}>
+          <PlusIcon aria-hidden className={dayRowIcon} />
+          <span className="flex-1 truncate">{copy.records.tasks.add}</span>
+          {dayRowChevron}
+        </button>
+      );
+    return (
+      <>
+        <button type="button" data-slot="calendar-day-chip" data-row="" data-day={day} data-tone={tone} aria-describedby={detailId} onClick={open} className={cn(dayRowLook, "tabular-nums")}>
+          <Icon aria-hidden className={cn(dayRowIcon, tone === "done" ? "text-faint" : "text-muted-foreground")} />
+          <span className="flex-1 truncate">
+            {!allLate && <span className={cn(tone === "done" && "text-faint")}>{shown > 0 ? copy.calendar.toDo(shown) : copy.calendar.doneCount(done)}</span>}
+            {counts.overdue > 0 && (
+              <>
+                {!allLate && copy.common.listSeparator}
+                <span className="text-overdue">{copy.calendar.overdueCount(counts.overdue)}</span>
+              </>
+            )}
+          </span>
+          {dayRowChevron}
+        </button>
+        <span id={detailId} hidden>
+          {chipLabel(counts, others)}
+        </span>
+      </>
+    );
+  }
   return (
     <button
       type="button"
@@ -139,18 +180,33 @@ export function whenOf(item: DatedItem, today: string, timeZone: string): { text
 
 function When({ task, today, timeZone }: { task: DatedItem; today: string; timeZone: string }) {
   const { text, tone } = whenOf(task, today, timeZone);
-  return text === "" ? null : <RowWhen tone={tone}>{text}</RowWhen>;
+  return text === "" && task.rule === undefined ? null : (
+    <RowWhen tone={tone} rule={task.rule}>
+      {text}
+    </RowWhen>
+  );
 }
 
-export function TaskRow({ task, trailing }: { task: { id: string; title: string; done?: true | undefined }; trailing?: ReactNode }) {
-  const tickable = { id: task.id, title: task.title, done: task.done === true };
+interface ShownTask {
+  id: string;
+  title: string;
+  done?: true | undefined;
+  rule?: Reminder | undefined;
+  ahead?: true | undefined;
+}
+
+const aheadLead = <RepeatIcon aria-hidden className="size-row-lead text-muted-foreground" />;
+
+export function TaskRow({ task, trailing }: { task: ShownTask; trailing?: ReactNode }) {
+  const tickable = { id: task.id, title: task.title, done: task.done === true, due: task.rule ?? null };
   const { done } = useShownDone(tickable);
-  return <LinkedRecordRow type={taskType} id={task.id} title={task.title} avatar={false} done={done} lead={<TaskTick task={tickable} />} trailing={trailing} inCard />;
+  const ahead = task.ahead === true;
+  return <LinkedRecordRow type={taskType} id={task.id} title={task.title} avatar={false} done={!ahead && done} lead={ahead ? aheadLead : <TaskTick task={tickable} />} trailing={trailing} inCard />;
 }
 
 const taskId = (task: { id: string }) => task.id;
 
-export function TaskRows<Task extends { id: string; title: string; done?: true | undefined }>({ tasks, trailing }: { tasks: readonly Task[]; trailing?: (task: Task) => ReactNode }) {
+export function TaskRows<Task extends ShownTask>({ tasks, trailing }: { tasks: readonly Task[]; trailing?: (task: Task) => ReactNode }) {
   const shown = useSteadyOrder(tasks, taskId);
   if (shown.length === 0) return null;
   return (

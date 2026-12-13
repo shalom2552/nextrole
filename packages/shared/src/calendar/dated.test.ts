@@ -8,6 +8,8 @@ import { noteType } from "../entities/notes.js";
 import { organizationType } from "../entities/organizations.js";
 import { defineEntityType, type EntityType } from "../entity-types.js";
 import { type CustomFieldDefinition, resolveEntityType, switchesOff } from "../fields/custom-fields.js";
+import type { Repeat } from "../fixed-lists.js";
+import { reminderOf } from "../fields/reminder.js";
 import { taskType } from "../entities/tasks.js";
 import type { EntitySlug } from "../registry.js";
 import {
@@ -26,9 +28,10 @@ import {
   overdueItemsOf,
   overdueMax,
   type UnnamedDatedItem,
+  withParts,
 } from "./dated.js";
 
-const week: DatedRange = { from: "2026-12-07", to: "2026-12-13", timeZone: "UTC" };
+const week: DatedRange = { from: "2026-12-07", to: "2026-12-13", timeZone: "UTC", weekStart: "monday" };
 
 const plain = (type: EntityType) => resolveEntityType(type, []);
 
@@ -183,12 +186,12 @@ describe("datedItemsOf", () => {
 
   test("the same instant lands on the day it is in the asked zone", () => {
     const values = { occurredAt: "2026-12-09T20:00:00.000Z" };
-    const range = { from: "2026-12-07", to: "2026-12-13" };
+    const range = { from: "2026-12-07", to: "2026-12-13", weekStart: "monday" } as const;
     const dayIn = (timeZone: string) => datedItemsOf(datedFieldsOf(plain(interactionType)), { id: "i", values }, { ...range, timeZone }).map((item) => item.day);
 
     expect(dayIn("Pacific/Auckland")).toEqual(["2026-12-10"]);
     expect(dayIn("America/Los_Angeles")).toEqual(["2026-12-09"]);
-    expect(datedItemsOf(datedFieldsOf(plain(interactionType)), { id: "i", values }, { from: "2026-12-10", to: "2026-12-10", timeZone: "America/Los_Angeles" })).toEqual([]);
+    expect(datedItemsOf(datedFieldsOf(plain(interactionType)), { id: "i", values }, { from: "2026-12-10", to: "2026-12-10", timeZone: "America/Los_Angeles", weekStart: "monday" })).toEqual([]);
   });
 
   test("a Block answers its start, end and color, and a Note its color, from each type's built-in Colors option", () => {
@@ -216,12 +219,132 @@ describe("datedItemsOf", () => {
 
   test("a day-only Reminder repeats on local midnight across a DST change", () => {
     const reminder = dayOnly("2026-10-30T04:00:00.000Z", { repeat: "daily", days: [], anchor: null });
-    const items = datedItemsOf(datedFieldsOf(plain(noteType)), { id: "n", values: { reminder } }, { from: "2026-10-31", to: "2026-11-02", timeZone: "America/New_York" });
+    const items = datedItemsOf(datedFieldsOf(plain(noteType)), { id: "n", values: { reminder } }, { from: "2026-10-31", to: "2026-11-02", timeZone: "America/New_York", weekStart: "monday" });
     expect(items.map(({ day, at }) => [day, at])).toEqual([
       ["2026-10-31", null],
       ["2026-11-01", null],
       ["2026-11-02", null],
     ]);
+  });
+});
+
+describe("a series and its parts", () => {
+  const blocks = datedFieldsOf(plain(blockType));
+  const weekdays = [1, 2, 3, 4, 5];
+  const rule = (repeat: Repeat, days: number[] = [], until: string | null = null) => reminderOf({ at: "", timed: true }, repeat, { days, until });
+  const series = (id: string, start: string, end: string, repeat = rule("weekly", weekdays)) => ({
+    id,
+    values: { name: id, ...blockValues({ start, end }, repeat), color: null, series: null, seriesDay: null, skipped: false },
+  });
+  const part = (id: string, of: string, seriesDay: string, start: string, end: string, skipped = false) => ({
+    id,
+    values: { name: id, ...blockValues({ start, end }), color: null, series: of, seriesDay, skipped },
+  });
+  const outreach = series("s", "2026-11-02T09:00:00.000Z", "2026-11-02T10:00:00.000Z");
+  const drawn = (records: { id: string; values: Record<string, unknown> }[], range: DatedRange = week) =>
+    withParts(
+      blocks,
+      records,
+      records.flatMap((record) => datedItemsOf(blocks, record, range)),
+    )
+      .map((item) => [item.day, item.at?.slice(11, 16), item.id, item.occurrence, item.series].filter(Boolean).join(" "))
+      .toSorted();
+
+  test("reads the type's series fields", () => {
+    expect(blocks.series).toEqual({ link: "series", day: "seriesDay", skipped: "skipped" });
+    expect(blocks.reads.map((field) => field.key)).toEqual(["start", "end", "color", "series", "seriesDay", "skipped"]);
+    expect(datedFieldsOf(plain(noteType)).series).toBeUndefined();
+  });
+
+  test("a weekday series draws Monday to Friday, each piece naming its own day", () => {
+    expect(datedItemsOf(blocks, outreach, week)[0]).toEqual({
+      type: "blocks",
+      id: "s",
+      field: "start",
+      day: "2026-12-07",
+      at: "2026-12-07T09:00:00.000Z",
+      end: "2026-12-07T10:00:00.000Z",
+      color: null,
+      occurrence: "2026-12-07",
+    });
+    expect(drawn([outreach])).toEqual([
+      "2026-12-07 09:00 s 2026-12-07",
+      "2026-12-08 09:00 s 2026-12-08",
+      "2026-12-09 09:00 s 2026-12-09",
+      "2026-12-10 09:00 s 2026-12-10",
+      "2026-12-11 09:00 s 2026-12-11",
+    ]);
+  });
+
+  test("a series begun ten years ago draws only the range's days", () => {
+    expect(drawn([series("old", "2016-12-05T09:00:00.000Z", "2016-12-05T10:00:00.000Z")]).map((line) => line.slice(0, 10))).toEqual([
+      "2026-12-07",
+      "2026-12-08",
+      "2026-12-09",
+      "2026-12-10",
+      "2026-12-11",
+    ]);
+  });
+
+  test("a one-time Block and a repeating Note name no occurrence", () => {
+    expect(
+      datedItemsOf(
+        blocks,
+        { id: "b", values: { name: "Once", ...blockValues({ start: "2026-12-08T09:00:00.000Z", end: "2026-12-08T10:00:00.000Z" }), series: null, seriesDay: null, skipped: false } },
+        week,
+      )[0],
+    ).not.toHaveProperty("occurrence");
+    const daily = datedItemsOf(datedFieldsOf(plain(noteType)), { id: "n", values: { reminder: timed("2026-11-01T09:00:00.000Z", { repeat: "daily", days: [], anchor: null }) } }, week);
+    expect(daily.some((item) => "occurrence" in item || "series" in item)).toBe(false);
+  });
+
+  test("a part moving Tuesday to 11:00 hides Tuesday's series piece and draws in its place, naming its series and day", () => {
+    const moved = part("p", "s", "2026-12-08", "2026-12-08T11:00:00.000Z", "2026-12-08T12:00:00.000Z");
+    expect(datedItemsOf(blocks, moved, week)).toEqual([
+      { type: "blocks", id: "p", field: "start", day: "2026-12-08", at: "2026-12-08T11:00:00.000Z", end: "2026-12-08T12:00:00.000Z", color: null, occurrence: "2026-12-08", series: "s" },
+    ]);
+    expect(drawn([outreach, moved])).toEqual([
+      "2026-12-07 09:00 s 2026-12-07",
+      "2026-12-08 11:00 p 2026-12-08 s",
+      "2026-12-09 09:00 s 2026-12-09",
+      "2026-12-10 09:00 s 2026-12-10",
+      "2026-12-11 09:00 s 2026-12-11",
+    ]);
+  });
+
+  test("a part moved into another week still hides its own day, and draws where it went", () => {
+    const moved = part("p", "s", "2026-12-08", "2026-12-15T11:00:00.000Z", "2026-12-15T12:00:00.000Z");
+    expect(drawn([outreach, moved])).toEqual(["2026-12-07 09:00 s 2026-12-07", "2026-12-09 09:00 s 2026-12-09", "2026-12-10 09:00 s 2026-12-10", "2026-12-11 09:00 s 2026-12-11"]);
+    expect(drawn([outreach, moved], { ...week, from: "2026-12-15", to: "2026-12-15" })).toEqual(["2026-12-15 09:00 s 2026-12-15", "2026-12-15 11:00 p 2026-12-08 s"]);
+  });
+
+  test("a skipped part draws nothing and hides its day", () => {
+    const skipped = part("x", "s", "2026-12-09", "2026-12-09T09:00:00.000Z", "2026-12-09T10:00:00.000Z", true);
+    expect(datedItemsOf(blocks, skipped, week)).toEqual([]);
+    expect(drawn([outreach, skipped]).map((line) => line.slice(0, 10))).toEqual(["2026-12-07", "2026-12-08", "2026-12-10", "2026-12-11"]);
+  });
+
+  test("a part hides only its own series' day", () => {
+    const other = part("p", "elsewhere", "2026-12-08", "2026-12-08T11:00:00.000Z", "2026-12-08T12:00:00.000Z");
+    expect(drawn([outreach, other]).filter((line) => line.startsWith("2026-12-08"))).toEqual(["2026-12-08 09:00 s 2026-12-08", "2026-12-08 11:00 p 2026-12-08 elsewhere"]);
+  });
+
+  test("a series stops after its end day", () => {
+    const ended = series("e", "2026-11-02T09:00:00.000Z", "2026-11-02T10:00:00.000Z", rule("weekly", weekdays, "2026-12-09"));
+    expect(drawn([ended]).map((line) => line.slice(0, 10))).toEqual(["2026-12-07", "2026-12-08", "2026-12-09"]);
+  });
+
+  test("a series piece over midnight draws on the next day too, naming the day it began, also when the series ended that day", () => {
+    const late = series("l", "2026-11-01T23:00:00.000Z", "2026-11-02T00:30:00.000Z", rule("daily"));
+    const day = { ...week, from: "2026-12-09", to: "2026-12-09" };
+    expect(datedItemsOf(blocks, late, day)).toEqual([
+      { type: "blocks", id: "l", field: "start", day: "2026-12-09", at: "2026-12-08T23:00:00.000Z", end: "2026-12-09T00:30:00.000Z", color: null, occurrence: "2026-12-08" },
+      { type: "blocks", id: "l", field: "start", day: "2026-12-09", at: "2026-12-09T23:00:00.000Z", end: "2026-12-10T00:30:00.000Z", color: null, occurrence: "2026-12-09" },
+    ]);
+    const ended = series("l", "2026-11-01T23:00:00.000Z", "2026-11-02T00:30:00.000Z", rule("daily", [], "2026-12-08"));
+    expect(drawn([ended], day)).toEqual(["2026-12-09 23:00 l 2026-12-08"]);
+    const daytime = series("d", "2026-11-01T09:00:00.000Z", "2026-11-01T10:00:00.000Z", rule("daily"));
+    expect(drawn([daytime], day)).toEqual(["2026-12-09 09:00 d 2026-12-09"]);
   });
 });
 
@@ -245,13 +368,22 @@ describe("a Task's day and the done mark", () => {
     ]);
   });
 
-  test("a ticked Task and a done one-time Reminder carry the done mark; open and repeating ones do not", () => {
+  test("a ticked Task and a done Reminder carry the done mark; open ones do not", () => {
     expect(datedItemsOf(tasks, task("t", dayOnly("2026-12-08T00:00:00.000Z"), "done"), week, today)[0]).toMatchObject({ day: "2026-12-08", done: true });
     expect(datedItemsOf(tasks, task("t", dayOnly("2026-12-10T00:00:00.000Z")), week, today)[0]?.done).toBeUndefined();
     expect(datedItemsOf(notes, { id: "n", values: { reminder: timed("2026-12-08T09:00:00.000Z", { repeat: "never" }), state: "done" } }, week, today)[0]?.done).toBe(true);
     expect(datedItemsOf(notes, { id: "n", values: { reminder: timed("2026-12-08T09:00:00.000Z", { repeat: "never" }), state: "open" } }, week, today)[0]?.done).toBeUndefined();
-    const daily = datedItemsOf(notes, { id: "r", values: { reminder: timed("2026-12-01T09:00:00.000Z", { repeat: "daily", days: [], anchor: null }), state: "done" } }, week, today);
-    expect(daily.some((item) => item.done)).toBe(false);
+  });
+
+  test("a done repeating Task or Reminder draws its one day, done, and no later dates", () => {
+    const finished = { repeat: "daily", days: [], anchor: null, until: "2026-12-10" };
+    const lastDay = datedItemsOf(tasks, task("t", { ...dayOnly("2026-12-10T00:00:00.000Z"), ...finished }, "done"), week, today);
+    expect(lastDay.map((item) => [item.day, item.done, item.ahead])).toEqual([["2026-12-10", true, undefined]]);
+    const early = datedItemsOf(tasks, task("t", { ...dayOnly("2026-12-11T00:00:00.000Z"), ...finished, until: "2026-12-13" }, "done"), week, today);
+    expect(early.map((item) => [item.day, item.done, item.ahead])).toEqual([["2026-12-11", true, undefined]]);
+    expect(overdueItemsOf(tasks, task("t", { ...dayOnly("2026-12-01T00:00:00.000Z"), ...finished }, "done"), week, today)).toEqual([]);
+    const reminder = datedItemsOf(notes, { id: "r", values: { reminder: timed("2026-12-10T09:00:00.000Z", finished), state: "done" } }, week, today);
+    expect(reminder.map((item) => [item.day, item.done, item.ahead])).toEqual([["2026-12-10", true, undefined]]);
   });
 
   test("an open Task before today is drawn on its own day, red, only when the range does not hold today", () => {
@@ -325,6 +457,78 @@ describe("a Task's day and the done mark", () => {
   });
 });
 
+describe("a repeating Task or Reminder", () => {
+  const tasks = datedFieldsOf(plain(taskType));
+  const notes = datedFieldsOf(plain(noteType));
+  const friday = "2026-12-11";
+  const daily = (at: string, more: object = {}) => ({ id: "t", values: { title: "t", day: dayOnly(at, { repeat: "daily", days: [], anchor: null, ...more }), state: "open" } });
+  const days = (items: readonly UnnamedDatedItem[]) => items.map((item) => [item.day, item.ahead === true, item.rule !== undefined, item.overdue ?? null]);
+  const nextWeek = { ...week, from: "2026-12-14", to: "2026-12-20" };
+  const pastWeek = { ...week, from: "2026-11-30", to: "2026-12-06" };
+
+  test("stored three days ago in this week, it draws once on today, naming its own day and its rule, then its later dates read ahead, and no missed date", () => {
+    const task = daily("2026-12-08T00:00:00.000Z");
+    expect(days(datedItemsOf(tasks, task, week, friday))).toEqual([
+      ["2026-12-12", true, false, null],
+      ["2026-12-13", true, false, null],
+    ]);
+    expect(days(overdueItemsOf(tasks, task, week, friday))).toEqual([[friday, false, true, "2026-12-08"]]);
+    expect(overdueItemsOf(tasks, task, week, friday)[0]?.rule).toEqual(task.values.day);
+  });
+
+  test("in a past week after its stored date it draws nothing; in the past week holding it, only that date, red", () => {
+    expect(datedItemsOf(tasks, daily("2026-12-08T00:00:00.000Z"), pastWeek, friday)).toEqual([]);
+    expect(overdueItemsOf(tasks, daily("2026-12-08T00:00:00.000Z"), pastWeek, friday)).toEqual([]);
+    expect(days(datedItemsOf(tasks, daily("2026-12-02T00:00:00.000Z"), pastWeek, friday))).toEqual([["2026-12-02", false, true, "2026-12-02"]]);
+  });
+
+  test("stored on or after today, that date is its own and the later ones read ahead, into the next week", () => {
+    const weekly = { id: "w", values: { title: "w", day: timed("2026-12-11T17:00:00.000Z", { repeat: "weekly", days: [5], anchor: null }), state: "open" } };
+    expect(days(datedItemsOf(tasks, weekly, week, friday))).toEqual([[friday, false, true, null]]);
+    expect(days(datedItemsOf(tasks, weekly, nextWeek, friday))).toEqual([["2026-12-18", true, false, null]]);
+    expect(datedItemsOf(tasks, weekly, nextWeek, friday)[0]).toMatchObject({ at: "2026-12-18T17:00:00.000Z", allDay: true });
+    expect(days(datedItemsOf(tasks, daily("2026-12-12T00:00:00.000Z", { every: 3 }), week, friday))).toEqual([["2026-12-12", false, true, null]]);
+    expect(days(datedItemsOf(tasks, daily("2026-12-12T00:00:00.000Z", { every: 3 }), nextWeek, friday))).toEqual([
+      ["2026-12-15", true, false, null],
+      ["2026-12-18", true, false, null],
+    ]);
+  });
+
+  test("its dates stop after its end day", () => {
+    expect(days(datedItemsOf(tasks, daily("2026-12-11T00:00:00.000Z", { until: "2026-12-12" }), week, friday))).toEqual([
+      [friday, false, true, null],
+      ["2026-12-12", true, false, null],
+    ]);
+  });
+
+  test("a repeating Reminder follows the same rule by its done rule: its stored date where it is, no missed dates, later ones ahead", () => {
+    const reminder = { id: "n", values: { reminder: timed("2026-12-08T09:00:00.000Z", { repeat: "daily", days: [], anchor: null }), state: "open" } };
+    expect(days(datedItemsOf(notes, reminder, week, friday))).toEqual([
+      ["2026-12-08", false, true, null],
+      ["2026-12-12", true, false, null],
+      ["2026-12-13", true, false, null],
+    ]);
+    expect(overdueItemsOf(notes, reminder, week, friday)).toEqual([]);
+  });
+
+  test("a repeating Block, which has no done rule, draws every date as before", () => {
+    const blocks = datedFieldsOf(plain(blockType));
+    const series = {
+      id: "b",
+      values: {
+        name: "Outreach",
+        ...blockValues({ start: "2026-12-01T09:00:00.000Z", end: "2026-12-01T10:00:00.000Z" }, { at: "", timed: true, repeat: "daily", days: [], anchor: null }),
+        series: null,
+        seriesDay: null,
+        skipped: false,
+      },
+    };
+    const items = datedItemsOf(blocks, series, week, friday);
+    expect(items.map((item) => item.day)).toEqual(["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"]);
+    expect(items.some((item) => item.ahead || item.rule)).toBe(false);
+  });
+});
+
 describe("datedBounds", () => {
   test("spans the range's local days, from the first one's midnight to the midnight after the last", () => {
     expect(datedBounds(week)).toEqual({ start: "2026-12-07T00:00:00.000Z", end: "2026-12-14T00:00:00.000Z" });
@@ -380,7 +584,7 @@ describe("cutPerDay", () => {
   const ids = (answer: { items: UnnamedDatedItem[] }) => answer.items.map((one) => `${one.day} ${one.id}`);
 
   test("over 7 days keeps each day's first items in order and counts the rest", () => {
-    const answer = cutPerDay(busy, { from: "2026-12-07", to: "2026-12-14", timeZone: "UTC" });
+    const answer = cutPerDay(busy, { from: "2026-12-07", to: "2026-12-14", timeZone: "UTC", weekStart: "monday" });
 
     expect(monthPerDay).toBe(3);
     expect(ids(answer)).toEqual(["2026-12-07 First", "2026-12-08 One", "2026-12-08 Two", "2026-12-08 Three", "2026-12-09 Only"]);
@@ -388,7 +592,7 @@ describe("cutPerDay", () => {
   });
 
   test("keeps the same items whatever order they come in", () => {
-    const range: DatedRange = { from: "2026-11-30", to: "2027-01-10", timeZone: "UTC" };
+    const range: DatedRange = { from: "2026-11-30", to: "2027-01-10", timeZone: "UTC", weekStart: "monday" };
 
     expect(cutPerDay(busy.toReversed(), range)).toEqual(cutPerDay(busy, range));
   });
@@ -407,8 +611,10 @@ describe("cutPerDay", () => {
   });
 });
 
-test("the query names the range and the zone", () => {
-  expect(datedQuery({ from: "2026-12-07", to: "2026-12-13", timeZone: "Asia/Jerusalem" })).toBe("/api/dated?from=2026-12-07&to=2026-12-13&timeZone=Asia%2FJerusalem");
+test("the query names the range, the zone and the week start", () => {
+  expect(datedQuery({ from: "2026-12-07", to: "2026-12-13", timeZone: "Asia/Jerusalem", weekStart: "sunday" })).toBe(
+    "/api/dated?from=2026-12-07&to=2026-12-13&timeZone=Asia%2FJerusalem&weekStart=sunday",
+  );
 });
 
 describe("datedGroups", () => {

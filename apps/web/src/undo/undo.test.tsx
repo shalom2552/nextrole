@@ -49,19 +49,13 @@ function toasterEdge() {
   return document.querySelector("[data-sonner-toaster]")?.getAttribute("data-y-position");
 }
 
-test("on a phone, toasts move to the top while a sheet is open, and back to the bottom once it closes", async () => {
+test("on a phone, toasts stay at the bottom, in reach of the thumb, while a sheet is open", async () => {
   window.innerWidth = 390;
   renderScreen();
   await screen.findByRole("dialog", { name: "Edit link" });
 
   act(() => {
     toast.success("Saved");
-  });
-  await vi.waitFor(() => expect(toasterEdge()).toBe("top"));
-
-  act(() => screen.getByRole("button", { name: "Done" }).click());
-  act(() => {
-    toast.success("Saved again");
   });
   await vi.waitFor(() => expect(toasterEdge()).toBe("bottom"));
 });
@@ -109,6 +103,7 @@ function SavedTitle({ onSaved }: { onSaved: (reload: Promise<unknown> | undefine
     mutationFn: () => apiRequest<Written<string>>("/api/title", { method: "PUT" }),
     cache: (queryClient, title) => queryClient.setQueryData(["title"], title),
     onSuccess: () => onSaved(reload.current),
+    said: { kind: "edited" },
     refetch: [["title"]],
   });
   return (
@@ -173,6 +168,7 @@ function TitleWithOtherSave() {
   const save = useUndoableMutation({
     mutationFn: () => apiRequest<Written<string>>("/api/other", { method: "PUT" }),
     cache: () => {},
+    said: { kind: "edited" },
     refetch: [["title"]],
   });
   return (
@@ -218,10 +214,6 @@ test("a save answered while an undo's refetch is out, whose own refetch then fai
 });
 
 test("a toast keeps the user's text apart, so a phone can cut a long name and keep what happened, and reads the whole label to a screen reader", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => Response.json({ undone: { id: "change-1", label: "Contact “A very long name indeed” deleted" } })),
-  );
   render(
     <QueryClientProvider client={createQueryClient()}>
       <UndoProvider>
@@ -230,10 +222,53 @@ test("a toast keeps the user's text apart, so a phone can cut a long name and ke
     </QueryClientProvider>,
   );
 
+  act(() => showToast("Contact “A very long name indeed” deleted"));
+
+  const name = await vi.waitFor(() => {
+    const found = document.querySelector<HTMLElement>("[data-sonner-toast] [data-slot=toast-name]");
+    if (!found) throw new Error("no toast");
+    return found;
+  });
+  expect(name.textContent).toBe("A very long name indeed");
+});
+
+function MovedBlock() {
+  const move = useUndoableMutation({
+    mutationFn: () => apiRequest<Written<string>>("/api/block", { method: "PUT" }),
+    cache: () => {},
+    said: { kind: "moved", thing: copy.terms.block },
+    refetch: [],
+  });
+  return (
+    <button type="button" onClick={() => move.mutate()}>
+      Move
+    </button>
+  );
+}
+
+test("Ctrl+Z says what it undid in the short words of the change's own toast, not the history's label with its name", async () => {
+  const label = "Block “Outreach” on Dec 12 changed";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => (url === "/api/changes/undo-latest" ? Response.json({ undone: { id: "change-7", label } }) : Response.json({ data: "moved", change: { id: "change-7", label } }))),
+  );
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>
+        <MovedBlock />
+      </UndoProvider>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Move" }));
+  await screen.findAllByText("Block moved");
+  act(() => {
+    toast.dismiss();
+  });
+
   fireEvent.keyDown(window, { key: "z", ctrlKey: true });
 
-  const label = await screen.findByText(copy.changes.undo.undone);
-  expect(label.closest("[data-sonner-toast]")?.querySelector("[data-slot=toast-name]")?.textContent).toBe("A very long name indeed");
+  const undone = (await screen.findByText(copy.changes.undo.undoneSaid("Block moved"))).closest("[data-sonner-toast]") as HTMLElement;
+  expect(undone.textContent).not.toContain("Outreach");
 });
 
 test("a toast whose text wraps is only as wide as its longest line, so it sits centered", async () => {

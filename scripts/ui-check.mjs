@@ -82,6 +82,7 @@ async function targets(browser) {
   for (const show of ["notes", "reminders"]) list.push({ path: `/notes?show=${show}`, label: `/notes (${show})` });
   list.push({ path: "/pipeline" });
   list.push({ path: "/calendar" }, { path: "/calendar", label: "/calendar (Show menu)", menu: "Show" });
+  list.push({ path: "/calendar?view=day" }, { path: "/calendar?view=week" });
   const now = Date.now();
   const block = (await getJson("/api/entities/blocks"))
     .filter((record) => record.values.color)
@@ -652,7 +653,7 @@ async function walkMenu(page, { menu, select }, contrast) {
     if (typed && (Math.abs(typed.top - m.top) > 0.5 || typed.height < m.height - 0.5)) add("menu-page", `${name}: typing in its search moves the sheet's top by ${Math.round(typed.top - m.top)}px`);
     await search.fill("");
   };
-  if (select) await page.locator("[data-select=row]").filter({ visible: true }).first().click();
+  if (select) await startPicking(page);
   const trigger = page.getByRole("button", { name: new RegExp(`^${menu}`) }).filter({ visible: true });
   if (select && !(await trigger.count())) {
     await page.locator("[data-slot=bulk-bar]").getByRole("button", { name: "More Actions" }).click();
@@ -673,6 +674,20 @@ async function walkMenu(page, { menu, select }, contrast) {
   }
   await page.keyboard.press("Escape");
   return issues;
+}
+
+async function startPicking(page) {
+  const box = page.locator("[data-select=row]").filter({ visible: true }).first();
+  if (await box.count()) return box.click();
+  const row = page.locator("[data-kind=row]").filter({ visible: true }).first();
+  const at = await row.boundingBox();
+  const touch = await page.context().newCDPSession(page);
+  const point = { x: at.x + at.width / 2, y: at.y + at.height / 2 };
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+  await page.waitForTimeout(700);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await touch.detach();
+  await page.locator("[data-slot=bulk-bar]").waitFor();
 }
 
 async function settle(page) {

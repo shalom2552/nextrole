@@ -3,12 +3,10 @@
 import * as React from "react"
 import { cn } from "cn"
 import { Drawer as DrawerPrimitive } from "vaul"
-import { useMarkSheetOpen } from "@/components/open-sheets"
 
 function Drawer({
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Root>) {
-  useMarkSheetOpen(props.open ?? false)
   return <DrawerPrimitive.Root data-slot="drawer" {...props} />
 }
 

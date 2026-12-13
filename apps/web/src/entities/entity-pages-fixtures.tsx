@@ -56,6 +56,26 @@ export function setup(organizations: EntityRecord[] = [acme, bootcamp], referenc
   serve({ records: { organizations: structuredClone(organizations) }, fallback: fakeViewsApi([], lists.fetch).fetch, references }, [website, linkedinPage, ...customFields]);
 }
 
+export function watchUndo() {
+  const written: string[] = [];
+  const undone: string[] = [];
+  const rest = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    const asked = /^\/api\/changes\/([^/]+)\/undo$/.exec(url)?.[1];
+    if (asked) {
+      undone.push(asked);
+      return Response.json({ undone: { id: asked, label: "undone" } });
+    }
+    const answer: Response = await rest(url, init);
+    if (init?.method !== undefined && init.method !== "GET") {
+      const change = ((await answer.clone().json()) as { change?: { id: string } | null }).change;
+      if (change) written.push(change.id);
+    }
+    return answer;
+  });
+  return { written, undone };
+}
+
 export const serveAgain = () => vi.stubGlobal("fetch", fakeCustomFieldsApi([website, linkedinPage], api.fetch).fetch);
 
 export function resetPage() {

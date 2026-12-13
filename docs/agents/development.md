@@ -129,7 +129,7 @@ Drizzle. Schema in `apps/api/src/db/schema.ts`, one generated baseline in `apps/
 1. `docker compose stop api api-dev`
 2. `docker compose run --rm deps npm run db:generate -w @nextrole/api`
 3. Reset and seed (see "Dev data"). Seed the speed databases again when next needed.
-4. Say in the report that the tables changed. The user's next `./start` stops before it touches `app` and prints their steps: export in Settings, empty their database, `./start` again, import the file. The check is `scripts/baseline-check.sh`; prove a change to it by passing the dev database's name (`POSTGRES_DB` in `.env`), never with plain `./start`.
+4. Say in the report that the tables changed, with the exact schema diff: the user's database is updated by hand from it (wiki `decisions` D6). Until then their next `./start` stops before it touches `app` and prints their steps: export in Settings, empty their database, `./start` again, import the file. The check is `scripts/baseline-check.sh`; prove a change to it by passing the dev database's name (`POSTGRES_DB` in `.env`), never with plain `./start`.
 
 `apps/api/src/db/schema.test.ts` fails while the schema differs from the baseline, on a second migration, and on a foreign key column with no index.
 

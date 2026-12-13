@@ -60,6 +60,7 @@ interface FieldControlProps<K extends DeclaredFieldKind> {
   onRelated?: (record: RelatedRecord) => void;
   values?: EntityValues;
   tint?: string;
+  draft?: boolean;
   onChange: (value: unknown) => void;
   onCommit?: (value: unknown) => Promise<boolean>;
 }
@@ -271,12 +272,13 @@ export function usePicks(onPick: ((text: string) => void) | undefined) {
 }
 
 interface DateControlProps extends FieldControlProps<"date"> {
+  min?: string;
   max?: string;
   picksSave?: boolean;
   onLeave?: () => void;
 }
 
-export function DateControl({ id, name, field, value, invalid, placeholder, describedBy, required, inPlace, max, picksSave, onChange, onCommit, onLeave }: DateControlProps) {
+export function DateControl({ id, name, field, value, invalid, placeholder, describedBy, required, inPlace, min, max, picksSave, onChange, onCommit, onLeave }: DateControlProps) {
   const [focused, setFocused] = useState(false);
   const today = useToday();
   const shown = field.time ? localDateTime(value) : asText(value);
@@ -320,6 +322,7 @@ export function DateControl({ id, name, field, value, invalid, placeholder, desc
           type="date"
           {...focus}
           className="w-input-date"
+          min={min}
           max={max}
           value={shown}
           data-empty={shown === "" || undefined}

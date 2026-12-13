@@ -29,7 +29,7 @@ beforeEach(async () => {
   });
 });
 
-function request(method: "GET" | "POST" | "PATCH", url: string, payload?: object) {
+function request(method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object) {
   return testApp.app.inject({ method, url, payload });
 }
 
@@ -91,7 +91,7 @@ test("a Block never shows as a Reminder: the inbox, its unread count, the digest
   for (const [name, start, end] of made) {
     await create("blocks", { name, ...blockValues({ start, end }) });
   }
-  const week = (await read(datedQuery({ from: "2026-11-22", to: "2026-11-23", timeZone: "UTC" }))) as DatedAnswer;
+  const week = (await read(datedQuery({ from: "2026-11-22", to: "2026-11-23", timeZone: "UTC", weekStart: "monday" }))) as DatedAnswer;
   expect(week.items.filter((item) => item.type === "blocks").map((item) => item.title)).toEqual(["Earlier", "Now", "Later"]);
 
   clock = new Date(at(23, "12:00"));
@@ -101,4 +101,47 @@ test("a Block never shows as a Reminder: the inbox, its unread count, the digest
   const { notifications, unread } = without[1]?.inbox ?? {};
   expect(unread).toBe(2);
   expect(notifications.find((notification: { kind: string }) => notification.kind === "digest")?.facts).toEqual({ counts: { reminderDue: 1 } });
+});
+
+const weekly = (until: string) => ({ start: { ...outreach.start, repeat: "weekly", days: [1, 3], until }, end: outreach.end });
+
+test("a Block's repeat keeps its end day, and a Block naming its series and day reads them back", async () => {
+  const series = await create("blocks", { name: "Outreach", ...weekly("2026-12-31") });
+  expect(series.values).toMatchObject({ ...weekly("2026-12-31"), series: null, seriesDay: null, skipped: false });
+  const part = await create("blocks", { name: "Outreach", ...outreach, series: series.id, seriesDay: "2026-11-25", skipped: true });
+  expect((await read(`/api/entities/blocks/${part.id}`)).values).toMatchObject({ series: series.id, seriesDay: "2026-11-25", skipped: true });
+
+  const ended = await request("PATCH", `/api/entities/blocks/${series.id}`, { start: { ...outreach.start, repeat: "never" } });
+  expect(ended.statusCode, ended.body).toBe(200);
+  expect(ended.json().data.values.start).toEqual(outreach.start);
+});
+
+test("a second Block for the same day of a series is refused, not failed", async () => {
+  const series = await create("blocks", { name: "Outreach", ...weekly("2026-12-31") });
+  await create("blocks", { name: "Outreach", ...outreach, series: series.id, seriesDay: "2026-11-25" });
+  const twice = await request("POST", "/api/entities/blocks", { name: "Outreach", ...outreach, series: series.id, seriesDay: "2026-11-25" });
+  expect(twice.statusCode).toBe(409);
+  expect(twice.json().message).toBe(copy.server.records.seriesDayTaken(copy.terms.block));
+  const other = await create("blocks", { name: "Outreach", ...outreach, series: series.id, seriesDay: "2026-11-30" });
+  const moved = await request("PATCH", `/api/entities/blocks/${other.id}`, { seriesDay: "2026-11-25" });
+  expect(moved.statusCode).toBe(409);
+});
+
+test("deleting a series deletes its days with it, says so first, and one Undo brings every row back", async () => {
+  const series = await create("blocks", { name: "Outreach", ...weekly("2026-12-31") });
+  const days = ["2026-11-25", "2026-11-30", "2026-12-02"];
+  for (const day of days) await create("blocks", { name: "Outreach", ...outreach, series: series.id, seriesDay: day });
+  const kept = await create("blocks", { name: "Calls", ...outreach });
+  const all = async () => ((await read("/api/entities/blocks")) as EntityRecord[]).map((record) => record.id).toSorted();
+  const before = await all();
+
+  expect(await read(`/api/entities/blocks/${series.id}/references`)).toEqual({ removedFrom: 0, deleted: [{ type: "blocks", count: days.length }] });
+  expect((await request("GET", `/api/entities/blocks/${series.id}/blocks`)).statusCode).toBe(404);
+
+  const deleted = await request("DELETE", `/api/entities/blocks/${series.id}`);
+  expect(deleted.statusCode, deleted.body).toBe(200);
+  expect(await all()).toEqual([kept.id]);
+
+  expect((await request("POST", `/api/changes/${deleted.json().change.id}/undo`, {})).statusCode).toBe(200);
+  expect(await all()).toEqual(before);
 });

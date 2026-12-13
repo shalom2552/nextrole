@@ -33,13 +33,14 @@ import {
   titleFieldOf,
 } from "@nextrole/shared";
 import { and, asc, count, desc, eq, inArray, isNotNull, type SQL, sql } from "drizzle-orm";
+import { getTableConfig } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
 import { merged } from "../custom-fields/values-sql.js";
 import { anyOf, type References } from "../db/references.js";
 import { inBatches, rowParameters } from "../db/batches.js";
 import { compareKeys, inIdOrder } from "../db/lock-order.js";
 import { updateChangedMany } from "../db/update.js";
-import { Refusal } from "../errors.js";
+import { Refusal, refusingViolations, type Violations } from "../errors.js";
 import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js";
 import { currentMentions } from "../mentions/labels.js";
 import { mentions } from "../mentions/table.js";
@@ -50,7 +51,7 @@ import type { HeldTargets, Relations } from "./relations.js";
 import type { ComputedRead, Dependent, EntityRegistration, SharedRead } from "./registration.js";
 import { createSubtitles } from "./subtitles.js";
 import { type GoingTargets, type Sweep, sweepConditions } from "./sweeps.js";
-import { live, type OptionLinkTable } from "./table.js";
+import { live, type OptionLinkTable, seriesIndexName } from "./table.js";
 
 export const noSuchRecord = (type: EntityType) => copy.server.records.noRecordError(type.labels);
 
@@ -131,6 +132,7 @@ export function createEntityStore(registration: EntityRegistration, { lists, ref
   const derived = Object.entries(type.derived ?? {}).flatMap(([key, derive]) => (derive ? [{ key, derive }] : []));
   const computedTitle = titleFieldOf(type)?.computed === true;
   const timeKeys = type.fields.filter((field) => field.role === "start" || field.role === "end").map((field) => field.key);
+  const violations: Violations = type.series ? { [seriesIndexName(getTableConfig(table).name, type.series)]: new Refusal(409, copy.server.records.seriesDayTaken(type.labels)) } : {};
   const readers = type.fields.flatMap((field) => {
     const read = registration.computed?.[field.key];
     if (field.computed && !read && !type.derived?.[field.key]) throw new Error(`${type.slug}.${field.key} is computed by nothing`);
@@ -412,7 +414,9 @@ export function createEntityStore(registration: EntityRegistration, { lists, ref
   async function updateMany(tx: JournalTx, ids: readonly string[], values: EntityValues): Promise<EntityRecord[]> {
     const custom = await holdBeforeRow(tx, values);
     const sorted = [...new Set(ids)].toSorted(compareKeys);
-    const written = new Set(await updateChangedMany(tx, table, sorted, { ...columnValues(values), ...(custom && { custom: merged(custom.set, custom.cleared) }) }));
+    const written = new Set(
+      await refusingViolations(violations, () => updateChangedMany(tx, table, sorted, { ...columnValues(values), ...(custom && { custom: merged(custom.set, custom.cleared) }) })),
+    );
     const unwritten = sorted.filter((id) => !written.has(id));
     const unchanged = new Set(
       (await inBatches(unwritten, 1, (batch) => tx.select({ id: table.id }).from(table).where(inArray(table.id, batch)).orderBy(asc(table.id)).for("no key update"))).map((row) => row.id as string),
@@ -433,6 +437,26 @@ export function createEntityStore(registration: EntityRegistration, { lists, ref
     await afterWrite?.(tx, records, values, "update");
     await readComputed(tx, records);
     return records;
+  }
+
+  async function insert(tx: JournalTx, given: EntityValues): Promise<EntityRecord> {
+    const values = await withInitial(tx, given);
+    const custom = await holdBeforeRow(tx, values);
+    const written = { ...columnValues(values), ...(custom && { custom: custom.set }) };
+    const [row] = (await refusingViolations(violations, () =>
+      tx
+        .insert(table)
+        .values(written as never)
+        .returning(),
+    )) as Row[];
+    const id = (row as Row).id as string;
+    await writeLinks(tx, [id], values);
+    const records = await writtenRecords(tx, [id], custom?.fields);
+    refuseBackwards(records, values);
+    await writeMentions(tx, records, values);
+    await afterWrite?.(tx, records, values, "create");
+    await readComputed(tx, records);
+    return records[0] as EntityRecord;
   }
 
   function refuseBackwards(records: readonly EntityRecord[], values: EntityValues) {
@@ -487,22 +511,7 @@ export function createEntityStore(registration: EntityRegistration, { lists, ref
       return toRecords(db, rows, customFields);
     },
 
-    async create(tx, given) {
-      const values = await withInitial(tx, given);
-      const custom = await holdBeforeRow(tx, values);
-      const [row] = (await tx
-        .insert(table)
-        .values({ ...columnValues(values), ...(custom && { custom: custom.set }) } as never)
-        .returning()) as Row[];
-      const id = (row as Row).id as string;
-      await writeLinks(tx, [id], values);
-      const records = await writtenRecords(tx, [id], custom?.fields);
-      refuseBackwards(records, values);
-      await writeMentions(tx, records, values);
-      await afterWrite?.(tx, records, values, "create");
-      await readComputed(tx, records);
-      return records[0] as EntityRecord;
-    },
+    create: (tx, given) => insert(tx, given),
 
     async update(tx, id, values) {
       const [record] = await updateMany(tx, [id], values);

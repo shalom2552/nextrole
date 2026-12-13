@@ -141,6 +141,9 @@ test("leaving with a name typed in the New field sheet asks once", async () => {
   fireEvent.click(await screen.findByRole("button", { name: copy.fields.rows.newLabel }));
   const sheet = await screen.findByRole("dialog", { name: copy.fields.newField.title });
   fireEvent.change(within(sheet).getByLabelText(customFieldSettingLabels.label), { target: { value: "Salary" } });
+  const closing = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(closing);
+  expect(closing.defaultPrevented).toBe(true);
 
   const before = window.location.pathname;
 

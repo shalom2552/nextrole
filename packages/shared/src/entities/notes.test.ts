@@ -13,7 +13,7 @@ describe("which Notes are Reminders, repeating or done", () => {
     ["undated with a stored Done", { reminder: null, state: "done" }, false, false, false],
     ["dated and open", { reminder: once, state: "open" }, true, false, false],
     ["dated and done", { reminder: once, state: "done" }, true, false, true],
-    ["repeating with a stored Done", { reminder: weekly, state: "done" }, true, true, false],
+    ["repeating with a stored Done", { reminder: weekly, state: "done" }, true, true, true],
     ["dated with no repeat in its value", { reminder: { at: once.at, timed: false }, state: "done" }, true, false, true],
   ])("%s", (_, values, dated, repeating, done) => {
     expect(isDated(values)).toBe(dated);

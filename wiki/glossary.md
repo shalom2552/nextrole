@@ -30,10 +30,17 @@ Terms are the user's. Terms for features not built yet say what the user asked f
 **Calendar**: the one place time is edited (Day, Week, Month); also a view type on a list with a date. _Avoid_: Schedule.
 **Routine**: the user's repeating Blocks (decisions-calendar D95). _Avoid_: Schedule, Template.
 **Block**: time the user placed on the Calendar, with a name ("Outreach 09:00-10:00"); may repeat. _Avoid_: Time block, Slot, Event.
+**Repeat**: the one rule a Reminder, Task or Block repeats by: every N days, weeks on chosen weekdays, or months, with an optional end day (decisions D109). _Avoid_: Recurrence.
+**Series**: a repeating Block, one record whose days are worked out on read; a changed or deleted day is a Block naming it (decisions-calendar D95). _Avoid_: Recurring event.
+**Occurrence**: one day of a Series or of a repeating Task or Reminder; a code word, the UI says "Block" ("This Block"). _Avoid_: Instance.
+**Scope question**: the alert asking which Blocks of a Series a change reaches: This Block, This and Following Blocks, All Blocks; the code's scopes `day`, `after`, `all`. _Avoid_: Applies To.
 **Goal**: a weekly number for one activity the app counts itself ("10 Applications a week") (decisions-calendar D97). _Avoid_: Target, Quota.
 **Task**: a to-do the user ticks, with an optional day and time; with a time it rings as a Reminder does (decisions-calendar D96). _Avoid_: Todo.
+**To Do**: the Tasks page's starter saved view, Status is Open; on the Calendar a day's open Tasks read "N to do". _Avoid_: Todo, Inbox.
 **To Do order**: the one order of Tasks and Reminders everywhere: by day, then time, then oldest made first (`toDoOrder`); in lists done ones last. _Avoid_: Due order.
-**Today Widget**: the Dashboard Widget titled Today: today's Blocks and open Tasks in time order, overdue Tasks first. The Top Band's landmark is Summary, so the two never share a name. _Avoid_: Today's Plan, Agenda.
+**Today Widget**: the Dashboard Widget titled Today: today's Blocks in time order (decisions-dashboard D110). The Top Band's landmark is Summary, so the two never share a name. _Avoid_: Today's Plan, Agenda.
+**Tasks Widget**: the Dashboard Widget titled Tasks: open Tasks in To Do order with ticks, tied to no saved view (decisions-dashboard D110).
+**Timeline**: the Dashboard Widget that draws today's Calendar column read-only; a press opens the Calendar (decisions-dashboard D110). Not Stage history. _Avoid_: Agenda, Day Widget.
 **Dashboard**: the home page at `/`: a Top Band over Widgets in Main and side columns, arranged in Edit mode. _Avoid_: Home, Overview.
 **Widget**: one Dashboard tile. _Avoid_: Card, Panel.
 **Edit mode**: the Dashboard while Edit Dashboard is on: cards move on a draft (decisions-dashboard D92); its panel or phone sheet is Dashboard Options. _Avoid_: Layout menu.

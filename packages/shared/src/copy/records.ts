@@ -1,8 +1,8 @@
 import { common } from "./common.js";
-import { article, capitalized, count, list, plural, quote } from "./format.js";
+import { article, capitalized, count, dayForms, list, plural, quote } from "./format.js";
 import type { InteractionDirection, InteractionKind, Repeat } from "../fixed-lists.js";
 import { optionLists } from "./option-lists.js";
-import { type Noun, terms } from "./terms.js";
+import { type Forms, type Noun, terms } from "./terms.js";
 
 const { application, stage, record, link, role, mention, field, contact, organization } = terms;
 
@@ -112,7 +112,6 @@ export const records = {
     name: interactionName,
     upcoming,
     past: "Past",
-    logged: (kind: InteractionKind, direction: InteractionDirection, names: readonly string[]) => `${interactionName(kind, direction, names)} added`,
     logError: `Couldn’t log the ${terms.interaction.sentence.one}.`,
     sinceLastContact: (days: string) => `${days} since ${terms.lastContact.sentence}`,
     logButtons: `Log ${terms.interaction.title.one}`,
@@ -139,6 +138,16 @@ export const records = {
     time: "Time",
     repeat: "Repeat",
     days: "Days",
+    ends: "Ends",
+    endsNever: "Never",
+    every: "Every",
+    starts: "Starts",
+    endings: { never: "Never", on: "On Date", after: "After" },
+    endingsShort: { never: "Never", on: "On", after: "After" },
+    endDay: "End Date",
+    step: { fewer: (unit: Forms) => `Fewer ${capitalized(unit.many)}`, more: (unit: Forms) => `More ${capitalized(unit.many)}` },
+    times: { one: "time", many: "times" } satisfies Forms,
+    timesLabel: "Times",
     state: "State",
     pinned,
     color: terms.color.title.one,
@@ -153,8 +162,20 @@ export const records = {
       reminders: { title: `No ${terms.reminder.title.many}`, description: `${terms.note.title.many} with a date show here.` },
       noneOpen: `No open ${terms.reminder.sentence.many}.`,
     },
-    repeats: (repeat: Repeat) => `Repeats ${optionLists.fixed.repeats[repeat].toLowerCase()}`,
-    repeatsOn: (days: readonly string[]) => `Repeats on ${list(days, "and")}`,
+    rule: {
+      none: "Does not repeat",
+      everyDay: "Every day",
+      everyWeekday: "Every weekday",
+      every: (n: number, unit: Forms) => (n === 1 ? `Every ${unit.one}` : `Every ${n} ${unit.many}`),
+      on: (rule: string, days: readonly string[]) => `${rule} on ${list(days, "and")}`,
+      onThe: (rule: string, date: string) => `${rule} on the ${date}`,
+      landsOn: (date: string) => `On the ${date}`,
+      pick: "Choose how often it repeats.",
+      until: (rule: string, day: string) => `${rule}, until ${day}`,
+      untilOnly: (day: string) => `Until ${day}`,
+      dayList: (days: readonly string[]) => days.join(", "),
+      units: { daily: dayForms, weekly: { one: "week", many: "weeks" }, monthly: { one: "month", many: "months" } } satisfies Record<Exclude<Repeat, "never">, Forms>,
+    },
     doneMark: optionLists.fixed.reminderStates.done,
     groups: { pinned, others: "Others", overdue: "Overdue", today: "Today", upcoming, done: optionLists.fixed.reminderStates.done },
     markDone: {
@@ -163,7 +184,6 @@ export const records = {
       label: (title: string) => `Mark ${title} as Done`,
       error: `Couldn’t mark the ${terms.reminder.sentence.one} as done.`,
       done: (title: string) => `${terms.reminder.title.one} ${quote(title)} marked done`,
-      next: (when: string) => `Next on ${when}`,
     },
     markNotDone: {
       label: "Mark as Not Done",
@@ -188,7 +208,7 @@ export const records = {
     state: "Status",
     add: `Add ${terms.task.title.one}`,
     markDone: (title: string) => `${terms.task.title.one} ${quote(title)} marked done`,
-    markOpen: (title: string) => `${terms.task.title.one} ${quote(title)} marked open`,
+    markOpen: (title: string) => `${terms.task.title.one} ${quote(title)} reopened`,
     markedDone: (n: number) => `${count(n, terms.task.title)} marked done`,
     markedOpen: (n: number) => `${count(n, terms.task.title)} marked open`,
     reopen: "Mark as Open",
@@ -203,9 +223,14 @@ export const records = {
     start: "Start",
     end: "End",
     time: "Time",
+    repeat: "Repeat",
     color: terms.color.title.one,
+    series: "Series",
+    seriesDay: "Series Day",
+    skipped: "Skipped",
     moveError: (name: string) => `Couldn’t move ${quote(name)}.`,
     timeError: (name: string) => `Couldn’t change the time of ${quote(name)}.`,
+    repeatError: (name: string) => `Couldn’t change the repeat of ${quote(name)}.`,
   },
 
   waiting: {

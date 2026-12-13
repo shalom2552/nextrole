@@ -375,11 +375,13 @@ async function openCalendar() {
   return region;
 }
 
-test("Calendar holds Week Starts On, Day Starts, Day Ends and Snap To, the two choices as segmented controls set to Monday and 15 minutes", async () => {
+test("Calendar holds Default View, Week Starts On, Day Starts, Day Ends and Snap To, the choices as segmented controls set to Week, Monday and 15 minutes", async () => {
   const region = await openCalendar();
 
   const titles = [...region.querySelectorAll("[data-setting-row] [data-slot=field-label]")].map((label) => label.textContent);
-  expect(titles).toEqual([calendar.weekStart.label, calendar.calendarFrom.label, calendar.calendarTo.label, calendar.calendarSnap.label]);
+  expect(titles).toEqual([calendar.calendarView.label, calendar.weekStart.label, calendar.calendarFrom.label, calendar.calendarTo.label, calendar.calendarSnap.label]);
+  expect(within(region).getByRole("radio", { name: calendar.calendarView.week }).getAttribute("aria-checked")).toBe("true");
+  expect(within(region).getByText(calendar.calendarView.description)).toBeTruthy();
   expect(within(region).getByRole("radio", { name: calendar.weekStart.monday }).getAttribute("aria-checked")).toBe("true");
   expect(within(region).getByRole("radio", { name: calendar.calendarSnap.minutes15 }).getAttribute("aria-checked")).toBe("true");
   expect((within(region).getByLabelText(calendar.calendarFrom.label) as HTMLInputElement).value).toBe("08:00");
@@ -389,6 +391,8 @@ test("Calendar holds Week Starts On, Day Starts, Day Ends and Snap To, the two c
 test("each Calendar setting saves in place with no toast: the choices on choosing, the hours when the box is left", async () => {
   const region = await openCalendar();
 
+  fireEvent.click(within(region).getByRole("radio", { name: calendar.calendarView.day }));
+  await waitFor(() => expect(api.patches).toContainEqual({ calendarView: "day" }));
   fireEvent.click(within(region).getByRole("radio", { name: calendar.weekStart.sunday }));
   await waitFor(() => expect(api.patches).toContainEqual({ weekStart: "sunday" }));
   fireEvent.click(within(region).getByRole("radio", { name: calendar.calendarSnap.minutes30 }));

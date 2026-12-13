@@ -15,7 +15,10 @@ export interface BlockTimes {
   end: string;
 }
 
-export const blockValues = ({ start, end }: BlockTimes): { start: Reminder; end: string } => ({ start: reminderOf({ at: start, timed: true }, "never"), end });
+export const blockValues = ({ start, end }: BlockTimes, rule: Reminder | null = null): { start: Reminder; end: string } => ({
+  start: rule ? reminderOf({ at: start, timed: true }, rule.repeat, rule) : reminderOf({ at: start, timed: true }, "never"),
+  end,
+});
 
 export const isBlockItem = (item: Pick<DatedItem, "type" | "id">, id?: string) => item.type === blockType.slug && (id === undefined || item.id === id);
 
@@ -23,6 +26,8 @@ export function blockTimes(values: Values): BlockTimes | null {
   const start = readReminder(values.start);
   return start && typeof values.end === "string" ? { start: start.at, end: values.end } : null;
 }
+
+export const isDeletedDay = (values: Values) => values.skipped === true;
 
 const length = ({ start, end }: BlockTimes) => Date.parse(end) - Date.parse(start);
 
@@ -32,6 +37,7 @@ function editLabel(written: Values, name: string, before: Values): string | unde
   const was = blockTimes(before);
   const now = blockTimes({ ...before, ...written });
   if (!was || !now) return undefined;
+  if (Date.parse(was.start) === Date.parse(now.start) && Date.parse(was.end) === Date.parse(now.end)) return changes.changed(words.repeat, name);
   return length(was) === length(now) ? changes.moved(terms.block, name) : changes.changed(words.time, name);
 }
 
@@ -44,9 +50,13 @@ export const blockType = defineEntityType({
     { key: "start", label: words.start, kind: "reminder", role: "start", required: true, calendarNoun: terms.block },
     { key: "end", label: words.end, kind: "date", time: true, role: "end", required: true },
     { key: "color", label: words.color, kind: "singleOption", list: "palette", placeholder: optionLists.colors.none },
+    { key: "series", label: words.series, kind: "relation", target: "blocks", several: false, cascade: true, internal: true },
+    { key: "seriesDay", label: words.seriesDay, kind: "date", internal: true },
+    { key: "skipped", label: words.skipped, kind: "checkbox", internal: true },
   ],
   searchable: ["name"],
-  recordPage: { facts: ["start", "end", "color"] },
+  recordPage: { facts: ["start", "end", "color"], hidden: ["series", "seriesDay", "skipped"] },
   capabilities: { taggable: false, linkable: false, inNav: false, savedViews: false },
+  series: { link: "series", day: "seriesDay", skipped: "skipped" },
   editLabel,
 });

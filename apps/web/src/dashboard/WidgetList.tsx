@@ -3,7 +3,7 @@ import { createContext, Fragment, type ReactNode, useCallback, useContext, useLa
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
 import { useReaches } from "../hooks/use-main-reaches";
-import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
+import { LinkedRecordRow, type RowLink, RowWhen } from "../links/LinkedRecordRow";
 import { canMove } from "../settings/motion";
 import { type Handoff, type ListRow, moveRows, noMoves, nextRows, type RowMoves, resize } from "./row-motion";
 import { useKeepHeight } from "./landed";
@@ -16,10 +16,11 @@ interface WidgetListProps<Item> {
   rowKey: (item: Item) => string;
   show: number;
   total?: number;
-  empty: { title: string; description: string };
+  empty: { title: string; description?: string };
   adds?: EntityType;
   addSearch?: Readonly<Record<string, string>>;
   addLabel?: string;
+  emptyAction?: ReactNode;
   more?: ((shown: number, total: number) => string) | null;
   children: (item: Item) => ReactNode;
 }
@@ -34,7 +35,7 @@ const NarrowRows = createContext(false);
 
 export const useNarrowRows = () => useContext(NarrowRows);
 
-export function WidgetList<Item>({ items, rowKey, show, total = items.length, empty, adds, addSearch, addLabel, more = copy.dashboard.more, children }: WidgetListProps<Item>) {
+export function WidgetList<Item>({ items, rowKey, show, total = items.length, empty, adds, addSearch, addLabel, emptyAction, more = copy.dashboard.more, children }: WidgetListProps<Item>) {
   const shown = items.slice(0, show);
   const keys = shown.map(rowKey).join("\n");
   const [tracked, setTracked] = useState<Tracked<Item>>(() => ({ keys, rows: shown.map((item) => ({ key: rowKey(item), item, leaving: false })), moves: noMoves }));
@@ -88,7 +89,9 @@ export function WidgetList<Item>({ items, rowKey, show, total = items.length, em
   return (
     <div ref={keepBox} data-slot="widget-list">
       {tracked.rows.length === 0 ? (
-        <WidgetEmpty title={empty.title} description={empty.description} adds={adds} addSearch={addSearch} addLabel={addLabel} />
+        <WidgetEmpty title={empty.title} description={empty.description} adds={adds} addSearch={addSearch} addLabel={addLabel}>
+          {emptyAction}
+        </WidgetEmpty>
       ) : (
         <NarrowRows.Provider value={narrow}>
           <ul ref={list} className="flex flex-col">
@@ -137,26 +140,35 @@ export function WidgetMoreSpace() {
 
 interface WidgetRecordRowProps {
   record: RecordRef<string>;
+  link?: RowLink;
+  rule?: unknown;
   title: string;
   detail?: string | null;
   when: string;
   tone?: WhenTone | undefined;
   lead?: ReactNode;
   done?: boolean;
+  muted?: boolean;
   actions?: ((write: RowWrite) => ReactNode) | undefined;
 }
 
-export function WidgetRecordRow({ record, title, detail, when, tone, lead, done, actions }: WidgetRecordRowProps) {
+export function WidgetRecordRow({ record, link, rule, title, detail, when, tone, lead, done, muted, actions }: WidgetRecordRowProps) {
   const type = entityTypeOf(record.type);
   const narrow = useNarrowRows();
   const write = useRowWrite();
   if (!type) return null;
-  const lines = narrow ? { subtitle: when, subtitleTone: tone, note: detail || undefined } : { subtitle: detail || undefined, trailing: <RowWhen tone={tone}>{when}</RowWhen> };
+  const shownWhen = (
+    <RowWhen tone={tone} rule={rule}>
+      {when}
+    </RowWhen>
+  );
+  const lines = narrow ? { subtitle: rule === undefined ? when : shownWhen, subtitleTone: tone, note: detail || undefined } : { subtitle: detail || undefined, trailing: shownWhen };
   const whenFirst = { "data-when-first": narrow || undefined };
   return (
     <LinkedRecordRow
       type={type}
       id={record.id}
+      link={link}
       title={title}
       {...lines}
       twoLines
@@ -164,6 +176,7 @@ export function WidgetRecordRow({ record, title, detail, when, tone, lead, done,
       inCard
       lead={lead}
       done={done ?? false}
+      muted={muted ?? false}
       item={{ "aria-busy": write.busy || undefined, ...whenFirst }}
       actions={actions && <WidgetRowActions>{actions(write)}</WidgetRowActions>}
     />

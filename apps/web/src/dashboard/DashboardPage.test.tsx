@@ -1,4 +1,4 @@
-import { copy, type Dashboard, defaultDashboard, type Widget } from "@nextrole/shared";
+import { changeToast, copy, type Dashboard, defaultDashboard, type Widget } from "@nextrole/shared";
 import { focusManager } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
@@ -254,7 +254,14 @@ test("Save and Discard are off with no change, and a Save that changed only the 
 
   await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PUT", body: defaultDashboard }]));
   await screen.findByRole("button", { name: edit.editDashboard });
-  expect(await screen.findByText(words.changes.saved)).toBeDefined();
+  expect(
+    await screen.findByText(
+      changeToast({
+        kind: "changed",
+        thing: { title: { one: copy.terms.dashboard.title, many: copy.terms.dashboard.title }, sentence: { one: copy.terms.dashboard.sentence, many: copy.terms.dashboard.sentence } },
+      }) as string,
+    ),
+  ).toBeDefined();
 });
 
 test("Reset puts the default in the draft and stays in Edit mode, its Undo puts the draft back, and it is off at the default", async () => {
@@ -486,7 +493,7 @@ test("a card dragged above the board aims at the nearest place and lands there, 
 const gripOf = (title: string) => within(cellNamed(title)).getByRole("button", { name: edit.named.move(title) });
 const spoken = () => document.querySelector("[data-slot=dashboard-board] > [aria-live]")?.textContent;
 
-test("Space lifts a card by its grip, an arrow moves it with focus kept on the grip, Space drops it, and Save sends the moved order in one PUT", async () => {
+test("Space lifts a card by its grip, an arrow moves it with focus kept on the grip, Space drops it, and Save sends the moved order in one PUT, saying the Widgets were reordered", async () => {
   const api = await editing();
 
   fireEvent.keyDown(gripOf(quiet.title), { key: " " });
@@ -507,6 +514,7 @@ test("Space lifts a card by its grip, an arrow moves it with focus kept on the g
 
   expect(await screen.findByRole("button", { name: edit.editDashboard })).toBeDefined();
   expect(api.dashboard.writes).toEqual([{ method: "PUT", body: holding([widget(2, "quiet"), widget(1, "recentInteractions"), widget(3, "followUpsDue")]) }]);
+  expect(await screen.findByText(changeToast({ kind: "reordered", thing: copy.terms.widget }) as string)).toBeDefined();
 });
 
 test("Escape after arrows puts the lifted card back and stays in Edit mode, and Escape with nothing lifted leaves it", async () => {

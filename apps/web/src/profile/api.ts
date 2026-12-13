@@ -15,7 +15,7 @@ export function useUpdateProfile() {
   return useUndoableMutation({
     mutationKey: profileKey,
     mutationFn: (patch: ProfilePatch) => apiRequest<Written<Profile>>(profilePath, { method: "PATCH", body: patch }),
-    toastLabel: () => null,
+    said: { kind: "edited" },
     cache: (queryClient, profile) => queryClient.setQueryData(profileKey, profile),
     refetch: [profileKey],
   });

@@ -1,4 +1,4 @@
-import { contactType, copy, dayOf, emptyEntityValues, type EntityRecord, interactionType, type Option, optionLists, organizationType, readDate } from "@nextrole/shared";
+import { changeToast, contactType, copy, dayOf, emptyEntityValues, type EntityRecord, interactionType, type Option, optionLists, organizationType, readDate } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
@@ -60,7 +60,7 @@ test("the New page has no name to type, drafts now, a Message and Outgoing, and 
   expect(screen.queryByRole("button", { name: copy.records.fields.clear(copy.records.interactions.occurredAt) })).toBeNull();
   save();
 
-  expect(await screen.findByText(copy.changes.added(copy.terms.interaction, made("message", "outgoing", ["Lena Hartmann"])))).toBeDefined();
+  expect(await screen.findByText(changeToast({ kind: "added", thing: copy.terms.interaction }) as string)).toBeDefined();
   const body = api.writes.at(-1)?.body as Record<string, unknown>;
   expect(body).toMatchObject({ kind: "message", direction: "outgoing", contacts: [lena.id], applications: [], organizations: [] });
   expect(nearNow(body.occurredAt)).toBe(true);

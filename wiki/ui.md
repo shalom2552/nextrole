@@ -12,11 +12,11 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 
 ## Feedback and editing
 
-- Undo in a toast where a change destroys something or makes the row leave the screen; Ctrl+Z undoes any change. (user)
+- Undo in a toast where a change leaves its old state off screen, or comes from a gesture, a tick or a bulk action; a plain field edit shows none; `undoToasts` decides; Ctrl+Z undoes any change. (user)
 - Act at once and offer Undo. Confirm only before a loss Undo cannot restore or the user cannot see coming. (user)
 - Errors show at the field; the client checks only what the server cannot. (user)
 - Toasts sit at the bottom center of the window, not of the main panel. (user)
-- Press the thing to edit it: a value saves in place, with no Save button. (user) The one exception is Dashboard Edit mode, with Save Changes and Discard Changes (decisions-dashboard D92).
+- Press the thing to edit it: a value saves in place, with no Save button. (user) The exceptions are Dashboard Edit mode (decisions-dashboard D92) and a repeating Block's panel (decisions-calendar D95).
 - New opens the record's full page as a draft, never a create dialog; Tasks also have a one-line add row. (user, 2026-12-06)
 
 ## Containers
@@ -56,11 +56,11 @@ Screens compose shared pieces and never re-implement them. (user) Find one by na
 - Text inputs take `nativeInput` and a scoped `inputName`, never per field, so autofill stays off. (user)
 - Every visual value is a token in `apps/web/src/index.css`; colors a user picks come from Colors. (user)
 - A new area that scrolls gets its own attribute in `page-scroller.ts`.
-- Pickers: `PickerSurface` and the `PickerMenu` parts; a searchable fixed set of choices: `ChoiceField`. A box with a unit after it: `WithUnit`. Swapped views with Back: `SubViews`. A dialog with typed text: `useDialogDraft`. Focus back after opening from state: `useReturnFocus`. One choice of a set: `ChoicePicker`. A ⋯ menu: `MoreMenu` (Radix DropdownMenu opened on touch-down, so a scroll opened it).
+- Pickers: `PickerSurface` and the `PickerMenu` parts; a searchable fixed set of choices: `ChoiceField`. A box with a unit after it: `WithUnit`. Swapped views with Back: `SubViews`. A dialog with typed text: `useDialogDraft`. Focus back after opening from state: `useReturnFocus`. One choice of a set: `ChoicePicker`. A repeat: `RepeatFields`. A number with minus and plus: `Stepper`. A ⋯ menu: `MoreMenu` (Radix DropdownMenu opened on touch-down, so a scroll opened it).
 - Today's local day: `useToday`; the clock by the minute: `useMinuteClock`. Deleting records: `useDeleteConfirm`, `lossText`. Date boxes: `DateBox`. One-line text boxes: `LineInput`. A date that is read: `readDate`. Loading: `LoadingBlock`, `SkeletonLines`. Empty: `ListEmpty`, `RecordSectionEmpty`.
 - A list screen's search row and New: `ToolbarShell`. A heading that folds: `FoldButton`. Several fixed choices at once: `SegmentedToggles`. A Palette color: `PaletteSelect`, or `PaletteSurface` opened at an `anchor`.
 - A new filter type: a `ListFilter` variant, a `filterKinds` and a `filterUis` entry. A new bulk action: a `BulkAction` in `lists/bulk/registry.ts`.
-- Calendar views: `calendar/Calendar.tsx` takes `days` and `items`; the page and later Day, Month and list Calendar views all use it (decisions-calendar D98).
+- Calendar views: `calendar/Calendar.tsx` takes `days` and `items`; the page's Week and Day, the Timeline Widget (`glance`) and later Month and list Calendar views all use it (decisions-calendar D98).
 - A Task's tick: `TaskTick`, round so it never reads as the square select box, in a row's `lead` slot. A one-line add on a list: `AddTaskRow` on `useAddLine`.
 - Rows hold their places after a tick or edit until the list loads again, so nothing jumps under the finger: `useKeptPlaces` on lists, `useSteadyOrder` in sheets and panels.
 - A pointer press that may become a drag: `components/press.ts` (Dashboard drag, Calendar grid drag).

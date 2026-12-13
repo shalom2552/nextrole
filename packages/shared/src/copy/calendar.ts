@@ -1,4 +1,5 @@
 import { common } from "./common.js";
+import { quote } from "./format.js";
 import { terms } from "./terms.js";
 
 export const calendar = {
@@ -6,6 +7,11 @@ export const calendar = {
   blockGone: `This ${terms.block.sentence.one} doesn’t exist.`,
   previousWeek: "Previous Week",
   nextWeek: "Next Week",
+  previousDay: "Previous Day",
+  nextDay: "Next Day",
+  view: "View",
+  dayView: "Day",
+  weekView: "Week",
   show: "Show",
   onCalendar: "On the Calendar",
   showHidden: (hidden: number) => `Show, ${hidden} hidden`,
@@ -18,10 +24,13 @@ export const calendar = {
   dayAt: (day: string, time: string) => `${day}, ${time}`,
   todayName: (day: string) => `${common.when.today}, ${day}`,
   weekOf: (day: string) => `Week of ${day}`,
-  itemName: (title: string, kind: string, when: string) => `${title}, ${kind}, ${when}`,
+  itemName: (title: string, kind: string, when: string, repeats = false) => `${title}, ${kind}, ${when}${repeats ? ", repeats" : ""}`,
   done: (when: string) => `${when}, done`,
   tasksOn: (day: string) => `${terms.task.title.many} on ${day}`,
   openTasks: (open: number, overdue: number) => `${open} ${open === 1 ? terms.task.title.one : terms.task.title.many}${overdue > 0 ? `, ${overdue} overdue` : ""}`,
+  toDo: (open: number) => `${open} to do`,
+  overdueCount: (overdue: number) => `${overdue} overdue`,
+  doneCount: (done: number) => `${done} done`,
   allDayItems: (count: number) => `${count} all-day ${count === 1 ? "item" : "items"}`,
   allDayDone: (done: number) => (done === 1 ? "1 all-day item, done" : `${done} all-day items, all done`),
   tasksPanel: `${terms.task.title.many} Panel`,
@@ -34,4 +43,13 @@ export const calendar = {
   putBack: (title: string) => `${title} put back.`,
   endsLater: (days: number) => (days === 1 ? "Ends the next day." : `Ends ${days} days later.`),
   loadError: common.loadError("This Week"),
+  repeatScope: {
+    moveTitle: (name: string) => `Move Which ${quote(name)} ${terms.block.title.many}?`,
+    resizeTitle: (name: string) => `Resize Which ${quote(name)} ${terms.block.title.many}?`,
+    deleteTitle: (name: string) => `Delete Which ${quote(name)} ${terms.block.title.many}?`,
+    saveTitle: (name: string) => `Save Changes to Which ${quote(name)} ${terms.block.title.many}?`,
+    day: `This ${terms.block.title.one}`,
+    after: `This and Following ${terms.block.title.many}`,
+    all: `All ${terms.block.title.many}`,
+  },
 };

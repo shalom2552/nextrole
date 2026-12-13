@@ -1,4 +1,4 @@
-import { copy, notificationKinds, optionListColorSettings, settingDefinitions } from "@nextrole/shared";
+import { changeLabel, copy, notificationKinds, optionListColorSettings, settingDefinitions } from "@nextrole/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { settings } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
@@ -122,4 +122,16 @@ test("a settings row from before Replies Owed was removed still reads, without i
   expect(response.statusCode).toBe(200);
   expect(Object.keys(response.json()).toSorted()).toEqual(Object.keys(defaults).toSorted());
   expect((await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { notifyReply: true } })).statusCode).toBe(400);
+});
+
+test("Default View starts on Week, saves Day as one change, and refuses anything else at its key", async () => {
+  expect(defaults.calendarView).toBe("week");
+  const saved = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { calendarView: "day" } });
+  expect(saved.statusCode, saved.body).toBe(200);
+  expect(saved.json().change.label).toBe(changeLabel.changedFields([copy.app.settings.calendar.calendarView.label]));
+  expect((await testApp.app.inject({ method: "GET", url: "/api/settings" })).json().calendarView).toBe("day");
+
+  const refused = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { calendarView: "month" } });
+  expect(refused.statusCode).toBe(400);
+  expect(Object.keys(refused.json().errors)).toEqual(["calendarView"]);
 });

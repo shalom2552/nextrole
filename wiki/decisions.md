@@ -3,7 +3,7 @@
 _Cap: 150 lines. List them: `grep -n '^## D' decisions.md`._
 
 What is in force and why. How it is built: the code.
-Notifications and the Dashboard (D82 to D86, D89, D92 to D94) are on [decisions-dashboard](decisions-dashboard.md); the Calendar, Blocks, Tasks and Goals (D95 to D99) on [decisions-calendar](decisions-calendar.md); Quiet and Follow-Ups (D106, D107) on [decisions-follow-ups](decisions-follow-ups.md). Numbers run across all four pages: a new one is the highest plus one.
+Notifications and the Dashboard (D82 to D86, D89, D92 to D94, D110) are on [decisions-dashboard](decisions-dashboard.md); the Calendar, Blocks, Tasks and Goals (D95 to D104, D108) on [decisions-calendar](decisions-calendar.md); Quiet and Follow-Ups (D106, D107) on [decisions-follow-ups](decisions-follow-ups.md). Numbers run across all four pages: a new one is the highest plus one.
 
 ## D1 Application is the hub; there is no Role entity
 - Why: referrals often have no opening yet; a Role option on the Application covers the rest. (user)
@@ -21,7 +21,9 @@ Notifications and the Dashboard (D82 to D86, D89, D92 to D94) are on [decisions-
 
 ## D6 The api builds the database on start; the data volume is external
 - Why: a schema change lands on the next start, and `docker compose down -v` cannot delete the data. (user)
+- No migration files: a table change regenerates the one baseline, and the user's own database is updated by hand, once per change, with their go. (user)
 - Rejected: a one-shot migrate service; pushing the schema on start (it skips changed checks).
+- Rejected: migration files, because the user is the only user. (user)
 
 ## D11 One entity-type registry in the shared package describes every type; api and web extend it by slug
 - Why: every feature reads one description, and a missing part is a type error. (user)
@@ -112,14 +114,14 @@ Notifications and the Dashboard (D82 to D86, D89, D92 to D94) are on [decisions-
 - Rejected: one JSON value, because the database stops checking types (D19).
 
 ## D88 Notes are a record type with a Notes page; a Reminder is a Note with a date
-- Why: the user asked for a Notes page like Google Keep, where a Note with a date, time and repeat is a Reminder (2026-11-29). (user)
+- Why: the user asked for a Notes page of cards, where a Note with a date, time and repeat is a Reminder (2026-11-29). (user)
 - The Notes page is its own list screen, the `list` web part, against D32's "no pages per entity": routes, record and New pages, undo and custom fields stay generic, and its search runs the D35 function.
-- Repeat: daily, weekly (on chosen days, else the date's own) or monthly; Done moves it to the next date. (user)
+- Repeat is D109; Done moves it to the next date. (user)
 - A monthly one keeps its day: the Reminder's `anchor` holds it while a short month moved the date earlier (Jan 31, Feb 28, Mar 31). An overdue one skips the missed dates.
-- A repeating Reminder is never done, whatever its stored State: a stale Done would stop it ringing.
+- A repeating Reminder with State Done is done; the last Done keeps its rule (decisions-calendar D96), and a new date writes State Open.
 - Rejected: a separate Reminders type on the generic list, because it gives no Notes page, and moving to Notes later rewrites the type, page and seed.
 - Rejected: one thing where a Follow-Up is a Reminder on a record, because the user kept them two things and Follow-Ups unchanged. (user)
-- Rejected: a cards view type on every list with the segments as built-in views, because it is bigger and the list toolkit is heavier than a Keep-sized page.
+- Rejected: a cards view type on every list with the segments as built-in views, because it is bigger and the list toolkit is heavier than one page of cards needs.
 
 ## D90 Archived is a date on each record table; the api list answers live records, archived ones only when asked
 - Why: every reader of a list (pickers, Widgets, the Notes page) leaves archived records out with no code of its own, and lists stay as light as the live records.
@@ -131,3 +133,11 @@ Notifications and the Dashboard (D82 to D86, D89, D92 to D94) are on [decisions-
 - Why: one undo step holding every row needs an index on the journal and a slow whole-database write; a confirm that suggests an export first is as safe and leaves the journal alone. Older steps would point at rows that are gone. (user)
 - Rejected: an automatic export download before each wipe, because Download is on the same tab. (user)
 - The export is one JSON file: every journaled table's rows, which import reads, and a readable copy per record type. Rejected: CSV in a zip, because it needs a dependency and import cannot read it back whole.
+
+## D109 One Repeat for Notes, Tasks and Blocks: every N days, N weeks on chosen weekdays, or N months, with an optional end day
+- Why: one rule (`fields/repeat.ts`), one wording (`repeatLines`) and one control (`RepeatFields`), so the three never drift. (user)
+- "After N times" is stored as the end day of the Nth date (`dayOfTimes`) and reopens as On Date: no count column. (user)
+- No yearly and no "nth weekday of the month". (user)
+- Every N weeks counts weeks from the Settings week start, which the web sends as `weekStart` on each request (default Monday).
+- Rejected: reading Settings in the routes, because it adds a statement per request; storing the week start on the rule, because it is a table change.
+- `RepeatFields` writes once, when it folds, its surface closes or the page is left, because each rule change cuts a series; Escape drops the edit.

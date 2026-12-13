@@ -77,7 +77,7 @@ export function BulkBar({ type, records, total, selection, actions: every }: Bul
   const exit = useExit(records.length > 0 || selection.active ? records : null);
   const shown = exit.shown;
   const held = exit.value ?? records;
-  const actions = held.length === 0 ? [] : every.filter((action) => action.offered?.(held) ?? true);
+  const actions = held.length === 0 ? [] : every.filter((action) => action.offered?.(held, type) ?? true);
   const count = held.length;
   const amount = count === bulkLimit && total > count ? copy.lists.bulk.of(count, total) : String(count);
   const selected = copy.lists.bulk.selected(amount);

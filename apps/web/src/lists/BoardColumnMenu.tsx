@@ -12,7 +12,7 @@ import { DraftDeleteDialog } from "../option-lists/DeleteOptionDialog";
 import { editListAction } from "../option-lists/edit-list-action";
 import { ColorDot } from "../option-lists/OptionBadge";
 import { type OptionListDraft, type OptionRow, useOptionListDraft } from "../option-lists/use-option-list-draft";
-import { showErrorToast, showMessageToast, showToast } from "../undo/undo";
+import { showErrorToast, showMessageToast } from "../undo/undo";
 
 type Column = KanbanColumn<EntityRecord>;
 
@@ -144,10 +144,9 @@ function OptionKanban({ list, columns, onToggleHidden, ...props }: Omit<MenuKanb
   const moveColumn = (key: string | null, over: string | null) => {
     if (key !== null && over !== null) move(key, over);
   };
-  const choose = (row: OptionRow, extraKey: string, extra: SelectSetting, value: string) => {
-    const chosen = extra.options.find((one) => one.value === value)?.label ?? value;
-    draft.update(row.id, { extras: { ...row.extras, [extraKey]: value } }).then(
-      (refused) => (refused ? showMessageToast(`${copy.lists.board.choiceError(row.name)} ${refused}`) : showToast(copy.lists.board.choiceChanged(extra.label, row.name, chosen))),
+  const choose = (row: OptionRow, extraKey: string, value: string) => {
+    draft.update(row.id, { extras: { ...row.extras, [extraKey]: value } }, "changed").then(
+      (refused) => refused && showMessageToast(`${copy.lists.board.choiceError(row.name)} ${refused}`),
       (failure: unknown) => showErrorToast(failure, copy.lists.board.choiceError(row.name)),
     );
   };
@@ -172,7 +171,7 @@ function OptionKanban({ list, columns, onToggleHidden, ...props }: Omit<MenuKanb
           choices: select.options,
           value: String(row.extras[extraKey] ?? select.default),
           separated: true,
-          onChoose: (value) => choose(row, extraKey, select, value),
+          onChoose: (value) => choose(row, extraKey, value),
         },
       ];
     });

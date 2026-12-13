@@ -1,6 +1,7 @@
-import { copy, type EntityRecord, type EntityType } from "@nextrole/shared";
+import { copy, doneFieldsOf, doneNoun, type EntityRecord, type EntityType, movesOnDone, type ReminderState, readReminder } from "@nextrole/shared";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useUpdateEntity } from "../entities/api";
+import { useMarkDone } from "../entities/use-mark-done";
 import { showErrorToast } from "../undo/undo";
 
 interface Pending {
@@ -19,20 +20,32 @@ export interface CardMoves {
 
 export function useCardMoves(type: EntityType, records: readonly EntityRecord[] | undefined, answeredAt?: number): CardMoves {
   const { mutateAsync: update } = useUpdateEntity(type);
+  const markDone = useMarkDone(type);
   const [pending, setPending] = useState(nothingPending);
   const queues = useRef(new Map<string, Promise<boolean>>());
   const moves = useRef(0);
   const holds = answeredAt !== undefined;
 
+  const marksDone = useCallback((field: string, value: unknown) => doneFieldsOf(type)?.state === field && value === ("done" satisfies ReminderState), [type]);
+
+  const write = useCallback(
+    (record: EntityRecord, field: string, value: unknown) => {
+      const done = doneFieldsOf(type);
+      if (done && marksDone(field, value)) return markDone({ id: record.id, reminder: readReminder(record.values[done.due]) });
+      const kind = done?.state === field ? "reopened" : "moved";
+      return update({ id: record.id, values: { [field]: value }, said: { kind, thing: kind === "reopened" ? doneNoun(type) : type.labels } });
+    },
+    [type, marksDone, markDone, update],
+  );
+
   const move = useCallback(
     (record: EntityRecord, field: string, value: unknown, name: string) => {
       const { id } = record;
       const at = ++moves.current;
-      setPending((before) => new Map(before).set(id, { field, value, move: at }));
-      const values = { [field]: value };
-      const undoable = type.editLabel?.(values, name, record.values) !== undefined;
+      const rolls = marksDone(field, value) && movesOnDone(type, record.values);
+      if (!rolls) setPending((before) => new Map(before).set(id, { field, value, move: at }));
       const send = () =>
-        update({ id, values, undoable }).then(
+        write(record, field, value).then(
           () => true,
           (error: unknown) => {
             showErrorToast(error, copy.lists.kanban.moveError(name));
@@ -53,7 +66,7 @@ export function useCardMoves(type: EntityType, records: readonly EntityRecord[] 
         });
       });
     },
-    [update, holds, type],
+    [write, holds, marksDone, type],
   );
 
   const shown = useMemo(() => {

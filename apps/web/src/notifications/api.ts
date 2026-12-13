@@ -51,6 +51,7 @@ export function useNotificationState() {
       queryClient.setQueryData(notificationsKey, list);
       leaveUnread(queryClient, list, change);
     },
+    said: { kind: "edited" },
     refetch: [unreadKey],
     errorToast: failed,
   });

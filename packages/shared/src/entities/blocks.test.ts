@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { copy } from "../copy/index.js";
+import { reminderOf } from "../fields/reminder.js";
 import { blockTimes, blockType, blockValues } from "./blocks.js";
 
 const times = { start: "2026-12-08T09:00:00.000Z", end: "2026-12-08T10:30:00.000Z" };
@@ -22,4 +23,12 @@ test("the undo history names a Block moved when its length stays, and its time c
   expect(label({ end: "2026-12-08T11:00:00.000Z" })).toBe(copy.changes.changed(copy.records.blocks.time, "Outreach"));
   expect(label({ name: "Calls" })).toBeUndefined();
   expect(label({ ...blockValues(later), name: "Calls" })).toBeUndefined();
+});
+
+test("the undo history names a Block's repeat changed when only its repeat or end day changed", () => {
+  const label = (written: Record<string, unknown>) => blockType.editLabel?.(written, "Outreach", blockValues(times));
+  const weekly = reminderOf({ at: times.start, timed: true }, "weekly", { days: [2] });
+
+  expect(label(blockValues(times, weekly))).toBe(copy.changes.changed(copy.records.blocks.repeat, "Outreach"));
+  expect(label({ start: { ...weekly, until: "2026-12-31" } })).toBe(copy.changes.changed(copy.records.blocks.repeat, "Outreach"));
 });

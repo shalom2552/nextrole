@@ -1,8 +1,8 @@
-import { type DatedItem, daysAfter } from "@nextrole/shared";
-import { fireEvent, render } from "@testing-library/react";
+import { copy, type DatedItem, daysAfter } from "@nextrole/shared";
+import { fireEvent, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { WithQueries } from "../test-queries";
-import { Calendar, type CalendarProps } from "./Calendar";
+import { Calendar, type CalendarEdits, type CalendarGlance, type CalendarProps } from "./Calendar";
 
 const days = Array.from({ length: 7 }, (_, index) => daysAfter("2026-12-07", index));
 const block = (id: string, start: string, end: string): DatedItem => ({ type: "blocks", id, title: id, field: "start", day: start.slice(0, 10), at: start, end, color: null });
@@ -14,7 +14,7 @@ const nothing = () => {};
 const lift = () => nothing;
 const keep = () => false;
 
-const props = (more: Partial<CalendarProps> = {}): CalendarProps => ({
+const props = (more: Partial<CalendarProps & CalendarEdits> = {}): CalendarProps & CalendarEdits => ({
   days,
   items: [monday, wednesday],
   more: {},
@@ -28,7 +28,7 @@ const props = (more: Partial<CalendarProps> = {}): CalendarProps => ({
   labelOf,
   onOpen: nothing,
   onDraft: nothing,
-  onPlace: nothing,
+  onPlace: () => undefined,
   onLift: lift,
   onDelete: keep,
   ...more,
@@ -76,8 +76,59 @@ test("hours before day start and after day end are marked quiet, in the grid and
   expect(Number.parseFloat(grid?.style.getPropertyValue("--calendar-quiet-from") ?? "")).toBeCloseTo(33.33, 1);
   expect(Number.parseFloat(grid?.style.getPropertyValue("--calendar-quiet-to") ?? "")).toBeCloseTo(91.67, 1);
   const labels = [...shown.container.querySelectorAll<HTMLElement>("[data-slot=calendar-hour]")];
-  const quietHours = labels.flatMap((label, index) => (label.dataset.quiet === undefined ? [] : [index + 1]));
-  expect(quietHours).toEqual([1, 2, 3, 4, 5, 6, 7, 23]);
+  const quietHours = labels.flatMap((label, index) => (label.dataset.quiet === undefined ? [] : [index]));
+  expect(quietHours).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 22, 23]);
+});
+
+test("in Week and in Day one divider sets the head apart from the hours, and the head marks when hours are scrolled under it", () => {
+  for (const shownDays of [days, days.slice(0, 1)]) {
+    const shown = render(<Calendar {...props({ days: shownDays })} />, { wrapper: WithQueries });
+    const calendar = shown.container.querySelector<HTMLElement>("[data-slot=calendar]") as HTMLElement;
+    const divider = calendar.querySelectorAll("[data-slot=calendar-divider]");
+    expect(divider).toHaveLength(1);
+    expect(divider[0]?.previousElementSibling?.getAttribute("data-slot")).toBe("calendar-head");
+    expect(divider[0]?.nextElementSibling?.getAttribute("data-slot")).toBe("calendar-scroller");
+
+    const scroller = calendar.querySelector<HTMLElement>("[data-slot=calendar-scroller]") as HTMLElement;
+    scroller.scrollTop = 0;
+    fireEvent.scroll(scroller);
+    expect(calendar.hasAttribute("data-scrolled")).toBe(false);
+    scroller.scrollTop = 120;
+    fireEvent.scroll(scroller);
+    expect(calendar.hasAttribute("data-scrolled")).toBe(true);
+    shown.unmount();
+  }
+});
+
+test("in Day view with name chips the head is the Week column head: the day's name in its own row over the all-day cell, chips full width, folding the same way", () => {
+  const allDay = (title: string): DatedItem => ({ ...monday, id: title, title, at: null, end: null, type: "notes", field: "due" });
+  const items = ["A", "B", "C", "D", "E"].map(allDay);
+  const shapes = [days, days.slice(0, 1)].map((shownDays) => {
+    const shown = render(<Calendar {...props({ days: shownDays, items })} />, { wrapper: WithQueries });
+    const head = shown.container.querySelector<HTMLElement>("[data-slot=calendar-head]") as HTMLElement;
+    const name = head.querySelector("[data-slot=calendar-day-head]") as HTMLElement;
+    const cell = head.querySelector("[data-slot=calendar-day-cell]") as HTMLElement;
+    const shape = {
+      apart: !name.closest("[data-pager]")?.contains(cell),
+      nameLook: name.className,
+      cellLook: cell.className,
+      chipLook: cell.querySelector("[data-slot=calendar-chip]")?.className,
+      folds: within(head).queryByRole("button", { name: copy.calendar.showAll }) !== null,
+    };
+    shown.unmount();
+    return shape;
+  });
+  expect(shapes[1]).toEqual(shapes[0]);
+  expect(shapes[0]?.apart).toBe(true);
+  expect(shapes[0]?.folds).toBe(true);
+});
+
+test("in Day view with the all-day items counted, the row has no day name and the time gutter beside it is empty", () => {
+  const shown = render(<Calendar {...props({ days: days.slice(0, 1), chips: false })} />, { wrapper: WithQueries });
+  const head = shown.container.querySelector<HTMLElement>("[data-slot=calendar-head]") as HTMLElement;
+  expect(head.querySelector("[data-slot=calendar-day-head]")).toBeNull();
+  const gutter = head.querySelector("[data-slot=calendar-day-cell]")?.closest("[data-pager]")?.parentElement?.previousElementSibling;
+  expect(gutter?.textContent).toBe("");
 });
 
 test("the grid opens with Day Starts at the top and keeps where it was scrolled when the week changes", () => {
@@ -87,11 +138,11 @@ test("the grid opens with Day Starts at the top and keeps where it was scrolled 
   });
   const shown = render(<Calendar {...props({ hours: { from: 480, to: 1320 } })} />, { wrapper: WithQueries });
   const scroller = shown.container.querySelector<HTMLElement>("[data-slot=calendar-scroller]") as HTMLElement;
-  expect(scroller.scrollTop).toBe(8 * hourHeight - hourHeight);
+  expect(scroller.scrollTop).toBe(8 * hourHeight);
 
   const nextWeek = days.map((day) => daysAfter(day, 7));
   shown.rerender(<Calendar {...props({ days: nextWeek, hours: { from: 480, to: 1320 } })} />);
-  expect(scroller.scrollTop).toBe(8 * hourHeight - hourHeight);
+  expect(scroller.scrollTop).toBe(8 * hourHeight);
 
   scroller.scrollTop = 600;
   fireEvent.scroll(scroller);
@@ -184,4 +235,84 @@ test("while the week slides a click or a drag starts no draft and moves no Block
   expect(onDraft).toHaveBeenCalledTimes(2);
   expect(onLift).toHaveBeenCalledTimes(2);
   Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
+});
+
+const glanced = (glance: Partial<CalendarGlance> = {}): CalendarProps => ({
+  days: ["2026-12-09"],
+  items: [wednesday],
+  more: {},
+  busy: false,
+  timeZone: "UTC",
+  today: "2026-12-09",
+  hours: { from: 480, to: 1320 },
+  selected: null,
+  labelOf,
+  onOpen: nothing,
+  glance: { opens: 600, scrolls: true, onEmpty: vi.fn(), ...glance },
+});
+
+test("a glance draws the day's hours with no head band, opening at the minute it is given", () => {
+  const hourHeight = 40;
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+    return this.dataset.slot === "calendar-grid" ? 24 * hourHeight : 0;
+  });
+  const shown = render(<Calendar {...glanced()} />, { wrapper: WithQueries });
+
+  expect(shown.container.querySelector("[data-slot=calendar-head]")).toBeNull();
+  expect(shown.container.querySelector("[data-slot=calendar-divider]")).toBeNull();
+  expect(shown.getByRole("button", { name: "Wednesday" })).toBeDefined();
+  expect(shown.container.querySelector<HTMLElement>("[data-slot=calendar-scroller]")?.scrollTop).toBe(10 * hourHeight);
+});
+
+test("a glance is read-only: a press on empty time opens the day, a drag moves or makes nothing, and Delete removes nothing", async () => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const onEmpty = vi.fn();
+  const onOpen = vi.fn();
+  const shown = render(<Calendar {...glanced({ onEmpty })} onOpen={onOpen} />, { wrapper: WithQueries });
+  const column = shown.container.querySelector('fieldset[data-day="2026-12-09"]') as HTMLElement;
+  HTMLElement.prototype.setPointerCapture = () => {};
+
+  fireEvent.click(column);
+  expect(onEmpty).toHaveBeenCalledWith("2026-12-09");
+
+  const button = shown.getByRole("button", { name: "Wednesday" });
+  fireEvent.pointerDown(button, { pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, clientX: 10, clientY: 10 });
+  fireEvent.pointerMove(window, { pointerId: 1, clientX: 10, clientY: 80 });
+  fireEvent.pointerUp(window, { pointerId: 1, clientX: 10, clientY: 80 });
+  expect(shown.container.querySelector("[data-slot=calendar-ghost]")).toBeNull();
+  expect(button.hasAttribute("data-dragged")).toBe(false);
+
+  fireEvent.keyDown(button, { key: "Delete" });
+  expect(shown.getByRole("button", { name: "Wednesday" })).toBe(button);
+  fireEvent.click(button);
+  expect(onOpen).toHaveBeenCalledWith(wednesday, button);
+  expect(onEmpty).toHaveBeenCalledTimes(1);
+  Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
+});
+
+test("a glance that does not scroll keeps its hours from scrolling inside it", () => {
+  const shown = render(<Calendar {...glanced({ scrolls: false })} />, { wrapper: WithQueries });
+  expect(shown.container.querySelector("[data-slot=calendar-scroller]")?.className).toContain("overflow-y-hidden");
+  shown.rerender(<Calendar {...glanced({ scrolls: true })} />);
+  expect(shown.container.querySelector("[data-slot=calendar-scroller]")?.className).toContain("overflow-y-auto");
+});
+
+test("a glance that fits draws Day Starts to Day Ends in its height with no inner scroll, widened to whole hours around an item outside them", () => {
+  const hourHeight = 40;
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+    return this.dataset.slot === "calendar-grid" ? 24 * hourHeight : 0;
+  });
+  const shown = render(<Calendar {...glanced({ scrolls: false, fits: true })} />, { wrapper: WithQueries });
+  const calendar = shown.container.querySelector<HTMLElement>("[data-slot=calendar]") as HTMLElement;
+  const scroller = shown.container.querySelector<HTMLElement>("[data-slot=calendar-scroller]") as HTMLElement;
+  expect(calendar.hasAttribute("data-fits")).toBe(true);
+  expect(calendar.style.getPropertyValue("--calendar-hours-shown")).toBe("14");
+  expect(scroller.scrollTop).toBe(8 * hourHeight);
+  expect(scroller.className).toContain("overflow-y-hidden");
+
+  const early = block("Early", "2026-12-09T06:30:00.000Z", "2026-12-09T07:00:00.000Z");
+  const late = block("Late", "2026-12-09T22:00:00.000Z", "2026-12-09T22:45:00.000Z");
+  shown.rerender(<Calendar {...glanced({ scrolls: false, fits: true })} items={[wednesday, early, late]} />);
+  expect(calendar.style.getPropertyValue("--calendar-hours-shown")).toBe("17");
+  expect(scroller.scrollTop).toBe(6 * hourHeight);
 });

@@ -23,7 +23,7 @@ export default defineWidgetKind({
   words,
   width: 1,
   several: false,
-  rank: 7,
+  rank: 9,
   options: { show: showOption(words.shown) },
   Action: ({ title }) => <OpenButton title={title} words={words} to={listPath(interactionType)} where={interactionType.labels.title.many} />,
   Body: function RecentInteractions({ options: { show } }) {

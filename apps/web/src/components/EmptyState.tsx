@@ -32,7 +32,7 @@ export function EmptyState({ icon: Icon, title, description, role, className, ch
 
 interface CardStateProps {
   title: string;
-  description: string;
+  description?: string | undefined;
   role?: "alert";
   children?: ReactNode;
 }
@@ -42,7 +42,7 @@ export function CardState({ title, description, role, children }: CardStateProps
     <div role={role} data-slot="card-state" className="flex flex-col items-start gap-stacked-gap p-card">
       <div className="flex flex-col gap-rows">
         <p className="text-row-title">{title}</p>
-        <p className="text-caption text-faint">{description}</p>
+        {description && <p className="text-caption text-faint">{description}</p>}
       </div>
       {children && (
         <div data-fill-row className="flex w-full">

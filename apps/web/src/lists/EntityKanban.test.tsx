@@ -1,6 +1,7 @@
 import {
   applicationType,
   builtInViews,
+  changeToast,
   copy,
   dayOf,
   defaultListState,
@@ -21,6 +22,7 @@ import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { createQueryClient } from "../api/query-client";
 import { columnHead, dragByKeys, mouseDrag, placeBoard, stubColumnHeight } from "../components/kanban-fixtures";
 import { fakeCustomFieldsApi, testCustomField } from "../custom-fields/fake-api";
+import { watchUndo } from "../entities/entity-pages-fixtures";
 import { fakeEntitiesApi, testRecord } from "../entities/fake-api";
 import { entityPageRoutes, webEntityParts } from "../entities/parts";
 import { newPath, recordPath } from "../entities/paths";
@@ -234,6 +236,26 @@ test("a keyboard move shows the card in its new column before the answer comes, 
   await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: `/api/entities/applications/${backend.id}`, body: { stage: wishlist.id } }]));
   expect(cardsIn("Wishlist")).toContain("AcmeBackend Engineer");
   expect(cardsIn("Applied")).toEqual([]);
+});
+
+test("a card dragged to another column says the record moved, with Undo, and Undo takes back that change by its id", async () => {
+  await openBoard();
+  const watched = watchUndo();
+
+  await dragByKeys(within(column("Applied")).getByRole("link"), ["Space", "ArrowRight", "Space"]);
+
+  const toast = (await screen.findByText(changeToast({ kind: "moved", thing: applicationType.labels }) as string)).closest("li") as HTMLElement;
+  fireEvent.click(within(toast).getByRole("button", { name: copy.app.undo.button }));
+  await waitFor(() => expect(watched.undone).toEqual(watched.written));
+  expect(watched.written).toHaveLength(1);
+});
+
+test("a Stage column moved saves the new order and says the Stages were reordered, with Undo", async () => {
+  await openBoard();
+  await chooseInColumn("Applied", copy.lists.board.moveRight);
+
+  expect(await screen.findByText(changeToast({ kind: "reordered", thing: copy.terms.stage }) as string)).toBeDefined();
+  expect(screen.getByRole("button", { name: copy.app.undo.button })).toBeDefined();
 });
 
 test("a move that fails puts the card back and says what failed", async () => {
@@ -741,12 +763,13 @@ test("a Delete that fails leaves focus alone when the column is hidden later", a
   expect(document.activeElement).toBe(box);
 });
 
-test("a Category chosen from the column menu says so in a toast, since the board does not show it", async () => {
+test("a Category chosen from the column menu says so in a toast with Undo, since the board does not show it", async () => {
   await openBoard();
 
   fireEvent.click(within(await openColumnMenu("Saved")).getByRole("menuitemradio", { name: copy.optionLists.fixed.stageCategories.won }));
 
-  expect(await screen.findByText(copy.lists.board.choiceChanged(copy.optionLists.stages.categoryLabel, "Saved", copy.optionLists.fixed.stageCategories.won))).toBeDefined();
+  expect(await screen.findByText(changeToast({ kind: "changed", thing: copy.terms.stage }) as string)).toBeDefined();
+  expect(screen.getByRole("button", { name: copy.app.undo.button })).toBeDefined();
 });
 
 test.each([

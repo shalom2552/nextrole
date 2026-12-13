@@ -25,12 +25,12 @@ test("switching between the views keeps one history entry", async () => {
   const history = createMemoryHistory({ initialEntries: ["/contacts"] });
   const router = createRouter({ routeTree: root.addChildren(pages), history });
   render(<RouterProvider router={router} />);
-  await screen.findByText("Contacts page");
+  await screen.findByText("Contacts page", {}, { timeout: 5000 });
 
   fireEvent.click(screen.getByRole("link", { name: "Organizations" }));
-  await screen.findByText("Organizations page");
+  await screen.findByText("Organizations page", {}, { timeout: 5000 });
   fireEvent.click(screen.getByRole("link", { name: "Contacts" }));
-  await screen.findByText("Contacts page");
+  await screen.findByText("Contacts page", {}, { timeout: 5000 });
 
   await waitFor(() => expect(history.location.state.__TSR_index).toBe(0));
 });

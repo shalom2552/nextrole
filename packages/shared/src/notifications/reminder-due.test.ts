@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { copy } from "../copy/index.js";
 import { type Settings, settingDefinitions } from "../settings/settings.js";
 import { type DerivedNotification, deriveNotifications, type NotificationState, notificationList, notificationOpens, notificationWhen, notificationWords } from "./derive.js";
-import { repeatWords } from "../notes/repeat-words.js";
+import { repeatWords } from "../fields/repeat-words.js";
 import type { NotificationFacts, OpenReminder } from "./facts.js";
 
 const defaults = Object.fromEntries(Object.entries(settingDefinitions).map(([key, definition]) => [key, definition.default])) as Settings;
@@ -64,13 +64,13 @@ describe("a Note's reminder", () => {
   test("a repeating one says it repeats after how due it is, as its card does", () => {
     const [weekly] = shown([{ ...reminder(cv, "2026-11-23T09:00:00.000Z"), repeat: "weekly" }]) as DerivedNotification[];
     const detail = notificationWords(weekly as DerivedNotification, { today: "2026-11-23" })?.detail;
-    expect(detail).toBe([copy.app.notifications.followUpDue.dueToday, copy.records.notes.repeats("weekly")].join(copy.common.separator));
+    expect(detail).toBe([copy.app.notifications.followUpDue.dueToday, copy.records.notes.rule.every(1, copy.records.notes.rule.units.weekly)].join(copy.common.separator));
   });
 
   test("a weekly one on chosen days names them, through the words the card uses", () => {
     const [weekly] = shown([{ ...reminder(cv, "2026-11-23T09:00:00.000Z"), repeat: "weekly", days: [1, 3] }]) as DerivedNotification[];
     const detail = notificationWords(weekly as DerivedNotification, { today: "2026-11-23" })?.detail;
-    expect(detail).toBe([copy.app.notifications.followUpDue.dueToday, repeatWords("weekly", [1, 3])].join(copy.common.separator));
+    expect(detail).toBe([copy.app.notifications.followUpDue.dueToday, repeatWords({ repeat: "weekly", days: [1, 3], anchor: null })].join(copy.common.separator));
   });
 
   test("a day with no time reads as a day, a timed one as its time", () => {

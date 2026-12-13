@@ -1,4 +1,4 @@
-import { type Option, type OptionListDefinition, type OptionListSave, isInUse, type OptionUsers, parseOptionListSave, parseOptionName } from "@nextrole/shared";
+import { type ChangeKind, type Option, type OptionListDefinition, type OptionListSave, isInUse, type OptionUsers, parseOptionListSave, parseOptionName } from "@nextrole/shared";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 import { useQueryClient } from "@tanstack/react-query";
@@ -85,11 +85,11 @@ export function useOptionListDraft(definition: OptionListDefinition, { onError, 
     return checked.ok ? null : checked.message;
   }
 
-  function update(id: string, edit: OptionEdit): Promise<string | null> {
+  function update(id: string, edit: OptionEdit, kind?: ChangeKind): Promise<string | null> {
     const refused = refusal(id, edit);
     if (refused) return Promise.resolve(refused);
     const apply = editing(id, edit);
-    return enqueue(apply, (options) => saveList.mutateAsync(toSave(apply(options)))).then(() => null);
+    return enqueue(apply, (options) => saveList.mutateAsync({ ...toSave(apply(options)), ...(kind && { kind }) })).then(() => null);
   }
 
   function moveTo(id: string, overId: string): Promise<void> {

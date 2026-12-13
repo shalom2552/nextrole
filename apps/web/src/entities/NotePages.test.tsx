@@ -1,4 +1,4 @@
-import { copy, optionLists, type RichTextDoc } from "@nextrole/shared";
+import { changeToast, copy, optionLists, type RichTextDoc } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
@@ -112,7 +112,7 @@ test("a Note's page has Pin and Unpin in its actions menu, each one write with a
   fireEvent.click(more);
   fireEvent.click(await screen.findByRole("menuitem", { name: words.pin.pin }));
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${idea.id}`, body: { pinned: true } }));
-  expect(await screen.findByText(words.pin.done("Ideas"))).toBeDefined();
+  expect(await screen.findByText(changeToast({ kind: "pinned", thing: copy.terms.note }) as string)).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: copy.common.moreActions }));
   fireEvent.click(await screen.findByRole("menuitem", { name: words.pin.unpin }));
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${idea.id}`, body: { pinned: false } }));

@@ -1,6 +1,7 @@
-import { type BlockTimes, blockType, clockMinutes, copy, type FieldDefinition, minutesInDay, wallClock, wallInstant } from "@nextrole/shared";
+import { type BlockTimes, blockType, clockMinutes, copy, type FieldDefinition, minutesInDay, type Reminder, wallClock, wallInstant } from "@nextrole/shared";
 import { Trash2Icon } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { focusLost } from "@/lib/focus-lost";
 import { DateBox } from "../components/DateBox";
@@ -10,9 +11,11 @@ import { InlineField } from "../components/InlineField";
 import { isComposing, LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 import { RecordProperty } from "../components/RecordLayout";
-import { DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog";
+import { DialogViewBody, ResponsiveDialog, useDialogDraft } from "../components/ResponsiveDialog";
+import { showErrorToast } from "../undo/undo";
 import { EntityInlineField } from "../entities/EntityInlineField";
 import { DateControl, usePicks } from "../entities/fields/controls";
+import { RepeatFields } from "../entities/fields/RepeatFields";
 import { type Span, spanOf, spanTimes } from "./layout";
 
 export interface PanelBlock {
@@ -21,10 +24,19 @@ export interface PanelBlock {
   name: string;
   times: BlockTimes;
   color: string | null;
+  rule?: Reminder | null;
+}
+
+export interface PanelDraft {
+  fresh: number;
+  dirty: boolean;
+  onSave: () => void;
+  onCancel: () => void;
 }
 
 interface BlockPanelProps {
   block: PanelBlock | null;
+  draft: PanelDraft | null;
   timeZone: string;
   draftName: string;
   draftError: string | null;
@@ -34,6 +46,7 @@ interface BlockPanelProps {
   onName: (name: unknown) => Promise<string | null>;
   onTimes: (times: BlockTimes) => Promise<string | null>;
   onColor: (color: unknown) => Promise<string | null>;
+  onRule: (rule: Reminder) => Promise<string | null>;
   onDelete: () => void;
   onClose: () => void;
   afterClose: (id: string | null) => void;
@@ -52,20 +65,31 @@ const daysLater = (bottom: number) => Math.max(0, Math.ceil(bottom / minutesInDa
 const timesOf = (span: Span, timeZone: string): BlockTimes =>
   span.bottom > span.top ? spanTimes(span, timeZone) : { start: wallInstant(span.day, span.top, timeZone), end: wallInstant(span.day, span.bottom, timeZone) };
 
-export function BlockPanel({ block, onClose, afterClose, onDelete, ...props }: BlockPanelProps) {
+export function BlockPanel({ block, draft: edits, onClose, afterClose, onDelete, ...props }: BlockPanelProps) {
   const [held, setHeld] = useState(block);
   if (block && block !== held) setHeld(block);
   const shown = block ?? held;
   const draft = shown?.id === null;
   const nameId = useId();
   const wasDraft = useRef(draft);
-  const shownId = shown?.id ?? null;
+  const shownId = shown?.id ? shown.key : null;
 
   useLayoutEffect(() => {
     const was = wasDraft.current;
     wasDraft.current = draft;
     if (was && !draft && focusLost()) document.getElementById(nameId)?.focus({ preventScroll: true });
   }, [draft, nameId]);
+
+  const shownRule = useRef(props.onRule);
+  useLayoutEffect(() => {
+    if (block) shownRule.current = props.onRule;
+  });
+  const saveRule = useCallback((rule: Reminder, name: string) => {
+    shownRule.current(rule).then(
+      (refused) => refused && showErrorToast(new Error(refused), copy.records.blocks.repeatError(name)),
+      (error: unknown) => showErrorToast(error, copy.records.blocks.repeatError(name)),
+    );
+  }, []);
 
   const title = draft ? copy.records.page.new(copy.terms.block) : shown?.name || copy.terms.block.title.one;
   return (
@@ -81,17 +105,41 @@ export function BlockPanel({ block, onClose, afterClose, onDelete, ...props }: B
       headEnd={!draft && <IconButton label={copy.records.delete.action(copy.terms.block)} icon={Trash2Icon} size="icon" onClick={onDelete} />}
     >
       {shown && (
-        <DialogViewBody>
-          <PanelFields block={shown} nameId={nameId} {...props} />
+        <DialogViewBody footer={edits?.dirty && <DraftBar draft={edits} />}>
+          <DraftMark dirty={edits?.dirty === true} />
+          <PanelFields key={`${shown.key}:${edits?.fresh ?? 0}`} block={shown} nameId={nameId} instant={edits !== null} {...props} onRule={saveRule} />
         </DialogViewBody>
       )}
     </ResponsiveDialog>
   );
 }
 
-type FieldsProps = Omit<BlockPanelProps, "block" | "onClose" | "afterClose" | "onDelete"> & { block: PanelBlock; nameId: string };
+function DraftMark({ dirty }: { dirty: boolean }) {
+  useDialogDraft(dirty);
+  return null;
+}
 
-function PanelFields({ block, nameId, timeZone, draftName, draftError, onDraftName, onCommitDraft, onDropDraft, onName, onTimes, onColor }: FieldsProps) {
+function DraftBar({ draft }: { draft: PanelDraft }) {
+  return (
+    <>
+      <Button variant="outline" data-draft="" onClick={draft.onCancel}>
+        {copy.common.cancel}
+      </Button>
+      <Button data-draft="" onClick={draft.onSave}>
+        {copy.common.save}
+      </Button>
+    </>
+  );
+}
+
+type FieldsProps = Omit<BlockPanelProps, "block" | "draft" | "onClose" | "afterClose" | "onDelete" | "onRule"> & {
+  block: PanelBlock;
+  nameId: string;
+  instant: boolean;
+  onRule: (rule: Reminder, name: string) => void;
+};
+
+function PanelFields({ block, nameId, instant, timeZone, draftName, draftError, onDraftName, onCommitDraft, onDropDraft, onName, onTimes, onColor, onRule }: FieldsProps) {
   const colorId = useId();
   return (
     <div data-slot="record-properties" className="flex flex-col">
@@ -103,11 +151,17 @@ function PanelFields({ block, nameId, timeZone, draftName, draftError, onDraftNa
         )}
       </RecordProperty>
       <WhenFields times={block.times} timeZone={timeZone} onSave={onTimes} />
+      {block.rule && <RepeatField rule={block.rule} instant={instant} onSave={(rule) => onRule(rule, block.name)} />}
       <RecordProperty label={words.color} htmlFor={colorId}>
         <EntityInlineField type={blockType} id={colorId} field={colorField} value={block.color} placeholder={colorField.placeholder} onSave={(_, color) => onColor(color)} />
       </RecordProperty>
     </div>
   );
+}
+
+function RepeatField({ rule, instant, onSave }: { rule: Reminder; instant: boolean; onSave: (rule: Reminder) => void }) {
+  const id = useId();
+  return <RepeatFields id={id} name={inputName(blockType.slug, "repeat")} reminder={rule} property instant={instant} onSave={onSave} />;
 }
 
 interface DraftNameProps {

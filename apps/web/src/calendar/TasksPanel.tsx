@@ -1,5 +1,6 @@
 import { carriedOver, copy, type DatedAnswer, type DatedItem, formatDay, taskType } from "@nextrole/shared";
 import { useMemo } from "react";
+import type { Exit } from "../hooks/use-exit";
 import { cn } from "@/lib/utils";
 import { Loaded, LoadingBlock } from "../components/LoadError";
 import { calendarPanelScrollerProps } from "../components/page-scroller";
@@ -10,7 +11,9 @@ import { dayName } from "./Calendar";
 import { DayTaskRows, dayTasksOf, dayValues, RowsGroup, TaskRows } from "./DayTasks";
 
 interface TasksPanelProps {
+  exit: Exit<true>["props"];
   days: readonly string[];
+  past: (day: string) => boolean;
   answer: DatedAnswer | undefined;
   today: string;
   timeZone: string;
@@ -31,7 +34,7 @@ function DayLine({ day, today }: { day: string; today: string }) {
   );
 }
 
-export function TasksPanel({ days, answer, today, timeZone }: TasksPanelProps) {
+export function TasksPanel({ exit, days, past, answer, today, timeZone }: TasksPanelProps) {
   const tasks = useMemo(() => dayTasksOf(answer, timeZone), [answer, timeZone]);
   const undated = useUndated(true);
   useUndatedTicksForgotten();
@@ -39,7 +42,7 @@ export function TasksPanel({ days, answer, today, timeZone }: TasksPanelProps) {
   const overdue = late?.tasks.filter(carriedOver) ?? [];
   const rest = late?.rest ?? 0;
   return (
-    <aside aria-label={copy.calendar.tasksPanel} data-slot="calendar-panel" className="flex w-calendar-panel shrink-0 flex-col border-l">
+    <aside {...exit} aria-label={copy.calendar.tasksPanel} data-slot="calendar-panel" className="flex w-calendar-panel shrink-0 flex-col border-l bg-background">
       <div {...calendarPanelScrollerProps} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {answer === undefined
           ? loading
@@ -52,12 +55,12 @@ export function TasksPanel({ days, answer, today, timeZone }: TasksPanelProps) {
         {answer !== undefined &&
           days.map((day) => {
             const listed = tasks.get(day)?.tasks.filter((task) => !carriedOver(task)) ?? noTasks;
-            const past = days.includes(today) && day < today;
-            if (past && listed.length === 0) return null;
+            const before = past(day);
+            if (before && listed.length === 0) return null;
             return (
               <RowsGroup key={day} label={<DayLine day={day} today={today} />} name={dayName(day, today)} sticky>
                 <DayTaskRows tasks={listed} today={today} timeZone={timeZone} />
-                {!past && <AddTaskRow values={dayValues(day)} inCard />}
+                {!before && <AddTaskRow values={dayValues(day)} inCard />}
               </RowsGroup>
             );
           })}

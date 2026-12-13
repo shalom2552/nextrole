@@ -141,11 +141,13 @@ test("kinds of equal rank keep one order whatever order the registry holds them 
   expect(await order()).toEqual(first);
 });
 
-test("the registry offers Today, a Saved View for Tasks, then Pipeline, and the rest after", async () => {
+test("the registry offers Today, Tasks, Timeline, a Saved View, then Pipeline, and the rest after", async () => {
   renderGallery([], widgetKinds);
 
   const { kinds } = words;
-  expect(await order()).toEqual([kinds.today, kinds.savedView, kinds.pipeline, kinds.stickyNote, kinds.reminders, kinds.followUpsDue, kinds.recentInteractions, kinds.quiet].map((kind) => kind.title));
+  expect(await order()).toEqual(
+    [kinds.today, kinds.tasks, kinds.timeline, kinds.savedView, kinds.pipeline, kinds.stickyNote, kinds.reminders, kinds.followUpsDue, kinds.recentInteractions, kinds.quiet].map((kind) => kind.title),
+  );
 });
 
 test("a pick closes the gallery, then sends one add at the kind's own width", async () => {
@@ -267,6 +269,22 @@ test("in Edit mode Add Widget opens the gallery, a pick lands the Widget at the 
   await waitFor(() => expect(api.dashboard.writes).toHaveLength(1));
   const sent = api.dashboard.writes[0]?.body as Dashboard;
   expect(sent.widgets).toEqual([placed(1, "quiet"), { id: cells()[1]?.dataset.widgetId, kind: "followUpsDue", width: 1, home: "main", stack: 0, options: {} }]);
+});
+
+test.each(["today", "tasks", "timeline"] as const)("Add Widget adds %s at the end and leaves every other Widget as it was", async (slug) => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
+  const others = [placed(1, "quiet"), { ...placed(2, "savedView"), width: 2 as const }, { ...placed(3, "reminders"), home: "right" as const }];
+  const api = await openDashboard(others);
+  fireEvent.click(await screen.findByRole("button", { name: words.edit.editDashboard }));
+  fireEvent.click(await screen.findByRole("button", { name: words.edit.addWidget }));
+  fireEvent.click(await tile(words.kinds[slug].title));
+
+  await waitFor(() => expect(cells()).toHaveLength(others.length + 1));
+  fireEvent.click(screen.getByRole("button", { name: words.edit.save }));
+  await waitFor(() => expect(api.dashboard.writes).toHaveLength(1));
+  const sent = (api.dashboard.writes[0]?.body as Dashboard | undefined)?.widgets ?? [];
+  expect(sent.slice(0, others.length)).toEqual(others);
+  expect(sent.slice(others.length)).toEqual([{ id: expect.any(String), kind: slug, width: 1, home: "main", stack: 0, options: {} }]);
 });
 
 test("an empty Dashboard's own Add Widget enters Edit mode and opens the gallery", async () => {

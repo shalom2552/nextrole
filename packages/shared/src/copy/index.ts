@@ -30,6 +30,7 @@ export {
   formatTime,
   formatWeekdayOf,
   list,
+  ordinal,
   plural,
   quote,
 } from "./format.js";

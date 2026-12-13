@@ -70,7 +70,7 @@ export interface Dependent {
 export function dependentsOf(entities: readonly EntityRegistration[], slug: string): Dependent[] {
   return entities.flatMap((registration) =>
     registration.type.fields
-      .filter((field) => field.kind === "relation" && field.target === slug && isRequiredField(registration.type, field))
+      .filter((field) => field.kind === "relation" && field.target === slug && (isRequiredField(registration.type, field) || field.cascade === true))
       .map((field) => ({ registration, column: registration.table[field.key] as PgColumn })),
   );
 }

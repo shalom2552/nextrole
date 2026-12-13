@@ -177,7 +177,7 @@ test("a dated Note shows its Reminder line under the text, with Done; Done on a 
   const api = await openDashboard([sticky(1, { note: weekly.id }), sticky(2, { note: salary.id })]);
   const region = await screen.findByRole("region", { name: "Weekly review" });
   const when = await waitFor(() => region.querySelector("[data-slot=note-when]") as HTMLElement);
-  expect(when.textContent).toContain(copy.records.notes.repeats("weekly"));
+  expect(when.textContent).toContain(copy.records.notes.rule.every(1, copy.records.notes.rule.units.weekly));
   fireEvent.click(within(region).getByRole("button", { name: copy.records.notes.markDone.label("Weekly review") }));
   await waitFor(() => expect(noteWrites(api)).toEqual([expect.objectContaining({ method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: expect.any(Object), state: "open" } })]));
   expect((await screen.findByRole("region", { name: "Salary research" })).querySelector("[data-slot=note-when]")).toBeNull();
@@ -330,7 +330,7 @@ test("Choose Note lists Notes newest edited first with their text, then Reminder
   fireEvent.keyDown(within(dialog).getByRole("combobox"), { key: "ArrowDown" });
   fireEvent.keyDown(within(dialog).getByRole("combobox"), { key: "ArrowDown" });
   await waitFor(() => expect(preview?.textContent).toContain("Weekly review"));
-  expect(preview?.querySelector("[data-slot=note-when]")?.textContent).toContain(copy.records.notes.repeats("weekly"));
+  expect(preview?.querySelector("[data-slot=note-when]")?.textContent).toContain(copy.records.notes.rule.every(1, copy.records.notes.rule.units.weekly));
 });
 
 test("Choose Note lists pinned Notes first, each part newest edited first, and Reminders after them", async () => {

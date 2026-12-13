@@ -19,7 +19,7 @@ export function useSaveEntityField(type: EntityType, id: string): SaveField {
     const refusal = checkEntityField(type, field, value);
     if (refusal) return refusal;
     const before = queryClient.getQueryData<EntityRecord>(recordKey(type, id))?.values[field.key];
-    await update.mutateAsync({ id, values: { [field.key]: value }, undoable: webKindPart(field).loses?.(before, value) === true });
+    await update.mutateAsync({ id, values: { [field.key]: value }, said: { kind: webKindPart(field).loses?.(before, value) === true ? "changed" : "edited" } });
     return null;
   };
 }
@@ -38,6 +38,7 @@ interface EntityInlineFieldProps {
   required?: boolean;
   values?: EntityValues;
   tint?: string;
+  draft?: boolean;
   onSave: SaveField;
 }
 
@@ -45,7 +46,7 @@ const shapeOf = (field: FieldDefinition) => [field.kind, field.list, field.targe
 
 export const fieldCopyKey = (type: EntityType, recordId: string, field: FieldDefinition) => `${recordCopyPrefix(type, recordId)}${field.key}/${shapeOf(field)}`;
 
-export function EntityInlineField({ type, id, recordId, current = false, related, onRelated, field, value, placeholder, error, required, values, tint, onSave }: EntityInlineFieldProps) {
+export function EntityInlineField({ type, id, recordId, current = false, related, onRelated, field, value, placeholder, error, required, values, tint, draft, onSave }: EntityInlineFieldProps) {
   const { Control, saveOn } = webKindPart(field);
   const shape = shapeOf(field);
   return (
@@ -78,6 +79,7 @@ export function EntityInlineField({ type, id, recordId, current = false, related
           onRelated={onRelated}
           values={values}
           tint={tint}
+          draft={draft}
           onChange={control.onChange}
           onCommit={control.commit}
         />

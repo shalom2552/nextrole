@@ -9,12 +9,11 @@ import {
   readReminder,
   type RemindersCut,
   type ReminderState,
-  type Repeat,
   reminderOrder,
   remindersPath,
   showMax,
 } from "@nextrole/shared";
-import { and, eq, isNotNull, ne, or, type SQL, sql } from "drizzle-orm";
+import { and, eq, isNotNull, type SQL, sql } from "drizzle-orm";
 import { type PgColumn, unionAll } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
@@ -33,7 +32,6 @@ export function reminderColumns(table: EntityRegistration["table"], type: Entity
   const stateField = type.fields.find((candidate) => candidate.kind === "fixedOption" && candidate.fixedList === "reminder-states");
   if (!stateField) throw new Error(`${type.slug} has no reminder state`);
   const at = column(keys.at);
-  const repeat = column(keys.repeat);
   const state = column(stateField.key);
   const openState = eq(state, "open" satisfies ReminderState);
   return {
@@ -41,8 +39,8 @@ export function reminderColumns(table: EntityRegistration["table"], type: Entity
     keys,
     column,
     openState,
-    open: and(isNotNull(at), or(openState, ne(repeat, "never" satisfies Repeat))) as SQL,
-    done: and(isNotNull(at), eq(repeat, "never" satisfies Repeat), eq(state, "done" satisfies ReminderState)) as SQL,
+    open: and(isNotNull(at), openState) as SQL,
+    done: and(isNotNull(at), eq(state, "done" satisfies ReminderState)) as SQL,
     columns: Object.fromEntries(Object.values(keys).map((key) => [key, column(key)])),
     read: (row: Row): Reminder | null => readReminder(kindPart(field).read(field, row)),
   };
@@ -76,11 +74,13 @@ function ringing({ table, type, title }: EntityRegistration, field: FieldDefinit
       repeat: column(keys.repeat),
       days: column(keys.days),
       anchor: column(keys.anchor),
+      until: column(keys.until),
+      every: column(keys.every),
     },
   };
 }
 
-type RingingRow = { type: EntitySlug; id: string; title: string; at: Date; timed: boolean; repeat: unknown; days: unknown; anchor: unknown };
+type RingingRow = { type: EntitySlug; id: string; title: string; at: Date; timed: boolean; repeat: unknown; days: unknown; anchor: unknown; until: unknown; every: unknown };
 
 const toOpen = ({ type, id, title, at, ...rest }: RingingRow): OpenReminder => ({ type, id, title, ...(readReminder({ at: at.toISOString(), ...rest }) as Reminder) });
 

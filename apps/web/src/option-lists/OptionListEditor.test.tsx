@@ -1,4 +1,4 @@
-import { changeLabel, copy, count, defineOptionList, defineSettings, listName, type Option, type OptionListDefinition, type OptionUsers, paletteList } from "@nextrole/shared";
+import { changeToast, copy, count, defineOptionList, defineSettings, type Option, type OptionListDefinition, type OptionUsers, paletteList } from "@nextrole/shared";
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -289,7 +289,7 @@ test("the add input adds an option on Enter and empties for the next", async () 
   fireEvent.change(add, { target: { value: "Sand" } });
   fireEvent.keyDown(add, { key: "Enter" });
 
-  await toastOf(changeLabel.addedTo("Sand", listName(paletteList)));
+  await toastOf(changeToast({ kind: "added", thing: paletteList.labels }) as string);
   expect(add).toHaveProperty("value", "");
   await waitFor(() => expect(names(palette)).toEqual(["Gray", "Red", "Blue", "Sand"]));
 });
@@ -327,7 +327,7 @@ test("an unused option is deleted at once, and its toast names it and offers Und
 
   fireEvent.click(rowDelete(palette, "Red"));
 
-  const toast = await toastOf(changeLabel.deleted(paletteList.labels, "Red"));
+  const toast = await toastOf(changeToast({ kind: "deleted", thing: paletteList.labels }) as string);
   expect(within(toast).getByRole("button", { name: copy.common.undo })).toBeDefined();
   expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[1]?.id], replacements: {} });
   expect(api.saves[0]?.body.options.map((option) => option.name)).toEqual(["Gray", "Blue"]);
@@ -358,7 +358,7 @@ test("deleting an option in use on a required list asks what replaces it, offers
   fireEvent.click(blue);
   fireEvent.click(within(dialog).getByRole("button", { name: copy.common.delete }));
 
-  await toastOf(changeLabel.deleted(paletteList.labels, "Gray"));
+  await toastOf(changeToast({ kind: "deleted", thing: paletteList.labels }) as string);
   expect(api.saves[0]?.body).toMatchObject({
     options: [{ name: "Red" }, { name: "Blue" }],
     deleted: [testPalette[0]?.id],
@@ -377,7 +377,7 @@ test("deleting an option in use on a list that may be empty can clear it instead
   fireEvent.click(await screen.findByRole("option", { name: copy.optionLists.deleteOption.clear({ records: 3, links: 0 }) }));
   fireEvent.click(within(dialog).getByRole("button", { name: copy.common.delete }));
 
-  await toastOf(changeLabel.deleted(paletteList.labels, "Gray"));
+  await toastOf(changeToast({ kind: "deleted", thing: paletteList.labels }) as string);
   expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[0]?.id], replacements: {}, cleared: [testPalette[0]?.id] });
 });
 
@@ -392,7 +392,7 @@ test("deleting an option only the Profile picks asks first and offers to clear i
   fireEvent.click(await screen.findByRole("option", { name: copy.optionLists.deleteOption.clear(users) }));
   fireEvent.click(within(dialog).getByRole("button", { name: copy.common.delete }));
 
-  await toastOf(changeLabel.deleted(paletteList.labels, "Gray"));
+  await toastOf(changeToast({ kind: "deleted", thing: paletteList.labels }) as string);
   expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[0]?.id], cleared: [testPalette[0]?.id] });
 });
 
@@ -423,7 +423,7 @@ test("a row's menu (long press, or right click) holds its color and Delete", asy
   ).toEqual([copy.optionLists.colors.change, copy.common.delete]);
   fireEvent.click(within(menu).getByRole("menuitem", { name: copy.common.delete }));
 
-  await toastOf(changeLabel.deleted(paletteList.labels, "Red"));
+  await toastOf(changeToast({ kind: "deleted", thing: paletteList.labels }) as string);
   expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[1]?.id] });
 });
 
