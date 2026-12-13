@@ -112,6 +112,21 @@ test("Delete steps back to the list the record was opened from, so Back never la
   expect(historyIndex()).toBe(list);
 });
 
+test("Delete steps back to any page the record was opened from, not to the record's list", async () => {
+  await openAddress("/contacts");
+  await screen.findByRole("heading", { level: 1 });
+  const contacts = historyIndex();
+  act(() => {
+    window.history.pushState({ ...window.history.state, __TSR_index: contacts + 1, __TSR_key: "acme", key: "acme" }, "", `/organizations/${acme.id}`);
+    fireEvent.popState(window);
+  });
+  await screen.findByRole("heading", { level: 1, name: "Acme" });
+  await deleteFromMenu();
+
+  await waitFor(() => expect(window.location.pathname).toBe("/contacts"));
+  expect(historyIndex()).toBe(contacts);
+});
+
 test("going back to a record deleted from its own page does not show it while it loads", async () => {
   await openAcme();
   await deleteFromMenu();
