@@ -116,15 +116,26 @@ function allDays(
   const next = sent === null ? rule : sameRule(sent, rule) ? movedRule(rule, first, startAt, timeZone) : onItsDays(reminderOf(startAt, sent.repeat, sent), timeZone, weekStart);
   const times = sent === null && (!end || edits[end.key] === undefined) ? {} : timesOf(shape, occurrence, next, edits, moved);
   const carried = Object.keys(edits).filter((key) => key !== start.key && key !== end?.key && !keys.whole.includes(key));
+  const changed = { ...series, ...edits, ...times };
   return {
     kind: "series",
     series: { ...edits, ...times },
     part: (values) => {
       const partDay = values[keys.day];
       if (typeof partDay !== "string" || !isOccurrence(next, partDay, timeZone, weekStart)) return null;
-      return Object.fromEntries(carried.filter((key) => same(values[key], series[key])).map((key) => [key, edits[key]]));
+      const own = Object.fromEntries(carried.filter((key) => same(values[key], series[key])).map((key) => [key, edits[key]]));
+      if (Object.keys(times).length === 0 || !sameTimes(shape, values, occurrenceValues(shape, series, rule, partDay, timeZone))) return own;
+      const now = occurrenceValues(shape, changed, next, partDay, timeZone);
+      return { ...own, [start.key]: once(now[start.key] as Reminder), ...(end && { [end.key]: now[end.key] }) };
     },
   };
+}
+
+function sameTimes({ start, end }: SeriesShape, part: Values, series: EntityValues): boolean {
+  const own = readReminder(part[start.key]);
+  const planned = readReminder(series[start.key]);
+  if (!own || !planned || own.timed !== planned.timed || Date.parse(own.at) !== Date.parse(planned.at)) return false;
+  return !end || Date.parse(String(part[end.key])) === Date.parse(String(series[end.key]));
 }
 
 export function occurrenceWrite(
@@ -144,7 +155,8 @@ export function occurrenceWrite(
   const occurrence = occurrenceValues(shape, series.values, rule, day, timeZone);
   if (scope === "day") {
     if (!kept && sent?.repeat !== "never") return refused(400, words.repeatError);
-    if (edits && keys.whole.some((key) => Object.hasOwn(edits, key))) return refused(400, words.notesError);
+    const whole = edits && type.fields.find((field) => keys.whole.includes(field.key) && Object.hasOwn(edits, field.key));
+    if (whole) return refused(400, words.wholeError(whole.label));
     const base = withoutWhole(shape, part ? part.values : occurrence);
     const moved = once(sent ?? (readReminder(base[start.key]) as Reminder));
     return { kind: "part", values: { ...base, ...edits, ...timesOf(shape, base, moved, edits ?? {}), [keys.link]: series.id, [keys.day]: day, [keys.skipped]: edits === null } };

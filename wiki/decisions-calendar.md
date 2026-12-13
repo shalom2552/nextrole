@@ -8,7 +8,7 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - Why: a record type gives notes with @mentions, undo and export; storing each day needs a timer (decisions-dashboard D82) or a read that writes (decisions D24).
 - Only changed and deleted days are stored: a Block naming its `series` and `seriesDay`, `skipped` when deleted.
 - A change is to This Block, This and Following Blocks (the series ends, a new one starts) or All Blocks (the series itself, past days too); a past day has no This and Following. (user)
-- This and Following drops the changed days after the cut; All Blocks gives changed days the new name or colour unless that day changed it itself. (user)
+- This and Following drops the changed days after the cut; All Blocks gives each changed day every new value, its time too, except a field that day changed itself. (user, 2026-12-13)
 - A rule change (repeat, weekdays, every, ends) is never offered This Block: a lone day cannot repeat.
 - A repeating Block's panel edits a draft; Save asks the scope question once and makes one journal change and one Undo; Cancel or leaving drops it. A one-off Block saves as it goes. (user)
 - Notes and links in a repeating Block's panel skip that draft and save at once to the whole series: a This and Following split copied the notes, so a mention listed twice.

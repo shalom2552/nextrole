@@ -165,7 +165,7 @@ describe("only this day", () => {
 
     const refused = await change(series.id, "2026-11-26", "day", { notes: notes("Only today") });
     expect(refused.statusCode).toBe(400);
-    expect(refused.json().message).toBe(words.notesError);
+    expect(refused.json().message).toBe(words.wholeError(copy.terms.notes.title));
     expect(await mentionedBy(contact.id)).toEqual([series.id]);
   });
 
@@ -373,12 +373,35 @@ describe("all days", () => {
     expect((await request("GET", `/api/entities/blocks/${part.id}`)).json().values).toMatchObject({ name: "Calls", notes: null });
   });
 
-  test("a new time moves the series' time of day from its first day, and changed days keep their own times", async () => {
+  test("a new time moves the series' time of day from its first day, a day that changed only its name moves with it, a day with its own time keeps it; one Undo restores the exact rows", async () => {
     const series = await outreach();
     await written(await change(series.id, "2026-11-24", "day", times("2026-11-24", "15:00", "16:00")));
-    const { data } = await written(await change(series.id, "2026-11-25", "all", times("2026-11-25", "10:00", "11:30", rule("weekly", weekdays))));
+    await written(await change(series.id, "2026-11-26", "day", { name: "Calls" }));
+    const before = await rows();
+    const { data, change: made } = await written(await change(series.id, "2026-11-25", "all", times("2026-11-25", "10:00", "11:30", rule("weekly", weekdays))));
     expect(data.values).toMatchObject(times("2026-11-16", "10:00", "11:30", rule("weekly", weekdays)));
-    expect(await week("2026-11-23")).toEqual(outreachWeek.map((line) => line.replace("09:00", "10:00")).with(1, "2026-11-24 15:00 Outreach"));
+    expect(await week("2026-11-23")).toEqual(
+      outreachWeek
+        .map((line) => line.replace("09:00", "10:00"))
+        .with(1, "2026-11-24 15:00 Outreach")
+        .with(3, "2026-11-26 10:00 Calls"),
+    );
+    const renamed = (await request("GET", datedQuery({ from: "2026-11-26", to: "2026-11-26", timeZone: "UTC", weekStart: "monday" }))).json<DatedAnswer>().items[0];
+    expect([renamed?.at, renamed?.end]).toEqual([at("2026-11-26", "10:00"), at("2026-11-26", "11:30")]);
+
+    await undo(made.id);
+    expect(await rows()).toEqual(before);
+  });
+
+  test("a new length alone moves the end of days that kept the series' time, and not of days with their own", async () => {
+    const series = await outreach();
+    await written(await change(series.id, "2026-11-24", "day", { name: "Calls" }));
+    await written(await change(series.id, "2026-11-25", "day", { end: at("2026-11-25", "09:30") }));
+    await written(await change(series.id, "2026-11-23", "all", { end: at("2026-11-23", "11:00") }));
+    const ends = (await request("GET", datedQuery({ from: "2026-11-23", to: "2026-11-25", timeZone: "UTC", weekStart: "monday" })))
+      .json<DatedAnswer>()
+      .items.map((item) => `${item.title} ${item.end?.slice(11, 16)}`);
+    expect(ends).toEqual(["Outreach 11:00", "Calls 11:00", "Outreach 09:30"]);
   });
 
   test("a move to another weekday moves the series' weekdays", async () => {
