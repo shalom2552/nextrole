@@ -74,7 +74,11 @@ export function Page({ title, subtitle, documentTitle, parent, actions = [], chi
           <div data-slot="bar-title" className="flex min-w-0 items-center gap-buttons">
             {back && <BackButton parent={back} />}
             {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={cn(pageTitle, subtitle && "shrink-0")}>{title}</h1>}
-            {subtitle && <p className="min-w-0 truncate text-page-subtitle text-muted-foreground">{subtitle}</p>}
+            {subtitle && (
+              <p aria-live="polite" className="min-w-0 truncate text-page-subtitle text-muted-foreground">
+                {subtitle}
+              </p>
+            )}
           </div>
           {middle && (
             <div data-slot="bar-middle" className="ms-auto hidden min-w-bar-search-min max-w-bar-search flex-1 @bar-search/main:flex @bar-search/main:group-data-[crowded]/bar:hidden">

@@ -230,19 +230,10 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const tools = (
     <>
       {todayButton}
-      <div data-joined="" className="flex max-md:me-auto">
+      <div data-joined="" className="me-auto flex">
         {stepButton(-1)}
         {stepButton(1)}
       </div>
-      {phone ? (
-        <p aria-live="polite" className="sr-only">
-          {range}
-        </p>
-      ) : (
-        <h2 aria-live="polite" className="min-w-0 flex-1 truncate text-calendar-range">
-          {range}
-        </h2>
-      )}
       {!phone && <ViewSwitch view={view} onChange={pickView} />}
       <ShowMenu {...showProps} view={phone ? { view, onChange: pickView } : undefined} />
     </>

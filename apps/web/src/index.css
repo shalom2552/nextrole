@@ -346,9 +346,6 @@
   --text-calendar-chip: var(--text-step-1);
   --text-calendar-chip--line-height: 1rem;
   --text-calendar-chip--font-weight: 400;
-  --text-calendar-range: var(--text-step-3);
-  --text-calendar-range--line-height: 1.25rem;
-  --text-calendar-range--font-weight: 600;
   --text-calendar-task: var(--text-step-2);
   --text-calendar-task--line-height: 1rem;
   --text-calendar-task--font-weight: 400;

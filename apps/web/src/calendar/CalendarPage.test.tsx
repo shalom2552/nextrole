@@ -179,10 +179,12 @@ test("a week beside whose read a write cut off reads itself again once the write
   expect(await screen.findByRole("button", { name: blockName("Later Week"), hidden: true })).toBeDefined();
 });
 
+const headerDates = () => document.querySelector("header p")?.textContent;
+
 test("on a phone the page title is Calendar with the dates shown beside it, the year only when not this year and not across two years", async () => {
   const width = window.innerWidth;
   window.innerWidth = 360;
-  const dates = (text: string) => waitFor(() => expect(document.querySelector("header p")?.textContent).toBe(text));
+  const dates = (text: string) => waitFor(() => expect(headerDates()).toBe(text));
   try {
     await openAddress("/calendar?view=week");
     await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
@@ -214,18 +216,18 @@ test("a day in the address opens its week", async () => {
 
 const dayTitle = (day: string) => formatDay(day, { weekday: "short", month: "short", day: "numeric" });
 
-test("from a tablet up the page header holds only what every page's does, and the Calendar's controls sit in the toolbar row under it: Today, Previous, Next, the dates, Day | Week, Show and New Block", async () => {
+test("from a tablet up the page header holds Calendar and the dates, and the Calendar's controls sit in the toolbar row under it: Today, Previous, Next, Day | Week, Show and New Block", async () => {
   await openCalendar("/calendar?day=2026-12-10");
   await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
   const header = document.querySelector("header") as HTMLElement;
   const toolbar = document.querySelector("[data-slot=list-toolbar]") as HTMLElement;
   expect(within(header).getByRole("heading", { level: 1, name: copy.app.nav.calendar })).toBeDefined();
+  expect(headerDates()).toBe(formatDayRange("2026-12-07", "2026-12-13", false));
   const row = within(toolbar);
   const shown = [
     row.getByRole("button", { name: copy.common.when.today }),
     row.getByRole("button", { name: copy.calendar.previousWeek }),
     row.getByRole("button", { name: copy.calendar.nextWeek }),
-    row.getByRole("heading", { level: 2, name: formatDayRange("2026-12-07", "2026-12-13", false) }),
     row.getByRole("radiogroup", { name: copy.calendar.view }),
     row.getByRole("button", { name: copy.calendar.show }),
     row.getByRole("button", { name: copy.records.page.new(copy.terms.block) }),
@@ -243,7 +245,7 @@ test("Day view draws the one day from the week's read, with no read of its own",
   expect(region.querySelectorAll("[data-step='0'] fieldset[data-day]")).toHaveLength(1);
   expect(screen.queryByRole("button", { name: blockName("Outreach") })).toBeNull();
   expect(screen.queryByRole("button", { name: followUpName })).toBeNull();
-  expect(screen.getByRole("heading", { level: 2, name: dayTitle("2026-12-09") })).toBeDefined();
+  expect(headerDates()).toBe(dayTitle("2026-12-09"));
   await waitFor(() => expect(datedReads()).toHaveLength(3));
   expect(datedReads()).toEqual([
     { from: "2026-12-07", to: "2026-12-13", timeZone: zone, weekStart: "monday" },
@@ -267,7 +269,7 @@ test("Next Day and Previous Day step one day, across the week's edge, reading on
   await waitFor(() => expect(address()).toBe("/calendar?view=day&day=2026-12-14"));
   fireEvent.click(screen.getByRole("button", { name: copy.calendar.previousDay }));
   await waitFor(() => expect(address()).toBe("/calendar?view=day&day=2026-12-13"));
-  expect(screen.getByRole("heading", { level: 2, name: dayTitle("2026-12-13") })).toBeDefined();
+  expect(headerDates()).toBe(dayTitle("2026-12-13"));
 
   fireEvent.click(screen.getByRole("button", { name: copy.common.when.today }));
   await waitFor(() => expect(address()).toBe("/calendar?view=day"));
@@ -564,7 +566,7 @@ test("an open Block stays open through a Day and Week switch, and Day shows the 
 
   fireEvent.click(pickedView(copy.calendar.dayView));
   await waitFor(() => expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({ view: "day", block: prep.id, day: "2026-12-09" }));
-  expect(await screen.findByRole("heading", { level: 2, name: dayTitle("2026-12-09"), hidden: true })).toBeDefined();
+  await waitFor(() => expect(headerDates()).toBe(dayTitle("2026-12-09")));
   expect(screen.getByRole("dialog", { name: "Interview Prep" })).toBeDefined();
 
   fireEvent.click(pickedView(copy.calendar.weekView));

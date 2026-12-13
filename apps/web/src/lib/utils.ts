@@ -47,7 +47,6 @@ export const typeRoles = [
   "calendar-chip",
   "calendar-task",
   "calendar-time",
-  "calendar-range",
   "calendar-hour",
   "calendar-weekday",
   "calendar-date",
