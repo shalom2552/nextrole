@@ -66,6 +66,11 @@ export function occurrenceRoutes(db: Db, registrations: readonly EntityRegistrat
 
       async function apply(tx: JournalTx, series: EntityRecord, part: EntityRecord | null, write: OccurrenceWrite): Promise<EntityRecord> {
         if (write.kind === "part") return part ? store.update(tx, part.id, write.values) : store.create(tx, write.values);
+        if (write.kind === "none") return part ?? series;
+        if (write.kind === "detach") {
+          await (part ? store.update(tx, part.id, write.skip) : store.create(tx, write.skip));
+          return store.create(tx, write.own);
+        }
         if (write.kind === "delete") {
           await store.remove(tx, [series.id]);
           return series;

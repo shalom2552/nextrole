@@ -40,12 +40,14 @@ interface SettingFieldProps<T> {
   onSave: (value: T) => Promise<string | null>;
   beside?: ReactNode;
   after?: ReactNode;
+  below?: ReactNode;
+  inert?: boolean;
   children: (control: InlineFieldControl<T>) => ReactNode;
 }
 
 const columns = ["", "", "grid-cols-[auto_auto]", "grid-cols-[auto_auto_auto]"];
 
-export function SettingField<T>({ id, label, description, layout, value, saveOn, equals, check, onSave, beside, after, children }: SettingFieldProps<T>) {
+export function SettingField<T>({ id, label, description, layout, value, saveOn, equals, check, onSave, beside, after, below, inert, children }: SettingFieldProps<T>) {
   const descriptionId = description ? `${id}-description` : undefined;
   const field = (
     <InlineField id={id} value={value} saveOn={saveOn} equals={equals} check={check} onSave={onSave} boxed className={layout && fillsRow.has(layout) ? "w-full" : undefined}>
@@ -53,7 +55,7 @@ export function SettingField<T>({ id, label, description, layout, value, saveOn,
     </InlineField>
   );
   return (
-    <SettingRow label={label} htmlFor={id} description={description} descriptionId={descriptionId} layout={layout}>
+    <SettingRow label={label} htmlFor={id} description={description} descriptionId={descriptionId} layout={layout} below={below} inert={inert}>
       {beside || after ? (
         <div
           className={cn(

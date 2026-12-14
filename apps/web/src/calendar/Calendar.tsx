@@ -17,11 +17,12 @@ import {
   weekdayOf,
   zonedWall,
 } from "@nextrole/shared";
-import { type ComponentProps, type CSSProperties, type KeyboardEvent, memo, type MouseEvent, type ReactNode, type RefObject, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, type CSSProperties, type KeyboardEvent, memo, type MouseEvent, type ReactNode, type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { grip } from "../components/drag-start";
+import { IconButton } from "../components/IconButton";
 import { entityLooks } from "../entities/look";
 import { useMinuteClock } from "../hooks/use-minute-clock";
 import { usePaletteHex } from "../option-lists/colors";
@@ -57,9 +58,15 @@ export interface CalendarEdits {
   draft: BlockTimes | null;
   onDraft: (times: BlockTimes) => void;
   onPlace: (item: DatedItem, times: BlockTimes) => Promise<boolean> | undefined;
+  canLand?: (item: DatedItem, day: string) => boolean;
   onLift: () => () => void;
   onDelete: (item: DatedItem) => boolean;
-  head: CalendarHead;
+  head?: CalendarHead;
+}
+
+export interface CalendarPlan {
+  counts: ReadonlyMap<string, number> | null;
+  onAdd: (day: string) => void;
 }
 
 export interface CalendarGlance {
@@ -78,6 +85,7 @@ interface CalendarView extends WeekItems {
   selected: string | null;
   labelOf: (item: DatedItem) => string;
   onOpen: (item: DatedItem, opener: HTMLElement) => void;
+  plan?: CalendarPlan;
 }
 
 export type CalendarProps = CalendarView & ((CalendarEdits & { glance?: undefined }) | ({ [Key in keyof CalendarEdits]?: undefined } & { glance: CalendarGlance }));
@@ -86,6 +94,7 @@ interface GridEdits {
   snap: number;
   onDraft: (times: BlockTimes) => void;
   onPlace: (item: DatedItem, times: BlockTimes) => Promise<boolean> | undefined;
+  canLand: ((item: DatedItem, day: string) => boolean) | undefined;
   onLift: () => () => void;
 }
 
@@ -112,7 +121,12 @@ function itemWhen(item: DatedItem, timeZone: string): string {
 }
 
 export const itemLabel = (item: DatedItem, noun: string, timeZone: string) =>
-  copy.calendar.itemName(item.title, noun, itemWhen(item, timeZone), item.occurrence !== undefined || item.rule !== undefined);
+  copy.calendar.itemName(
+    item.title,
+    noun,
+    itemWhen(item, timeZone),
+    item.routine ? copy.calendar.routineMark : item.occurrence !== undefined || item.rule !== undefined ? copy.calendar.repeatsMark : undefined,
+  );
 
 export function nounsOf(types: readonly ResolvedEntityType[]): (item: DatedItem) => string {
   const nouns = new Map(types.flatMap((type) => type.fields.map((field) => [`${type.slug}:${field.key}`, field.calendarNoun?.title.one ?? field.label] as const)));
@@ -123,6 +137,8 @@ export const dayName = (day: string, today: string) => {
   const name = formatLongDay(day);
   return day === today ? copy.calendar.todayName(name) : name;
 };
+
+export const weekdayName = (day: string) => formatWeekdayOf(weekdayOf(day), "long");
 
 const marked = (item: DatedItem, selected: string | null, held: string | null) => {
   const key = pieceKey(item);
@@ -250,11 +266,16 @@ export function Calendar({
   onOpen,
   onDraft,
   onPlace,
+  canLand,
   onLift,
   onDelete = noDelete,
   head,
   glance,
+  plan,
 }: CalendarProps) {
+  const planned = plan !== undefined;
+  const shownToday = planned ? "" : today;
+  const dayLabel = useCallback((day: string) => (planned ? weekdayName(day) : dayName(day, today)), [planned, today]);
   const hexOf = usePaletteHex();
   const current = useMemo(() => ({ days, items, more, busy }), [days, items, more, busy]);
   const calendar = useRef<HTMLElement>(null);
@@ -276,8 +297,8 @@ export function Calendar({
   const [held, setHeld] = useState<string | null>(null);
   const parts = useMemo<ItemParts>(() => ({ timeZone, labelOf, onOpen, onDelete, hexOf }), [timeZone, labelOf, onOpen, onDelete, hexOf]);
   const edits = useMemo<GridEdits | null>(
-    () => (snap === undefined || onDraft === undefined || onPlace === undefined || onLift === undefined ? null : { snap, onDraft, onPlace, onLift }),
-    [snap, onDraft, onPlace, onLift],
+    () => (snap === undefined || onDraft === undefined || onPlace === undefined || onLift === undefined ? null : { snap, onDraft, onPlace, canLand, onLift }),
+    [snap, onDraft, onPlace, canLand, onLift],
   );
   const drafted = useMemo(
     () => (draft ? placeTimed([{ type: blockType.slug, id: "", title: "", field: "", day: "", at: draft.start, end: draft.end, color: null }], days, timeZone, shortest) : null),
@@ -305,7 +326,7 @@ export function Calendar({
     <section
       ref={calendar}
       data-slot="calendar"
-      aria-label={days.length === 1 ? dayName(first, today) : copy.calendar.weekOf(formatDay(first, { month: "short", day: "numeric" }))}
+      aria-label={planned ? copy.calendar.routineWeek : days.length === 1 ? dayLabel(first) : copy.calendar.weekOf(formatDay(first, { month: "short", day: "numeric" }))}
       aria-busy={busy}
       data-one-day={oneDay ? "" : undefined}
       data-glance={glance ? "" : undefined}
@@ -332,7 +353,8 @@ export function Calendar({
                       <DayCell
                         key={day}
                         day={day}
-                        today={today}
+                        name={dayLabel(day)}
+                        today={shownToday}
                         content={week.head.get(day) ?? noHead}
                         more={week.more[day] ?? 0}
                         busy={week.busy}
@@ -340,6 +362,7 @@ export function Calendar({
                         held={week.step === 0 ? held : null}
                         parts={parts}
                         head={dayHead}
+                        plan={plan && { ...plan, count: plan.counts && (plan.counts.get(day) ?? 0), oneDay }}
                       />
                     ))}
                   </Pane>
@@ -353,7 +376,8 @@ export function Calendar({
       <WeekGrid
         weeks={weeks}
         days={days}
-        today={today}
+        today={shownToday}
+        dayLabel={dayLabel}
         from={hours.from}
         to={hours.to}
         timed={timed}
@@ -458,6 +482,7 @@ function DaySummary({ day, name, today, content, parts, onOpen }: { day: string;
 
 interface DayCellProps {
   day: string;
+  name: string;
   today: string;
   content: HeadDay;
   more: number;
@@ -466,12 +491,15 @@ interface DayCellProps {
   held: string | null;
   parts: ItemParts;
   head: DayHead | undefined;
+  plan: PlanDay | undefined;
 }
+
+type PlanDay = CalendarPlan & { count: number | null; oneDay: boolean };
 
 const headLine = "flex min-h-calendar-task min-w-0 items-center";
 
-function DayCell({ day, today, content, more, busy, selected, held, parts, head }: DayCellProps) {
-  const name = dayName(day, today);
+function DayCell({ day, name, today, content, more, busy, selected, held, parts, head, plan }: DayCellProps) {
+  if (plan) return <PlanCell day={day} name={name} plan={plan} />;
   const chips = content.chips.slice(0, headChips);
   const hidden = content.chips.length - chips.length + more;
   const summary = head?.look === "summary";
@@ -523,6 +551,32 @@ function DayCell({ day, today, content, more, busy, selected, held, parts, head 
   );
 }
 
+function PlanCell({ day, name, plan }: { day: string; name: string; plan: PlanDay }) {
+  const weekday = weekdayOf(day);
+  return (
+    <fieldset aria-label={plan.count === null ? name : copy.calendar.planDay(name, plan.count)} data-slot="calendar-day-cell" className="flex min-w-0 flex-col border-l p-calendar-cell">
+      <div data-slot="calendar-plan-head" className="flex min-w-0 items-center">
+        <span aria-hidden className="flex min-w-0 items-center gap-calendar-day-head-gap px-calendar-head-x py-calendar-date-y">
+          {plan.oneDay ? (
+            <span className="flex h-calendar-today min-w-0 items-center text-calendar-date">
+              <span className="truncate">{name}</span>
+            </span>
+          ) : (
+            <span className="flex h-calendar-today min-w-0 items-center text-calendar-date">
+              <span data-weekday="narrow">{formatWeekdayOf(weekday, "narrow")}</span>
+              <span data-weekday="short" className="truncate">
+                {formatWeekdayOf(weekday, "short")}
+              </span>
+            </span>
+          )}
+          {plan.count !== null && <span className="truncate text-calendar-weekday text-faint tabular-nums">{plan.oneDay ? copy.calendar.blockCount(plan.count) : plan.count}</span>}
+        </span>
+        <IconButton label={copy.calendar.addOn(name)} icon={PlusIcon} className="ms-auto" onClick={() => plan.onAdd(day)} />
+      </div>
+    </fieldset>
+  );
+}
+
 const chipLook = "relative flex h-calendar-task min-w-0 flex-1 items-center gap-calendar-chip overflow-visible border-0 px-calendar-chip-x text-calendar-chip";
 const summaryChipLook = "flex h-chip min-w-0 items-center gap-calendar-chip border-0 px-calendar-chip-x text-calendar-chip";
 
@@ -538,6 +592,7 @@ interface WeekGridProps {
   weeks: readonly PlacedWeek[];
   days: readonly string[];
   today: string;
+  dayLabel: (day: string) => string;
   from: number;
   to: number;
   timed: ReadonlyMap<string, Placed[]>;
@@ -556,7 +611,7 @@ function GridDrag({ parts, options }: { parts: GridDragParts; options: GridDragO
   return null;
 }
 
-const WeekGrid = memo(function WeekGrid({ weeks, days, today, from, to, timed, drafted, selected, held, parts, edits, glance, opens, onHeld }: WeekGridProps) {
+const WeekGrid = memo(function WeekGrid({ weeks, days, today, dayLabel, from, to, timed, drafted, selected, held, parts, edits, glance, opens, onHeld }: WeekGridProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const ghost = useRef<HTMLDivElement>(null);
@@ -631,7 +686,20 @@ const WeekGrid = memo(function WeekGrid({ weeks, days, today, from, to, timed, d
       {edits && (
         <GridDrag
           parts={dragParts}
-          options={{ days, snap: edits.snap, timeZone: parts.timeZone, timed, drafted, held, onDraft: edits.onDraft, onPlace: edits.onPlace, onLift: edits.onLift, onHeld }}
+          options={{
+            days,
+            dayLabel,
+            snap: edits.snap,
+            timeZone: parts.timeZone,
+            timed,
+            drafted,
+            held,
+            onDraft: edits.onDraft,
+            onPlace: edits.onPlace,
+            canLand: edits.canLand,
+            onLift: edits.onLift,
+            onHeld,
+          }}
         />
       )}
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: New Block in the toolbar, or a glance's own link, is the keyboard's way to the same place. */}
@@ -657,6 +725,7 @@ const WeekGrid = memo(function WeekGrid({ weeks, days, today, from, to, timed, d
                 step={week.step}
                 days={week.days}
                 today={today}
+                dayLabel={dayLabel}
                 busy={week.busy}
                 timed={week.timed}
                 drafted={week.step === 0 ? drafted : null}
@@ -699,6 +768,7 @@ interface WeekColumnsProps {
   step: Slot;
   days: readonly string[];
   today: string;
+  dayLabel: (day: string) => string;
   busy: boolean;
   timed: ReadonlyMap<string, Placed[]>;
   drafted: ReadonlyMap<string, Placed[]> | null;
@@ -707,7 +777,7 @@ interface WeekColumnsProps {
   parts: ItemParts;
 }
 
-const WeekColumns = memo(function WeekColumns({ step, days, today, busy, timed, drafted, selected, held, parts }: WeekColumnsProps) {
+const WeekColumns = memo(function WeekColumns({ step, days, today, dayLabel, busy, timed, drafted, selected, held, parts }: WeekColumnsProps) {
   const now = zonedWall(useMinuteClock().toISOString(), parts.timeZone).minutes;
   return (
     <Pane step={step} fill>
@@ -717,6 +787,7 @@ const WeekColumns = memo(function WeekColumns({ step, days, today, busy, timed, 
           <DayColumn
             key={day}
             day={day}
+            name={dayLabel(day)}
             today={day === today}
             pastUntil={day < today ? minutesInDay : day === today ? now : 0}
             placed={placed}
@@ -751,6 +822,7 @@ const placeStyle = (place: Omit<Placed, "item">): CSSProperties =>
 
 interface DayColumnProps {
   day: string;
+  name: string;
   today: boolean;
   pastUntil: number;
   placed: readonly Placed[];
@@ -762,6 +834,7 @@ interface DayColumnProps {
 
 const sameColumn = (a: DayColumnProps, b: DayColumnProps) =>
   a.day === b.day &&
+  a.name === b.name &&
   a.today === b.today &&
   a.pastUntil === b.pastUntil &&
   a.selected === b.selected &&
@@ -770,11 +843,18 @@ const sameColumn = (a: DayColumnProps, b: DayColumnProps) =>
   samePieces(a.placed, b.placed) &&
   samePieces(a.draft, b.draft);
 
-const DayColumn = memo(function DayColumn({ day, today, pastUntil, placed, draft, selected, held, parts }: DayColumnProps) {
+const DayColumn = memo(function DayColumn({ day, name, today, pastUntil, placed, draft, selected, held, parts }: DayColumnProps) {
   return (
-    <fieldset aria-label={dayName(day, today ? day : "")} data-slot="calendar-day" data-day={day} data-today={today ? "" : undefined} className="relative min-w-0 overflow-x-clip border-l">
+    <fieldset aria-label={name} data-slot="calendar-day" data-day={day} data-today={today ? "" : undefined} className="relative min-w-0 overflow-x-clip border-l">
       {placed.map(({ item, ...place }) => (
-        <TimedItem key={`${item.type}:${pieceKey(item)}:${item.field}`} item={item} place={place} chosen={marked(item, selected, held)} past={place.span.bottom <= pastUntil} parts={parts} />
+        <TimedItem
+          key={`${item.type}:${pieceKey(item)}:${item.field}:${item.day}`}
+          item={item}
+          place={place}
+          chosen={marked(item, selected, held)}
+          past={place.span.bottom <= pastUntil}
+          parts={parts}
+        />
       ))}
       {draft.map((piece) => (
         <div
@@ -899,6 +979,7 @@ function ItemButton({ item, selected, parts, className, style, ...props }: ItemB
       data-item-id={pieceKey(item)}
       data-selected={selected ? "true" : undefined}
       data-tint={tinted ? "" : undefined}
+      data-routine={item.routine ? "" : undefined}
       aria-label={parts.labelOf(item)}
       title={item.title}
       style={tinted ? { ...colorStyle(hex), ...style } : style}

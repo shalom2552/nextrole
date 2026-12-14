@@ -34,7 +34,7 @@ import { useBelow } from "../hooks/use-below";
 import { motionIsReduced } from "../settings/motion";
 import { countOf, type TableGroup } from "./DataTable";
 import { GroupName, groupName } from "./GroupBand";
-import { IconButton } from "./IconButton";
+import { IconButton, softDisabled } from "./IconButton";
 import { cardFrame } from "./card-frame";
 import { useListWindow } from "./list-window";
 import { Loaded } from "./LoadError";
@@ -481,8 +481,6 @@ interface ColumnTurnsProps {
   words: KanbanCut["turns"];
 }
 
-const turnButton = "aria-disabled:cursor-default aria-disabled:opacity-disabled aria-disabled:hover:bg-transparent";
-
 function ColumnTurns({ board, more, words }: ColumnTurnsProps) {
   const edges = more.split(" ");
   const turn = (step: number, open: boolean) => {
@@ -493,8 +491,8 @@ function ColumnTurns({ board, more, words }: ColumnTurnsProps) {
   const ahead = edges.includes("end");
   return (
     <div data-slot="column-turns" className="flex shrink-0 items-center gap-chips pointer-coarse:gap-icon-sm-apart">
-      <IconButton label={words.previous} icon={ChevronLeftIcon} aria-disabled={!back || undefined} className={turnButton} onClick={() => turn(-1, back)} />
-      <IconButton label={words.next} icon={ChevronRightIcon} aria-disabled={!ahead || undefined} className={turnButton} data-edge="end" onClick={() => turn(1, ahead)} />
+      <IconButton label={words.previous} icon={ChevronLeftIcon} aria-disabled={!back || undefined} className={softDisabled} onClick={() => turn(-1, back)} />
+      <IconButton label={words.next} icon={ChevronRightIcon} aria-disabled={!ahead || undefined} className={softDisabled} data-edge="end" onClick={() => turn(1, ahead)} />
     </div>
   );
 }

@@ -106,6 +106,26 @@ test("a drop of a repeating Block asks which days, and Cancel puts the piece bac
   expect(blockWrites()).toEqual([]);
 });
 
+test("on a phone Back on the which-days question closes the question only, puts the piece back and stays on the Calendar", async () => {
+  const width = window.innerWidth;
+  window.innerWidth = 412;
+  try {
+    const piece = await openDay();
+    const before = address();
+    drag(piece, 910, 1110);
+    await question(scope.moveTitle("Outreach"));
+    await waitFor(() => expect((window.history.state as { layers?: string[] }).layers ?? []).toHaveLength(1));
+    act(() => window.history.back());
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await waitFor(() => expect(piece.hasAttribute("data-dragged")).toBe(false));
+    expect(address()).toBe(before);
+    expect(blockWrites()).toEqual([]);
+  } finally {
+    window.innerWidth = width;
+  }
+});
+
 test("This Block moves that day alone in one write, and one Ctrl+Z asks for one undo", async () => {
   const piece = await openDay();
   drag(piece, 910, 1110);
@@ -694,4 +714,226 @@ test("Never on the first day of a repeating Block makes it a one-off, and the ad
   await act(() => new Promise((done) => setTimeout(done, 50)));
   expect(address()).toBe(`/calendar?block=${prep.id}`);
   expect(screen.queryByRole("combobox", { name: copy.records.notes.ends })).toBeNull();
+});
+
+const routine = testRecord(95, { ...outreach.values, name: "Deep Work", routine: true });
+const routinePath = (day: string) => `/api/entities/blocks/${routine.id}/days/${day}`;
+const routineOn = (name: string) => pieceOn(name, "Deep Work");
+
+async function openRoutine(day = "2026-12-10") {
+  setup([routine]);
+  await openAddress(`/calendar?block=${routine.id}&on=${day}`);
+  return screen.findByRole("dialog", { name: "Deep Work" });
+}
+
+test("a Routine day is marked as one in the grid and its panel says where it comes from, with no Repeat and a way to the Planner", async () => {
+  setup([routine, outreach]);
+  await openAddress(`/calendar?block=${routine.id}&on=2026-12-10`);
+  const opened = await screen.findByRole("dialog", { name: "Deep Work" });
+
+  expect(routineOn("Thursday, December 10").hasAttribute("data-routine")).toBe(true);
+  expect(pieceOn("Thursday, December 10").hasAttribute("data-routine")).toBe(false);
+  expect(routineOn("Thursday, December 10").getAttribute("aria-label")).toMatch(new RegExp(`, ${copy.calendar.routineMark}$`));
+  expect(within(opened).getByText(copy.calendar.fromRoutine)).toBeDefined();
+  expect(within(opened).queryByRole("button", { name: new RegExp(`^${copy.records.notes.repeat}`) })).toBeNull();
+  expect(within(opened).getByRole("link", { name: copy.calendar.openPlanner }).getAttribute("href")).toBe(`/planner?block=${routine.id}`);
+});
+
+test("Open in Planner on a Routine day's panel opens the Planner on that Block, and the Calendar does not take it back", async () => {
+  const opened = await openRoutine();
+  fireEvent.click(within(opened).getByRole("link", { name: copy.calendar.openPlanner }));
+
+  await waitFor(() => expect(document.querySelector("[data-slot=calendar-plan-head]")).not.toBeNull());
+  expect(address()).toBe(`/planner?block=${routine.id}`);
+});
+
+test("a name typed on a Routine day saves for that day when the panel's close button closes it", async () => {
+  const opened = await openRoutine();
+  const name = within(opened).getByRole("textbox", { name: copy.records.blocks.name });
+  act(() => name.focus());
+  fireEvent.change(name, { target: { value: "Deep Work Q" } });
+  fireEvent.click(within(opened).getByRole("button", { name: copy.common.close }));
+
+  await waitFor(() => expect(blockWrites().map((write) => write.url)).toEqual([routinePath("2026-12-10")]));
+  expect(blockWrites()[0]?.body).toMatchObject({ scope: "day", values: { name: "Deep Work Q" } });
+});
+
+test("a day of a Routine Block that has since ended still says where it comes from, with no way to the Planner", async () => {
+  const ended = testRecord(96, { ...routine.values, name: "Old Work", start: reminderOf({ at: at("2026-11-30", 9), timed: true }, "weekly", { days: [1, 2, 3, 4, 5], until: "2026-12-11" }) });
+  setup([ended]);
+  await openAddress(`/calendar?block=${ended.id}&on=2026-12-10`);
+  const opened = await screen.findByRole("dialog", { name: "Old Work" });
+
+  await waitFor(() => expect(within(opened).getByText(copy.calendar.fromRoutine)).toBeDefined());
+  await act(async () => {});
+  expect(within(opened).queryByRole("link", { name: copy.calendar.openPlanner })).toBeNull();
+});
+
+test("a drop of a Routine day asks nothing, sends one write for that day, and the moved Block is no longer marked", async () => {
+  setup([routine]);
+  await openAddress("/calendar?view=day&day=2026-12-10");
+  const [piece] = await screen.findAllByRole("button", { name: /^Deep Work, / });
+  const grid = document.querySelector<HTMLElement>("[data-slot=calendar-grid]") as HTMLElement;
+  vi.spyOn(grid, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 700, 2400));
+  drag(piece as HTMLElement, 910, 1110);
+
+  await waitFor(() =>
+    expect(blockWrites()).toEqual([
+      { method: "PATCH", url: routinePath("2026-12-10"), body: { scope: "day", values: blockValues({ start: at("2026-12-10", 11), end: at("2026-12-10", 12) }), timeZone: zone, weekStart: "monday" } },
+    ]),
+  );
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  await waitFor(() => expect(screen.getByRole("button", { name: /^Deep Work, / }).getAttribute("aria-label")).toContain(copy.calendar.timeRange("11:00 AM", "12:00 PM")));
+  expect(screen.getByRole("button", { name: /^Deep Work, / }).hasAttribute("data-routine")).toBe(false);
+});
+
+test("a rename on a Routine day saves at once with no bar, and the panel stays open on the new Block with focus kept where it went and the same rows", async () => {
+  await openRoutine();
+  const name = within(panel()).getByRole("textbox", { name: copy.records.blocks.name });
+  act(() => name.focus());
+  fireEvent.change(name, { target: { value: "Calls" } });
+  const start = within(panel()).getByLabelText(copy.records.blocks.start);
+  act(() => start.focus());
+
+  await waitFor(() => expect(blockWrites()).toEqual([{ method: "PATCH", url: routinePath("2026-12-10"), body: { scope: "day", values: { name: "Calls" }, timeZone: zone, weekStart: "monday" } }]));
+  const made = api.records.blocks?.find((record) => record.values.name === "Calls" && record.values.series === null);
+  await waitFor(() => expect(address()).toBe(`/calendar?block=${made?.id}`));
+  expect(await screen.findByRole("dialog", { name: "Calls" })).toBeDefined();
+  expect(noBar()).toBeNull();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(document.activeElement).toBe(start);
+  expect(start.isConnected).toBe(true);
+  expect(within(panel()).getByText(copy.calendar.fromRoutine)).toBeDefined();
+  expect(within(panel()).queryByRole("button", { name: new RegExp(`^${copy.records.notes.repeat}`) })).toBeNull();
+});
+
+test("a later edit on a Routine day made before its first save is answered goes to the new Block, not the deleted day", async () => {
+  await openRoutine();
+  const patch = holdPatches();
+  edit(copy.records.blocks.name, "Calls");
+  edit(copy.records.blocks.start, "11:00");
+  await act(async () => {});
+  patch.release();
+
+  await waitFor(() => expect(blockWrites()).toHaveLength(2));
+  const made = api.records.blocks?.find((record) => record.values.name === "Calls" && record.values.series === null);
+  expect(blockWrites()[0]?.url).toBe(routinePath("2026-12-10"));
+  expect(blockWrites()[1]).toMatchObject({ method: "PATCH", url: `/api/entities/blocks/${made?.id}` });
+  await waitFor(() => expect(screen.getByRole("button", { name: /^Calls, / }).getAttribute("aria-label")).toContain(copy.calendar.timeRange("11:00 AM", "12:00 PM")));
+});
+
+test("notes typed on a Routine day save to that day alone", async () => {
+  await openRoutine();
+  const box = notesBox();
+  act(() => {
+    box.editor.commands.focus();
+    box.editor.commands.insertContent("Warm intros first");
+  });
+  fireEvent.blur(box);
+
+  await waitFor(() =>
+    expect(blockWrites()).toEqual([{ method: "PATCH", url: routinePath("2026-12-10"), body: { scope: "day", values: { notes: doc("Warm intros first") }, timeZone: zone, weekStart: "monday" } }]),
+  );
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test("Delete in a Routine day's panel and the Delete key each delete that day alone with no question", async () => {
+  await openRoutine();
+  await waitFor(() => expect(pieces("Deep Work")).toHaveLength(5));
+  const deleteDay = (day: string) => ({ method: "DELETE", url: `${routinePath(day)}?scope=day&timeZone=${encodeURIComponent(zone)}&weekStart=monday`, body: undefined });
+
+  fireEvent.click(inPanel(copy.records.delete.action(copy.terms.block)));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(blockWrites()).toEqual([deleteDay("2026-12-10")]));
+
+  const friday = routineOn("Friday, December 11");
+  act(() => friday.focus());
+  fireEvent.keyDown(friday, { key: "Delete" });
+  await waitFor(() => expect(blockWrites()).toEqual([deleteDay("2026-12-10"), deleteDay("2026-12-11")]));
+  await waitFor(() => expect(pieces("Deep Work")).toHaveLength(3));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+function holdEachPatch(failing: readonly number[] = []) {
+  const sent: { url: string; body: unknown }[] = [];
+  const waiting: (() => void)[] = [];
+  const rest = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method !== "PATCH") return rest(url, init);
+    sent.push({ url, body: JSON.parse(String(init.body)) });
+    const number = sent.length;
+    await new Promise<void>((go) => waiting.push(go));
+    return failing.includes(number) ? Response.json({ message: "Not saved." }, { status: 400 }) : rest(url, init);
+  });
+  return {
+    sent,
+    answer: async () => {
+      await waitFor(() => expect(waiting.length).toBeGreaterThan(0));
+      await act(async () => waiting.shift()?.());
+    },
+  };
+}
+
+const labelOf = (title: string) => screen.getByRole("button", { name: new RegExp(`^${title}, `), hidden: true }).getAttribute("aria-label");
+const madeFromRoutine = () => api.records.blocks?.find((record) => record.id !== routine.id && record.values.series === null);
+
+test("edits on a Routine day go out in the order made, also after the day became its own Block, and the last one stays", async () => {
+  await openRoutine();
+  const held = holdEachPatch();
+  edit(copy.records.blocks.name, "Alpha");
+  await waitFor(() => expect(held.sent).toHaveLength(1));
+  edit(copy.records.blocks.name, "Beta");
+  await held.answer();
+  await waitFor(() => expect(held.sent).toHaveLength(2));
+  const made = madeFromRoutine();
+  await waitFor(() => expect(address()).toBe(`/calendar?block=${made?.id}`));
+
+  edit(copy.records.blocks.name, "Gamma");
+  await act(async () => {});
+  expect(held.sent).toHaveLength(2);
+  await held.answer();
+  await waitFor(() => expect(held.sent).toHaveLength(3));
+  await held.answer();
+
+  await waitFor(() => expect(madeFromRoutine()?.values.name).toBe("Gamma"));
+  expect(held.sent.map((write) => write.url)).toEqual([routinePath("2026-12-10"), `/api/entities/blocks/${made?.id}`, `/api/entities/blocks/${made?.id}`]);
+  expect(held.sent.map((write) => write.body)).toEqual([{ scope: "day", values: { name: "Alpha" }, timeZone: zone, weekStart: "monday" }, { name: "Beta" }, { name: "Gamma" }]);
+  await waitFor(() => expect(labelOf("Gamma")).toBeTruthy());
+});
+
+test("on a Routine day only the newest answer draws, and a failed edit goes back to the last one saved", async () => {
+  setup([routine]);
+  await openAddress(`/calendar?view=day&day=2026-12-10&block=${routine.id}&on=2026-12-10`);
+  await screen.findByRole("dialog", { name: "Deep Work" });
+  const grid = document.querySelector<HTMLElement>("[data-slot=calendar-grid]") as HTMLElement;
+  vi.spyOn(grid, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 700, 2400));
+  const held = holdEachPatch([3]);
+  edit(copy.records.blocks.name, "Calls");
+  await waitFor(() => expect(held.sent).toHaveLength(1));
+  drag(screen.getByRole("button", { name: /^Calls, /, hidden: true }), 910, 1110);
+  await waitFor(() => expect(labelOf("Calls")).toContain(copy.calendar.timeRange("11:00 AM", "12:00 PM")));
+  edit(copy.records.blocks.end, "12:30");
+  await waitFor(() => expect(labelOf("Calls")).toContain(copy.calendar.timeRange("11:00 AM", "12:30 PM")));
+
+  await held.answer();
+  await held.answer();
+  await waitFor(() => expect(held.sent).toHaveLength(3));
+  await act(async () => {});
+  expect(labelOf("Calls")).toContain(copy.calendar.timeRange("11:00 AM", "12:30 PM"));
+
+  await held.answer();
+  await waitFor(() => expect(labelOf("Calls")).toContain(copy.calendar.timeRange("11:00 AM", "12:00 PM")));
+});
+
+test("a Routine day being changed keeps its Routine mark until its own Block is answered", async () => {
+  await openRoutine();
+  const held = holdEachPatch();
+  edit(copy.records.blocks.name, "Calls");
+  await waitFor(() => expect(held.sent).toHaveLength(1));
+  await waitFor(() => expect(labelOf("Calls")).toMatch(new RegExp(`, ${copy.calendar.routineMark}$`)));
+  expect(screen.getByRole("button", { name: /^Calls, /, hidden: true }).hasAttribute("data-routine")).toBe(true);
+
+  await held.answer();
+  await waitFor(() => expect(screen.getByRole("button", { name: /^Calls, /, hidden: true }).hasAttribute("data-routine")).toBe(false));
+  expect(labelOf("Calls")).not.toMatch(new RegExp(`, (${copy.calendar.routineMark}|${copy.calendar.repeatsMark})$`));
 });

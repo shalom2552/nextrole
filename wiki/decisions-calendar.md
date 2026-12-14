@@ -20,7 +20,17 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - No number, tick, Tasks inside or custom fields, and not in Fields & Lists, mentions or link pickers; Search finds them by name. (user)
 - A Block opens in the Calendar side panel, because the generic record page would edit past days.
 - A repeating Block's notes belong to the series; a changed day stores none, so each mention lists once.
-- The Routine is the repeating Blocks; its change routes are Blocks' own, against decisions D32.
+- The Routine is its own kind: weekly Blocks marked `routine`, set only in the Planner, each one record on several weekdays, so a rename or new time is one write and one Undo.
+- A Planner change applies from today (`routineWrite`): past days split off into an ended copy, and the live record keeps its id and its later deleted days.
+- Planner Delete ends a Routine Block yesterday, or removes it when it has no past days (`routineEnd`).
+- Its routes are its own (`/api/routine`), against decisions D32: the cut keeps the id, which no scope of the day routes can write (`after` ends the old id).
+- A Routine day changed on the Calendar, notes and links too, asks no scope question: one Undo stores a deleted day and a new ordinary one-off Block.
+- That one-off is never touched by Planner changes, and a deleted Routine day stays gone; This and Following and All Blocks are refused on Routine days.
+- Search skips ended copies; a hit on a live Routine Block opens it in the Planner.
+- Plain Planner panel edits show no toast; drag, resize, add and delete do, as on the Calendar.
+- Rejected: one record per weekday, as the design draws it, because a rename or new time would be a write and an Undo per day.
+- Rejected: notes and links on a Routine Block, because each cut copies the record, so a mention would list twice; typed on a Routine day they detach it.
+- Rejected: a toast on every Planner edit, though it changes weeks off screen, because plain field edits stay quiet (ui "Feedback") and Ctrl+Z undoes each.
 - Rejected: a row per day, because a repeating item must not cost a row per day; a `block_days` table, because it needs its own routes, undo and export.
 - Rejected: Routine versions with a draft, Apply and history, because they need more tables and rewrite stored copies.
 
@@ -42,8 +52,9 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - Rejected: Tasks for a week or inside a Block, because the Calendar's all-day strip covers them.
 - Blocks and Tasks hold Links of any linkable type in one generic table, per decisions D12, replacing their fixed Application and Contact fields; reverses the rejected any-type relation. (user, 2026-12-13)
 
-## D97 A Goal is a weekly number: one per countable activity in Settings, counted on read, or one the user names and counts by hand
+## D97 A Goal is a weekly number: one per countable activity, counted on read, or one the user names and counts by hand
 - Why: each Goal can be switched off and its number changed. (user)
+- Goals are set up and counted in the Planner beside the Routine, so the week's plan is one page: its side panel from `xl`, a Routine | Goals switch below. Settings has none.
 - A hand Goal (`goals` table) saves each + as a row in `goal_ticks` with its time, so its weeks follow week start and time zone and past weeks stay (user, 2026-12-13).
 - No per-week numbers: last week is scored against today's number.
 - Replies Received is not a Goal, since the user cannot make it happen. (user, 2026-12-13)
@@ -62,7 +73,8 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - Rejected: clipping the grid to the visible hours, because Blocks outside them would vanish.
 
 ## D102 Block writes go out per Block in order and only the newest answer touches the cache
-- A delete outranks pending writes; one gate holds refetches until writes settle (`calendar/api.ts`).
+- A delete outranks pending writes; one gate holds refetches until writes settle. The Planner's writes use the same lines (`calendar/write-lines.ts`).
+- A Routine day that becomes its own Block keeps its line, and writes to that day go to the new Block until the day is drawn again (`becameOf`, `write-lines.ts`): a field sends its queued save with the old panel's handler, after the line has ended.
 - Rejected: restoring a cache snapshot on failure, because it undid other drops made meanwhile.
 
 ## D103 The dated read answers a type with an `end` role by overlap with the range, not by start in range
@@ -79,6 +91,9 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - The Day head is the Week column head, one piece for both. In Day view it is one row that opens the day sheet, at every width: names were too small to read or press on phones, and the panel lists the Tasks. (user, 2026-12-13)
 - Hour labels sit under their line, not centred on it as the design draws, so the first hour starts right under the head divider with its label whole.
 - Rejected: one request per day, because it adds a request shape and loses the cache shared with Week.
+- The Planner on phones shows one weekday at a time, with a weekday strip and swipe, for the same reason; the weekday stays out of the address, so Back does not step through weekdays.
+- Rejected: a sideways-scrolling Planner week on phones, as the design draws it, because the grid frame pans only vertically for hold-drag and swipe, and head and grid scroll apart.
+- Rejected: a phone tab for the Planner, because it is set up once and rarely changed; on phones it opens from More.
 
 ## D111 List view reads the grid's own week reads, one week after another as it scrolls, and stops asking past four empty weeks
 - Why: no new request shape, the cache is shared with Day and Week, and Block editing works on the joined weeks unchanged.

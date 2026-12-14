@@ -96,6 +96,15 @@ async function targets(browser) {
     .filter((record) => record.values.color)
     .sort((a, b) => Math.abs(Date.parse(a.values.start.at) - now) - Math.abs(Date.parse(b.values.start.at) - now))[0];
   if (block) list.push({ path: `/calendar?day=${block.values.start.at.slice(0, 10)}&block=${block.id}`, label: "/calendar?block=:id (Block panel)" });
+  const day = (from) => new Date(from).toISOString().slice(0, 10);
+  const range = new URLSearchParams({ from: day(now), to: day(now + 6 * 86400000), timeZone: "UTC", weekStart: "monday" });
+  const routine = (await getJson(`/api/dated?${range}`)).items.find((item) => item.routine);
+  if (routine) list.push({ path: `/calendar?day=${routine.day}&block=${routine.id}&on=${routine.occurrence}`, label: "/calendar?block=:id&on=:day (Routine Block panel)" });
+  else console.log("note: no Routine Block, its panel not checked");
+  list.push({ path: "/planner" }, { path: "/planner?show=goals", label: "/planner (Goals)" });
+  const planned = (await getJson("/api/routine?timeZone=UTC"))[0];
+  if (planned) list.push({ path: `/planner?block=${planned.id}`, label: "/planner?block=:id (Routine Block panel)" });
+  else console.log("note: no Routine Block, the Planner panel not checked");
   for (const [path, menu] of [
     ["/pipeline", "Display"],
     ["/applications", "Display"],

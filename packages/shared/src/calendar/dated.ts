@@ -39,6 +39,7 @@ export interface DatedItem {
   series?: string;
   rule?: Reminder;
   ahead?: true;
+  routine?: true;
   linked?: DatedLinked;
 }
 
@@ -79,7 +80,7 @@ export function datedFieldsOf(type: ResolvedEntityType): DatedFields {
   const color = type.fields.find((field) => isBuiltIn(field) && field.kind === "singleOption" && field.list === "palette");
   const doneReads = type.fields.filter((field) => field.custom === null && type.done?.reads.includes(field.key));
   const series = type.series;
-  const seriesKeys: string[] = series ? [series.link, series.day, series.skipped] : [];
+  const seriesKeys: string[] = series ? [series.link, series.day, series.skipped, series.routine] : [];
   const seriesReads = type.fields.filter((field) => field.custom === null && seriesKeys.includes(field.key));
   const links = type.fields.find((field) => field.custom === null && field.kind === "recordLinks" && field.internal !== true);
   const reads = [...new Set([...dates, end, color, ...doneReads, ...seriesReads].filter((field) => field !== undefined))];
@@ -187,6 +188,7 @@ export function datedItemsOf(dated: DatedFields, record: DatedRecord, range: Dat
   if (part?.skipped) return [];
   const ends = endField && whenOf(endField, record.values[endField.key]);
   const color = datedColor(dated, record);
+  const routine = !part && dated.series !== undefined && record.values[dated.series.routine] === true && { routine: true as const };
   return dates.flatMap((field) => {
     const when = whenOf(field, record.values[field.key]);
     if (when === null) return [];
@@ -206,7 +208,7 @@ export function datedItemsOf(dated: DatedFields, record: DatedRecord, range: Dat
       if (moves && day !== stored && !ahead) return [];
       const named = part ? { occurrence: part.day, series: part.series } : repeating && { occurrence: day };
       const own = ahead ? { ahead: true as const } : moves && { rule: when };
-      return [{ type, id: record.id, field: field.key, day: before ? range.from : day, at: when.timed ? at : null, end, color, ...marks(allDay, done), ...named, ...own }];
+      return [{ type, id: record.id, field: field.key, day: before ? range.from : day, at: when.timed ? at : null, end, color, ...marks(allDay, done), ...named, ...own, ...routine }];
     });
   });
 }

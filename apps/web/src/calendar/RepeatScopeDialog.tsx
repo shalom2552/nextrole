@@ -28,6 +28,7 @@ export function useRepeatScope(today: string, seriesName: (item: DatedItem) => P
     async (item, how, scopes) => {
       const day = item.occurrence;
       if (day === undefined) return null;
+      if (item.routine) return "day";
       const name = item.series === undefined ? item.title : await seriesName(item).catch(() => item.title);
       answer.current?.(null);
       setAsked({ title: titles[how](name), how, scopes: scopes ?? scopesFor(day, today) });

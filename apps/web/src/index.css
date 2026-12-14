@@ -322,6 +322,7 @@
   --spacing-calendar-item-x: 0.4375rem;
   --spacing-calendar-item-y: 0.1875rem;
   --spacing-calendar-item-gap: 0.375rem;
+  --spacing-calendar-routine-edge: 0.1875rem;
   --spacing-calendar-item-below: 0.125rem;
   --spacing-calendar-hour-min: 2.5rem;
   --spacing-calendar-hour-x: 0.5rem;
@@ -406,8 +407,10 @@
   --container-calendar-day-narrow: 4rem;
   --container-calendar-day-short: 7rem;
   --container-calendar-day-tasks: 8.5rem;
+  --container-calendar-plan-short: 5.125rem;
   --container-calendar-item-clock: 7rem;
   --container-dashboard-panel: 54rem;
+  --spacing-goal-count: 6ch;
   --spacing-record-main: 56rem;
   --spacing-record-panel: 18rem;
   --spacing-record-panel-x: 1.125rem;
@@ -2219,7 +2222,7 @@ html {
   background-color: var(--color-background);
   animation: side-panel-in var(--duration-surface) var(--ease-out);
 }
-[data-slot="calendar-panel"] {
+[data-slot="docked-panel"] {
   animation: side-panel-in var(--duration-surface) var(--ease-out);
   &[data-state="closed"] {
     position: absolute;
@@ -2916,6 +2919,10 @@ html[data-theme-switching] {
 [data-slot="calendar-item-time"] {
   max-height: max(0px, round(down, 100cqh - var(--text-calendar-title--line-height), var(--text-calendar-time--line-height)));
 }
+[data-slot="calendar-item"][data-routine] {
+  border-inline-start-width: var(--spacing-calendar-routine-edge);
+  border-inline-start-color: var(--option-color, var(--foreground));
+}
 [data-slot="calendar-item"][data-selected] {
   z-index: 10;
   border-color: var(--foreground);
@@ -2937,6 +2944,9 @@ html[data-theme-switching] {
 [data-slot="calendar-day-cell"] {
   container: calendar-day / inline-size;
 }
+[data-slot="calendar"][data-one-day] [data-slot="calendar-plan-head"] > button {
+  margin-block: min(0px, (var(--spacing-calendar-today) + 2 * var(--spacing-calendar-date-y) - var(--spacing-control-sm)) / 2);
+}
 @container calendar-day (width >= --theme(--container-calendar-day-short)) {
   [data-weekday="narrow"] {
     display: none;
@@ -2947,11 +2957,27 @@ html[data-theme-switching] {
     display: none;
   }
 }
+@container calendar-day (width >= --theme(--container-calendar-plan-short)) {
+  [data-slot="calendar-plan-head"] {
+    [data-weekday="narrow"] {
+      display: none;
+    }
+    [data-weekday="short"] {
+      display: block;
+    }
+  }
+}
 @container calendar-day (width < --theme(--container-calendar-day-narrow)) {
   [data-slot="calendar-day-head"] {
     flex-direction: column;
     gap: 0;
     align-self: center;
+  }
+  [data-slot="calendar-plan-head"] {
+    flex-direction: column;
+    & > button {
+      margin-inline: 0;
+    }
   }
 }
 @container calendar-day (width < --theme(--container-calendar-day-tasks)) {

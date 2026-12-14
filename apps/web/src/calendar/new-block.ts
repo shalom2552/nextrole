@@ -9,23 +9,25 @@ export interface NewBlock extends BlockTimes, BlockValues {
   rule: Reminder | null;
 }
 
-export interface NewBlockDraft {
-  block: NewBlock;
-  sent: NewBlock | null;
+export interface DraftBlock extends BlockTimes {
+  key: string;
+  name: string;
+}
+
+export interface NewBlockDraft<Block extends DraftBlock = NewBlock> {
+  block: Block;
+  sent: Block | null;
   created: string | null;
   error: string | null;
 }
 
-export type NewBlockDrafts = ReadonlyMap<string, NewBlockDraft>;
+export type NewBlockDrafts<Block extends DraftBlock = NewBlock> = ReadonlyMap<string, NewBlockDraft<Block>>;
 
 const valueKeys = ["color", "links", "notes"] as const;
 
-export const startDraft = (times: BlockTimes): NewBlockDraft => ({
-  block: { key: newId(), ...times, name: "", color: null, links: [], notes: null, rule: null },
-  sent: null,
-  created: null,
-  error: null,
-});
+export const draftOf = <Block extends DraftBlock>(block: Block): NewBlockDraft<Block> => ({ block, sent: null, created: null, error: null });
+
+export const startDraft = (times: BlockTimes): NewBlockDraft => draftOf({ key: newId(), ...times, name: "", color: null, links: [], notes: null, rule: null });
 
 export const ruleOf = (block: NewBlock): Reminder => ({ ...(block.rule ?? reminderOf({ at: block.start, timed: true }, "never")), at: block.start });
 
@@ -53,24 +55,25 @@ export function editsSince(sent: NewBlock, now: NewBlock): EntityValues | null {
   return Object.keys(edits).length > 0 ? edits : null;
 }
 
-const sending = (draft: NewBlockDraft) => draft.sent !== null && draft.created === null;
+const sending = <Block extends DraftBlock>(draft: NewBlockDraft<Block>) => draft.sent !== null && draft.created === null;
 
-export const anySending = (drafts: NewBlockDrafts) => [...drafts.values()].some(sending);
+export const anySending = <Block extends DraftBlock>(drafts: NewBlockDrafts<Block>) => [...drafts.values()].some(sending);
 
-export const withDraft = (drafts: NewBlockDrafts, draft: NewBlockDraft): NewBlockDrafts => new Map(drafts).set(draft.block.key, draft);
+export const withDraft = <Block extends DraftBlock>(drafts: NewBlockDrafts<Block>, draft: NewBlockDraft<Block>): NewBlockDrafts<Block> => new Map(drafts).set(draft.block.key, draft);
 
-export function withoutDraft(drafts: NewBlockDrafts, key: string): NewBlockDrafts {
+export function withoutDraft<Block extends DraftBlock>(drafts: NewBlockDrafts<Block>, key: string): NewBlockDrafts<Block> {
   const next = new Map(drafts);
   next.delete(key);
   return next;
 }
 
-export const startedBeside = (drafts: NewBlockDrafts, started: NewBlockDraft): NewBlockDrafts => withDraft(new Map([...drafts].filter(([, each]) => sending(each))), started);
+export const startedBeside = <Block extends DraftBlock>(drafts: NewBlockDrafts<Block>, started: NewBlockDraft<Block>): NewBlockDrafts<Block> =>
+  withDraft(new Map([...drafts].filter(([, each]) => sending(each))), started);
 
-export const failedDraft = (drafts: NewBlockDrafts, shown: string | null): NewBlock | null =>
+export const failedDraft = <Block extends DraftBlock>(drafts: NewBlockDrafts<Block>, shown: string | null): Block | null =>
   [...drafts.values()].find((each) => each.error !== null && each.sent === null && each.block.key !== shown)?.block ?? null;
 
-export function whenSent(drafts: SharedValue<NewBlockDrafts>): Promise<boolean> {
+export function whenSent<Block extends DraftBlock>(drafts: SharedValue<NewBlockDrafts<Block>>): Promise<boolean> {
   return new Promise((resolve) => {
     const settled = () => {
       const now = [...drafts.get().values()];

@@ -1,7 +1,10 @@
 import { copy, type WeekAsked } from "@nextrole/shared";
+import { ArrowUpRightIcon } from "lucide-react";
 import { useId } from "react";
 import { cn } from "@/lib/utils";
+import { IconButton } from "../components/IconButton";
 import { LoadError } from "../components/LoadError";
+import { plannerGoals, plannerPath } from "../planner/paths";
 import { useSettings } from "../settings/api";
 import { useGoalWeek } from "./api";
 import { GoalCount, type GoalLine, goalLines, HandButton, type HandCount, useHandCount } from "./goal-lines";
@@ -18,9 +21,12 @@ export function WeekGoals({ asked, counts }: { asked: WeekAsked; counts: boolean
   if (lines.length === 0 && !week.isError) return null;
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-label">
-      <h3 id={titleId} className="px-card text-field-label text-faint">
-        {words.title}
-      </h3>
+      <div className="flex items-center justify-between gap-buttons px-card">
+        <h3 id={titleId} className="text-field-label text-faint">
+          {words.title}
+        </h3>
+        <IconButton label={words.open} tooltip={words.openIn} icon={ArrowUpRightIcon} to={plannerPath} search={plannerGoals} />
+      </div>
       {lines.length === 0 ? (
         <LoadError inline title={words.loadError} error={week.error} onRetry={() => void week.refetch()} className="px-card" />
       ) : (

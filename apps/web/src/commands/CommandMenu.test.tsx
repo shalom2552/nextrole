@@ -1,4 +1,4 @@
-import { blockType, blockValues, contactType, copy, dayOf, emptyEntityValues, formatClockRange, formatDay, noteType, settingDefinitions, zonedWall } from "@nextrole/shared";
+import { blockType, blockValues, contactType, copy, dayOf, emptyEntityValues, formatClockRange, formatDay, noteType, reminderOf, settingDefinitions, zonedWall } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { acme, backend, openAddress, resetPage, setupApplications } from "../entities/entity-pages-fixtures";
@@ -12,6 +12,12 @@ const ana = testRecord(8, { ...emptyEntityValues(contactType), name: "Ana Trout"
 const applied = testRecord(9, { ...emptyEntityValues(noteType), title: "Applied Labs" });
 const morning = { start: "2026-12-07T09:00:00.000Z", end: "2026-12-07T10:30:00.000Z" };
 const deepFocus = testRecord(10, { ...emptyEntityValues(blockType), name: "Deep focus", ...blockValues(morning) });
+const reading = testRecord(11, {
+  ...emptyEntityValues(blockType),
+  name: "Reading hour",
+  ...blockValues(morning, reminderOf({ at: morning.start, timed: true }, "weekly", { days: [1, 6] })),
+  routine: true,
+});
 const zeds = Array.from({ length: 25 }, (_, n) => testRecord(100 + n, { ...emptyEntityValues(contactType), name: `Zed ${String(n + 1).padStart(2, "0")}` }));
 
 const words = copy.app.commands;
@@ -29,7 +35,7 @@ beforeEach(() => {
       contacts: [structuredClone(lena), structuredClone(mara), structuredClone(ana), ...structuredClone(zeds)],
       notes: [structuredClone(tracking), structuredClone(applied)],
       interactions: [],
-      blocks: [structuredClone(deepFocus)],
+      blocks: [structuredClone(deepFocus), structuredClone(reading)],
     },
   });
   settings = { ...Object.fromEntries(Object.entries(settingDefinitions).map(([key, definition]) => [key, definition.default])), theme: "dark" };
@@ -256,6 +262,18 @@ test("Go to Notifications opens Settings, Notifications", async () => {
   expect(path()).toBe("/settings/notifications");
 });
 
+test("typing goals finds Go to Planner, Goals, which opens the Planner on its Goals", async () => {
+  await openContacts();
+
+  const { dialog, search } = await typeInMenu("goals");
+  const goals = copy.common.goTo(copy.common.sectionOf(copy.app.nav.planner, copy.goals.title));
+  await waitFor(() => expect(groupRows(dialog, words.groups.goTo).map((row) => labelOf(row))).toContain(goals));
+  await settled(dialog, "goals");
+  press("Enter", {}, search);
+
+  await waitFor(() => expect(`${window.location.pathname}${window.location.search}`).toBe("/planner?show=goals"));
+});
+
 test("New Reminder opens a New Note with today's reminder", async () => {
   await openContacts();
 
@@ -394,6 +412,17 @@ test("a Block is found by name, reads its day and time, and picking it opens the
   expect(groupRows(dialog, records)[0]?.textContent).toContain(`${blockType.labels.title.one}${copy.common.separator}${when}`);
   press("Enter", {}, search);
   await waitFor(() => expect(`${path()}${window.location.search}`).toBe(`/calendar?day=${day}&block=${deepFocus.id}`));
+});
+
+test("a Routine Block's hit reads as one, with its weekdays and its time, not a day", async () => {
+  await openContacts();
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const days = copy.records.notes.rule.dayList(["Mon", "Sat"]);
+
+  const { dialog } = await typeInMenu("reading");
+
+  await waitFor(() => expect(rowNames(groupRows(dialog, records))).toEqual(["Reading hour"]));
+  expect(groupRows(dialog, records)[0]?.textContent).toContain([copy.terms.routineBlock.title.one, days, formatClockRange(morning.start, morning.end, zone)].join(copy.common.separator));
 });
 
 test("New Contact “hal” opens a New Contact page with hal as its name", async () => {
@@ -605,7 +634,6 @@ test("go: lists only Go to rows, Settings first and its sections below, and sear
       inSettings(copy.app.settings.profile.title),
       inSettings(copy.app.settings.general),
       inSettings(copy.app.settings.calendar.title),
-      inSettings(copy.app.settings.goals.title),
       inSettings(copy.app.settings.notifications.title),
       inSettings(copy.app.settings.data.title),
       inSettings(copy.app.settings.help),

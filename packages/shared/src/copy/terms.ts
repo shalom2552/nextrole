@@ -49,6 +49,7 @@ export const terms = {
   note: { title: { one: "Note", many: "Notes" }, sentence: { one: "note", many: "notes" } },
   reminder: { title: { one: "Reminder", many: "Reminders" }, sentence: { one: "reminder", many: "reminders" } },
   block: { title: { one: "Block", many: "Blocks" }, sentence: { one: "block", many: "blocks" } },
+  routineBlock: { title: { one: "Routine Block", many: "Routine Blocks" }, sentence: { one: "routine block", many: "routine blocks" } },
   task: { title: { one: "Task", many: "Tasks" }, sentence: { one: "task", many: "tasks" } },
   goal: { title: { one: "Goal", many: "Goals" }, sentence: { one: "goal", many: "goals" } },
 
@@ -69,6 +70,8 @@ export const terms = {
   color: { title: { one: "Color", many: "Colors" }, sentence: { one: "color", many: "colors" } },
 
   dashboard: { title: "Dashboard", sentence: "Dashboard" },
+  planner: { title: "Planner", sentence: "Planner" },
+  routine: { title: "Routine", sentence: "routine" },
   profile: { title: "Profile", sentence: "Profile" },
   widget: { title: { one: "Widget", many: "Widgets" }, sentence: { one: "widget", many: "widgets" } },
 

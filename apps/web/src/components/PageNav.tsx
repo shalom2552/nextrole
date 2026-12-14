@@ -18,6 +18,7 @@ export interface PageNavItem {
   label: string;
   icon?: LucideIcon;
   to: string;
+  search?: Record<string, string>;
   count?: number;
   under?: readonly string[];
   shortcut?: string;
@@ -99,7 +100,7 @@ function PageNavLink({ item, current, className }: { item: PageNavItem; current:
   useShownWhenCurrent(ref, current);
   const focusPanel = useFocusPanelAfterNavigate(current);
   return (
-    <Link ref={ref} to={item.to} replace data-slot="page-nav-link" aria-current={current ? "page" : undefined} className={className} onClick={focusPanel}>
+    <Link ref={ref} to={item.to} search={item.search} replace data-slot="page-nav-link" aria-current={current ? "page" : undefined} className={className} onClick={focusPanel}>
       {item.icon && <item.icon />}
       {item.label}
     </Link>

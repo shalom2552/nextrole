@@ -55,10 +55,11 @@ export const blockType = defineEntityType({
     { key: "series", label: words.series, kind: "relation", target: "blocks", several: false, cascade: true, internal: true },
     { key: "seriesDay", label: words.seriesDay, kind: "date", internal: true },
     { key: "skipped", label: words.skipped, kind: "checkbox", internal: true },
+    { key: "routine", label: words.routine, kind: "checkbox", internal: true },
   ],
   searchable: ["name"],
-  recordPage: { facts: ["start", "end", "color"], hidden: ["series", "seriesDay", "skipped"] },
+  recordPage: { facts: ["start", "end", "color"], hidden: ["series", "seriesDay", "skipped", "routine"] },
   capabilities: { taggable: false, linkable: false, inNav: false, savedViews: false },
-  series: { link: "series", day: "seriesDay", skipped: "skipped", whole: ["notes", "links"] },
+  series: { link: "series", day: "seriesDay", skipped: "skipped", routine: "routine", whole: ["notes", "links"] },
   editLabel,
 });

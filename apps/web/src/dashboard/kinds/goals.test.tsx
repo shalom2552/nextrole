@@ -54,7 +54,7 @@ const weekAsks = () => api.fetch.mock.calls.map(([url]) => String(url)).filter((
 test("This Week lists each Goal that is on, counted ones first, with its count of its number; Goals that are off are left out", async () => {
   const box = await renderGoals([gym, read], {}, 4);
   await waitFor(() => expect(rows(box)).toHaveLength(3));
-  expect(rows(box)).toEqual([`${copy.app.settings.goals.applied} ${copy.goals.of(4, 10)}`, `${copy.app.settings.goals.messagesSent} ${copy.goals.of(0, 20)}`, `Gym ${copy.goals.of(0, 3)}`]);
+  expect(rows(box)).toEqual([`${copy.goals.applied} ${copy.goals.of(4, 10)}`, `${copy.goals.messagesSent} ${copy.goals.of(0, 20)}`, `Gym ${copy.goals.of(0, 3)}`]);
   expect(within(box).getByText(copy.goals.of(0, 3))).toBeDefined();
   expect(weekAsks().at(-1)).toContain(`day=${today}`);
 });
@@ -62,8 +62,8 @@ test("This Week lists each Goal that is on, counted ones first, with its count o
 test("plus and minus on a Goal you count change its count at once, one write each with no toast, and minus is off at nought", async () => {
   const box = await renderGoals();
   const minus = await within(box).findByRole("button", { name: copy.goals.fewer("Gym") });
-  expect(minus.hasAttribute("disabled")).toBe(true);
-  expect(within(box).queryByRole("button", { name: copy.goals.more(copy.app.settings.goals.applied) })).toBeNull();
+  expect(minus.getAttribute("aria-disabled")).toBe("true");
+  expect(within(box).queryByRole("button", { name: copy.goals.more(copy.goals.applied) })).toBeNull();
 
   const plus = within(box).getByRole("button", { name: copy.goals.more("Gym") });
   fireEvent.click(plus);
@@ -91,8 +91,13 @@ test("Last Week asks for the week before and has no plus or minus", async () => 
   expect(rows(box).at(-1)).toBe(`Gym ${copy.goals.of(0, 3)}`);
 });
 
-test("with no Goal on, the Widget says so and leads to Goals in Settings", async () => {
+test("with no Goal on, the Widget says so and leads to the Planner's Goals, as its open button does", async () => {
   const box = await renderGoals([read], { [goalOnKey("applied")]: false, [goalOnKey("messagesSent")]: false });
   expect(await within(box).findByText(words.empty.title)).toBeDefined();
-  expect(within(box).getByRole("link", { name: words.settings }).getAttribute("href")).toBe("/settings/goals");
+  expect(within(box).getByRole("link", { name: words.planner }).getAttribute("href")).toBe("/planner?show=goals");
+  expect(
+    within(box)
+      .getByRole("link", { name: words.open(words.title) })
+      .getAttribute("href"),
+  ).toBe("/planner?show=goals");
 });

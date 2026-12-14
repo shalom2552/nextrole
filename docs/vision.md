@@ -130,7 +130,7 @@ Small, reviewable phases; each leaves the app working. Order is by how much dail
 6. **Stats.**
 7. **Polish.** Touch gestures on the phone, first run and empty states.
 
-Later: a Planner page if the Calendar and Widgets are not enough; push notifications; read-only sharing (for example with a career coach); start page and Calendar display preferences; job-posting capture; email sync for Interactions; spreadsheet import.
+Later: push notifications; read-only sharing (for example with a career coach); start page and Calendar display preferences; job-posting capture; email sync for Interactions; spreadsheet import.
 
 ## Open questions
 

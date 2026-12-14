@@ -298,6 +298,24 @@ test("a tap on a chosen Block's handle opens the Block and resizes nothing; a dr
   Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
 });
 
+test("after a touch drag leaves a Block held, a tap on another Block opens that one at once", async () => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const onOpen = vi.fn();
+  const shown = render(<Calendar {...props({ selected: monday.id, onOpen, onLift: vi.fn(() => nothing), onPlace: vi.fn(() => undefined) })} />, { wrapper: WithQueries });
+  const handle = shown.container.querySelector(`[data-slot=calendar-handle][data-item-id="${monday.id}"]`) as HTMLElement;
+  HTMLElement.prototype.setPointerCapture = () => {};
+  fireEvent.pointerDown(handle, { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, clientX: 10, clientY: 10 });
+  fireEvent.pointerMove(window, { pointerId: 1, pointerType: "touch", clientX: 10, clientY: 40 });
+  fireEvent.pointerUp(window, { pointerId: 1, pointerType: "touch", clientX: 10, clientY: 40 });
+
+  const other = shown.getByRole("button", { name: "Wednesday" });
+  fireEvent.pointerDown(other, { pointerId: 2, pointerType: "touch", isPrimary: true, button: 0, clientX: 300, clientY: 10 });
+  fireEvent.pointerUp(window, { pointerId: 2, pointerType: "touch", clientX: 300, clientY: 10 });
+  fireEvent.click(other);
+  expect(onOpen).toHaveBeenCalledWith(wednesday, other);
+  Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
+});
+
 const glanced = (glance: Partial<CalendarGlance> = {}): CalendarProps => ({
   days: ["2026-12-09"],
   items: [wednesday],

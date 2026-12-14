@@ -1,5 +1,5 @@
 {
-  "id": "6f87c60c-3882-4cf5-8047-554d97d88366",
+  "id": "7ebe6ecc-4e8c-454b-a094-d921b948e027",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -431,6 +431,13 @@
         },
         "skipped": {
           "name": "skipped",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "routine": {
+          "name": "routine",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

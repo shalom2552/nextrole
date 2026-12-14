@@ -112,6 +112,7 @@ export interface SeriesFields<Key extends string = string> {
   link: Key;
   day: Key;
   skipped: Key;
+  routine: Key;
   whole: readonly Key[];
 }
 

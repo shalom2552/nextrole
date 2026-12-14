@@ -13,6 +13,9 @@ import {
   entityTypes,
   type ExportFile,
   exportApp,
+  reminderOf,
+  routineBlockPath,
+  routineQuery,
   exportFormat,
   exportPath,
   importLimitBytes,
@@ -133,6 +136,26 @@ test("an export imported into another install gives the same tables and records,
   const again = await exported(target);
   expect(again.tables).toEqual(file.tables);
   expect(again.records).toEqual(file.records);
+  await pagesAnswer(target);
+});
+
+test("a Routine Block and its ended copy come back from an export the same, and the Planner reads them as before", async () => {
+  const source = await seeded();
+  const block = await create(source, "blocks", {
+    name: "Outreach",
+    start: reminderOf({ at: "2026-11-02T09:00:00.000Z", timed: true }, "weekly", { days: [1, 2, 3, 4, 5] }),
+    end: "2026-11-02T10:00:00.000Z",
+    routine: true,
+  });
+  await answer(source, "PATCH", routineBlockPath(block.id), { values: { start: "08:00" }, timeZone: "UTC" });
+  const file = await exported(source);
+  const routineRows = file.tables.blocks?.filter((row) => row.routine === true) ?? [];
+  expect(routineRows.map((row) => row.start_until !== null).toSorted()).toEqual([false, true]);
+  const target = await seeded();
+
+  expect((await importInto(target, file)).statusCode).toBe(200);
+  expect((await exported(target)).tables).toEqual(file.tables);
+  expect(await answer(target, "GET", routineQuery("UTC"))).toEqual(await answer(source, "GET", routineQuery("UTC")));
   await pagesAnswer(target);
 });
 

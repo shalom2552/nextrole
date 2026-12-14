@@ -249,8 +249,8 @@ describe("a series and its parts", () => {
       .toSorted();
 
   test("reads the type's series fields", () => {
-    expect(blocks.series).toEqual({ link: "series", day: "seriesDay", skipped: "skipped", whole: ["notes", "links"] });
-    expect(blocks.reads.map((field) => field.key)).toEqual(["start", "end", "color", "series", "seriesDay", "skipped"]);
+    expect(blocks.series).toEqual({ link: "series", day: "seriesDay", skipped: "skipped", routine: "routine", whole: ["notes", "links"] });
+    expect(blocks.reads.map((field) => field.key)).toEqual(["start", "end", "color", "series", "seriesDay", "skipped", "routine"]);
     expect(datedFieldsOf(plain(noteType)).series).toBeUndefined();
   });
 
@@ -294,6 +294,13 @@ describe("a series and its parts", () => {
     ).not.toHaveProperty("occurrence");
     const daily = datedItemsOf(datedFieldsOf(plain(noteType)), { id: "n", values: { reminder: timed("2026-11-01T09:00:00.000Z", { repeat: "daily", days: [], anchor: null }) } }, week);
     expect(daily.some((item) => "occurrence" in item || "series" in item)).toBe(false);
+  });
+
+  test("a Routine Block's days carry the Routine mark, and a part or an ordinary Block does not", () => {
+    const marked = (record: { id: string; values: Record<string, unknown> }) => datedItemsOf(blocks, { ...record, values: { ...record.values, routine: true } }, week).map((item) => item.routine);
+    expect(marked(outreach)).toEqual([true, true, true, true, true]);
+    expect(marked(part("p", "s", "2026-12-08", "2026-12-08T11:00:00.000Z", "2026-12-08T12:00:00.000Z"))).toEqual([undefined]);
+    expect(datedItemsOf(blocks, outreach, week).some((item) => "routine" in item)).toBe(false);
   });
 
   test("a part moving Tuesday to 11:00 hides Tuesday's series piece and draws in its place, naming its series and day", () => {

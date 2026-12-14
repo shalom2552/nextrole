@@ -64,6 +64,8 @@ export function zonedInstant(date: string, time: string, timeZone: string): stri
 
 export const minutesInDay = 1440;
 
+export const minuteMs = 60_000;
+
 export const wallClock = (minutes: number) => `${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)}`;
 
 export const clockMinutes = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));

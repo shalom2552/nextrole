@@ -1,20 +1,17 @@
-import { calendarSettingKeys, copy, goalActivities, goalNumberKey, goalOnKey, notificationToggleKeys, notificationTimeKeys, type SettingKey } from "@nextrole/shared";
-import { BellIcon, CalendarDaysIcon, CircleHelpIcon, DatabaseIcon, KeyboardIcon, type LucideIcon, SettingsIcon, TargetIcon, UserIcon } from "lucide-react";
+import { calendarSettingKeys, copy, notificationToggleKeys, notificationTimeKeys, type SettingKey } from "@nextrole/shared";
+import { BellIcon, CalendarDaysIcon, CircleHelpIcon, DatabaseIcon, KeyboardIcon, type LucideIcon, SettingsIcon, UserIcon } from "lucide-react";
 import type { PagePart } from "../components/PageNav";
 import { themeIcons } from "../theme";
 import type { OptionIcons } from "./controls/types";
 
 export interface SettingsGroupLayout {
   title?: string;
-  description?: string;
   keys: readonly [SettingKey, ...SettingKey[]];
-  beside?: Partial<Record<SettingKey, SettingKey>>;
 }
 
 interface SectionBase<Id extends string> {
   id: Id;
   title: string;
-  description?: string;
   icon: LucideIcon;
   shortcut?: string;
   parts?: readonly PagePart[];
@@ -38,18 +35,6 @@ export const settingsLayout = [
     ],
   }),
   section({ id: "calendar", title: copy.app.settings.calendar.title, icon: CalendarDaysIcon, groups: [{ keys: calendarSettingKeys }] }),
-  section({
-    id: "goals",
-    title: copy.app.settings.goals.title,
-    description: copy.app.settings.goals.description,
-    icon: TargetIcon,
-    groups: [
-      {
-        keys: goalActivities.map(({ key }) => goalOnKey(key)) as [SettingKey, ...SettingKey[]],
-        beside: Object.fromEntries(goalActivities.map(({ key }) => [goalOnKey(key), goalNumberKey(key)])),
-      },
-    ],
-  }),
   section({
     id: "notifications",
     title: copy.app.settings.notifications.title,

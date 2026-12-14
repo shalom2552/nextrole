@@ -14,6 +14,7 @@ import {
   type EntityValues,
   entityTitle,
   isBlockItem,
+  isDetachedDay,
   occurrenceDeletePath,
   occurrencePath,
   type OpenTask,
@@ -36,6 +37,7 @@ import { cacheRecord, recordKey } from "../entities/api";
 import { showErrorToast, useUndoableMutation } from "../undo/undo";
 import { useWeekStart } from "../settings/api";
 import { pieceKey } from "./layout";
+import { answered, becameOf, becomes, enqueue, gateOf, hold, type Line, lineOf, markStale, settled } from "./write-lines";
 
 const weekFresh = 60_000;
 
@@ -134,11 +136,11 @@ export const itemValues = (item: DatedItem): EntityValues => ({ name: item.title
 
 const seriesKeys = seriesShapeOf(blockType).keys;
 
-function putItems(queryClient: QueryClient, drop: (item: DatedItem) => boolean, record: { id: string; values: EntityValues } | null) {
+function putItems(queryClient: QueryClient, drop: (item: DatedItem) => boolean, record: { id: string; values: EntityValues } | null, marks: Pick<DatedItem, "routine"> = {}) {
   for (const [key, week] of queryClient.getQueriesData<DatedWeek>({ queryKey: datedRoot })) {
     if (!week) continue;
     const kept = week.items.filter((item) => !drop(item));
-    const drawn = record ? datedItemsOf(blockFields, record, week.range).map((item) => ({ ...item, title: entityTitle(blockType, record) })) : [];
+    const drawn = record ? datedItemsOf(blockFields, record, week.range).map((item) => ({ ...item, title: entityTitle(blockType, record), ...marks })) : [];
     queryClient.setQueryData<DatedWeek>(key, { ...week, items: [...kept, ...drawn] });
   }
 }
@@ -148,7 +150,7 @@ const putBlock = (queryClient: QueryClient, id: string, values: EntityValues | n
 function putPiece(queryClient: QueryClient, piece: DatedItem, values: EntityValues | null, id = piece.id) {
   const key = pieceKey(piece);
   const part = values && { ...values, [seriesKeys.link]: piece.series ?? piece.id, [seriesKeys.day]: piece.occurrence ?? null, [seriesKeys.skipped]: false };
-  putItems(queryClient, (item) => isBlockItem(item) && pieceKey(item) === key, part && { id, values: part });
+  putItems(queryClient, (item) => isBlockItem(item) && pieceKey(item) === key, part && { id, values: part }, piece.routine && { routine: piece.routine });
 }
 
 function dropFrom(queryClient: QueryClient, piece: DatedItem, scope: OccurrenceScope) {
@@ -208,123 +210,51 @@ export function useDatedTicksForgotten() {
   );
 }
 
-interface Line {
-  writes: number;
-  pending: number;
-  queue: Promise<unknown>;
-  confirmed: EntityValues;
-  shown: EntityValues;
-  deleted: boolean;
-  put: (values: EntityValues | null) => void;
-}
-
-interface Gate {
-  holds: number;
-  stale: QueryKey | null;
-  lines: Map<string, Line>;
-  reloaded: Promise<void>;
-  waiting: (() => void)[];
-}
-
-const gates = new WeakMap<QueryClient, Gate>();
-
-function gateOf(queryClient: QueryClient): Gate {
-  const known = gates.get(queryClient);
-  if (known) return known;
-  const gate: Gate = { holds: 0, stale: null, lines: new Map(), reloaded: Promise.resolve(), waiting: [] };
-  gates.set(queryClient, gate);
-  return gate;
-}
-
-function markStale(gate: Gate, key: QueryKey) {
-  gate.stale = gate.stale === entitiesKey || key === entitiesKey ? entitiesKey : datedRoot;
-}
-
-function hold(queryClient: QueryClient): () => void {
-  const gate = gateOf(queryClient);
-  gate.holds += 1;
-  let held = true;
-  return () => {
-    if (!held) return;
-    held = false;
-    gate.holds -= 1;
-    if (gate.holds > 0) return;
-    const stale = gate.stale;
-    gate.stale = null;
-    if (stale) gate.reloaded = queryClient.invalidateQueries({ queryKey: stale });
-    const waiting = gate.waiting.splice(0);
-    void gate.reloaded.then(() => {
-      for (const done of waiting) done();
-    });
-  };
-}
-
-const settled = (gate: Gate) => (gate.holds > 0 ? new Promise<void>((done) => gate.waiting.push(done)) : gate.reloaded);
-
 function holdSeries(queryClient: QueryClient): () => void {
   const release = hold(queryClient);
   return () => {
-    markStale(gateOf(queryClient), entitiesKey);
+    markStale(gateOf(queryClient), [entitiesKey]);
     release();
     void queryClient.resetQueries({ queryKey: datedRoot, predicate: (query) => query.isDisabled() });
   };
 }
 
-function lineOf(gate: Gate, key: string, base: EntityValues, put: Line["put"]): Line {
-  const known = gate.lines.get(key);
-  if (known) return known;
-  const line: Line = { writes: 0, pending: 0, queue: Promise.resolve(), confirmed: base, shown: base, deleted: false, put };
-  gate.lines.set(key, line);
-  return line;
-}
+const blockLine = (queryClient: QueryClient, id: string, base: EntityValues) => lineOf(gateOf(queryClient), id, id, base, datedRoot, (shown) => putBlock(queryClient, id, shown));
 
-function draw(queryClient: QueryClient, line: Line) {
-  void queryClient.cancelQueries({ queryKey: datedRoot }).then(() => line.put(line.deleted ? null : line.shown));
-}
-
-async function enqueue(queryClient: QueryClient, id: string, line: Line, stale: QueryKey, send: (write: number) => Promise<unknown>): Promise<void> {
-  const gate = gateOf(queryClient);
-  const release = hold(queryClient);
-  const write = ++line.writes;
-  const outranked = () => line.deleted && write !== line.writes;
-  line.pending += 1;
-  const sent = line.queue.then(() => (outranked() ? null : send(write)));
-  line.queue = sent.catch(() => {});
-  draw(queryClient, line);
-  try {
-    await sent;
-  } catch (error) {
-    if (outranked()) return;
-    if (write === line.writes) {
-      line.shown = line.confirmed;
-      line.deleted = false;
-      draw(queryClient, line);
-    }
-    throw error;
-  } finally {
-    markStale(gate, stale);
-    line.pending -= 1;
-    if (line.pending === 0) gate.lines.delete(id);
-    release();
+function drawnBlock(queryClient: QueryClient, matches: (item: DatedItem) => boolean): DatedItem | undefined {
+  for (const [, week] of queryClient.getQueriesData<DatedWeek>({ queryKey: datedRoot })) {
+    const found = week?.items.find((item) => isBlockItem(item) && matches(item));
+    if (found) return found;
   }
+  return undefined;
+}
+
+function dayLine(queryClient: QueryClient, piece: DatedItem) {
+  const gate = gateOf(queryClient);
+  const key = pieceKey(piece);
+  const record = becameOf(gate, key, () => drawnBlock(queryClient, (item) => pieceKey(item) === key) !== undefined);
+  if (record !== null) return blockLine(queryClient, record, itemValues(drawnBlock(queryClient, (item) => item.id === record) ?? piece));
+  return lineOf(gate, key, null, itemValues(piece), datedRoot, (shown) => putPiece(queryClient, piece, shown));
 }
 
 function cacheAnswer(queryClient: QueryClient, record: EntityRecord, write: number, values?: EntityValues) {
-  const line = gateOf(queryClient).lines.get(record.id);
-  if (line) line.confirmed = record.values;
-  if (line && (write !== line.writes || line.deleted)) return;
-  if (line) line.shown = record.values;
-  cacheRecord(queryClient, blockType, record, values);
-  putBlock(queryClient, record.id, record.values);
+  answered(queryClient, record.id, write, record.values, () => {
+    cacheRecord(queryClient, blockType, record, values);
+    putBlock(queryClient, record.id, record.values);
+  });
 }
 
 function cachePiece(queryClient: QueryClient, piece: DatedItem, record: EntityRecord, write: number) {
-  const line = gateOf(queryClient).lines.get(pieceKey(piece));
-  if (line) line.confirmed = record.values;
-  if (line && (write !== line.writes || line.deleted)) return;
-  if (line) line.shown = record.values;
-  cacheRecord(queryClient, blockType, record);
-  putPiece(queryClient, piece, record.values, record.id);
+  const unchanged = record.id === (piece.series ?? piece.id);
+  answered(queryClient, pieceKey(piece), write, unchanged ? null : record.values, () => {
+    cacheRecord(queryClient, blockType, record);
+    if (!unchanged && !isDetachedDay(piece, record)) putPiece(queryClient, piece, record.values, record.id);
+  });
+}
+
+function detach(queryClient: QueryClient, line: Line<EntityValues>, piece: DatedItem, id: string) {
+  const key = pieceKey(piece);
+  becomes(queryClient, line, id, (shown) => putItems(queryClient, (item) => isBlockItem(item) && (pieceKey(item) === key || item.id === id), shown && { id, values: shown }));
 }
 
 interface PieceWrite {
@@ -396,17 +326,17 @@ export function useBlockWrites(): BlockWrites {
   return useMemo<BlockWrites>(() => {
     const gate = gateOf(queryClient);
     const save = async (id: string, values: EntityValues, base: EntityValues, kind: ChangeKind = "edited") => {
-      const line = lineOf(gate, id, base, (shown) => putBlock(queryClient, id, shown));
+      const line = blockLine(queryClient, id, base);
       if (line.deleted) return;
       line.shown = { ...line.shown, ...values };
-      await enqueue(queryClient, id, line, datedRoot, (write) => patch({ id, values, write, kind }));
+      await enqueue(queryClient, line, [datedRoot], (write) => patch({ id: line.record ?? id, values, write, kind }));
     };
     return {
       create: async (values) => {
         const release = hold(queryClient);
         try {
           const { data } = await post(values);
-          markStale(gate, entitiesKey);
+          markStale(gate, [entitiesKey]);
           return data;
         } finally {
           release();
@@ -422,10 +352,10 @@ export function useBlockWrites(): BlockWrites {
       },
       pause: () => hold(queryClient),
       remove: (id, base) => {
-        const line = lineOf(gate, id, base, (shown) => putBlock(queryClient, id, shown));
+        const line = blockLine(queryClient, id, base);
         if (line.deleted) return;
         line.deleted = true;
-        enqueue(queryClient, id, line, entitiesKey, () => erase({ id, name: String(line.shown.name ?? "") })).catch(() => {});
+        enqueue(queryClient, line, [entitiesKey], () => erase({ id: line.record ?? id, name: String(line.shown.name ?? "") })).catch(() => {});
       },
       occurrence: async (piece, scope, values, kind = "edited") => {
         if (scope !== "day") {
@@ -441,16 +371,21 @@ export function useBlockWrites(): BlockWrites {
             release();
           }
         }
-        const key = pieceKey(piece);
-        const line = lineOf(gate, key, itemValues(piece), (shown) => putPiece(queryClient, piece, shown));
+        const line = dayLine(queryClient, piece);
         if (line.deleted) return null;
         if (values === null) line.deleted = true;
         else line.shown = { ...line.shown, ...values };
-        let answered: EntityRecord | null = null;
-        await enqueue(queryClient, key, line, values === null ? entitiesKey : datedRoot, async (write) => {
-          answered = (values === null ? await eraseDay({ piece, scope }) : await patchDay({ piece, scope, values, write, kind })).data;
+        let written: EntityRecord | null = null;
+        await enqueue(queryClient, line, [values === null ? entitiesKey : datedRoot], async (write) => {
+          const { record } = line;
+          if (record !== null) {
+            written = (values === null ? await erase({ id: record, name: String(line.shown.name ?? "") }) : await patch({ id: record, values, write, kind })).data;
+            return;
+          }
+          written = (values === null ? await eraseDay({ piece, scope }) : await patchDay({ piece, scope, values, write, kind })).data;
+          if (written && isDetachedDay(piece, written)) detach(queryClient, line, piece, written.id);
         });
-        return answered;
+        return written;
       },
       settled: () => settled(gate),
     };

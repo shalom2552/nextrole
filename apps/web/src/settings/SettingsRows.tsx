@@ -12,10 +12,11 @@ interface SettingsRowsProps<D extends SettingDefinitions> {
   values: SettingsOf<D>;
   icons?: Partial<Record<keyof D & string, OptionIcons>>;
   beside?: Partial<Record<keyof D & string, keyof D & string>>;
+  below?: Partial<Record<keyof D & string, ReactNode>>;
   onSave: (patch: SettingsPatchOf<D>) => Promise<unknown>;
 }
 
-export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, values, icons, beside, onSave }: SettingsRowsProps<D>) {
+export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, values, icons, beside, below, onSave }: SettingsRowsProps<D>) {
   const saver = fieldSaver<string, SettingsPatchOf<D>>((patch) => parseSettingsPatch(definitions, patch), onSave);
   const setting = (key: keyof D & string): DefinedSetting => ({
     settingKey: key,
@@ -29,7 +30,7 @@ export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, 
   return keys.map((key) => {
     const besideKey = beside?.[key];
     const shown = besideKey !== undefined && values[key] === true;
-    return <DefinedRow key={key} {...setting(key)} beside={shown ? <BesideControl {...setting(besideKey)} /> : undefined} />;
+    return <DefinedRow key={key} {...setting(key)} beside={shown ? <BesideControl {...setting(besideKey)} /> : undefined} below={below?.[key]} />;
   });
 }
 
@@ -59,7 +60,7 @@ function control({ settingKey, definition, icons }: DefinedSetting, field: Inlin
   );
 }
 
-function DefinedRow({ beside, ...setting }: DefinedSetting & { beside?: ReactNode }) {
+function DefinedRow({ beside, below, ...setting }: DefinedSetting & { beside?: ReactNode; below?: ReactNode }) {
   const { settingKey, definition, value, check, onSave } = setting;
   return (
     <SettingField
@@ -72,6 +73,7 @@ function DefinedRow({ beside, ...setting }: DefinedSetting & { beside?: ReactNod
       check={check}
       onSave={onSave}
       beside={beside}
+      below={below}
     >
       {(field) => control(setting, field)}
     </SettingField>

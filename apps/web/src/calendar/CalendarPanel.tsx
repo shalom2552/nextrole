@@ -1,13 +1,13 @@
 import { copy, type DatedItem, formatDay, formatWeekdayOf, taskType, type WeekStart, weekdayOf, weekOf } from "@nextrole/shared";
 import { Tabs } from "radix-ui";
 import { useId } from "react";
-import { cn } from "@/lib/utils";
 import { LoadingBlock } from "../components/LoadError";
-import { calendarPanelScrollerProps } from "../components/page-scroller";
+import { DockedPanel, PanelHead } from "../components/page-parts";
 import { WeekGoals } from "../goals/WeekGoals";
 import type { Exit } from "../hooks/use-exit";
 import { AddTaskRow } from "../tasks/AddTaskRow";
 import { dayName } from "./Calendar";
+import { DayTab } from "./DayTab";
 import { DayTaskRows, dayValues, tasksLabel, useCounts } from "./DayTasks";
 
 interface PanelRead {
@@ -44,62 +44,49 @@ export function CalendarPanel({ exit, days, picked, onPick, read, adds, today, t
     </div>
   );
   return (
-    <aside {...exit} aria-labelledby={titleId} data-slot="calendar-panel" className="flex w-side-panel shrink-0 flex-col border-l bg-background [--spacing-card:var(--spacing-calendar-panel-x)]">
-      <div {...calendarPanelScrollerProps} className="flex min-h-0 flex-1 flex-col gap-calendar-panel-gap overflow-y-auto overscroll-contain py-calendar-panel-y">
-        <div className="flex flex-col px-card">
-          <h2 id={titleId} className="truncate text-dialog-title">
-            {oneDay ? dayTitle(first) : copy.calendar.weekOf(formatDay(first, { month: "short", day: "numeric" }))}
-          </h2>
-          {read && <p className="text-caption text-muted-foreground">{copy.calendar.blockCount(read.blocks)}</p>}
-        </div>
-        <WeekGoals asked={{ day: first, timeZone, weekStart }} counts={thisWeek} />
-        {adds && (
-          <section aria-labelledby={tasksId} className="flex flex-col gap-label">
-            <h3 id={tasksId} className="px-card text-field-label text-faint">
-              {taskType.labels.title.many}
-            </h3>
-            {oneDay ? (
-              <div className="mx-card overflow-hidden rounded-card border">{body(first)}</div>
-            ) : (
-              <Tabs.Root value={picked} onValueChange={onPick} className="mx-card overflow-hidden rounded-card border">
-                <Tabs.List aria-labelledby={tasksId} className="grid grid-cols-7 p-segment">
-                  {days.map((day) => (
-                    <DayTab key={day} day={day} name={dayName(day, today)} tasks={read ? tasksOf(day) : null} today={today} />
-                  ))}
-                </Tabs.List>
+    <DockedPanel exit={exit} labelledBy={titleId}>
+      <PanelHead id={titleId} title={oneDay ? dayTitle(first) : copy.calendar.weekOf(formatDay(first, { month: "short", day: "numeric" }))} caption={read && copy.calendar.blockCount(read.blocks)} />
+      <WeekGoals asked={{ day: first, timeZone, weekStart }} counts={thisWeek} />
+      {adds && (
+        <section aria-labelledby={tasksId} className="flex flex-col gap-label">
+          <h3 id={tasksId} className="px-card text-field-label text-faint">
+            {taskType.labels.title.many}
+          </h3>
+          {oneDay ? (
+            <div className="mx-card overflow-hidden rounded-card border">{body(first)}</div>
+          ) : (
+            <Tabs.Root value={picked} onValueChange={onPick} className="mx-card overflow-hidden rounded-card border">
+              <Tabs.List aria-labelledby={tasksId} className="grid grid-cols-7 p-segment">
                 {days.map((day) => (
-                  <Tabs.Content key={day} value={day} className="border-t outline-none">
-                    {body(day)}
-                  </Tabs.Content>
+                  <DayTasksTab key={day} day={day} name={dayName(day, today)} tasks={read ? tasksOf(day) : null} today={today} />
                 ))}
-              </Tabs.Root>
-            )}
-          </section>
-        )}
-        {read?.blocks === 0 && <p className="px-card text-help text-muted-foreground">{copy.calendar.addHint}</p>}
-      </div>
-    </aside>
+              </Tabs.List>
+              {days.map((day) => (
+                <Tabs.Content key={day} value={day} className="border-t outline-none">
+                  {body(day)}
+                </Tabs.Content>
+              ))}
+            </Tabs.Root>
+          )}
+        </section>
+      )}
+      {read?.blocks === 0 && <p className="px-card text-help text-muted-foreground">{copy.calendar.addHint}</p>}
+    </DockedPanel>
   );
 }
 
-function DayTab({ day, name, tasks, today }: { day: string; name: string; tasks: readonly DatedItem[] | null; today: string }) {
+function DayTasksTab({ day, name, tasks, today }: { day: string; name: string; tasks: readonly DatedItem[] | null; today: string }) {
   const counts = useCounts(tasks ?? noTasks, today);
   const label = [name, tasks && counts.open > 0 && tasksLabel(counts)].filter(Boolean).join(copy.calendar.countJoin);
   return (
-    <Tabs.Trigger
+    <DayTab
       value={day}
-      aria-label={label}
-      className="flex min-w-0 flex-col items-center rounded-item py-segment outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-muted"
-    >
-      <span aria-hidden className="text-calendar-weekday text-faint uppercase">
-        {formatWeekdayOf(weekdayOf(day), "narrow")}
-      </span>
-      <span aria-hidden className={cn("grid size-calendar-today place-items-center rounded-full text-calendar-date", day === today && "bg-primary text-primary-foreground")}>
-        {formatDay(day, { day: "numeric" })}
-      </span>
-      <span aria-hidden className={cn("min-h-lh text-count tabular-nums", counts.overdue > 0 ? "text-overdue" : "text-faint")}>
-        {counts.open > 0 ? counts.open : ""}
-      </span>
-    </Tabs.Trigger>
+      label={label}
+      weekday={formatWeekdayOf(weekdayOf(day), "narrow")}
+      face={formatDay(day, { day: "numeric" })}
+      today={day === today}
+      count={counts.open > 0 ? String(counts.open) : ""}
+      alert={counts.overdue > 0}
+    />
   );
 }

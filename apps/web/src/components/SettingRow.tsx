@@ -49,12 +49,13 @@ interface SettingRowProps {
   descriptionId?: string;
   layout?: SettingRowLayout;
   grow?: boolean;
-  error?: ReactNode;
+  below?: ReactNode;
   className?: string;
+  inert?: boolean;
   children?: ReactNode;
 }
 
-export function SettingRow({ label, htmlFor, description, descriptionId, layout = "inline", grow, error, className, children }: SettingRowProps) {
+export function SettingRow({ label, htmlFor, description, descriptionId, layout = "inline", grow, below, className, inert, children }: SettingRowProps) {
   const inCard = useContext(InRowsCard);
   const classes = layouts[layout];
   const labelId = useId();
@@ -63,17 +64,18 @@ export function SettingRow({ label, htmlFor, description, descriptionId, layout 
       orientation="horizontal"
       aria-labelledby={htmlFor ? undefined : labelId}
       data-setting-row=""
+      inert={inert}
       className={cn(
         "min-h-setting-row items-center gap-x-setting-columns gap-y-0 border-b py-setting-row-y last:border-b-0 has-[>[data-slot=field-content]]:items-center",
         classes.row,
         description && "max-md:flex-wrap",
-        error && "flex-wrap",
+        below && "flex-wrap",
         inCard && "px-card",
         className,
       )}
     >
-      <FieldContent className={cn("min-w-0", grow && "flex-none", classes.label)}>
-        <FieldLabel id={labelId} htmlFor={htmlFor} className={cn("max-w-full text-setting-title max-md:min-w-0", grow ? "max-md:flex-none" : classes.phoneLabel)}>
+      <FieldContent className={cn("min-w-0", grow && "flex-none", classes.label, below && "grow basis-0")}>
+        <FieldLabel id={labelId} htmlFor={htmlFor} className={cn("max-w-full text-setting-title max-md:min-w-0", grow ? "max-md:flex-none" : classes.phoneLabel, below && "max-md:basis-0")}>
           <span className="min-w-0 wrap-break-word">{label}</span>
         </FieldLabel>
         {description && (
@@ -92,7 +94,7 @@ export function SettingRow({ label, htmlFor, description, descriptionId, layout 
           <InSettingRow value={true}>{children}</InSettingRow>
         </div>
       )}
-      {error && <div className="order-last basis-full text-start">{error}</div>}
+      {below && <div className="order-last basis-full text-start">{below}</div>}
     </Field>
   );
 }

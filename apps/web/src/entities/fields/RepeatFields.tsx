@@ -82,8 +82,8 @@ const sameAsSaved = (a: Reminder, b: Reminder) => sameRule(plainDays(a), plainDa
 
 const chosenDays = (draft: Draft, day: string) => (draft.days.length > 0 ? draft.days : [weekdayOf(day)]);
 
-const dayOptions = (first: number) =>
-  Array.from({ length: weekDays }, (_, at) => (first + at) % weekDays).map((weekday) => ({
+export const weekdayOptions = (weekStart: WeekStart) =>
+  Array.from({ length: weekDays }, (_, at) => (at + (weekStart === "monday" ? 1 : 0)) % weekDays).map((weekday) => ({
     value: String(weekday),
     label: formatWeekdayOf(weekday, "long"),
     short: formatWeekdayOf(weekday, "short"),
@@ -278,7 +278,7 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
                       <div className="col-span-full min-w-0">
                         <SegmentedToggles
                           label={words.days}
-                          options={dayOptions(weekStart === "monday" ? 1 : 0)}
+                          options={weekdayOptions(weekStart)}
                           value={chosenDays(shownDraft, day).map(String)}
                           onChange={(days) => {
                             if (days.length > 0) edit({ days: days.map(Number) });

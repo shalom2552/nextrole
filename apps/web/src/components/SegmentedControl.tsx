@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { RadioGroup, ToggleGroup } from "radix-ui";
-import { type ComponentProps, type KeyboardEvent, useLayoutEffect, useRef } from "react";
+import { type ComponentProps, type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
@@ -143,19 +143,36 @@ export function SegmentedToggles<V extends string>({ id, label, options, value, 
       className="flex w-full min-w-0 gap-chips"
     >
       {options.map((option) => (
-        <Tooltip key={option.value}>
-          <ToggleGroup.Item
-            value={option.value}
-            aria-label={option.label}
-            data-slot="toggle-chip"
-            className="relative flex h-control min-w-0 flex-1 basis-0 items-center justify-center rounded-control bg-muted text-field-label text-muted-foreground transition-colors hover:text-foreground data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-            asChild
-          >
-            <TooltipTrigger>{option.short}</TooltipTrigger>
-          </ToggleGroup.Item>
-          <TooltipContent>{option.label}</TooltipContent>
-        </Tooltip>
+        <ToggleChip key={option.value} value={option.value} label={option.label} short={option.short} />
       ))}
     </ToggleGroup.Root>
+  );
+}
+
+function ToggleChip({ value, label, short }: { value: string; label: string; short: string }) {
+  const [open, setOpen] = useState(false);
+  const over = useRef(false);
+  return (
+    <Tooltip open={open} onOpenChange={(next) => setOpen(next && over.current)}>
+      <ToggleGroup.Item
+        value={value}
+        aria-label={label}
+        data-slot="toggle-chip"
+        className="relative flex h-control min-w-0 flex-1 basis-0 items-center justify-center rounded-control bg-muted text-field-label text-muted-foreground transition-colors hover:text-foreground data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+        asChild
+      >
+        <TooltipTrigger
+          onPointerEnter={() => {
+            over.current = true;
+          }}
+          onPointerLeave={() => {
+            over.current = false;
+          }}
+        >
+          {short}
+        </TooltipTrigger>
+      </ToggleGroup.Item>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }

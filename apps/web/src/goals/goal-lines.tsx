@@ -1,8 +1,8 @@
 import { copy, goalActivities, goalNumberKey, goalOnKey, type GoalWeek, type Settings, type WeekAsked } from "@nextrole/shared";
 import { MinusIcon, PlusIcon } from "lucide-react";
-import { type ComponentProps, useRef, useState } from "react";
+import { type ComponentProps, type ReactNode, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { IconButton } from "../components/IconButton";
+import { IconButton, softDisabled } from "../components/IconButton";
 import { type GoalPress, useGoalPress } from "./api";
 
 const words = copy.goals;
@@ -28,21 +28,29 @@ export interface HandCount {
   press: (line: GoalLine, more: boolean) => void;
 }
 
+interface Pending {
+  shown: number;
+  sending: number;
+}
+
 export function useHandCount(asked: WeekAsked): HandCount {
   const press = useGoalPress();
   const presses = useRef(0);
-  const [pending, setPending] = useState<Readonly<Record<string, number>>>({});
-  const shift = (id: string, by: number) => setPending((was) => ({ ...was, [id]: (was[id] ?? 0) + by }));
+  const [pending, setPending] = useState<Readonly<Record<string, Pending>>>({});
+  const shown = (line: GoalLine) => pending[line.key]?.shown ?? line.count;
+  const settle = (id: string) => setPending(({ [id]: was, ...rest }) => (was && was.sending > 1 ? { ...rest, [id]: { ...was, sending: was.sending - 1 } } : rest));
   return {
-    shown: (line) => Math.max(0, line.count + (pending[line.key] ?? 0)),
+    shown,
     press(line, more) {
-      const by = more ? 1 : -1;
       presses.current += 1;
       const sent: GoalPress = { id: line.key, more, asked, press: presses.current };
-      shift(line.key, by);
+      setPending((was) => {
+        const now = was[line.key];
+        return { ...was, [line.key]: { shown: Math.max(0, (now?.shown ?? line.count) + (more ? 1 : -1)), sending: (now?.sending ?? 0) + 1 } };
+      });
       void press.mutateAsync(sent).then(
-        () => shift(line.key, -by),
-        () => shift(line.key, -by),
+        () => settle(line.key),
+        () => settle(line.key),
       );
     },
   };
@@ -75,5 +83,19 @@ type HandButtonProps = Pick<ComponentProps<typeof IconButton>, "size"> & { line:
 
 export function HandButton({ line, more, counting, size }: HandButtonProps) {
   const label = more ? words.more(line.name) : words.fewer(line.name);
-  return <IconButton label={label} icon={more ? PlusIcon : MinusIcon} size={size} disabled={!more && counting.shown(line) === 0} onClick={() => counting.press(line, more)} />;
+  const none = !more && counting.shown(line) === 0;
+  return <IconButton label={label} icon={more ? PlusIcon : MinusIcon} size={size} aria-disabled={none || undefined} className={softDisabled} onClick={() => !none && counting.press(line, more)} />;
+}
+
+export const shownCount = (line: GoalLine, counting: HandCount | undefined) => (counting ? counting.shown(line) : line.count);
+
+export function GoalCountLine({ line, counting, lead }: { line: GoalLine; counting: HandCount | undefined; lead: ReactNode }) {
+  return (
+    <div className="flex min-h-control items-center gap-x-icon-label">
+      {lead}
+      {counting && <HandButton line={line} more={false} counting={counting} size="icon" />}
+      <GoalCount count={shownCount(line, counting)} number={line.number} className="min-w-goal-count text-end" />
+      {counting && <HandButton line={line} more counting={counting} size="icon" />}
+    </div>
+  );
 }

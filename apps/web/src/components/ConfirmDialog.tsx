@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { useBackCloses } from "./history-layers";
 import { NestedLayer } from "./nested-layer";
 import { useReturnFocus } from "./return-focus";
 
@@ -54,13 +55,17 @@ export function ConfirmDialog({
   const Icon = icons[purpose];
   const focus = useReturnFocus(open);
   const cancelled = useRef(false);
+  const cancel = () => {
+    cancelled.current = true;
+    onCancel();
+  };
+  useBackCloses(open ? 1 : 0, cancel);
   return (
     <AlertDialog
       open={open}
       onOpenChange={(next) => {
         if (next || !open) return;
-        cancelled.current = true;
-        onCancel();
+        cancel();
       }}
     >
       <AlertDialogContent

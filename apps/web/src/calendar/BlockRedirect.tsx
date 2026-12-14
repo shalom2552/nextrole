@@ -1,4 +1,4 @@
-import { blockTimes, blockType, copy, type EntityRecord, isDeletedDay, opensOn, readReminder, seriesShapeOf, type WeekStart, zonedWall } from "@nextrole/shared";
+import { blockTimes, blockType, copy, type EntityRecord, isDeletedDay, opensOn, readReminder, routineStatus, seriesShapeOf, type WeekStart, zonedWall } from "@nextrole/shared";
 import { Navigate, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useToday } from "../hooks/use-today";
@@ -9,6 +9,7 @@ import { Page } from "../components/Page";
 import { useEntity } from "../entities/api";
 import { useWeekStart } from "../settings/api";
 import { showMessageToast } from "../undo/undo";
+import { plannerPath, routineBlockIn } from "../planner/paths";
 import { calendarPath } from "./paths";
 
 export function BlocksRedirect() {
@@ -45,7 +46,8 @@ export function BlockRedirect() {
     if (left.current || (!gone && !record)) return;
     left.current = true;
     if (gone) showMessageToast(copy.calendar.blockGone);
-    void navigate({ to: calendarPath, search: record ? openedOf(record, today, browserTimeZone(), weekStart) : {}, replace: true });
+    if (record && routineStatus(record.values) === "live") void navigate({ to: plannerPath, search: routineBlockIn(record.id), replace: true });
+    else void navigate({ to: calendarPath, search: record ? openedOf(record, today, browserTimeZone(), weekStart) : {}, replace: true });
   }, [gone, record, today, navigate, weekStart]);
 
   if (loaded || gone || !query.error) return null;

@@ -1,7 +1,20 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { appParts, buildApp } from "../../apps/api/src/app.ts";
 import { createDatabase } from "../../apps/api/src/db/database.ts";
-import { datedQuery, daysAfter, goalWeekQuery, openTasksQuery, remindersQuery, settingDefaults, todayQuery } from "../../packages/shared/src/index.ts";
+import {
+  datedQuery,
+  daysAfter,
+  goalWeekQuery,
+  occurrencePath,
+  openTasksQuery,
+  remindersQuery,
+  routineBlockPath,
+  routineDeletePath,
+  routinePath,
+  routineQuery,
+  settingDefaults,
+  todayQuery,
+} from "../../packages/shared/src/index.ts";
 import { config, measuredName, reset, sizeArg, withClient } from "./db.mjs";
 import { waitForApi } from "./wait.mjs";
 
@@ -465,6 +478,23 @@ await measure("PATCH /api/profile", "headline", (i) => request("PATCH", "/api/pr
 await measure("GET /api/profile", "", get("/api/profile"));
 const grace = (await ok("GET", "/api/settings")).stageGraceMinutes;
 await measure("PATCH /api/settings", "stage grace minutes", (i) => request("PATCH", "/api/settings", { stageGraceMinutes: i % 2 ? grace : grace + 1 }));
+
+const routineList = await ok("GET", routineQuery("UTC"));
+const nextOn = (block) => Array.from({ length: 7 }, (_, by) => daysAfter(today, by + 1)).find((on) => block.days.includes(new Date(`${on}T00:00:00Z`).getUTCDay()));
+await measure("GET /api/routine", `${routineList.length} Routine Blocks`, get(routineQuery("UTC")));
+await measure("PATCH /api/entities/blocks/:id/days/:day", "a Routine day renamed (a deleted day and a new Block)", (i) =>
+  request("PATCH", occurrencePath("blocks", routineList[i].id, nextOn(routineList[i])), { scope: "day", values: { name: `Perf day ${i}` }, timeZone: "UTC" }),
+);
+await measure("PATCH /api/routine/:id", "past days (splits off the past)", (i) => request("PATCH", routineBlockPath(routineList[i].id), { values: { name: `Perf routine ${i}` }, timeZone: "UTC" }));
+await measure("DELETE /api/routine/:id", "past days (ends yesterday)", (i) => request("DELETE", routineDeletePath(routineList[i + 5].id, "UTC")));
+const madeRoutine = [];
+await measure("POST /api/routine", "", async (i) => {
+  const result = await request("POST", routinePath, { values: { name: `Perf new ${i}`, color: null, start: "07:00", end: "07:30", days: [1, 3] }, timeZone: "UTC" });
+  madeRoutine.push(result.json?.data?.id);
+  return result;
+});
+await measure("PATCH /api/routine/:id", "no past days (in place)", (i) => request("PATCH", routineBlockPath(madeRoutine[i]), { values: { start: "06:00" }, timeZone: "UTC" }));
+await measure("DELETE /api/routine/:id", "no past days (deleted)", (i) => request("DELETE", routineDeletePath(madeRoutine[i], "UTC")));
 
 const missed = [...routes].filter((route) => !covered.has(route));
 const extra = [...covered].filter((route) => !routes.has(route));

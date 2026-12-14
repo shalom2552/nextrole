@@ -61,14 +61,14 @@ export type Command = CommandBase & ({ run: CommandRun; heard?: "own"; listed?: 
 function goToCommands(nav: Nav): Command[] {
   return navItems(nav).flatMap((item) => [
     { id: `goTo:${item.path}`, group: "goTo", label: copy.common.goTo(item.label), icon: item.icon, chord: singleKey(item.shortcut), run: { to: landingPath(item) } },
-    ...(item.sections ?? []).flatMap((section): Command[] => [
+    ...(item.sections ?? []).flatMap(({ search, ...section }): Command[] => [
       {
-        id: `goTo:${section.to}`,
+        id: `goTo:${section.to}${search ? `?${new URLSearchParams(search)}` : ""}`,
         group: "goTo",
         label: copy.common.goTo(copy.common.sectionOf(item.label, section.label)),
         icon: section.icon ?? item.icon,
         chord: singleKey(section.shortcut),
-        run: { to: section.to },
+        run: { to: section.to, ...(search && { search: () => search }) },
       },
       ...(section.parts ?? []).map(
         (part): Command => ({

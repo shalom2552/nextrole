@@ -1,4 +1,4 @@
-import { type BlockTimes, blockType, copy, type DatedItem, formatClock, formatClockRange, formatLongDay, formatShortClockRange, isBlockItem, zonedWall } from "@nextrole/shared";
+import { type BlockTimes, blockType, copy, type DatedItem, formatClock, formatClockRange, formatShortClockRange, isBlockItem, zonedWall } from "@nextrole/shared";
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import { shownSpan } from "../components/page-scroller";
 import { edgeScroll, keepTouchesCancelable, type Press, type PressEnd, pressOn } from "../components/press";
@@ -7,6 +7,7 @@ import { clickSpan, dayAt, grabOf, minutesAt, moveTimes, pieceKey, type Placed, 
 
 export interface GridDragOptions {
   days: readonly string[];
+  dayLabel: (day: string) => string;
   snap: number;
   timeZone: string;
   timed: ReadonlyMap<string, Placed[]>;
@@ -14,6 +15,7 @@ export interface GridDragOptions {
   held: string | null;
   onDraft: (times: BlockTimes) => void;
   onPlace: (item: DatedItem, times: BlockTimes) => Promise<boolean> | undefined;
+  canLand?: ((item: DatedItem, day: string) => boolean) | undefined;
   onLift: () => () => void;
   onHeld: (id: string | null) => void;
 }
@@ -68,8 +70,11 @@ function swallowClick(afterRelease: boolean) {
   window.addEventListener("pointercancel", () => off.abort(), { capture: true, signal: off.signal });
 }
 
-function pieceOf(timed: ReadonlyMap<string, Placed[]>, day: string, key: string): Placed | null {
-  return timed.get(day)?.find(({ item }) => isBlockItem(item) && pieceKey(item) === key) ?? null;
+function pieceAt(timed: ReadonlyMap<string, Placed[]>, day: string, pressed: HTMLElement, selector: string): Placed | null {
+  const key = pressed.dataset.itemId ?? "";
+  const handle = selector === handleSelector;
+  const nth = [...(pressed.closest("fieldset[data-day]")?.querySelectorAll(selector) ?? [])].filter((each) => each instanceof HTMLElement && each.dataset.itemId === key).indexOf(pressed);
+  return timed.get(day)?.filter(({ item, ends }) => isBlockItem(item) && pieceKey(item) === key && (!handle || ends))[Math.max(0, nth)] ?? null;
 }
 
 function aimAt(target: Element, down: PointerEvent, timed: ReadonlyMap<string, Placed[]>): Aim | null {
@@ -77,14 +82,15 @@ function aimAt(target: Element, down: PointerEvent, timed: ReadonlyMap<string, P
   if (!day) return null;
   const handle = target.closest<HTMLElement>(handleSelector);
   if (handle) {
-    const piece = pieceOf(timed, day, handle.dataset.itemId ?? "");
-    const original = handle.parentElement?.querySelector<HTMLElement>(`${itemSelector}[data-item-id="${handle.dataset.itemId}"]`) ?? null;
+    const piece = pieceAt(timed, day, handle, handleSelector);
+    const before = handle.previousElementSibling;
+    const original = before instanceof HTMLElement && before.matches(itemSelector) ? before : null;
     return piece && { kind: "resize", piece, day, original };
   }
   const button = target.closest<HTMLElement>("button");
   if (!button) return { kind: "new", piece: null, day, original: null };
   if (!button.matches(itemSelector) || button.dataset.itemType !== blockType.slug) return null;
-  const piece = pieceOf(timed, day, button.dataset.itemId ?? "");
+  const piece = pieceAt(timed, day, button, itemSelector);
   if (!piece) return null;
   const touch = down.pointerType === "touch";
   const edge = touch || !piece.ends ? 0 : Number.parseFloat(getComputedStyle(button, "::after").height) || 0;
@@ -117,6 +123,7 @@ export function useGridDrag(parts: GridDragParts, options: GridDragOptions) {
       if (down.pointerType !== "touch" || held === null) return;
       const target = down.target instanceof Element ? down.target : null;
       if (target?.closest(`[data-item-id="${held}"]`)) return;
+      const onItem = Boolean(target?.closest(itemSelector));
       const tap = new AbortController();
       const ours = (event: PointerEvent) => event.pointerId === down.pointerId;
       window.addEventListener(
@@ -126,7 +133,7 @@ export function useGridDrag(parts: GridDragParts, options: GridDragOptions) {
           tap.abort();
           if (active?.lifted()) return;
           onHeld(null);
-          swallowClick(false);
+          if (!onItem) swallowClick(false);
         },
         { capture: true, signal: tap.signal },
       );
@@ -175,7 +182,7 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
   const ghost = parts.ghost.current;
   const scroller = parts.scroller.current;
   if (!ghost || !scroller) return null;
-  const { days, snap, timeZone } = options;
+  const { days, dayLabel, snap, timeZone, canLand } = options;
   const columns = [...grid.querySelectorAll<HTMLElement>("fieldset[data-day]")].filter((column) => !column.closest("[inert]"));
   const index = days.indexOf(aim.day);
   if (columns.length !== days.length || index < 0) return null;
@@ -218,8 +225,9 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
 
   const aimed = (): { span: Span; times: BlockTimes } => {
     const minutes = minutesAt(pointer.y - geometry.top, geometry.hour);
-    if (aim.kind === "move" && times) {
-      const day = days[dayAt(pointer.x - geometry.gridLeft - geometry.left, geometry.width, days.length)] ?? aim.day;
+    if (aim.kind === "move" && times && item) {
+      const pointed = days[dayAt(pointer.x - geometry.gridLeft - geometry.left, geometry.width, days.length)] ?? aim.day;
+      const day = pointed === aim.day || !canLand || canLand(item, pointed) ? pointed : aim.day;
       return moveTimes(times, day, minutes - grab, snap, timeZone);
     }
     if (aim.kind === "resize" && times && aim.piece) return resizeTimes(times, aim.piece.span, minutes - pull, snap, timeZone);
@@ -346,7 +354,7 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
         });
         said(
           aim.kind === "move"
-            ? words.movedTo(item.title, formatLongDay(placed.span.day), words.timeRange(formatClock(placed.times.start, timeZone), formatClock(placed.times.end, timeZone)))
+            ? words.movedTo(item.title, dayLabel(placed.span.day), words.timeRange(formatClock(placed.times.start, timeZone), formatClock(placed.times.end, timeZone)))
             : words.endsAt(item.title, formatClock(placed.times.end, timeZone)),
         );
       } else if (landed && aim.kind === "new") {

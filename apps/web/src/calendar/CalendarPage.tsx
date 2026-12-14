@@ -18,7 +18,7 @@ import {
   weekDays,
   weekOf,
 } from "@nextrole/shared";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -48,6 +48,7 @@ import { CalendarList, listWeeksAtStart } from "./CalendarList";
 import { CalendarPanel } from "./CalendarPanel";
 import { type DayGroup, DayTasksSurface, type OpenDay } from "./DayTasks";
 import { headDays } from "./layout";
+import { useSearchOn } from "./block-route";
 import { calendarPath } from "./paths";
 import { ShowMenu } from "./ShowMenu";
 import { useHiddenGroups } from "./shown-groups";
@@ -112,7 +113,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const today = useToday();
   const phone = useBelow("md");
   const navigate = useNavigate();
-  const search = useLocation({ select: (location): Search => location.search });
+  const search = useSearchOn(calendarPath);
   const day = dayOf(search, today);
   const view = isCalendarView(search.view) ? search.view : phone ? "day" : settings.calendarView;
   const { from, to } = weekOf(day, settings.weekStart);
@@ -216,7 +217,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
     });
     const first = (selector: string) => shownOnly(document, selector)[0];
     const target =
-      first(`:is([data-slot=calendar-panel], [data-slot=calendar-list]) a[href="${returned}"]`) ??
+      first(`:is([data-slot=docked-panel], [data-slot=calendar-list]) a[href="${returned}"]`) ??
       (opened &&
         (first(`[data-slot=calendar] button[data-item-type="${opened.type}"][data-item-id="${opened.id}"]`) ??
           first(`[data-slot=calendar] :is([data-slot=calendar-head-tasks], [data-slot=calendar-more], [data-slot=calendar-day-count], [data-slot=calendar-day-summary])[data-day="${opened.day}"]`)));

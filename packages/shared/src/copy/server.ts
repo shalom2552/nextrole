@@ -92,6 +92,16 @@ export const server = {
     repeatError: `The repeat can’t change on one ${terms.block.sentence.one} alone.`,
     pastError: "A past day can change only on its own.",
     wholeError: (label: string) => `${label} belong to every day of a repeating ${terms.block.sentence.one}, not one day alone.`,
+    routineError: `Change ${terms.routineBlock.sentence.many} in the ${terms.planner.sentence}.`,
+  },
+
+  routine: {
+    clockError: (label: string) => `${label} must be a time like 09:00.`,
+    daysError: (label: string) => `${label} must be weekdays from 0 to 6.`,
+    noDaysError: (label: string) => `${label} must include at least one weekday.`,
+    lengthError: "Start and end can’t be the same time.",
+    goneError: `This ${terms.routineBlock.sentence.one} doesn’t exist. ${reload}`,
+    endedError: `This ${terms.routineBlock.sentence.one} has ended. ${reload}`,
   },
 
   followUps: {

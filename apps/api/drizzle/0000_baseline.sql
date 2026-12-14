@@ -45,6 +45,7 @@ CREATE TABLE "blocks" (
 	"series_id" uuid,
 	"series_day" date,
 	"skipped" boolean DEFAULT false NOT NULL,
+	"routine" boolean DEFAULT false NOT NULL,
 	CONSTRAINT "blocks_start_date" CHECK (CASE WHEN "blocks"."start_at" IS NULL THEN "blocks"."start_timed" IS NULL AND "blocks"."start_repeat" IS NULL AND "blocks"."start_anchor" IS NULL AND cardinality("blocks"."start_days") = 0 ELSE "blocks"."start_timed" IS NOT NULL AND "blocks"."start_repeat" IS NOT NULL END),
 	CONSTRAINT "blocks_start_repeat_known" CHECK ("blocks"."start_repeat" IN ('never', 'daily', 'weekly', 'monthly')),
 	CONSTRAINT "blocks_start_days_known" CHECK ("blocks"."start_days" <@ '{0,1,2,3,4,5,6}'::smallint[] AND ("blocks"."start_repeat" = 'weekly' OR cardinality("blocks"."start_days") = 0)),

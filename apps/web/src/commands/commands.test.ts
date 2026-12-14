@@ -13,6 +13,7 @@ test("every Workspace page and every entity list has a key", () => {
 
   expect(Object.fromEntries(keyed)).toEqual({
     [goTo(copy.app.nav.dashboard)]: "d",
+    [goTo(copy.app.nav.planner)]: "e",
     [goTo(copy.app.nav.calendar)]: "w",
     [goTo(copy.app.nav.pipeline)]: "p",
     [goTo(copy.app.nav.docs)]: "f",

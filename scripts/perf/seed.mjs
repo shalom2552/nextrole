@@ -465,6 +465,19 @@ for (let i = 0; i < counts.blocks; i++) {
   await call("PATCH", occurrencePath("blocks", block.id, later(7).slice(0, 10)), { scope: "day", values: moved, timeZone: "UTC" });
   await call("DELETE", occurrenceDeletePath("blocks", block.id, later(14).slice(0, 10), "day", "UTC", settingDefaults.weekStart));
 }
+for (let i = 0; i < 10; i++) {
+  const days = some([1, 2, 3, 4, 5, 6], 1, 5).toSorted();
+  const first = Array.from({ length: 7 }, (_, by) => -70 + by).find((offset) => days.includes(new Date(dayStart(offset)).getUTCDay()));
+  const start = Date.parse(dayStart(first)) + (7 + i) * 3_600_000;
+  const routine = await written("POST", "/api/entities/blocks", {
+    name: `Routine ${sentence().slice(0, int(8, 24)).trim()}`,
+    start: { at: new Date(start).toISOString(), timed: true, repeat: "weekly", days },
+    end: new Date(start + 3_600_000).toISOString(),
+    color: chance(0.5) ? one(palette) : null,
+    routine: true,
+  });
+  await call("DELETE", occurrenceDeletePath("blocks", routine.id, dayStart(first + 7).slice(0, 10), "day", "UTC", settingDefaults.weekStart));
+}
 const repeatsAt = (i, when) => (i % 20 === 0 ? { ...when, repeat: i % 40 === 0 ? "daily" : "weekly" } : when);
 for (let i = 0; i < counts.tasks; i++) {
   clock = new Date(Date.parse("2026-06-01T09:00:00Z") + i * ((150 * day) / counts.tasks));

@@ -492,6 +492,12 @@ function occurrenceRoute(world: RecordsAndLists, slug: string, id: string, day: 
   if (planned.kind === "part") {
     data = part ? put(part, planned.values) : testRecord(newId(), settled(world, type, { ...emptyEntityValues(type), ...planned.values }));
     world.records[slug] = [...list.filter((record) => record.id !== data.id), data];
+  } else if (planned.kind === "none") {
+    data = part ?? series;
+  } else if (planned.kind === "detach") {
+    const skip = part ? put(part, planned.skip) : testRecord(newId(), settled(world, type, { ...emptyEntityValues(type), ...planned.skip }));
+    data = testRecord(newId(), settled(world, type, { ...emptyEntityValues(type), ...planned.own }));
+    world.records[slug] = [...list.filter((record) => record.id !== skip.id), skip, data];
   } else if (planned.kind === "delete") {
     world.records[slug] = list.filter((record) => record.id !== series.id && record.values[link] !== series.id);
   } else if (planned.kind === "series") {

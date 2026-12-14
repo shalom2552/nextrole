@@ -11,6 +11,7 @@ import {
   datedMaxDays,
   datedPath,
   dayMs,
+  type FieldDefinition,
   dayOf,
   daysAfter,
   type DatedFields,
@@ -60,7 +61,7 @@ function rangeOf({ from, to, timeZone, weekStart }: DatedQuery): DatedRange {
   return { from, to, timeZone: timeZoneOf(timeZone), weekStart: weekStartIn(weekStart) };
 }
 
-function columnKeys(field: ResolvedField): string[] {
+export function columnKeys(field: FieldDefinition): string[] {
   if (field.kind === "reminder") return Object.values(reminderKeys(field));
   if (field.kind === "followUp") return Object.values(dayTimeKeys(field));
   return [field.key];

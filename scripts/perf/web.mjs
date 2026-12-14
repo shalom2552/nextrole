@@ -57,6 +57,7 @@ function instrument() {
     const path = location.pathname;
     if (path === "/pipeline" || (lists.test(path) && main.querySelector("[data-slot=kanban]"))) return !!main.querySelector("[data-slot=kanban-card], [data-slot=kanban-column]");
     if (lists.test(path)) return !!main.querySelector("[data-slot=stacked-row], [data-slot=table-frame] tbody tr");
+    if (path === "/planner") return !!main.querySelector("[data-slot=calendar]:not([aria-busy=true]) [data-slot=calendar-day]");
     if (path === "/notes") return !!main.querySelector("[data-note-card]");
     if (/^\/fields\/[^/]+\/[^/]+$/.test(path)) return !!document.querySelector("[role=dialog], [data-slot=side-panel]");
     if (/^\/notes\/(?!new$)[^/]+$/.test(path)) return !!main.querySelector("[data-slot=record-header]") && !!main.querySelector(".ProseMirror");
@@ -407,6 +408,7 @@ async function screens() {
     { path: "/calendar" },
     { path: "/calendar?view=day" },
     { path: "/calendar?view=week" },
+    { path: "/planner" },
     { path: "/pipeline" },
     { path: "/organizations" },
     { path: `/organizations/${bigOrg}`, label: "/organizations/:id (most applications)" },

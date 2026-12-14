@@ -78,3 +78,10 @@ test("a deleted day's address opens the Calendar and says the Block doesn't exis
   expect(await screen.findByText(copy.calendar.blockGone)).toBeDefined();
   expect(address()).toBe("/calendar");
 });
+
+test("a live Routine Block's address, as a Search hit gives, opens the Planner on that Block", async () => {
+  serveBlocks([{ ...series, values: { ...series.values, routine: true } }]);
+  await openAddress(`/blocks/${series.id}`);
+
+  await waitFor(() => expect(address()).toBe(`/planner?block=${series.id}`));
+});

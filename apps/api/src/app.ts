@@ -4,6 +4,7 @@ import type { PgTable } from "drizzle-orm/pg-core";
 import { archiveRoutes } from "./archive/routes.js";
 import { datedRoutes } from "./calendar/dated.js";
 import { occurrenceRoutes } from "./calendar/occurrences.js";
+import { routineRoutes } from "./calendar/routine.js";
 import { todayRoutes } from "./calendar/today.js";
 import { goalRoutes } from "./goals/routes.js";
 import { createHandGoalStore } from "./goals/store.js";
@@ -163,6 +164,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(datedRoutes(database.db, { registrations: parts.entities, stores: entities, links: relations.links, now }));
   app.register(todayRoutes(database.db, { registrations: parts.entities, stores: entities, links: relations.links }));
   app.register(occurrenceRoutes(database.db, parts.entities, entities, journal, now));
+  app.register(routineRoutes(database.db, parts.entities, entities, journal, now));
   const facts = notificationFacts({ entities: parts.entities, waiting, reminders, settings: settings.read });
   app.register(notificationRoutes(database.db, createNotificationStore(facts, now)));
   app.register(dataRoutes(createDataStore(database.db, { tables: parts.tables, entities: parts.entities, stores: entities, links, lockRank, now })));

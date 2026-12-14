@@ -340,6 +340,11 @@ export function ResponsiveDialog({
     };
   }, [sheet]);
 
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (!open && active instanceof HTMLElement && active.closest("[data-editing]") && contentNode.current?.contains(active)) active.blur();
+  }, [open, contentNode]);
+
   const restoreFocus = focus.restore;
   const dockClosed = useRef(afterClose);
   dockClosed.current = afterClose;
@@ -373,7 +378,7 @@ export function ResponsiveDialog({
       {top.heading}
       {labelled && <p className="min-w-0 truncate text-field-label text-faint">{top.label}</p>}
       {pushed.length === 0 && titleIcon}
-      {headEnd && <div className="ms-auto flex shrink-0 items-center">{headEnd}</div>}
+      {headEnd && <div className="ms-auto flex shrink-0 items-center gap-buttons">{headEnd}</div>}
     </div>
   );
 

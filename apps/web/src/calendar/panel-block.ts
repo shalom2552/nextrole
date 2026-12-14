@@ -14,6 +14,7 @@ import {
   readReminder,
   type Reminder,
   type RichTextDoc,
+  routineStatus,
   seriesShapeOf,
   type WeekStart,
 } from "@nextrole/shared";
@@ -53,6 +54,12 @@ export function draftValue(key: PanelKey, value: unknown): Partial<NewBlock> {
   return { [key]: idOf(value) };
 }
 
+function routineMark(record: EntityRecord | undefined, item: DatedItem | undefined): Pick<PanelBlock, "routine"> {
+  const status = record && routineStatus(record.values);
+  if (status) return { routine: status };
+  return item?.routine ? { routine: "ended" } : {};
+}
+
 export function blockOf(record: EntityRecord | undefined, item: DatedItem | undefined, on: string | null, timeZone: string): PanelBlock | null {
   const drawn = item?.at && item.end ? { start: item.at, end: item.end } : null;
   if (on !== null) {
@@ -60,7 +67,7 @@ export function blockOf(record: EntityRecord | undefined, item: DatedItem | unde
     const id = record?.id ?? item?.series ?? item?.id;
     if (!times || !id) return null;
     const rule = ruleAt(record, times.start);
-    const whole = wholeOf(record);
+    const whole = { ...wholeOf(record), ...routineMark(record, item) };
     if (item) return { id, key: pieceKey(item), name: item.title, times, color: item.color, rule, ...whole };
     return record ? { id, key: `${id}:${on}`, name: String(record.values.name ?? ""), times, color: colorOf(record), rule, ...whole } : null;
   }

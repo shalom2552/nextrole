@@ -78,7 +78,7 @@ test("More opens a sheet with every other entry in one grid, the footer last, an
         .map((link) => link.textContent),
     );
   expect(lists).toEqual([
-    [copy.app.nav.stats, "Organizations", copy.app.nav.docs, copy.app.nav.projects],
+    [copy.app.nav.planner, copy.app.nav.stats, "Organizations", copy.app.nav.docs, copy.app.nav.projects],
     [copy.app.nav.archive, copy.app.nav.fields, copy.app.nav.settings],
   ]);
   expect(

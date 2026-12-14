@@ -1,3 +1,4 @@
+import { type RoutineValues, routineEdits, routineLength } from "./calendar/routine.js";
 import { copy, formatDay, list, type Noun, quote } from "./copy/index.js";
 import type { Dashboard, OptionsEdit } from "./dashboard/model.js";
 import { type NameSource, widgetNamedBy } from "./dashboard/options.js";
@@ -49,12 +50,26 @@ export const changeLabel = {
   listPatched,
   dashboardSaved: copy.dashboard.changes.saved,
   occurrence,
+  routineChanged,
 };
 
 function occurrence(thing: Noun, name: string, day: string, scope: "day" | "after" | "all", how: "changed" | "deleted"): string {
   if (scope === "all") return changes.allOf(thing, name, how);
   const shown = formatDay(day, { month: "short", day: "numeric" });
   return scope === "day" ? changes.onDay(thing, name, shown, how) : changes.fromDay(thing, name, shown, how);
+}
+
+function routineChanged(was: RoutineValues, now: RoutineValues): string {
+  const words = copy.records.blocks;
+  const thing = copy.terms.routineBlock;
+  const differs = Object.keys(routineEdits(was, now) ?? {});
+  const only = (...keys: readonly string[]) => differs.every((key) => keys.includes(key));
+  if (only("name")) return changes.renamed(was.name, now.name);
+  if (only("color")) return changes.changed(words.color, was.name);
+  if (only("days") && was.days.length !== now.days.length) return changes.changed(words.days, was.name);
+  if (only("start", "end", "days") && routineLength(was) === routineLength(now)) return changes.moved(thing, was.name);
+  if (only("start", "end")) return changes.changed(words.time, was.name);
+  return changes.edited(thing, was.name);
 }
 
 function listPatched(list: UserOptionList, patch: UserOptionListPatch): string {

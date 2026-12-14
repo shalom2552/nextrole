@@ -715,7 +715,7 @@ test("each day's head counts its open Tasks, red when one is from before today, 
   await waitFor(() => expect(headCount(today())).toBeNull());
 });
 
-test("below xl a day's Tasks count opens its sheet, where a tick writes once and its row stays where it was, so a quick second tap ticks the next row; a Task's name opens its page, and Back comes to the sheet", async () => {
+test("below xl a day's Tasks count opens its sheet, where a tick writes once and its row stays where it was, so a quick second tap ticks the next row", async () => {
   setup({ tasks: someTasks() });
   const held = hold();
   const rest = globalThis.fetch;
@@ -737,12 +737,6 @@ test("below xl a day's Tasks count opens its sheet, where a tick writes once and
   await waitFor(() => expect(within(sheet).getByRole("checkbox", { name: "Call back" }).getAttribute("aria-checked")).toBe("true"));
   expect(rowTitles(sheet)).toEqual(["Tidy", "Call back"]);
   expect(address()).toBe("/calendar");
-
-  fireEvent.click(within(sheet).getByRole("link", { name: /^Call back/ }));
-  await waitFor(() => expect(address()).toBe(`/tasks/${testId(400)}`));
-  act(() => window.history.back());
-  await waitFor(() => expect(address()).toBe("/calendar"));
-  await waitFor(() => expect(screen.getByRole("dialog", { name: todayName }).contains(document.activeElement)).toBe(true));
 });
 
 test("a repeating Task counts on its own day, overdue when before today, and on each day after today, where its row has no tick and opens the Task; the days between count nothing", async () => {
@@ -1019,22 +1013,21 @@ const goalLines = (panel: HTMLElement) =>
   [...panel.querySelectorAll("[data-slot=goal-line]")].map((line) => `${line.querySelector(".truncate")?.textContent} ${line.querySelector(".sr-only")?.textContent}`);
 const gym: HandGoal = { id: "gym", name: "Gym", number: 3, on: true };
 
-test("the panel shows the week's Goals that are on, with + and − on hand ones only in this week; other weeks count theirs with none, and with no Goal on there is no Goals section", async () => {
+test("the panel shows the week's Goals that are on, with a link to them in the Planner and + and − on hand ones only in this week; other weeks count theirs with none, and with no Goal on there is no Goals section", async () => {
   setup({}, [gym, { id: "read", name: "Read", number: 2, on: false }]);
   goals.week.counts.applied = 4;
   goals.ticks.push({ goalId: "gym", day: "2026-12-01" });
   await onWide(async () => {
     await openCalendar("/calendar?view=week");
     const panel = () => dayPanel(copy.calendar.weekOf("Dec 7"));
-    await waitFor(() =>
-      expect(goalLines(panel())).toEqual([
-        `${copy.app.settings.goals.applied} ${copy.goals.of(4, 10)}`,
-        `${copy.app.settings.goals.messagesSent} ${copy.goals.of(0, 20)}`,
-        `Gym ${copy.goals.of(0, 3)}`,
-      ]),
-    );
-    expect(within(panel()).queryByRole("button", { name: copy.goals.more(copy.app.settings.goals.applied) })).toBeNull();
-    expect(within(panel()).getByRole("button", { name: copy.goals.fewer("Gym") })).toHaveProperty("disabled", true);
+    await waitFor(() => expect(goalLines(panel())).toEqual([`${copy.goals.applied} ${copy.goals.of(4, 10)}`, `${copy.goals.messagesSent} ${copy.goals.of(0, 20)}`, `Gym ${copy.goals.of(0, 3)}`]));
+    expect(within(panel()).queryByRole("button", { name: copy.goals.more(copy.goals.applied) })).toBeNull();
+    expect(within(panel()).getByRole("link", { name: copy.goals.open }).getAttribute("href")).toBe("/planner?show=goals");
+    expect(
+      within(panel())
+        .getByRole("button", { name: copy.goals.fewer("Gym") })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
 
     fireEvent.click(within(panel()).getByRole("button", { name: copy.goals.more("Gym") }));
     await waitFor(() => expect(goals.writes).toEqual([{ method: "POST", url: "/api/goals/gym/ticks", body: undefined }]));
@@ -1127,7 +1120,11 @@ test("the day panel follows the pager to the next day, and hiding Tasks in Show 
   fireEvent.click(screen.getByRole("button", { name: copy.calendar.show }));
   fireEvent.click(await screen.findByRole("checkbox", { name: copy.terms.task.title.many }));
   await waitFor(() => expect(within(dayPanel("Thursday, Dec 10")).queryByRole("heading", { name: copy.terms.task.title.many })).toBeNull());
-  expect(within(dayPanel("Thursday, Dec 10")).queryByRole("link")).toBeNull();
+  expect(
+    within(dayPanel("Thursday, Dec 10"))
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href")),
+  ).toEqual(["/planner?show=goals"]);
 });
 
 test("the day panel steps aside while a Block's panel is open and comes back when it closes", async () => {

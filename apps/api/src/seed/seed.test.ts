@@ -23,6 +23,8 @@ import {
   type RecentInteractions,
   type RemindersCut,
   remindersQuery,
+  type RoutineBlock,
+  routineQuery,
   showChoices,
   starterFields,
   type UserOptionList,
@@ -270,6 +272,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
       series: string | null;
       seriesDay: string | null;
       skipped: boolean;
+      routine: boolean;
       links: RecordRef[];
       notes: unknown;
     };
@@ -282,9 +285,9 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(series.some((values) => values.start.repeat === "weekly" && values.start.days.length === 5)).toBe(true);
   expect(series.some((values) => values.start.repeat === "monthly" && values.start.at.slice(8, 10) === "31")).toBe(true);
   expect(series.some((values) => values.start.repeat === "daily" && values.end.slice(0, 10) > values.start.at.slice(0, 10))).toBe(true);
-  expect(series.some((values) => values.start.until !== undefined && values.start.until < day(-3))).toBe(true);
+  expect(series.some((values) => values.start.until !== undefined && values.start.until <= day(-3))).toBe(true);
   expect(series.some((values) => values.start.repeat === "weekly" && values.start.every === 2)).toBe(true);
-  const split = series.filter((values) => values.name === "Applications");
+  const split = series.filter((values) => values.name === "Morning Reading");
   expect(split.map((values) => values.start.until ?? values.start.at.slice(0, 10)).toSorted()).toEqual([day(-1), day(0)]);
   const parts = allBlocks.filter((values) => values.series !== null);
   const byId = new Map(blockRecords.map((record) => [record.id, record.values]));
@@ -294,6 +297,12 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(week.items.some((item) => item.type === "blocks" && item.occurrence !== undefined && item.linked !== undefined)).toBe(true);
   expect(series.some((values) => values.notes !== null && parts.some((part) => byId.get(part.series ?? "") === values))).toBe(true);
   expect(parts.every((part) => part.notes === null && part.links.length === 0)).toBe(true);
+  expect((await testApp.app.inject({ url: routineQuery(zone) })).json<RoutineBlock[]>().length).toBeGreaterThanOrEqual(6);
+  expect(series.some((values) => values.routine && values.start.until !== undefined)).toBe(true);
+  expect(series.some((values) => !values.routine && values.series === null)).toBe(true);
+  expect(parts.some((part) => part.skipped && byId.get(part.series ?? "")?.routine)).toBe(true);
+  expect(week.items.some((item) => item.routine)).toBe(true);
+  expect(week.items.some((item) => item.type === "blocks" && item.occurrence !== undefined && !item.routine)).toBe(true);
   expect(parts.map((values) => [values.skipped, (values.seriesDay ?? "") > today])).toEqual(
     expect.arrayContaining([
       [false, true],

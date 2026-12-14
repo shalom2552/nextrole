@@ -1,4 +1,4 @@
-import { type BlockTimes, byText, type DatedItem, datedDueOrder, dayNumber, daysAfter, minutesInDay, taskType, wallInstant, zonedWall } from "@nextrole/shared";
+import { type BlockTimes, byText, type DatedItem, datedDueOrder, dayNumber, daysAfter, minuteMs, minutesInDay, taskType, wallInstant, zonedWall } from "@nextrole/shared";
 import { byTitle } from "../api/cache";
 
 export interface Span {
@@ -33,8 +33,6 @@ const chipLeastRems = 3.5;
 export const chipsFit = (column: number, rem: number, lanes = 1) => (column / lanes) * chipShare >= chipLeastRems * rem;
 
 export const chipLanes = (timed: ReadonlyMap<string, readonly Placed[]>) => Math.max(1, ...[...timed.values()].flatMap((placed) => placed.filter(({ pin }) => pin !== null).map(({ lanes }) => lanes)));
-
-const minuteMs = 60_000;
 
 export const pieceKey = (item: Pick<DatedItem, "id" | "series" | "occurrence">) => (item.occurrence === undefined ? item.id : `${item.series ?? item.id}:${item.occurrence}`);
 

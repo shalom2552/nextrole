@@ -8,7 +8,7 @@ import { UndoProvider } from "../undo/undo";
 import { fakeGoalsApi } from "./fake-api";
 import { HandGoalsGroup } from "./HandGoalsGroup";
 
-const words = copy.app.settings.goals;
+const words = copy.goals;
 
 let api: ReturnType<typeof fakeGoalsApi>;
 
@@ -23,7 +23,7 @@ function renderGoals(goals = [{ id: "gym", name: "Gym", number: 3, on: true }]) 
     <QueryClientProvider client={createQueryClient()}>
       <UndoProvider>
         <TooltipProvider>
-          <HandGoalsGroup />
+          <HandGoalsGroup below={() => null} />
         </TooltipProvider>
       </UndoProvider>
     </QueryClientProvider>,
@@ -31,7 +31,7 @@ function renderGoals(goals = [{ id: "gym", name: "Gym", number: 3, on: true }]) 
   return screen.findByRole("region", { name: words.byYou });
 }
 
-const menuOf = (card: HTMLElement, name: string) => within(card).getByRole("button", { name: words.more(name) });
+const menuOf = (card: HTMLElement, name: string) => within(card).getByRole("button", { name: words.actions(name) });
 
 async function choose(card: HTMLElement, name: string, action: string) {
   fireEvent.pointerDown(menuOf(card, name), { button: 0, pointerType: "mouse" });
@@ -57,6 +57,30 @@ test("Counted by You lists your Goals with a switch and the weekly number of eac
   expect(api.writes).toContainEqual({ method: "POST", url: "/api/goals", body: { name: "Swim" } });
   expect((within(card).getByRole("textbox", { name: handGoalNumber("Swim").label }) as HTMLTextAreaElement).value).toBe("1");
   expect((add as HTMLTextAreaElement).value).toBe("");
+});
+
+test("an added Goal's row shows as Enter clears the box, before the save answers, and stays one row after", async () => {
+  const card = await renderGoals();
+  await within(card).findByRole("switch", { name: "Gym" });
+  let answer = () => {};
+  const served = api.fetch;
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+    init?.method === "POST"
+      ? new Promise<Response>((done) => {
+          answer = () => done(served(url, init));
+        })
+      : served(url, init),
+  );
+  const add = within(card).getByRole("textbox", { name: words.add });
+  fireEvent.change(add, { target: { value: "Swim" } });
+  fireEvent.keyDown(add, { key: "Enter" });
+
+  await waitFor(() => expect(within(card).getByText("Swim")).toBeDefined());
+  expect((add as HTMLTextAreaElement).value).toBe("");
+  answer();
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "POST", url: "/api/goals", body: { name: "Swim" } }));
+  await waitFor(() => expect(within(card).getByRole("switch", { name: "Swim" }).closest("[inert]")).toBeNull());
+  expect(within(card).getAllByText("Swim")).toHaveLength(1);
 });
 
 test("a name taken by another Goal or a counted one stays in the add box with the reason", async () => {

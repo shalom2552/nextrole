@@ -141,8 +141,8 @@ export const dashboard = {
       week: "Week",
       thisWeek: "This Week",
       lastWeek: "Last Week",
-      empty: { title: `No ${terms.goal.title.many} On`, description: `Switch ${terms.goal.sentence.many} on, or add your own, in Settings.` },
-      settings: `${terms.goal.title.many} Settings`,
+      empty: { title: `No ${terms.goal.title.many} On`, description: `Switch ${terms.goal.sentence.many} on, or add your own, in the ${terms.planner.title}.` },
+      planner: `${common.open} ${terms.planner.title}`,
       ...opens,
     },
     stickyNote: {

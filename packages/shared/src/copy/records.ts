@@ -230,6 +230,8 @@ export const records = {
     series: "Series",
     seriesDay: "Series Day",
     skipped: "Skipped",
+    routine: terms.routine.title,
+    days: "Days",
     moveError: (name: string) => `Couldn’t move ${quote(name)}.`,
     timeError: (name: string) => `Couldn’t change the time of ${quote(name)}.`,
     repeatError: (name: string) => `Couldn’t change the repeat of ${quote(name)}.`,

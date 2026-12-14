@@ -1,6 +1,6 @@
 import { copy, daysAfter, type WeekAsked } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
-import { SettingsIcon, TargetIcon } from "lucide-react";
+import { CalendarRangeIcon, TargetIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { bothLoaded } from "../../api/query-client";
@@ -8,19 +8,16 @@ import { browserTimeZone } from "../../api/client";
 import { Loaded } from "../../components/LoadError";
 import { SegmentedControl, segmentedFill } from "../../components/SegmentedControl";
 import { useGoalWeek } from "../../goals/api";
-import { GoalBar, GoalCount, type GoalLine, goalLines, HandButton, type HandCount, useHandCount } from "../../goals/goal-lines";
+import { GoalBar, GoalCountLine, type GoalLine, goalLines, type HandCount, shownCount, useHandCount } from "../../goals/goal-lines";
 import { useToday } from "../../hooks/use-today";
+import { plannerGoals, plannerPath } from "../../planner/paths";
 import { useSettings, useWeekStart } from "../../settings/api";
-import { settingsSections } from "../../settings/layout";
-import { settingsSectionPath } from "../../settings/paths";
 import { defineWidgetKind } from "../kind";
 import { OpenButton } from "../OpenButton";
 import { WidgetEmpty } from "../WidgetEmpty";
 import { WidgetLoading } from "../WidgetLoading";
 
 const words = copy.dashboard.kinds.goals;
-
-const settingsPath = settingsSectionPath(settingsSections.goals);
 
 type Week = "this" | "last";
 
@@ -30,16 +27,10 @@ const weeks = [
 ] as const;
 
 function GoalRow({ line, counting }: { line: GoalLine; counting: HandCount | undefined }) {
-  const count = counting ? counting.shown(line) : line.count;
   return (
     <li data-slot="goal-row" className="flex flex-col gap-label border-b px-card py-linked-row-y last:border-b-0">
-      <div className="flex min-h-control items-center gap-x-icon-label">
-        <span className="min-w-0 flex-1 truncate text-body">{line.name}</span>
-        {counting && <HandButton line={line} more={false} counting={counting} size="icon" />}
-        <GoalCount count={count} number={line.number} />
-        {counting && <HandButton line={line} more counting={counting} size="icon" />}
-      </div>
-      <GoalBar count={count} number={line.number} />
+      <GoalCountLine line={line} counting={counting} lead={<span className="min-w-0 flex-1 truncate text-body">{line.name}</span>} />
+      <GoalBar count={shownCount(line, counting)} number={line.number} />
     </li>
   );
 }
@@ -64,9 +55,9 @@ function GoalsBody() {
             return (
               <WidgetEmpty title={words.empty.title} description={words.empty.description}>
                 <Button asChild variant="outline">
-                  <Link to={settingsPath}>
-                    <SettingsIcon />
-                    {words.settings}
+                  <Link to={plannerPath} search={plannerGoals}>
+                    <CalendarRangeIcon />
+                    {words.planner}
                   </Link>
                 </Button>
               </WidgetEmpty>
@@ -92,6 +83,6 @@ export default defineWidgetKind({
   several: false,
   rank: 11,
   options: {},
-  Action: ({ title }) => <OpenButton title={title} words={words} to={settingsPath} where={words.settings} />,
+  Action: ({ title }) => <OpenButton title={title} words={words} to={plannerPath} search={plannerGoals} where={copy.terms.planner.title} />,
   Body: GoalsBody,
 });

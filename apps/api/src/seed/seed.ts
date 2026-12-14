@@ -20,6 +20,7 @@ import {
   monthDay,
   occurrenceDeletePath,
   occurrencePath,
+  routineBlockPath,
   type SalaryPeriod,
   settingDefaults,
   type WaitingState,
@@ -598,11 +599,9 @@ async function main() {
   const today = daysFromNow(0);
   const blockColors = { outreach: pick(palette, colorNames.teal), prep: pick(palette, colorNames.violet), followUps: pick(palette, colorNames.amber) };
   const ownBlocks: [day: number, name: string, from: string, to: string, color: string | null][] = [
-    [-3, "Interview Prep", "13:00", "14:00", blockColors.prep],
-    [2, "Interview Prep", "13:00", "14:00", blockColors.prep],
     [2, "Mock interview with Priya", "13:30", "14:30", null],
     [3, "Inbox sweep", "12:00", "12:15", null],
-    [4, "Research the platform teams at Northpeak, Quartz and Nimbus for Monday", "10:00", "11:30", null],
+    [4, "Research the platform teams at Northpeak, Quartz and Nimbus for Monday", "14:00", "15:30", null],
   ];
   const blockTimes = (day: string, from: string, to: string) => ({ start: wallInstant(day, wall(from), zone), end: wallInstant(to < from ? daysAfter(day, 1) : day, wall(to), zone) });
   for (const [offset, name, from, to, color] of ownBlocks) {
@@ -617,12 +616,26 @@ async function main() {
   const thirtyFirst = (back: number) => monthDay(thisYear, thisMonth - 1 - back, 31);
   let monthsBack = 0;
   while (lastDateOf(thisYear, thisMonth - 1 - monthsBack) !== 31 || thirtyFirst(monthsBack) > today) monthsBack++;
+  const routineFrom = daysAfter(monday, -21);
+  const routineBlocks: [name: string, from: string, to: string, days: number[], color: string | null][] = [
+    ["Outreach", "09:00", "10:00", [1, 2, 3, 4, 5], blockColors.outreach],
+    ["Applications", "10:00", "12:00", [1, 2, 3, 4, 5], null],
+    ["Interview Prep", "13:00", "14:00", [1, 2, 3, 4, 5], blockColors.prep],
+    ["Follow-Ups", "16:00", "17:00", [1, 2, 3, 4], blockColors.followUps],
+    ["Weekly Review", "16:00", "17:00", [5], null],
+    ["Side Project", "10:00", "11:30", [6], null],
+  ];
+  const routine: Record<string, Record_> = {};
+  for (const [name, from, to, days, color] of routineBlocks) {
+    const first = daysAfter(routineFrom, ((((days[0] as number) - weekdayOf(routineFrom)) % 7) + 7) % 7);
+    routine[name] = await addBlock({ name, ...repeating(first, from, to, "weekly", days), color, routine: true });
+  }
   const outreach = await addBlock({
-    name: "Outreach",
-    ...repeating(daysAfter(monday, -21), "09:00", "10:00", "weekly", [1, 2, 3, 4, 5]),
+    name: "Job Board Scan",
+    ...repeating(daysAfter(monday, -21), "08:00", "08:45", "weekly", [1, 2, 3, 4, 5]),
     color: null,
     links: [{ type: "notes", id: ownNoteIds[1] }],
-    notes: note(paragraph(text("Three messages before ten. Warm intros first, then the shortlist."))),
+    notes: note(paragraph(text("New postings first, then the careers pages on the shortlist."))),
   });
   await addBlock({
     name: "Brightwave Prep",
@@ -635,21 +648,24 @@ async function main() {
     ],
     notes: note(paragraph(text("Questions for "), mention("contacts", contactIds[0] as string, contacts[0]?.[0] as string), text(": team size, on-call, the platform roadmap."))),
   });
-  await addBlock({ name: "Follow-Ups", ...repeating(daysAfter(monday, -14), "16:00", "17:00", "weekly", [1, 3, 5]), color: blockColors.followUps });
   await addBlock({ name: "Monthly Review", ...repeating(thirtyFirst(monthsBack), "17:00", "18:00", "monthly") });
   await addBlock({ name: "Late Reading", ...repeating(daysAfter(monday, -7), "23:00", "00:30", "daily") });
   await addBlock({ name: "Networking Calls", ...repeating(daysAfter(monday, -21), "14:00", "15:00", "weekly", [2, 4], daysAfter(monday, -3)), color: blockColors.prep });
   await addBlock({ name: "Portfolio Review", ...repeating(daysAfter(monday, -13), "15:00", "16:00", "weekly", [2], undefined, 2), color: blockColors.prep });
-  const applying = await addBlock({ name: "Applications", ...repeating(daysAfter(monday, -14), "10:00", "12:00", "daily") });
-  await call("PATCH", occurrencePath("blocks", applying.id, today), { scope: "after", values: repeating(today, "13:00", "15:00", "daily"), timeZone: zone });
+  const morning = await addBlock({ name: "Morning Reading", ...repeating(daysAfter(monday, -14), "07:00", "07:45", "daily") });
+  await call("PATCH", occurrencePath("blocks", morning.id, today), { scope: "after", values: repeating(today, "07:15", "08:00", "daily"), timeZone: zone });
   const [changedDay, skippedDay] = [1, 2, 3, 4, 5, 6, 7].map((days) => daysAfter(today, days)).filter((day) => ![0, 6].includes(weekdayOf(day)));
   await call("PATCH", occurrencePath("blocks", outreach.id, changedDay as string), {
     scope: "day",
-    values: { name: "Recruiter Calls", ...blockValues(blockTimes(changedDay as string, "11:00", "12:00")) },
+    values: { name: "Recruiter Calls", ...blockValues(blockTimes(changedDay as string, "12:00", "12:45")) },
     timeZone: zone,
   });
   await call("DELETE", occurrenceDeletePath("blocks", outreach.id, skippedDay as string, "day", zone, settingDefaults.weekStart));
   await call("PATCH", occurrencePath("blocks", outreach.id, changedDay as string), { scope: "all", values: { color: blockColors.outreach }, timeZone: zone });
+  const routineId = (name: string) => (routine[name] as Record_).id;
+  await call("PATCH", routineBlockPath(routineId("Interview Prep")), { values: { end: "14:30" }, timeZone: zone });
+  await call("PATCH", occurrencePath("blocks", routineId("Outreach"), changedDay as string), { scope: "day", values: { name: "Alumni Outreach" }, timeZone: zone });
+  await call("DELETE", occurrenceDeletePath("blocks", routineId("Applications"), skippedDay as string, "day", zone, settingDefaults.weekStart));
   const blockCount = (await call<Json[]>("GET", "/api/entities/blocks")).length;
 
   const ownNoteNamed = (title: string) => ownNoteIds[ownNotes.findIndex((values) => values.title === title)] as string;

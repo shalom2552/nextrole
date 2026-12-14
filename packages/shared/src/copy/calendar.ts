@@ -1,5 +1,5 @@
 import { common } from "./common.js";
-import { quote } from "./format.js";
+import { count, quote } from "./format.js";
 import { terms } from "./terms.js";
 
 const taskCount = (count: number) => `${count} ${count === 1 ? terms.task.title.one : terms.task.title.many}`;
@@ -35,7 +35,11 @@ export const calendar = {
   dayAt: (day: string, time: string) => `${day}, ${time}`,
   todayName: (day: string) => `${common.when.today}, ${day}`,
   weekOf: (day: string) => `Week of ${day}`,
-  itemName: (title: string, kind: string, when: string, repeats = false) => `${title}, ${kind}, ${when}${repeats ? ", repeats" : ""}`,
+  routineWeek: terms.routine.title,
+  planDay: (day: string, blocks: number) => `${day}, ${count(blocks, terms.block.sentence)}`,
+  itemName: (title: string, kind: string, when: string, mark?: string) => `${title}, ${kind}, ${when}${mark ? `, ${mark}` : ""}`,
+  repeatsMark: "repeats",
+  routineMark: `from the ${terms.routine.sentence}`,
   done: (when: string) => `${when}, done`,
   taskCount,
   overdueCount,
@@ -50,7 +54,9 @@ export const calendar = {
   movedTo: (title: string, day: string, range: string) => `${title} moved to ${day}, ${range}.`,
   endsAt: (title: string, time: string) => `${title} now ends at ${time}.`,
   putBack: (title: string) => `${title} put back.`,
-  fromRoutine: "From Routine",
+  fromRoutine: `From the ${terms.routine.title}`,
+  repeatingBlock: `Repeating ${terms.block.title.one}`,
+  openPlanner: `${common.open} in ${terms.planner.title}`,
   oneOffBlock: `One-off ${terms.block.title.one}`,
   timeTo: "–",
   endsLater: (days: number) => (days === 1 ? "Ends the next day." : `Ends ${days} days later.`),

@@ -109,6 +109,35 @@ function savedNameState(h, { tag, on }) {
   return { panel: box ? box.value : (panel?.textContent ?? null), grid };
 }
 
+function routineMoveState(h, { tag }) {
+  return {
+    prompt: [...document.querySelectorAll("[role=alertdialog]")].some(h.visible),
+    items: [...document.querySelectorAll("[data-slot=calendar] [data-slot=calendar-item]")]
+      .filter((item) => h.visible(item) && item.textContent.includes(tag))
+      .map((item) => ({ id: item.dataset.itemId, routine: item.hasAttribute("data-routine"), time: item.querySelector("[data-clock=long]")?.textContent ?? "" })),
+  };
+}
+
+function plannerState(h, { tag }) {
+  const items = [...document.querySelectorAll("[data-slot=calendar] [data-slot=calendar-item]")].filter((item) => h.visible(item) && item.textContent.includes(tag));
+  const box = [...document.querySelectorAll("[role=dialog] [data-slot=panel-name] textarea")].find(h.visible);
+  return {
+    copies: items.map((item) => `${item.closest("fieldset")?.getAttribute("aria-label")} ${item.querySelector("span")?.textContent ?? ""}`),
+    panel: box?.value ?? null,
+  };
+}
+
+function weekdayState(h) {
+  const tab = [...document.querySelectorAll("[role=tab][aria-selected=true]")].find(h.visible);
+  const column = [...document.querySelectorAll("[data-slot=calendar-day]")].find((each) => !each.closest("[inert]"));
+  return `${tab?.getAttribute("aria-label")?.split(",")[0] ?? "none"} / ${column?.getAttribute("aria-label") ?? "none"}`;
+}
+
+function goalCountState(h, { tag }) {
+  const row = [...document.querySelectorAll("[data-setting-row]")].find((each) => h.visible(each) && each.textContent.includes(tag));
+  return row?.querySelector(".sr-only")?.textContent ?? null;
+}
+
 function promptState(h) {
   return [...document.querySelectorAll("[role=alertdialog]")].filter(h.visible).map((dialog) => dialog.querySelector("h2")?.textContent ?? "alert");
 }
@@ -276,6 +305,91 @@ function namedCloseFlow(how) {
       return states;
     },
   };
+}
+
+function renameCloseState(h, { tag }) {
+  const box = [...document.querySelectorAll("[role=dialog] [data-slot=panel-name] textarea")].find(h.visible);
+  return {
+    panel: [...document.querySelectorAll("[role=dialog]")].some(h.visible),
+    name: box?.value ?? null,
+    grid: [...document.querySelectorAll("[data-slot=calendar] [data-slot=calendar-item]")]
+      .filter((item) => h.visible(item) && !item.closest("[inert]") && item.textContent.includes(tag))
+      .map((item) => item.querySelector("span")?.textContent ?? ""),
+  };
+}
+
+async function tapItem(page, tag, mouse = false) {
+  const selector = "[data-slot=calendar] button[data-slot=calendar-item]";
+  await page.waitForFunction(({ s, t }) => [...document.querySelectorAll(s)].some((e) => !e.closest("[inert]") && e.textContent.includes(t)), { s: selector, t: tag });
+  const box = await page.evaluate(
+    ({ s, t }) => {
+      const e = [...document.querySelectorAll(s)].find((each) => !each.closest("[inert]") && each.textContent.includes(t));
+      e.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = e.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    },
+    { s: selector, t: tag },
+  );
+  await page.waitForTimeout(AIM_MS);
+  await (mouse ? page.mouse.click(box.x, box.y) : page.touchscreen.tap(box.x, box.y));
+}
+
+const renamePlaces = {
+  "the Calendar": async (f, tag, mouse) => {
+    const block = await f.make("blocks", blockOn(f.today, 10, 11, tag));
+    await f.page.goto(`${BASE}/calendar?view=day&day=${f.today}`);
+    await tapItem(f.page, tag, mouse);
+    return `PATCH /api/entities/blocks/${block.id}`;
+  },
+  "the Planner": async (f, tag, mouse) => {
+    const routine = await f.routine({ name: tag, color: null, start: "10:00", end: "11:00", days: [new Date().getDay()] });
+    await f.page.goto(`${BASE}/planner`);
+    await tapItem(f.page, tag, mouse);
+    return `PATCH /api/routine/${routine.id}`;
+  },
+};
+
+const renameClosings = {
+  Back: (f) => closings.Back(f.page),
+  "a drag down": async (f) => {
+    const box = await f.page.locator("[data-slot=drawer-content]").filter({ visible: true }).boundingBox();
+    await slowDrag(f, box.x + box.width / 2, box.y + 8, box.height / 3);
+  },
+  "a tap outside": (f) => closings["a tap outside"](f.page),
+  "the close button": (f) => f.page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click(),
+};
+
+function renameCloseFlow(where, how) {
+  const desktop = how === "the close button";
+  return {
+    name: `a name typed in a Block's ${desktop ? "panel" : "sheet"} in ${where} saves once on ${how}`,
+    desktop,
+    async run(f) {
+      const { page } = f;
+      const tag = `${TAG} rename ${how}`;
+      const write = await renamePlaces[where](f, tag, desktop);
+      const box = page.locator("[role=dialog] [data-slot=panel-name] textarea").filter({ visible: true }).first();
+      await box.waitFor();
+      await page.waitForFunction(() => !document.querySelector("[data-slot=drawer-content][data-entering]"));
+      await page.waitForTimeout(QUIET_MS);
+      await (desktop ? box.click() : box.tap());
+      await page.keyboard.press("Control+End");
+      await page.keyboard.type(" Q");
+      f.writes.length = 0;
+      await f.watch(renameCloseState, { tag });
+      await renameClosings[how](f);
+      const states = await f.settle();
+      const end = states.at(-1).state;
+      f.expect(!end.panel, `the sheet should close, it ended ${JSON.stringify(end)}`);
+      f.expect(f.writes.length === 1 && f.writes[0] === write, `one save of the name, saw ${f.writes.join(", ") || "none"}`);
+      f.expect(end.grid.length > 0 && end.grid.every((name) => name === `${tag} Q`), `the grid should show the typed name, it shows ${JSON.stringify(end.grid)}`);
+      return states;
+    },
+  };
+}
+
+function openedState(h) {
+  return [...document.querySelectorAll("[role=dialog]")].filter(h.visible).map((dialog) => dialog.querySelector("h2")?.textContent ?? "dialog");
 }
 
 function failedState(h, message) {
@@ -538,6 +652,7 @@ function boardDropFlow(where, group, moved) {
       await page.goto(`${BASE}/tasks?type=kanban&${group}`);
       const card = page.locator("[data-slot=kanban-card]", { hasText: task.values.title }).first();
       await card.waitFor();
+      await card.evaluate((e) => e.scrollIntoView({ block: "center" }));
       await page.waitForTimeout(QUIET_MS);
       const from = await card.evaluate((e) => {
         const r = e.getBoundingClientRect();
@@ -579,6 +694,181 @@ const flows = [
       const shown = states.map((s) => s.state[0]).filter((text, at, all) => text !== all[at - 1]);
       f.expect(shown.at(-1) === kind.name, `the pick never showed: ${shown.join(", ")}`);
       f.expect(shown.indexOf(kind.name) === shown.length - 1, `the field went back after showing the pick: ${shown.join(" -> ")}`);
+      return states;
+    },
+  },
+  {
+    name: "a Routine Block moved on the Calendar asks nothing, shows without the Routine edge, leaves the Planner as it was, and Undo brings the Routine day back",
+    async run(f) {
+      const { page, cdp } = f;
+      const tag = `${TAG} routine`;
+      const values = { name: tag, color: null, start: "10:00", end: "11:00", days: [new Date().getDay()] };
+      const routine = await f.routine(values);
+      const key = `${routine.id}:${f.today}`;
+      await page.goto(`${BASE}/calendar?view=day&day=${f.today}`);
+      const selector = `button[data-slot=calendar-item][data-item-id="${key}"]`;
+      await page.waitForFunction((s) => document.querySelector(s), selector);
+      await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: "center", behavior: "instant" }), selector);
+      await page.waitForTimeout(QUIET_MS);
+      const box = await page.evaluate((s) => {
+        const e = document.querySelector(s);
+        const r = e.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 3, height: r.height, routine: e.hasAttribute("data-routine") };
+      }, selector);
+      f.expect(box.routine, "the Routine day was not marked before the move");
+      f.writes.length = 0;
+      await f.watch(routineMoveState, { tag });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [box] });
+      await page.waitForTimeout(HOLD_MS / 3);
+      for (let step = 1; step <= 4; step++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: box.x, y: box.y + (box.height * step) / 4 }] });
+        await page.waitForTimeout(16);
+      }
+      await page.waitForTimeout(AIM_MS);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      const moved = await f.settle();
+      const asked = moved.filter((s) => s.state.prompt);
+      f.expect(asked.length === 0, "the move asked a question");
+      f.expect(f.writes.length === 1 && f.writes[0] === `PATCH /api/entities/blocks/${routine.id}/days/${f.today}`, `one write for that day, saw ${f.writes.join(", ") || "none"}`);
+      const end = moved.at(-1).state.items;
+      f.expect(end.length === 1 && end[0].id !== key && !end[0].routine, `the moved Block should be one Block with no Routine edge, it shows ${JSON.stringify(end)}`);
+      const [planned] = (await api("GET", `/api/routine?timeZone=${encodeURIComponent(f.timeZone)}`)).filter((each) => each.id === routine.id);
+      f.expect(planned?.start === values.start && planned?.end === values.end && planned?.days.join() === values.days.join(), `the Planner changed: ${JSON.stringify(planned)}`);
+      await f.watch(routineMoveState, { tag });
+      await page.getByRole("button", { name: "Undo", exact: true }).filter({ visible: true }).first().tap();
+      const undone = await f.settle();
+      const back = undone.at(-1).state.items;
+      f.expect(back.length === 1 && back[0].id === key && back[0].routine, `Undo should bring the Routine day back, it shows ${JSON.stringify(back)}`);
+      return [...moved, ...undone];
+    },
+  },
+  {
+    name: "a Planner drag to the next column moves that one weekday once, and Undo puts it back",
+    desktop: true,
+    async run(f) {
+      const { page } = f;
+      const tag = `${TAG} planner drag`;
+      const routine = await f.routine({ name: tag, color: null, start: "18:00", end: "19:00", days: [1] });
+      await page.goto(`${BASE}/planner`);
+      const selector = `button[data-slot=calendar-item][data-item-id="${routine.id}"]`;
+      await page.waitForFunction((s) => document.querySelector(s), selector);
+      await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: "center", behavior: "instant" }), selector);
+      await page.waitForTimeout(QUIET_MS);
+      const box = await page.evaluate((s) => {
+        const r = document.querySelector(s).getBoundingClientRect();
+        const column = document.querySelector(s).closest("fieldset").getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 3, step: column.width };
+      }, selector);
+      f.writes.length = 0;
+      await f.watch(plannerState, { tag });
+      await page.mouse.move(box.x, box.y);
+      await page.mouse.down();
+      for (let step = 1; step <= 6; step++) await page.mouse.move(box.x + (box.step * step) / 6, box.y, { steps: 2 });
+      await page.waitForTimeout(AIM_MS);
+      await page.mouse.up();
+      const moved = await f.settle();
+      f.expect(f.writes.length === 1 && f.writes[0] === `PATCH /api/routine/${routine.id}`, `one write for the Routine Block, saw ${f.writes.join(", ") || "none"}`);
+      const shown = moved.map((s) => s.state.copies.join(" | "));
+      const landed = shown.indexOf(`Tuesday ${tag}`);
+      f.expect(landed >= 0, `it never showed on Tuesday alone: ${shown.join(" -> ")}`);
+      f.expect(landed < 0 || shown.slice(landed).every((copies) => copies === `Tuesday ${tag}`), `it left Tuesday after landing: ${shown.join(" -> ")}`);
+      const [planned] = (await api("GET", `/api/routine?timeZone=${encodeURIComponent(f.timeZone)}`)).filter((each) => each.id === routine.id);
+      f.expect(planned?.days.join() === "2" && planned.start === "18:00" && planned.end === "19:00", `the Routine Block should be on Tuesday at 18:00, it is ${JSON.stringify(planned)}`);
+      await f.watch(plannerState, { tag });
+      await page.getByRole("button", { name: "Undo", exact: true }).filter({ visible: true }).first().click();
+      const undone = await f.settle();
+      const back = undone.at(-1).state.copies;
+      f.expect(back.length === 1 && back[0] === `Monday ${tag}`, `Undo should put it back on Monday, it shows ${JSON.stringify(back)}`);
+      return [...moved, ...undone];
+    },
+  },
+  {
+    name: "a rename in the Planner panel saves once and every copy shows it",
+    desktop: true,
+    async run(f) {
+      const { page } = f;
+      const tag = `${TAG} planner rename`;
+      const routine = await f.routine({ name: tag, color: null, start: "18:00", end: "19:00", days: [1, 2, 3] });
+      await page.goto(`${BASE}/planner?block=${routine.id}`);
+      const name = page.getByRole("dialog").getByRole("textbox", { name: "Name", exact: true });
+      await name.waitFor();
+      await page.waitForTimeout(QUIET_MS);
+      f.writes.length = 0;
+      await f.watch(plannerState, { tag });
+      await name.fill(`${tag} renamed`);
+      await name.press("Enter");
+      const states = await f.settle();
+      f.expect(f.writes.length === 1 && f.writes[0] === `PATCH /api/routine/${routine.id}`, `one write for the rename, saw ${f.writes.join(", ") || "none"}`);
+      const end = states.at(-1).state;
+      const renamed = ["Monday", "Tuesday", "Wednesday"].map((day) => `${day} ${tag} renamed`);
+      f.expect(end.copies.join() === renamed.join() && end.panel === `${tag} renamed`, `every copy and the panel should show the new name, they show ${JSON.stringify(end)}`);
+      const first = states.findIndex((s) => s.state.copies.join() === renamed.join());
+      f.expect(first < 0 || states.slice(first).every((s) => s.state.copies.join() === renamed.join()), "a copy showed the old name again after the new one");
+      return states;
+    },
+  },
+  {
+    name: "the phone weekday strip and a swipe change the day once",
+    async run(f) {
+      const { page, cdp } = f;
+      await page.goto(`${BASE}/planner`);
+      const tabs = page.getByRole("tab");
+      await tabs.first().waitFor();
+      await page.waitForTimeout(QUIET_MS);
+      const names = await tabs.evaluateAll((all) => all.map((tab) => tab.getAttribute("aria-label").split(",")[0]));
+      const swipeLeft = async () => {
+        const box = await page.locator("[data-slot=calendar-scroller]").boundingBox();
+        const y = box.y + box.height / 2;
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + box.width * 0.8, y }] });
+        for (let step = 1; step <= 4; step++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: box.x + box.width * (0.8 - (0.6 * step) / 4), y }] });
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      };
+      const once = (states, want) => {
+        const shown = states.map((s) => s.state);
+        const first = shown.indexOf(want);
+        f.expect(first >= 0, `it never showed ${want}: ${shown.join(" -> ")}`);
+        f.expect(first < 0 || shown.slice(first).every((each) => each === want), `it left ${want} after showing it: ${shown.join(" -> ")}`);
+      };
+      const errors = [];
+      page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
+      await tabs.first().tap();
+      await page.waitForTimeout(QUIET_MS);
+      await f.watch(weekdayState);
+      await tabs.last().tap();
+      const picked = await f.settle();
+      once(picked, `${names[6]} / ${names[6]}`);
+      await f.watch(weekdayState);
+      await swipeLeft();
+      const wrapped = await f.settle();
+      once(wrapped, `${names[0]} / ${names[0]}`);
+      await f.watch(weekdayState);
+      await swipeLeft();
+      const swiped = await f.settle();
+      once(swiped, `${names[1]} / ${names[1]}`);
+      f.expect(errors.length === 0, `console errors: ${errors.join(" | ")}`);
+      f.expect(f.writes.length === 0, `the strip and swipes should write nothing, saw ${f.writes.join(", ")}`);
+      return [...picked, ...wrapped, ...swiped];
+    },
+  },
+  {
+    name: "a hand Goal + in the Planner changes its count once",
+    async run(f) {
+      const { page } = f;
+      const tag = `${TAG} goal`;
+      const goal = await f.post("/api/goals", { name: tag });
+      await page.goto(`${BASE}/planner?show=goals`);
+      const plus = page.getByRole("button", { name: `Count One for ${tag}`, exact: true });
+      await plus.waitFor();
+      await page.waitForTimeout(QUIET_MS);
+      f.writes.length = 0;
+      await f.watch(goalCountState, { tag });
+      await plus.tap();
+      const states = await f.settle();
+      f.expect(f.writes.length === 1 && f.writes[0] === `POST /api/goals/${goal.id}/ticks`, `one write for the count, saw ${f.writes.join(", ") || "none"}`);
+      const shown = states.map((s) => s.state);
+      const first = shown.indexOf("1 of 1");
+      f.expect(first >= 0, `the count never showed 1 of 1: ${shown.join(" -> ")}`);
+      f.expect(first < 0 || shown.slice(first).every((count) => count === "1 of 1"), `the count changed again after 1: ${shown.join(" -> ")}`);
       return states;
     },
   },
@@ -644,6 +934,40 @@ const flows = [
       return states;
     },
   },
+  {
+    name: "after a hold and drag, a tap on another Block opens it at once",
+    async run(f) {
+      const moved = await f.make("blocks", blockOn(f.today, 10, 11, `${TAG} dragged`));
+      await f.make("blocks", blockOn(f.today, 13, 14, `${TAG} next`));
+      const { page, cdp } = f;
+      await page.goto(`${BASE}/calendar?view=day&day=${f.today}`);
+      const selector = `button[data-slot=calendar-item][data-item-id="${moved.id}"]`;
+      await page.waitForFunction((s) => document.querySelector(s), selector);
+      await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: "center", behavior: "instant" }), selector);
+      await page.waitForTimeout(QUIET_MS);
+      const box = await page.evaluate((s) => {
+        const r = document.querySelector(s).getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 3, height: r.height };
+      }, selector);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [box] });
+      await page.waitForTimeout(HOLD_MS / 3);
+      for (let step = 1; step <= 4; step++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: box.x, y: box.y + (box.height * step) / 4 }] });
+        await page.waitForTimeout(16);
+      }
+      await page.waitForTimeout(AIM_MS);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(2000);
+      f.writes.length = 0;
+      await f.watch(openedState);
+      await tapItem(page, `${TAG} next`);
+      const states = await f.settle();
+      f.expect(states.at(-1).state.join() === `${TAG} next`, `one tap should open the other Block, it ended ${JSON.stringify(states.at(-1).state)}`);
+      f.expect(f.writes.length === 0, `the tap saved: ${f.writes.join(", ")}`);
+      return states;
+    },
+  },
+  ...Object.keys(renamePlaces).flatMap((where) => Object.keys(renameClosings).map((how) => renameCloseFlow(where, how))),
   nameEnterFlow("a new Block's name", async (f) => {
     await f.page.goto(`${BASE}/calendar?view=day`);
     await f.page.getByRole("button", { name: "New Block", exact: true }).filter({ visible: true }).first().tap();
@@ -810,7 +1134,7 @@ const flows = [
 ];
 
 async function runFlow(browser, flow) {
-  const context = await browser.newContext(phone);
+  const context = await browser.newContext(flow.desktop ? { viewport: { width: 1440, height: 900 } } : phone);
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   page.setDefaultNavigationTimeout(90000);
@@ -847,6 +1171,7 @@ async function runFlow(browser, flow) {
     cdp,
     writes,
     today: localDay(new Date()),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     expect: (ok, what) => ok || failures.push(what),
     async make(type, values) {
       const at = changes.push(null) - 1;
@@ -854,6 +1179,13 @@ async function runFlow(browser, flow) {
       changes[at] = change?.id ?? null;
       return data;
     },
+    async post(path, body) {
+      const at = changes.push(null) - 1;
+      const { data, change } = await api("POST", path, body);
+      changes[at] = change?.id ?? null;
+      return data;
+    },
+    routine: (values) => f.post("/api/routine", { values, timeZone: f.timeZone }),
     watch: (read, arg) => page.evaluate(`(${recorder})(${read}, ${JSON.stringify(arg ?? null)})`),
     async settle() {
       const until = Date.now() + SETTLE_MS;

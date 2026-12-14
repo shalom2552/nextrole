@@ -1,8 +1,8 @@
-import { type CustomFieldDefinition, type EntityRecord, type FieldDefinition, nameRanks, type RecordHit, resolveEntityType, searchTypeOf, wordStartPattern } from "@nextrole/shared";
-import { and, ilike, isNull, or, type SQL, sql } from "drizzle-orm";
+import { type CustomFieldDefinition, type EntityRecord, type FieldDefinition, nameRanks, type RecordHit, resolveEntityType, searchTypeOf, seriesShapeOf, wordStartPattern } from "@nextrole/shared";
+import { and, eq, ilike, isNotNull, isNull, not, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
-import { kindPart } from "../entities/kinds.js";
+import { kindPart, reminderKeys } from "../entities/kinds.js";
 import type { EntityRegistration } from "../entities/registration.js";
 import type { EntityStore } from "../entities/store.js";
 import type { JournalDb } from "../journal/journal.js";
@@ -39,6 +39,7 @@ export function createSearchStore(entities: readonly EntityPart[], { lists }: Li
 
   const parts = searched.map(({ registration }) => {
     const { type } = registration;
+    const column = (key: string) => registration.table[key] as PgColumn;
     const title = registration.title();
     const others = type.searchable
       .filter((key) => key !== type.titleField)
@@ -48,7 +49,8 @@ export function createSearchStore(entities: readonly EntityPart[], { lists }: Li
         if (!match) throw new Error(`${type.slug}.${key} is a ${field.kind} field, which cannot be searched`);
         return (pattern: string) => match(field, { tables: registration, lists }, pattern);
       });
-    const whole = type.series ? isNull(registration.table[type.series.link] as PgColumn) : undefined;
+    const { series } = type;
+    const whole = series && and(isNull(column(series.link)), not(and(eq(column(series.routine), true), isNotNull(column(reminderKeys(seriesShapeOf(type).start).until))) as SQL));
     return { slug: type.slug, type, table: registration.table, title, others, whole };
   });
 

@@ -4,7 +4,7 @@ import { cleanText, fail, isRecord, ok, type ParseResult, tooLong } from "../par
 import type { BooleanSetting, IntegerSetting } from "../settings/kinds.js";
 import { integerError } from "../settings/integer.js";
 
-const goals = copy.app.settings.goals;
+const goals = copy.goals;
 
 export const goalActivities = [
   { key: "applied", label: goals.applied, on: true, number: 10 },
@@ -21,7 +21,7 @@ export const goalOnKey = <K extends GoalKey>(key: K) => `${key}GoalOn` as const;
 
 export const goalNumberKey = <K extends GoalKey>(key: K) => `${key}Goal` as const;
 
-const goalNumber = (label: string, number: number): IntegerSetting => ({ kind: "integer", label: goals.number(label), unit: goals.perWeek, min: 1, max: 999, default: number });
+const goalNumber = (label: string, number: number): IntegerSetting => ({ kind: "integer", label: goals.number(label), min: 1, max: 999, default: number });
 
 type GoalSettings = { [K in GoalKey as ReturnType<typeof goalOnKey<K>>]: BooleanSetting } & { [K in GoalKey as ReturnType<typeof goalNumberKey<K>>]: IntegerSetting };
 

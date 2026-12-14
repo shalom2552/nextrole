@@ -24,7 +24,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 - Fit the container to the content: in place, then a menu or popover, then a sheet, then a page.
 - Every dialog but a confirmation is a `ResponsiveDialog`; views push; an overlay on an overlay is not recommended. (user)
 - No dead ends: a picker can add to its set or leads where you can, and every view has a way back. (user)
-- On a phone Back closes the top sheet, view, picker or menu first (`useBackCloses`).
+- On a phone Back closes the top sheet, question, view, picker or menu first (`useBackCloses`).
 - The phone keyboard opens only when typing is the task.
 - A phone sheet keeps its height within a page (`held-height.ts`), so a control never jumps from under the finger; a page turn resizes it.
 
@@ -60,11 +60,11 @@ Screens compose shared pieces and never re-implement them. (user) Find one by na
 - Today's local day: `useToday`; the clock by the minute: `useMinuteClock`. Deleting records: `useDeleteConfirm`, `lossText`. Date boxes: `DateBox`. One-line text boxes: `LineInput`. A date that is read: `readDate`. Loading: `LoadingBlock`, `SkeletonLines`. Empty: `ListEmpty`, `RecordSectionEmpty`.
 - A page's toolbar row under the header (search, tools, New), the Calendar's too: `ToolbarShell`. A heading that folds: `FoldButton`; content cut to a height with Show More: `Fold`. Several fixed choices at once: `SegmentedToggles`. A Palette color: `PaletteSelect`, or `PaletteSurface` opened at an `anchor`.
 - A new filter type: a `ListFilter` variant, a `filterKinds` and a `filterUis` entry. A new bulk action: a `BulkAction` in `lists/bulk/registry.ts`.
-- Calendar views: `calendar/Calendar.tsx` takes `days` and `items`; the page's Week and Day, the Timeline Widget (`glance`) and a later Month view use it; List uses `TimelineRows` (decisions-calendar D98).
+- Calendar views: `calendar/Calendar.tsx` takes `days` and `items`; the page's Week and Day, the Timeline Widget (`glance`), the Planner (`plan`) and a later Month view use it (decisions-calendar D98).
+- A Block panel: `PanelFrame` and the parts in `calendar/panel-parts.tsx`. A docked side panel: `DockedPanel`, `PanelHead`. A day or weekday tab: `DayTab`. A Goal's count line: `GoalCountLine`.
 - A Task's tick: `TaskTick`, round so it never reads as the square select box, in a row's `lead` slot. A one-line add on a list: `AddTaskRow` on `useAddLine`.
-- A windowed list of day or group bands and rows (Interactions, Archive, Calendar List): `TimelineRows`.
+- A windowed list of day or group bands and rows (Interactions, Archive, Calendar List): `TimelineRows`. A pointer press that may become a drag: `components/press.ts` (Dashboard drag, Calendar grid drag).
 - Rows hold their places after a tick or edit until the list loads again, so nothing jumps under the finger: `useKeptPlaces` on lists, `useSteadyOrder` in sheets and panels.
-- A pointer press that may become a drag: `components/press.ts` (Dashboard drag, Calendar grid drag).
 - Dashboard Widgets: a kind file in `dashboard/kinds/` made with `defineWidgetKind`, framed by `WidgetFrame`. Its body uses the shared pieces, never its own: `Loaded` with `WidgetLoading` (loading, error), `WidgetList` and `WidgetRecordRow` (rows, with `WidgetEmpty` when none), `RowActionButton` (row icons).
 
 ## Self-check

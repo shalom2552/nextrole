@@ -61,7 +61,7 @@ function weekAsked(query: WeekQuery) {
   return { from, to, timeZone, start, end };
 }
 
-const goalWords = copy.app.settings.goals;
+const goalWords = copy.goals;
 
 export function goalRoutes(db: Db, { registrations, history, goals, journal, now }: GoalParts) {
   const interactions = registrationOf(registrations, interactionType.slug).table;

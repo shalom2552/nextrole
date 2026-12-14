@@ -1,6 +1,6 @@
 import { copy, type HandGoal, type HandGoalPatch, handGoalNumber, maxGoalNameLength, parseGoalName, parseHandGoalPatch } from "@nextrole/shared";
 import { PencilIcon, Trash2Icon } from "lucide-react";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "../api/client";
 import { MoreMenu } from "../components/Actions";
@@ -17,9 +17,9 @@ import { SettingRow } from "../components/SettingRow";
 import { useAddLine } from "../components/use-add-line";
 import { BooleanControl } from "../settings/controls/BooleanControl";
 import { IntegerControl } from "../settings/controls/IntegerControl";
-import { useCreateGoal, useDeleteGoal, useHandGoals, useUpdateGoal } from "./api";
+import { isHeldGoal, useCreateGoal, useDeleteGoal, useHandGoals, useUpdateGoal } from "./api";
 
-const words = copy.app.settings.goals;
+const words = copy.goals;
 
 const onDefinition = (name: string) => ({ kind: "boolean" as const, label: name, default: true });
 
@@ -28,25 +28,27 @@ const refusalOf = (patch: HandGoalPatch) => {
   return parsed.ok ? null : parsed.message;
 };
 
-export function HandGoalsGroup() {
+type Below = (goal: HandGoal) => ReactNode;
+
+export function HandGoalsGroup({ below }: { below: Below }) {
   return (
     <RowGroup title={words.byYou} description={words.byYouDescription}>
-      <HandGoalRows />
+      <HandGoalRows below={below} />
       <AddGoalRow />
     </RowGroup>
   );
 }
 
-function HandGoalRows() {
+function HandGoalRows({ below }: { below: Below }) {
   const goals = useHandGoals();
   return (
-    <Loaded query={goals} title={words.loadError} loading={null} inline className="border-b px-card py-setting-row-y">
-      {(rows) => rows.map((goal) => <HandGoalRow key={goal.id} goal={goal} />)}
+    <Loaded query={goals} title={words.ownLoadError} loading={null} inline className="border-b px-card py-setting-row-y">
+      {(rows) => rows.map((goal) => <HandGoalRow key={goal.id} goal={goal} below={below(goal)} />)}
     </Loaded>
   );
 }
 
-function HandGoalRow({ goal }: { goal: HandGoal }) {
+function HandGoalRow({ goal, below }: { goal: HandGoal; below: ReactNode }) {
   const update = useUpdateGoal();
   const remove = useDeleteGoal();
   const [renaming, setRenaming] = useState(false);
@@ -67,6 +69,7 @@ function HandGoalRow({ goal }: { goal: HandGoal }) {
         saveOn="change"
         check={(on) => refusalOf({ on })}
         onSave={(on) => save({ on })}
+        inert={isHeldGoal(goal)}
         beside={
           goal.on && (
             <InlineField id={`${id}-number`} value={goal.number} saveOn="commit" check={(value) => refusalOf({ number: value })} onSave={(value) => save({ number: value })} boxed>
@@ -88,13 +91,14 @@ function HandGoalRow({ goal }: { goal: HandGoal }) {
         after={
           <MoreMenu
             look="ghost"
-            label={words.more(goal.name)}
+            label={words.actions(goal.name)}
             actions={[
               { label: words.rename, icon: PencilIcon, onClick: () => setRenaming(true) },
               { label: copy.common.delete, icon: Trash2Icon, variant: "destructive", onClick: () => remove.mutate(goal.id) },
             ]}
           />
         }
+        below={below}
       >
         {(field) => (
           <BooleanControl
@@ -189,11 +193,13 @@ function RenameView({ goal }: { goal: HandGoal }) {
 
 function AddGoalRow() {
   const create = useCreateGoal();
+  const added = useRef(0);
   const line = useAddLine(async (typed) => {
     const checked = parseGoalName(typed);
     if (!checked.ok) return checked.message;
+    added.current += 1;
     try {
-      await create.mutateAsync({ name: checked.value });
+      await create.add(checked.value, added.current);
       return null;
     } catch (failure) {
       return errorMessage(failure);

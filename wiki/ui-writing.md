@@ -43,7 +43,7 @@ Short, plain and calm, saying what happened. (user)
 ## Descriptions
 
 - One short description on every Fields & Lists section and every sheet that adds or edits something. (user)
-- None on record page sections or pickers; a Settings section or row has one only where its name alone is unclear (Goals). (user)
+- None on record page sections or pickers; a Settings section or row has one only where its name alone is unclear. (user)
 - Said once, where it applies: never again in a tooltip, hint or sibling.
 
 ## Fit

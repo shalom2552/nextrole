@@ -8,7 +8,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 
 - On close a dialog opened from state focuses `body` (`useReturnFocus` reads the opener from the press), and a menu or dialog focuses its trigger even when gone (the bulk bar waits a tick); a sheet does so after its exit, often after a delete answered, so `FieldRows` waits for that `focusin` (`handBackWait`).
 - Focus moved from a menu item's `onSelect` loses to the menu's trap: open the next thing from `onCloseAutoFocus` (`afterClose`).
-- `TooltipTrigger asChild` gives its child `data-slot="tooltip-trigger"`, so a wrapped button loses its slot: `PickerTrigger` sets its slot after the props.
+- `TooltipTrigger asChild` gives its child `data-slot="tooltip-trigger"`, so `PickerTrigger` sets its slot after the props. A Radix Tooltip also opens on keyboard focus, so Escape closed only it: `ToggleChip` opens on hover only.
 - Build pickers on `PickerSurface`: it fixes Tab out of a portaled popover and cmdk lists that hear no arrows.
 - cmdk forces `tabIndex` -1 on its list, so `PickerList` sets it by hand: with no Search box the list is the Tab stop after the picker's controls.
 - `PickerSurface` keeps a popover below its trigger while there is room: Radix flips it over what it picks for.
@@ -32,10 +32,10 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 ## React
 
 - The Calendar draws the weeks either side inert: find the shown week's items with `shownOnly`, not `querySelector`. An item's `data-item-id` is `pieceKey`, `id:day` for a day of a repeating Block.
-- On a phone a swiped tab's nav `content` also mounts inert beside its neighbor tab (`TabPages`): it must not read another tab's route params, navigate, focus or save on mount.
+- A page reads only its own route's search (`useSearchOn`): while a lazy next route loads, the location already holds its search. On a phone a swiped tab's inert neighbor (`TabPages`) must not navigate, focus or save on mount either.
 - `crypto.randomUUID` is missing over plain http (no secure context), so adding a Widget failed silently in dev: use `newId` (`lib/new-id.ts`).
 - React bubbles events from a portaled menu to its React parents: row handlers skip targets outside the row (`outsideRowOnly`).
-- `ResponsiveDialog` clears its dirty map with `flushSync`, as a view often navigates right after closing. A `routed` one has no Back layer (its owner's close pops its entry); unsaved, it blocks same-page traversals.
+- `ResponsiveDialog` clears its dirty map with `flushSync`, as a view often navigates right after closing, and blurs a `data-editing` field inside as it closes, so every close route but Escape saves it. A `routed` one has no Back layer (its owner's close pops its entry); unsaved, it blocks same-page traversals.
 - With reduced motion no exit animation runs, so `useExit` drops a leaving piece when `getAnimations()` is empty.
 - A control that builds its change from the current list state passes `onChange` a function, or quick changes are lost.
 - A color input's `onChange` fires per picker move and only native `change` is final; a date or time box fires `change` per typed segment, so `usePicks` (`controls.tsx`) also wants no key press.
