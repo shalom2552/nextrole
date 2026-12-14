@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { type MouseEvent, type Ref, useRef } from "react";
+import { type MouseEvent, type ReactNode, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { type PageNavItem, plainClick, useCurrentItem, useFocusPanelAfterNavigate } from "./PageNav";
-import { segmentedChoice, segmentedChoiceSlot, segmentedCurrent, segmentedHit, segmentedThumb, segmentedTrack } from "./SegmentedControl";
+import { segmentedChoice, segmentedCurrent, segmentedGrid, segmentedHit, segmentedThumb, segmentedTrack } from "./SegmentedControl";
 import { SegmentedScroller, segmentedScrollChoice } from "./SegmentedScroller";
-import { useSlidingThumb } from "./sliding-thumb";
+import { thumbChoice, useSlidingThumb } from "./sliding-thumb";
 
 interface SegmentedNavProps {
   label: string;
@@ -18,14 +18,11 @@ export function SegmentedNav({ label, items, at, pick }: SegmentedNavProps) {
   const shown = at === undefined || at < 0 ? null : at;
   const nav = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const choices = useRef<HTMLDivElement>(null);
-  const thumb = useRef<HTMLSpanElement>(null);
-  const chosen = shown ?? current;
-  useSlidingThumb(choices, thumb, chosen, segmentedChoiceSlot, label);
+  const { root: choices, thumbAt } = useSlidingThumb<HTMLDivElement>(shown ?? current);
   return (
     <nav ref={nav} aria-label={label} data-slot="segmented-nav" className={cn(segmentedTrack, "flex w-full min-w-0 items-center *:grow")}>
       <SegmentedScroller ref={scroller} over={nav} current={String(shown ?? current)}>
-        <div ref={choices} data-slot="segmented-nav-choices" className="isolate grid grow auto-cols-[minmax(max-content,1fr)] grid-flow-col items-center gap-segment">
+        <div ref={choices} data-slot="segmented-nav-choices" className={cn(segmentedGrid, "isolate grow items-center gap-segment")}>
           {items.map((item, index) => (
             <SegmentedNavLink
               key={item.label}
@@ -33,7 +30,7 @@ export function SegmentedNav({ label, items, at, pick }: SegmentedNavProps) {
               current={index === current}
               shown={shown === null ? index === current : index === shown}
               pick={pick && (() => pick(index))}
-              thumb={index === chosen ? thumb : undefined}
+              thumb={thumbAt(index, segmentedThumb)}
             />
           ))}
         </div>
@@ -42,7 +39,7 @@ export function SegmentedNav({ label, items, at, pick }: SegmentedNavProps) {
   );
 }
 
-function SegmentedNavLink({ item, current, shown, pick, thumb }: { item: PageNavItem; current: boolean; shown: boolean; pick?: (() => void) | undefined; thumb: Ref<HTMLSpanElement> | undefined }) {
+function SegmentedNavLink({ item, current, shown, pick, thumb }: { item: PageNavItem; current: boolean; shown: boolean; pick?: (() => void) | undefined; thumb: ReactNode }) {
   const focusPanel = useFocusPanelAfterNavigate(current);
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
     focusPanel(event);
@@ -59,10 +56,11 @@ function SegmentedNavLink({ item, current, shown, pick, thumb }: { item: PageNav
       onClick={onClick}
       aria-current={current ? "page" : undefined}
       data-current={shown ? "" : undefined}
+      {...thumbChoice}
       data-slot="segmented-choice"
       className={cn(segmentedChoice, segmentedHit, segmentedScrollChoice, "text-view-tab", shown && segmentedCurrent)}
     >
-      {thumb && <span ref={thumb} aria-hidden data-slot="segmented-thumb" className={segmentedThumb} />}
+      {thumb}
       {item.label}
       {item.count !== undefined && <span className="ms-chips tabular-nums">{item.count}</span>}
     </Link>

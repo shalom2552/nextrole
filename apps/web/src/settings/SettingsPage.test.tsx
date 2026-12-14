@@ -503,6 +503,7 @@ function watchPager() {
     if (this.hasAttribute("data-pager")) slides.push(frames as Keyframe[]);
     let cancelled = false;
     return {
+      pause: () => {},
       cancel: () => {
         cancelled = true;
       },
@@ -553,6 +554,7 @@ test("on a phone the tab strip moves to the next section as a swipe is let go, b
   const finishes: (() => void)[] = [];
   Element.prototype.animate = () =>
     ({
+      pause: () => {},
       cancel: () => {},
       set onfinish(done: () => void) {
         finishes.push(done);

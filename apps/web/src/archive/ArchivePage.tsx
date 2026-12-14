@@ -56,19 +56,16 @@ interface TabStripProps {
   phone: boolean;
   selection: RowSelection<EntityRecord>;
   disabled: boolean;
-  empty: boolean;
 }
 
-function TabStrip({ type, segmented, phone, selection, disabled, empty }: TabStripProps) {
+function TabStrip({ type, segmented, phone, selection, disabled }: TabStripProps) {
   return (
     <div className={cn("flex flex-col gap-list-toolbar-rows px-edge py-list-toolbar-y", phone && "sticky top-bar-clear z-10 bg-background")}>
       <ActionRow data-fill-row="" data-select-scope="">
         {segmented}
-        {!empty && (
-          <div className="flex shrink-0">
-            <IconButton label={copy.lists.bulk.select(type.labels.title.many)} icon={SquareCheckIcon} variant="outline" size="icon" disabled={disabled} onClick={selection.start} />
-          </div>
-        )}
+        <div className="flex shrink-0">
+          <IconButton label={copy.lists.bulk.select(type.labels.title.many)} icon={SquareCheckIcon} variant="outline" size="icon" disabled={disabled} onClick={selection.start} />
+        </div>
       </ActionRow>
     </div>
   );
@@ -176,6 +173,7 @@ function ArchivedTab({ type, tabs }: { type: EntityType; tabs: readonly PageNavI
   const archived = useArchived(type);
   const { data, records, selection } = archived;
   const restore = useArchiveRow(type, records);
+  const count = tabs.find((tab) => tab.to === archivedPath(type))?.count;
   const picked = useMemo(() => {
     const byId = new Map(records?.map((record) => [record.id, record]));
     return selection.ids.flatMap((id) => byId.get(id) ?? []);
@@ -188,7 +186,7 @@ function ArchivedTab({ type, tabs }: { type: EntityType; tabs: readonly PageNavI
         beside="bottom-0 flex flex-col"
         ready={records !== undefined && data.identify !== undefined}
         className="flex flex-1 flex-col"
-        strip={(segmented, phone) => <TabStrip type={type} segmented={segmented} phone={phone} selection={selection} disabled={!data.identify} empty={!records?.length} />}
+        strip={(segmented, phone) => <TabStrip type={type} segmented={segmented} phone={phone} selection={selection} disabled={(records?.length ?? count) === 0} />}
       >
         <ArchivedRows type={type} archived={archived} restore={restore} />
       </TabPages>

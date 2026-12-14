@@ -7,7 +7,7 @@ import { WeekGoals } from "../goals/WeekGoals";
 import type { Exit } from "../hooks/use-exit";
 import { AddTaskRow } from "../tasks/AddTaskRow";
 import { dayName } from "./Calendar";
-import { DayTab } from "./DayTab";
+import { DayTab, DayTabList } from "./DayTab";
 import { DayTaskRows, dayValues, tasksLabel, useCounts } from "./DayTasks";
 
 interface PanelRead {
@@ -56,11 +56,11 @@ export function CalendarPanel({ exit, days, picked, onPick, read, adds, today, t
             <div className="mx-card overflow-hidden rounded-card border">{body(first)}</div>
           ) : (
             <Tabs.Root value={picked} onValueChange={onPick} className="mx-card overflow-hidden rounded-card border">
-              <Tabs.List aria-labelledby={tasksId} className="grid grid-cols-7 p-segment">
+              <DayTabList days={days} value={picked} aria-labelledby={tasksId}>
                 {days.map((day) => (
                   <DayTasksTab key={day} day={day} name={dayName(day, today)} tasks={read ? tasksOf(day) : null} today={today} />
                 ))}
-              </Tabs.List>
+              </DayTabList>
               {days.map((day) => (
                 <Tabs.Content key={day} value={day} className="border-t outline-none">
                   {body(day)}

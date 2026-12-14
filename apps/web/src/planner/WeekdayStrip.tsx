@@ -1,11 +1,10 @@
 import { copy, formatWeekdayOf, weekdayOf } from "@nextrole/shared";
-import { Tabs } from "radix-ui";
 import { weekdayName } from "../calendar/Calendar";
-import { DayTab } from "../calendar/DayTab";
+import { DayTab, DayTabList } from "../calendar/DayTab";
 
-export function WeekdayStrip({ days, counts }: { days: readonly string[]; counts: ReadonlyMap<string, number> | null }) {
+export function WeekdayStrip({ days, value, counts }: { days: readonly string[]; value: string; counts: ReadonlyMap<string, number> | null }) {
   return (
-    <Tabs.List aria-label={copy.planner.weekdays} className="grid grid-cols-7 rounded-card border p-segment">
+    <DayTabList days={days} value={value} aria-label={copy.planner.weekdays} className="rounded-card border">
       {days.map((day) => {
         const name = weekdayName(day);
         const count = counts && (counts.get(day) ?? 0);
@@ -19,6 +18,6 @@ export function WeekdayStrip({ days, counts }: { days: readonly string[]; counts
           />
         );
       })}
-    </Tabs.List>
+    </DayTabList>
   );
 }

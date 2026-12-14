@@ -64,9 +64,9 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
   const views = useViews(builtIn, savedViews, list);
   const searchBox = useRef<HTMLTextAreaElement>(null);
   const { state, change } = list;
-  const kanban = state.viewType === "kanban";
   const waiting = list.viewQuery.data === undefined && !list.viewQuery.error && !list.viewQuery.failureReason;
   const deferredState = useDeferredValue(waiting ? null : state);
+  const kanban = (deferredState ?? state).viewType === "kanban";
   useRefetchWhenDue(data?.records, query.refetch);
   const moves = useCardMoves(builtIn, data?.records);
   const records = moves.records;

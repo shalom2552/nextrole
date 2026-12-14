@@ -67,6 +67,7 @@ export function createAppRouter({ entityNav = defaultEntityNav, entityPages = de
   const router = createRouter({
     routeTree: rootRoute.addChildren([...pageRoutes, ...redirects]),
     history,
+    defaultPreload: "intent",
     defaultErrorComponent: PageError,
     scrollRestoration: (): boolean => !layerStepped(router),
     scrollToTopSelectors: ["window", ...pageScrollerSelectors],

@@ -190,6 +190,7 @@ const passThrough = new Set(["ConditionalExpression", "BinaryExpression", "Logic
 const comparisons = new Set(["===", "!==", "==", "!=", "in"]);
 const builtIns = /^(Error|TypeError|RangeError|RegExp|URL|URLSearchParams|Date)$/;
 
+const cssUnits = /\b(?:px|r?em|ms|deg|v[hw]|fr)\b/g;
 const looksLikeClasses = (s: string) => {
   if (/[.?!…:]$/.test(s.trim()) || /^[A-Z]/.test(s.trim())) return false;
   const tokens = s.trim().split(/\s+/);
@@ -337,7 +338,7 @@ function scan(file: string, source: string): Hit[] {
       const literal = hasExpressions ? (quasis[0] ?? "") + quasis.slice(1).join(" ") : value;
       const kind = classify(node, stack);
       const code = hasExpressions ? !/\s/.test(quasis.join("")) || looksLikeClasses(clean(literal)) || /^[/?&#=]|[=&]\$|\/\$/.test(value) : looksLikeCode(clean(literal));
-      if (kind && !code && /[A-Za-z]{2}/.test(literal)) add(node, kind, value);
+      if (kind && !code && /[A-Za-z]{2}/.test(literal.replace(cssUnits, ""))) add(node, kind, value);
       stack.push(node);
       for (const expression of expressions) walkAll(expression, visit, stack);
       stack.pop();
@@ -489,7 +490,8 @@ describe("the scan finds", () => {
     const source = `import { copy } from "@nextrole/shared";
       export const A = ({ kind }: { kind: "Ready" | "Done" }) =>
         kind === "Done" ? <div className="flex gap-2" data-state="open" role="status">{copy.common.save}</div> : null;
-      const routes = { "Big Name": 1, path: "/lists/$id" };`;
+      const routes = { "Big Name": 1, path: "/lists/$id" };
+      const pose = { translate: \`\${x}px \${y}px\` };`;
     expect(texts("apps/web/src/x/A.tsx", source)).toEqual([]);
   });
   test("a test that types out catalog text", () => {

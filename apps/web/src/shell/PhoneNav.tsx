@@ -50,7 +50,7 @@ export function PhoneNav({ nav }: { nav: Nav }) {
 function TabLabel({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
   return (
     <>
-      <span className="rounded-full px-tab-pill-x py-tab-pill-y group-aria-[current=page]:bg-sidebar-accent group-aria-[expanded=true]:bg-sidebar-accent">
+      <span className="rounded-full px-tab-pill-x py-tab-pill-y transition-colors group-aria-[current=page]:bg-sidebar-accent group-aria-[expanded=true]:bg-sidebar-accent">
         <Icon aria-hidden />
       </span>
       <span className="max-w-full truncate">{label}</span>

@@ -1,12 +1,13 @@
-import { Link, useLocation, useRouter } from "@tanstack/react-router";
+import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
-import { type MouseEvent, type ReactNode, type Ref, type RefObject, useEffect, useRef } from "react";
+import { type MouseEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { focusMainColumnIfLost } from "./page-scroller";
 import { focusLost } from "@/lib/focus-lost";
 import { focusFirst } from "./return-focus";
 import { useScrollEdges } from "./scroll-edges";
-import { thumbMotion, useSlidingThumb } from "./sliding-thumb";
+import { segmentedGrid } from "./SegmentedControl";
+import { thumbChoice, useSlidingThumb } from "./sliding-thumb";
 
 export interface PagePart {
   id: string;
@@ -30,7 +31,7 @@ export interface PageNavItem {
 export const isCurrentItem = (pathname: string, item: PageNavItem) => [item.to, ...(item.under ?? [])].some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
 export function useCurrentItem(items: readonly PageNavItem[]): number {
-  const { pathname, search } = useLocation();
+  const { pathname, search } = useRouterState({ select: (state) => state.resolvedLocation ?? state.location });
   const asked = search as Record<string, unknown>;
   let current = -1;
   let keys = -1;
@@ -65,11 +66,12 @@ export function useFocusPanelAfterNavigate(current: boolean): (event: MouseEvent
   return (event) => {
     if (current || !plainClick(event)) return;
     const label = event.currentTarget.closest("nav")?.getAttribute("aria-label") ?? "";
+    const href = event.currentTarget.getAttribute("href") ?? "";
     const byKey = event.detail === 0;
     const stop = router.subscribe("onRendered", () => {
       stop();
       if (!byKey) focusMainColumnIfLost();
-      if (focusLost()) focusFirst([document.querySelector(`nav[aria-label="${CSS.escape(label)}"] [aria-current="page"]`)]);
+      if (focusLost()) focusFirst([document.querySelector(`nav[aria-label="${CSS.escape(label)}"] a[href="${CSS.escape(href)}"]`)]);
     });
   };
 }
@@ -82,10 +84,8 @@ export interface PageNavProps {
 
 export function PageNav({ label, items, className }: PageNavProps) {
   const at = useCurrentItem(items);
-  const row = useRef<HTMLUListElement>(null);
+  const { root: row, thumbAt } = useSlidingThumb<HTMLUListElement>(at);
   const { more, measure } = useScrollEdges(row);
-  const thumb = useRef<HTMLSpanElement>(null);
-  useSlidingThumb(row, thumb, at, '[data-slot="page-nav-link"]', label);
 
   return (
     <nav aria-label={label} className={cn("flex h-bar items-center @rail-beside/config:block @rail-beside/config:h-auto", className)}>
@@ -94,7 +94,10 @@ export function PageNav({ label, items, className }: PageNavProps) {
           ref={row}
           data-more={more}
           onScroll={measure}
-          className="edge-fade isolate grid min-w-0 grow auto-cols-[minmax(max-content,1fr)] grid-flow-col items-center gap-rail-gap overflow-x-auto [scrollbar-width:none] @rail-beside/config:flex @rail-beside/config:w-full @rail-beside/config:flex-col @rail-beside/config:items-stretch @rail-beside/config:overflow-visible"
+          className={cn(
+            segmentedGrid,
+            "edge-fade isolate min-w-0 grow items-center gap-rail-gap overflow-x-auto [scrollbar-width:none] @rail-beside/config:flex @rail-beside/config:w-full @rail-beside/config:flex-col @rail-beside/config:items-stretch @rail-beside/config:overflow-visible",
+          )}
         >
           {items.map((item, index) => {
             const current = index === at;
@@ -104,7 +107,7 @@ export function PageNav({ label, items, className }: PageNavProps) {
             );
             return (
               <li key={item.label}>
-                <PageNavLink item={item} current={current} className={classes} thumb={current ? thumb : undefined} />
+                <PageNavLink item={item} current={current} className={classes} thumb={thumbAt(index, "bg-muted")} />
               </li>
             );
           })}
@@ -114,7 +117,7 @@ export function PageNav({ label, items, className }: PageNavProps) {
   );
 }
 
-function PageNavLink({ item, current, className, thumb }: { item: PageNavItem; current: boolean; className: string; thumb: Ref<HTMLSpanElement> | undefined }) {
+function PageNavLink({ item, current, className, thumb }: { item: PageNavItem; current: boolean; className: string; thumb: ReactNode }) {
   const ref = useRef<HTMLAnchorElement>(null);
   useShownWhenCurrent(ref, current);
   const focusPanel = useFocusPanelAfterNavigate(current);
@@ -125,12 +128,13 @@ function PageNavLink({ item, current, className, thumb }: { item: PageNavItem; c
       search={item.search}
       activeOptions={{ exact: true }}
       replace
+      {...thumbChoice}
       data-slot="page-nav-link"
       aria-current={current ? "page" : undefined}
       className={className}
       onClick={focusPanel}
     >
-      {thumb && <span ref={thumb} aria-hidden className={cn("absolute inset-0 -z-1 rounded-item bg-muted", thumbMotion)} />}
+      {thumb}
       {item.icon && <item.icon />}
       {item.label}
     </Link>

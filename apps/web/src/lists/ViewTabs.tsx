@@ -10,9 +10,9 @@ import { IconButton } from "../components/IconButton";
 import { LoadError } from "../components/LoadError";
 import { useBelow } from "../hooks/use-below";
 import { showErrorToast } from "../undo/undo";
-import { segmentedChoice, segmentedChoiceSlot, segmentedCurrent, segmentedHit, segmentedThumb, segmentedTrack } from "../components/SegmentedControl";
+import { segmentedChoice, segmentedCurrent, segmentedHit, segmentedThumb, segmentedTrack } from "../components/SegmentedControl";
 import { SegmentedScroller, segmentedScrollChoice } from "../components/SegmentedScroller";
-import { useSlidingThumb } from "../components/sliding-thumb";
+import { thumbChoice, useSlidingThumb } from "../components/sliding-thumb";
 import type { ViewsHandle } from "./use-views";
 import { ViewMenu } from "./ViewMenu";
 
@@ -55,14 +55,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
   const trackBox = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const actionsBox = useRef<HTMLDivElement>(null);
-  const tabList = useRef<HTMLDivElement>(null);
-  const thumb = useRef<HTMLSpanElement>(null);
-  useSlidingThumb(
-    tabList,
-    thumb,
-    tabs.findIndex((tab) => tab.id === selected),
-    segmentedChoiceSlot,
-  );
+  const { root: tabList, thumbAt } = useSlidingThumb<HTMLDivElement>(tabs.findIndex((tab) => tab.id === selected));
   const changedId = useId();
   const optionsId = useId();
 
@@ -181,7 +174,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
     <div ref={trackBox} data-slot="view-tabs" className={cn(segmentedTrack, "min-w-0 items-center")}>
       <SegmentedScroller ref={scroller} over={trackBox} current={tabs.some((tab) => tab.id === selected) ? keyOf(selected) : null}>
         <div ref={tabList} role="tablist" aria-label={copy.lists.views.tabs} onKeyDown={onKeyDown} className="isolate flex items-center gap-segment">
-          {tabs.map((tab) => {
+          {tabs.map((tab, index) => {
             const key = keyOf(tab.id);
             const on = tab.id === selected;
             const menu = on && tab.id !== null;
@@ -191,6 +184,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
                 key={key}
                 type="button"
                 role="tab"
+                {...thumbChoice}
                 data-slot="segmented-choice"
                 data-view-tab={key}
                 aria-selected={on}
@@ -205,11 +199,11 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
                   segmentedChoice,
                   segmentedHit,
                   segmentedScrollChoice,
-                  "max-w-view-tab gap-inline text-view-tab focus-visible:-outline-offset-(--spacing-focus-outline)!",
+                  "group/tab max-w-view-tab gap-inline text-view-tab focus-visible:-outline-offset-(--spacing-focus-outline)!",
                   on && segmentedCurrent,
                 )}
               >
-                {on && <span ref={thumb} aria-hidden data-slot="segmented-thumb" className={segmentedThumb} />}
+                {thumbAt(index, segmentedThumb)}
                 <span className="grid min-w-0">
                   <span aria-hidden className="invisible col-start-1 row-start-1 truncate text-view-tab-current">
                     {tab.name}
@@ -219,7 +213,14 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
                   </span>
                 </span>
                 {on && marked && <span aria-hidden data-slot="unsaved-cue" className="size-cue shrink-0 rounded-chip bg-primary-ink" />}
-                {menu && <ChevronDownIcon aria-hidden className="size-icon shrink-0 text-faint" />}
+                {menu && (
+                  <span
+                    aria-hidden
+                    className="absolute inset-y-0 right-0 flex items-center rounded-r-item bg-linear-to-r from-transparent to-segment-thumb to-25% pr-segment-x pl-segment-x opacity-0 transition-opacity group-hover/tab:opacity-100"
+                  >
+                    <ChevronDownIcon className="size-icon text-faint" />
+                  </span>
+                )}
               </button>
             );
             if (tab.id === null) return element;

@@ -129,7 +129,7 @@ function PlannerWeek({ settings }: { settings: Settings }) {
       )}
       {oneDay && (
         <div className="border-b px-edge py-list-toolbar-rows">
-          <WeekdayStrip days={week} counts={counts} />
+          <WeekdayStrip days={week} value={tabbed} counts={counts} />
         </div>
       )}
       {shown === "routine" && read.data?.length === 0 && (

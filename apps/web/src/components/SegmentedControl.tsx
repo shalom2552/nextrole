@@ -3,7 +3,7 @@ import { RadioGroup, ToggleGroup } from "radix-ui";
 import { type ComponentProps, type KeyboardEvent, useRef, useState } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { thumbMotion, useSlidingThumb } from "./sliding-thumb";
+import { thumbChoice, useSlidingThumb } from "./sliding-thumb";
 
 interface SegmentedControlProps<V extends string> extends Pick<ComponentProps<"div">, "onPointerDown" | "onKeyDown"> {
   id?: string;
@@ -18,11 +18,11 @@ interface SegmentedControlProps<V extends string> extends Pick<ComponentProps<"d
 }
 
 export const segmentedTrack = "inline-flex max-w-full gap-segment rounded-control border bg-panel-tint p-segment";
-export const segmentedChoice = "relative flex h-segment-choice min-w-0 items-center justify-center rounded-item px-segment-x text-button text-muted-foreground hover:text-foreground";
+export const segmentedChoice = "relative flex h-segment-choice min-w-0 items-center justify-center rounded-item px-segment-x text-button text-muted-foreground transition-colors hover:text-foreground";
 export const segmentedHit = "pointer-coarse:min-w-button-hit";
-export const segmentedChoiceSlot = '[data-slot="segmented-choice"]';
 export const segmentedCurrent = "text-foreground";
-export const segmentedThumb = cn("absolute inset-0 -z-1 rounded-item border border-transparent bg-segment-thumb shadow-segment-thumb", thumbMotion);
+export const segmentedThumb = "bg-segment-thumb shadow-segment-thumb";
+export const segmentedGrid = "grid grid-flow-col auto-cols-[minmax(max-content,1fr)]";
 export const segmentedFill = "flex w-full shrink-0 *:flex-1 *:basis-0";
 
 const arrowSteps: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
@@ -42,10 +42,8 @@ export function chooseRadioByArrow<V>(event: KeyboardEvent<HTMLElement>, options
 }
 
 export function SegmentedControl<V extends string>({ id, label, options, value, onChange, disabled, invalid, describedBy, className, onPointerDown, onKeyDown }: SegmentedControlProps<V>) {
-  const root = useRef<HTMLDivElement>(null);
-  const thumb = useRef<HTMLSpanElement>(null);
   const chosen = options.findIndex((option) => option.value === value);
-  useSlidingThumb(root, thumb, chosen, segmentedChoiceSlot);
+  const { root, thumbAt } = useSlidingThumb<HTMLDivElement>(chosen);
 
   function chooseByArrow(event: KeyboardEvent<HTMLDivElement>) {
     if (!disabled && chooseRadioByArrow(event, options, value, onChange)) onKeyDown?.(event);
@@ -71,8 +69,13 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
       {options.map((option, index) => {
         const Icon = option.icon;
         const Leading = option.leading;
-        const thumbMark = index === chosen && <span ref={thumb} aria-hidden data-slot="segmented-thumb" className={segmentedThumb} />;
-        const choice = { value: option.value, "data-slot": "segmented-choice", className: cn(segmentedChoice, segmentedHit, "data-[state=checked]:text-foreground disabled:opacity-disabled") };
+        const thumbMark = thumbAt(index, segmentedThumb);
+        const choice = {
+          value: option.value,
+          ...thumbChoice,
+          "data-slot": "segmented-choice",
+          className: cn(segmentedChoice, segmentedHit, "data-[state=checked]:text-foreground disabled:opacity-disabled"),
+        };
         if (!Icon && option.short === undefined)
           return (
             <RadioGroup.Item key={option.value} {...choice}>

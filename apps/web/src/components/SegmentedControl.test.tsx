@@ -16,9 +16,24 @@ function renderControl(value: "system" | "on" | "off" = "on", onChange = vi.fn()
   return onChange;
 }
 
-const thumb = () => document.querySelector<HTMLElement>('[data-slot="segmented-thumb"]');
+const thumb = () => document.querySelector<HTMLElement>('[data-slot="sliding-thumb"]');
 
-afterEach(() => vi.restoreAllMocks());
+function slideSpy(progress: number | null = null) {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    const at = options.findIndex((option) => option.value === this.getAttribute("value"));
+    return DOMRect.fromRect({ x: 40 * at, y: 0, width: 36, height: 28 });
+  });
+  const cancel = vi.fn();
+  const animate = vi.fn((_keyframes: Keyframe[]) => ({ effect: { getComputedTiming: () => ({ progress }) }, cancel, pause: vi.fn(), startTime: null }));
+  Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, value: animate });
+  return animate;
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  Reflect.deleteProperty(HTMLElement.prototype, "animate");
+  delete document.documentElement.dataset.motion;
+});
 
 test("is a radio group named by its label, one radio per choice, the value checked", () => {
   renderControl();
@@ -106,20 +121,38 @@ test("the thumb sits in the chosen choice, hidden from screen readers, placed by
 });
 
 test("a new value slides the thumb from the choice it left", () => {
-  vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
-    return 40 * options.findIndex((option) => option.value === this.getAttribute("value"));
-  });
-  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(36);
-  const { container, rerender } = render(<SegmentedControl label="Reduce motion" options={options} value="on" onChange={vi.fn()} />);
-  const watch = new MutationObserver(() => undefined);
-  watch.observe(container, { subtree: true, attributeFilter: ["style"], attributeOldValue: true });
+  const animate = slideSpy();
+  const { rerender } = render(<SegmentedControl label="Reduce motion" options={options} value="on" onChange={vi.fn()} />);
+  expect(animate).not.toHaveBeenCalled();
 
   rerender(<SegmentedControl label="Reduce motion" options={options} value="off" onChange={vi.fn()} />);
 
-  const before = watch.takeRecords().map((record) => record.oldValue ?? "");
-  watch.disconnect();
-  expect(before.some((style) => style.includes("left: -40px") && style.includes("right: 40px"))).toBe(true);
-  expect(thumb()?.getAttribute("style") ?? "").toBe("");
+  expect(animate).toHaveBeenCalledOnce();
+  expect(animate.mock.calls[0]?.[0]).toEqual([
+    { translate: "-40px 0px", scale: "1 1" },
+    { translate: "0px 0px", scale: "1 1" },
+  ]);
+});
+
+test("a choice made mid-slide starts from where the thumb is drawn", () => {
+  const animate = slideSpy(0.5);
+  const { rerender } = render(<SegmentedControl label="Reduce motion" options={options} value="system" onChange={vi.fn()} />);
+  rerender(<SegmentedControl label="Reduce motion" options={options} value="on" onChange={vi.fn()} />);
+
+  rerender(<SegmentedControl label="Reduce motion" options={options} value="off" onChange={vi.fn()} />);
+
+  expect(animate.mock.calls[1]?.[0]?.[0]).toEqual({ translate: "-60px 0px", scale: "1 1" });
+});
+
+test("with motion reduced the thumb jumps", () => {
+  const animate = slideSpy();
+  document.documentElement.dataset.motion = "reduce";
+  const { rerender } = render(<SegmentedControl label="Reduce motion" options={options} value="on" onChange={vi.fn()} />);
+
+  rerender(<SegmentedControl label="Reduce motion" options={options} value="off" onChange={vi.fn()} />);
+
+  expect(animate).not.toHaveBeenCalled();
+  expect(thumb()?.closest('[role="radio"]')).toBe(screen.getByRole("radio", { name: "Off" }));
 });
 
 test("a value none of the choices hold checks nothing and shows no thumb", () => {

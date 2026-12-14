@@ -95,3 +95,39 @@ test("the current item scrolls into view again once the web font has loaded and 
     Reflect.deleteProperty(document, "fonts");
   }
 });
+
+test("a nav each page draws for itself slides on the page it opens, not the one it leaves", async () => {
+  const items = [
+    { label: "One", to: "/things/one" },
+    { label: "Two", to: "/things/two" },
+  ];
+  const slid: string[] = [];
+  Object.defineProperty(HTMLElement.prototype, "animate", {
+    configurable: true,
+    value(this: HTMLElement) {
+      slid.push(this.closest("main")?.dataset.page ?? "");
+      return { effect: { getComputedTiming: () => ({ progress: null }) }, cancel: () => undefined, pause: () => undefined, startTime: null };
+    },
+  });
+  const root = createRootRoute({ component: Outlet });
+  const routes = items.map((item) =>
+    createRoute({
+      getParentRoute: () => root,
+      path: item.to,
+      component: () => (
+        <main data-page={item.label}>
+          <PageNav label="Tabs" items={items} />
+        </main>
+      ),
+    }),
+  );
+  const router = createRouter({ routeTree: root.addChildren(routes), history: createMemoryHistory({ initialEntries: ["/things/one"] }) });
+  render(<RouterProvider router={router} />);
+  const nav = await screen.findByRole("navigation", { name: "Tabs" });
+
+  fireEvent.click(within(nav).getByRole("link", { name: "Two" }));
+
+  await vi.waitFor(() => expect(current(screen.getByRole("navigation", { name: "Tabs" }))).toEqual(["Two"]));
+  expect(slid).toEqual(["Two"]);
+  Reflect.deleteProperty(HTMLElement.prototype, "animate");
+});
