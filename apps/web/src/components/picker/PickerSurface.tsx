@@ -97,6 +97,9 @@ export function PickerSurface({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const tabbedOn = useRef(false);
   const [content, setContent] = useState<HTMLDivElement | null>(null);
+  const [place, setPlace] = useState<Placement & { open: boolean }>({ open: false });
+  const origin = open ? (anchor ?? triggerRef.current) : null;
+  if (open !== place.open || (origin && !place.side)) setPlace(open ? { open, ...placement(origin) } : { ...place, open });
   useHeldHeight(hold && !sheet ? content : null);
   useBackCloses(open && !sheet ? 1 : 0, () => onOpenChange(false));
 
@@ -155,7 +158,8 @@ export function PickerSurface({
           if (afterClose?.() === true) event.preventDefault();
         }}
         collisionPadding={pageGutter()}
-        {...placement(open ? (anchor ?? triggerRef.current) : null)}
+        side={place.side}
+        style={place.style}
         className={cn(
           "w-[clamp(var(--spacing-picker-menu),var(--radix-popover-trigger-width),var(--spacing-picker-menu-max))] max-w-(--radix-popover-content-available-width) max-h-[min(var(--menu-room,var(--radix-popover-content-available-height)),var(--spacing-menu-cap))] gap-0 rounded-menu p-menu-pad ring-0",
           (footer || form) && "p-0",
@@ -254,7 +258,12 @@ function focusList(content: HTMLElement) {
 
 const popoverOffset = 4;
 
-function placement(trigger: HTMLElement | null): { side?: "top" | "bottom"; style?: CSSProperties } {
+interface Placement {
+  side?: "top" | "bottom";
+  style?: CSSProperties;
+}
+
+function placement(trigger: HTMLElement | null): Placement {
   if (!trigger) return {};
   const root = getComputedStyle(document.documentElement);
   const rem = parseFloat(root.fontSize) || 0;

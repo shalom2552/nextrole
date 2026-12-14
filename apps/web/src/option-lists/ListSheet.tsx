@@ -1,6 +1,7 @@
 import { copy, isBuiltInList, type OptionListRef, shownTypes } from "@nextrole/shared";
 import { LockIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
+import { useLast } from "../hooks/use-last";
 import { Button } from "@/components/ui/button";
 import { useAllCustomFields } from "../custom-fields/api";
 import { CardRow } from "../components/CardRow";
@@ -23,9 +24,7 @@ interface ListSheetProps {
 }
 
 export function ListSheet({ listRef, onClose }: ListSheetProps) {
-  const [shown, setShown] = useState<OptionListRef | null>(listRef);
-  if (listRef && listRef !== shown) setShown(listRef);
-  const current = listRef ?? shown;
+  const current = useLast(listRef);
   const definition = useListDefinition(current ?? "");
   const builtIn = current !== null && isBuiltInList(current);
   return (

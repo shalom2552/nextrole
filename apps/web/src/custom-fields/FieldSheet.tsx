@@ -10,7 +10,8 @@ import {
 } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { ChevronRightIcon, LockIcon, Trash2Icon } from "lucide-react";
-import { useId, useState } from "react";
+import { useId } from "react";
+import { useLast } from "../hooks/use-last";
 import { Button } from "@/components/ui/button";
 import { IconMark } from "../components/IconMark";
 import { InlineField } from "../components/InlineField";
@@ -120,11 +121,8 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
 
 export function CustomFieldSheet({ type, fieldId, onClose }: { type: EntityType; fieldId: string | null; onClose: () => void }) {
   const list = useCustomFields(type);
-  const [shown, setShown] = useState<CustomFieldDefinition | null>(null);
-
   const live = list.data?.find((field) => field.id === fieldId) ?? null;
-  if (live && live !== shown) setShown(live);
-  const field = live ?? shown;
+  const field = useLast(live);
   const remove = useDeleteCustomField(type, field?.label ?? "");
 
   function erase() {
@@ -152,9 +150,7 @@ export function CustomFieldSheet({ type, fieldId, onClose }: { type: EntityType;
 }
 
 export function BuiltInFieldSheet({ field, onClose }: { field: FieldDefinition | null; onClose: () => void }) {
-  const [shown, setShown] = useState<FieldDefinition | null>(null);
-  if (field && field !== shown) setShown(field);
-  const current = field ?? shown;
+  const current = useLast(field);
   const listSlug = current?.list;
 
   return (

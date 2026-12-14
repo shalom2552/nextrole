@@ -201,7 +201,7 @@ export function ResponsiveDialog({
 
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (!open) {
+    if (open) {
       setPushed([]);
       setDirty(new Map());
     }

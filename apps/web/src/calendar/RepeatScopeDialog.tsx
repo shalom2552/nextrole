@@ -1,5 +1,6 @@
 import { copy, type DatedItem, type OccurrenceScope } from "@nextrole/shared";
 import { type ReactNode, useCallback, useRef, useState } from "react";
+import { useLast } from "../hooks/use-last";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { scopesFor } from "./block-draft";
 
@@ -47,9 +48,7 @@ interface RepeatScopeDialogProps {
 }
 
 function RepeatScopeDialog({ asked, onAnswer }: RepeatScopeDialogProps) {
-  const [held, setHeld] = useState(asked);
-  if (asked && asked !== held) setHeld(asked);
-  const shown = asked ?? held;
+  const shown = useLast(asked);
   return (
     <ConfirmDialog
       open={asked !== null}

@@ -1,6 +1,7 @@
 import { applicationStageField as stageField, copy, type FieldErrors, parseStageHistoryEntry, readDate, type StageHistoryEntry, type StageHistoryPatch, stageHistoryLabels } from "@nextrole/shared";
 import { PlusIcon } from "lucide-react";
 import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useLast } from "../hooks/use-last";
 import { Button } from "@/components/ui/button";
 import { ApiError, failureMessage } from "../api/client";
 import { ErrorText } from "../components/ErrorText";
@@ -32,6 +33,7 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
   const now = useMinuteClock();
   const entries = history.data ?? [];
   const editing = sheet?.kind === "edit" ? entries.find((entry) => entry.id === sheet.id) : undefined;
+  const shown = useLast(editing);
   const close = (open: boolean) => !open && setSheet(null);
   const baseId = useId();
   const rowId = (entryId: string) => `${baseId}-${entryId}`;
@@ -70,14 +72,14 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
         <AddEntryView applicationId={applicationId} />
       </ResponsiveDialog>
       <ResponsiveDialog open={editing !== undefined} onOpenChange={close} title={copy.records.stageHistory.editTitle} description={copy.records.stageHistory.description} autoFocus={false}>
-        {editing && (
+        {shown && (
           <EditEntryView
             applicationId={applicationId}
-            entry={editing}
+            entry={shown}
             currentStage={entries[0]?.stageId}
-            isNewest={entries[0]?.id === editing.id}
+            isNewest={entries[0]?.id === shown.id}
             isOnlyEntry={entries.length === 1}
-            onDelete={() => deleting(editing.id)}
+            onDelete={() => deleting(shown.id)}
           />
         )}
       </ResponsiveDialog>
