@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import { canMove, startOnNextFrame, timing } from "../settings/motion";
 
@@ -27,15 +27,19 @@ export function slideHeight(box: Element | null | undefined, change: () => void)
 
 export function useHeightSlide<T extends HTMLElement>(key: unknown) {
   const box = useRef<T>(null);
-  const from = useRef<number | null>(null);
-  const mark = useCallback(() => {
-    from.current = box.current?.getBoundingClientRect().height ?? null;
+  const last = useRef<number | null>(null);
+  useEffect(() => {
+    const at = box.current;
+    if (!at || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      last.current = entry?.borderBoxSize[0]?.blockSize ?? null;
+    });
+    observer.observe(at);
+    return () => observer.disconnect();
   }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the key is what changes the height.
   useLayoutEffect(() => {
-    const start = from.current;
-    from.current = null;
-    if (start !== null && box.current && canMove(box.current)) slideHeightFrom(box.current, start);
+    if (last.current !== null && box.current && canMove(box.current)) slideHeightFrom(box.current, last.current);
   }, [key]);
-  return { box, mark };
+  return box;
 }

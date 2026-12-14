@@ -13,6 +13,7 @@ import { links } from "./links";
 import { mentionSuggestion } from "./MentionList";
 import { MentionView } from "./MentionView";
 import { RichTextFrame, richTextEditorContent, richTextSize } from "./RichTextFrame";
+import { useHeightSlide } from "../height-motion";
 import { RichTextToolbar } from "./RichTextToolbar";
 import { scrollerOf, shownSpan } from "../page-scroller";
 import { showsValue } from "./shows-value";
@@ -115,6 +116,7 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
   const recordIdRef = useRef(recordId);
   recordIdRef.current = recordId;
   const [focused, setFocused] = useState(false);
+  const box = useHeightSlide<HTMLDivElement>(focused);
 
   const editorRef = useRef<Editor | null>(null);
   const [room] = useState(() => caretRoom(() => editorRef.current?.view.dom));
@@ -136,7 +138,11 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
   }, [editor, value]);
 
   const frame = (content: ReactNode) => (
-    <RichTextFrame tint={tint} className={cn("transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-[[aria-invalid=true]]:border-destructive", className)}>
+    <RichTextFrame
+      ref={box}
+      tint={tint}
+      className={cn("transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-[[aria-invalid=true]]:border-destructive", className)}
+    >
       <RichTextToolbar editor={editor} />
       {content}
     </RichTextFrame>

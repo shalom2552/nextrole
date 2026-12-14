@@ -50,7 +50,7 @@ test("content past the cap folds, and Show More and Show Less open and close it"
   fireEvent.click(opened);
   expect(screen.getByRole("button", { name: words.more })).toBeTruthy();
   expect(content?.hasAttribute("data-open")).toBe(false);
-  expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
+  expect(scroll).toHaveBeenCalledWith({ block: "nearest", behavior: "auto" });
 });
 
 test("focus moving into folded content opens it", () => {

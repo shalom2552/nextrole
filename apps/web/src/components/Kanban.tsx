@@ -151,7 +151,7 @@ class ColumnKeyboardSensor extends KeyboardSensor {
   }
 }
 
-const cards: Sliding = { selector: "[data-card-id]", keyOf: (element) => element.dataset.cardId ?? "", wait: 1000 };
+const cards: Sliding = { selector: "[data-card-id]", keyOf: (element) => element.dataset.cardId ?? "" };
 
 const columnFrame = "flex w-kanban-column shrink-0 flex-col rounded-card border bg-panel-tint";
 

@@ -5,7 +5,7 @@ _Topic page, cap 80. How things move here and why; the pieces are in the code._
 ## Rules
 
 - Move things with `translate`, `scale` and `opacity`: box offsets and `height` run on the main thread and freeze under a heavy render.
-- Height is the one exception: it slides through `components/height-motion.ts`, never a hand-made animation.
+- Height is the one exception. A box whose height changes by state slides through `components/height-motion.ts`; Radix collapsibles and the repeat well use their CSS keyframes, and rows use `row-motion.ts`.
 - Reduce motion: script animations ask `canMove` first; CSS ones are stopped by the unlayered reduce-motion block.
 - A surface that closes keeps its last content until it is gone: `useLast` for the value, `useExit` for the node.
 
@@ -22,20 +22,22 @@ _Topic page, cap 80. How things move here and why; the pieces are in the code._
 
 ## Traps
 
-- An animation started in a long render ends before its first frame: Chrome gives it the stale frame time, and the next frame too.
+- An animation started in a long render ends before its first frame: Chrome gives it the stale frame time, and the next frame too (as of 2026-12-14).
 - `startOnNextFrame` is the way around for script animations: hold the first pose with `fill: "backwards"`, pause, set `startTime` in the next frame.
 - `restartCssAnimationsOnTheirFrame` does the same for every CSS keyframe animation; it skips delayed ones, since `animationstart` fires after the delay.
 - `useCurrentItem` reads the resolved location: with the pending one the leaving page's nav slides unseen and the arriving one has nothing to slide from.
-- `useFlip` on the Kanban waits for the move to reach the board: the write lands a few renders after the drop, so the first render has nothing to slide.
-- A waiting `useFlip` snapshot is dropped on scroll, resize or timeout: its boxes are viewport places and would slide every card.
-- `slideHeight` uses `flushSync`, so it is for event handlers only; a change that can come from focus in a commit uses `useHeightSlide` and `mark`.
+- `useFlip` slides on the first render after its snapshot and then drops it: the boxes are viewport places, stale after any scroll.
+- On the Kanban `useFlip` is called after the hooks that set the board's scroll, so it measures the final places.
+- `useHeightSlide` takes its start height from a `ResizeObserver`, not from the event: in a focus event the box already has its new height.
+- `slideHeightFrom` cancels the box's running slide before it measures: a running slide is the measured height, and a reversed fold would not move.
+- `slideHeight` uses `flushSync`, so it is for event handlers only; a change that can come from focus in a commit uses `useHeightSlide`.
 - `useFlip` cancels its running slides before it measures: a running `translate` is part of the measured box.
 - A frame per render counts: `PickerSurface` measures its side once on open and keeps it while closing, or the popover flips sides as it fades.
 - Test stubs of `Animation` need `pause` and `addEventListener`.
 
 ## Choices
 
-- The rich text toolbar lies over the bottom of its frame and the text pads under it: a toolbar row made every note taller on focus.
-- A record title rests on one line and opens whole on focus: a second button in the header wrapped it and moved the page.
+- The rich text toolbar lies over the bottom of its frame and the text pads under it: a short note keeps its height on focus, a longer one slides taller by the toolbar. A press on the toolbar keeps focus in the text.
+- A record title that can be edited rests on one line and slides open on focus: a second button in the header wrapped it and moved the page. A computed title has no focus, so it shows whole.
 - The repeat row keeps its two-line height open and closed, so opening the well does not move it.
 - Only the Calendar skeleton fades in late: on record pages a late fade showed half-drawn for a few frames before the content.

@@ -1,6 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { createContext, type ReactNode, type RefObject, useCallback, useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { canMove } from "../settings/motion";
 import { FoldButton } from "./FoldButton";
 import { useHeightSlide } from "./height-motion";
 
@@ -32,17 +33,13 @@ export function Fold({ className, children }: { className?: string; children: Re
   useLayoutEffect(() => {
     if (open || !folded.current) return;
     folded.current = false;
-    root.current?.scrollIntoView({ block: "nearest" });
+    root.current?.scrollIntoView({ block: "nearest", behavior: canMove(root.current) ? "smooth" : "auto" });
   }, [open]);
-  const { box, mark } = useHeightSlide<HTMLDivElement>(open);
-  const show = useCallback(
-    (next: boolean) => {
-      mark();
-      folded.current = !next;
-      setOpen(next);
-    },
-    [mark],
-  );
+  const box = useHeightSlide<HTMLDivElement>(open);
+  const show = useCallback((next: boolean) => {
+    folded.current = !next;
+    setOpen(next);
+  }, []);
   return (
     <FoldContext value={{ box, contentId, open, over, show, setOver }}>
       <div ref={root} data-slot="fold" className={cn("flex w-full min-w-0 flex-col", className)}>

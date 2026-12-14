@@ -1915,7 +1915,7 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
 }
 [data-slot="record-name"][data-cut] :is([data-slot="line-input"]:not(:focus), [data-slot="option-picker-trigger"]) {
   --name-last: calc(1lh + var(--spacing-picker-item-y));
-  mask-image: linear-gradient(#000, #000), linear-gradient(to right, #000 40%, transparent);
+  mask-image: linear-gradient(#000, #000), linear-gradient(to right, #000 calc(100% - var(--spacing-scroll-fade)), transparent);
   mask-size:
     100% calc(100% - var(--name-last)),
     100% var(--name-last);
@@ -2799,8 +2799,7 @@ html[data-motion="reduce"] {
     animation-duration: 0.01ms !important;
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    transition-delay: 0s !important;
+    transition-property: none !important;
     scroll-behavior: auto !important;
   }
 }

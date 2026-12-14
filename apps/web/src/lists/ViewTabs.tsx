@@ -199,8 +199,8 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
                   segmentedChoice,
                   segmentedHit,
                   segmentedScrollChoice,
-                  "group/tab max-w-view-tab gap-inline text-view-tab focus-visible:-outline-offset-(--spacing-focus-outline)!",
-                  on && segmentedCurrent,
+                  "group/tab gap-inline text-view-tab focus-visible:-outline-offset-(--spacing-focus-outline)!",
+                  on ? cn(segmentedCurrent, "max-w-full") : "max-w-view-tab",
                 )}
               >
                 {thumbAt(index, segmentedThumb)}

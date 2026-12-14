@@ -3,8 +3,10 @@ import { Link } from "@tanstack/react-router";
 import { type LucideIcon, SlidersHorizontalIcon } from "lucide-react";
 import { Children, type ReactNode, useEffect, useId, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { canMove } from "../settings/motion";
 import { Fold, FoldTrigger } from "./Fold";
 import { Button } from "./ui/button";
+import { slideHeightFrom } from "./height-motion";
 
 interface RecordLayoutProps {
   icon: LucideIcon;
@@ -26,21 +28,29 @@ function useNameCut() {
   useEffect(() => {
     const slot = ref.current;
     if (!slot) return;
+    let height = 0;
     const check = () => {
       const box = slot.querySelector<HTMLElement>(clampedName);
       slot.toggleAttribute("data-cut", box !== null && !box.matches("[data-slot=line-input]:focus") && box.scrollHeight > box.clientHeight + 1);
+      height = box?.getBoundingClientRect().height ?? 0;
+      return box;
     };
-    const later = () => requestAnimationFrame(check);
+    const turn = () => {
+      const from = height;
+      const box = check();
+      if (box && canMove(box)) slideHeightFrom(box, from);
+    };
+    const later = () => requestAnimationFrame(turn);
     const observer = new ResizeObserver(check);
     observer.observe(slot);
     slot.addEventListener("input", check);
-    slot.addEventListener("focusin", check);
+    slot.addEventListener("focusin", turn);
     slot.addEventListener("focusout", later);
     check();
     return () => {
       observer.disconnect();
       slot.removeEventListener("input", check);
-      slot.removeEventListener("focusin", check);
+      slot.removeEventListener("focusin", turn);
       slot.removeEventListener("focusout", later);
     };
   }, []);

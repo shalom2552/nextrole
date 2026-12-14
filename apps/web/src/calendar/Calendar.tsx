@@ -112,7 +112,7 @@ const hourMarks = hourLabels.slice(1);
 const percent = (minutes: number) => `${(minutes / minutesInDay) * 100}%`;
 const noPieces: readonly Placed[] = [];
 
-const itemLook = "overflow-hidden rounded-item border border-rule-strong bg-surface-2 text-start text-foreground [--tint-edge:var(--rule-strong)] data-dragged:opacity-idle";
+const itemLook = "overflow-hidden rounded-item border border-rule-strong bg-surface-2 text-start text-foreground transition-colors [--tint-edge:var(--rule-strong)] data-dragged:opacity-idle";
 const timeLook = "w-full truncate text-calendar-time text-muted-foreground";
 
 function itemWhen(item: DatedItem, timeZone: string): string {

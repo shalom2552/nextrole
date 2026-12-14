@@ -1,10 +1,12 @@
 import { copy } from "@nextrole/shared";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
+import { useRef } from "react";
 import { Bold, Heading, Heading1, Heading2, Heading3, Italic, List, ListOrdered, type LucideIcon, Minus, Quote, Strikethrough } from "lucide-react";
 import { Toggle, toggleVariants } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { useScrollEdges } from "../scroll-edges";
 
 interface Action {
   label: string;
@@ -48,10 +50,20 @@ export function RichTextToolbar({ editor }: { editor: Editor }) {
     editor,
     selector: ({ editor }) => actions.map((action) => action.active?.(editor) ?? 0),
   });
+  const row = useRef<HTMLDivElement>(null);
+  const { more, measure } = useScrollEdges(row);
 
   return (
     <TooltipProvider>
-      <div role="toolbar" aria-label={copy.common.components.richText.toolbar} className="flex gap-toolbar-gap overflow-x-auto border-b border-input p-toolbar">
+      <div
+        ref={row}
+        role="toolbar"
+        aria-label={copy.common.components.richText.toolbar}
+        data-more={more}
+        onScroll={measure}
+        onMouseDown={(event) => event.preventDefault()}
+        className="edge-fade flex gap-toolbar-gap overflow-x-auto border-b border-input p-toolbar [scrollbar-width:none]"
+      >
         {actions.map((action, index) => {
           const level = active[index] ?? 0;
           const Icon = action.levelIcons?.[level] ?? action.icon;
