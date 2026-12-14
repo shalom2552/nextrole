@@ -367,6 +367,20 @@ test("a search reads the cut route with the typed text, and matches the text as 
   expect(api.fetch.mock.calls.map(([url]) => url)).not.toContain("/api/entities/notes");
 });
 
+test("Height in the gear starts on Fit Text, and a pick is one edit that the Note's box follows", async () => {
+  const api = await openDashboard([sticky(1, { note: salary.id })]);
+  const box = () => (document.querySelector("[data-slot=sticky-note]") as HTMLElement).dataset.height;
+  await editor("Salary research");
+  expect(box()).toBe("fit");
+  const menu = await openGear("Salary research");
+  expect(within(menu).getByRole("option", { name: words.heights.fit, checked: true })).toBeDefined();
+
+  fireEvent.click(within(menu).getByRole("option", { name: words.heights.large }));
+
+  await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { options: { id: testId(1), options: { height: "large" } } } }]));
+  await waitFor(() => expect(box()).toBe("large"));
+});
+
 test("picking a Note from the gear puts the Widget on it in one edit", async () => {
   const api = await openDashboard([sticky(1, { note: salary.id })]);
   const dialog = await chooseFromGear("Salary research");

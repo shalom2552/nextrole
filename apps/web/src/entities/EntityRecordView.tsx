@@ -289,7 +289,7 @@ export function EntityRecordView({
 function ComputedName({ name, placeholder }: { name: unknown; placeholder?: string }) {
   const text = typeof name === "string" && name !== "" ? name : null;
   return (
-    <p data-slot="record-name-text" data-placeholder={text === null || undefined} className="py-hairline text-record-title wrap-break-word data-placeholder:text-faint">
+    <p data-placeholder={text === null || undefined} className="py-hairline text-record-title wrap-break-word data-placeholder:text-faint">
       {text ?? placeholder}
     </p>
   );

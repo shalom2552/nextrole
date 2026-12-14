@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { applyCachedMotion, MotionSync, motionReduced, timing } from "./motion";
+import { applyCachedMotion, MotionSync, motionReduced, startOnNextFrame, timing } from "./motion";
 
 function fakeSystemMotion(reduces: boolean) {
   const listeners = new Set<() => void>();
@@ -104,4 +104,29 @@ test("a duration reads the same in milliseconds or in seconds, as a minified sty
   document.documentElement.style.setProperty("--duration-surface", "200ms");
   expect(timing()).toMatchObject({ fade: 120, collapse: 200 });
   document.documentElement.removeAttribute("style");
+});
+
+test("an animation held for the next frame is paused, starts on that frame, and a cancel before it drops the frame", () => {
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => frames.push(run));
+  const dropped = vi.fn();
+  vi.stubGlobal("cancelAnimationFrame", dropped);
+  const heard: Record<string, () => void> = {};
+  const animation = {
+    pause: vi.fn(),
+    startTime: null as number | null,
+    addEventListener(name: string, run: () => void) {
+      heard[name] = run;
+    },
+  };
+
+  startOnNextFrame(animation as unknown as Animation);
+
+  expect(animation.pause).toHaveBeenCalledOnce();
+  expect(animation.startTime).toBeNull();
+  frames[0]?.(0);
+  expect(animation.startTime).toBeTypeOf("number");
+
+  heard.cancel?.();
+  expect(dropped).toHaveBeenCalledWith(1);
 });

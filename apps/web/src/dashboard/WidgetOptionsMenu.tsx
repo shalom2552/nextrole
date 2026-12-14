@@ -148,7 +148,7 @@ interface PickGroupProps {
 
 const noWords = () => undefined;
 
-function PickGroup({ name, option, options, touch, onPick }: PickGroupProps) {
+export function PickGroup({ name, option, options, touch, onPick }: PickGroupProps) {
   const useWords = option.useWords ?? noWords;
   const wordOf = useWords(options);
   return (

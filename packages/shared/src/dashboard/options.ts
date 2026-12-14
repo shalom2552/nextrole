@@ -1,7 +1,7 @@
 import { dashboard } from "../copy/dashboard.js";
 import { isUuid } from "../ids.js";
 import { fail, ok, own, type ParseResult } from "../parse.js";
-import { showChoices } from "./show.js";
+import { noteHeights, showChoices } from "./show.js";
 
 type OptionReader = (value: unknown) => ParseResult<unknown>;
 
@@ -14,8 +14,10 @@ const idOrNull =
 
 const showOf = (value: unknown): ParseResult<unknown> => (showChoices.includes(value as never) ? ok(value) : fail(savedView.errors.show));
 
+const heightOf = (value: unknown): ParseResult<unknown> => (noteHeights.includes(value as never) ? ok(value) : fail(stickyNote.errors.height));
+
 const widgetOptionReaders: Readonly<Record<string, Readonly<Record<string, OptionReader>>>> = {
-  stickyNote: { note: idOrNull(stickyNote.errors.note) },
+  stickyNote: { note: idOrNull(stickyNote.errors.note), height: heightOf },
   savedView: { view: idOrNull(savedView.errors.view), show: showOf },
 };
 

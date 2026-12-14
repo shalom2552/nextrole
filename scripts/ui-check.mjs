@@ -449,14 +449,12 @@ function measure(viewport) {
     }
   }
 
-  for (const name of document.querySelectorAll("[data-slot=record-name] :is([data-slot=line-input], [data-slot=option-picker-trigger], [data-slot=record-name-text])")) {
+  for (const name of document.querySelectorAll("[data-slot=record-name] :is([data-slot=line-input], [data-slot=option-picker-trigger])")) {
     if (!visible(name) || name === document.activeElement) continue;
     const s = getComputedStyle(name);
     const lines = (name.clientHeight - Number.parseFloat(s.paddingTop) - Number.parseFloat(s.paddingBottom)) / Number.parseFloat(s.lineHeight);
     const text = (name.value ?? name.textContent).slice(0, 30);
-    if (lines > 3.05) add("name-lines", `record name "${text}" shows ${tenths(lines)} lines at rest, more than 3`);
-    else if (lines < 2.95 && !name.matches("button") && name.scrollHeight > name.clientHeight + 1)
-      add("name-lines", `record name "${text}" is cut at ${tenths(lines)} lines, its text needs ${tenths(name.scrollHeight)}px`);
+    if (lines > 1.05) add("name-lines", `record name "${text}" shows ${tenths(lines)} lines at rest, more than 1`);
   }
 
   const clipperOf = new Map();

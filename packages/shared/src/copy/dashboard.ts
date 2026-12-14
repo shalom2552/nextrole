@@ -1,6 +1,6 @@
 import { app } from "./app.js";
 import { common } from "./common.js";
-import { showChoices } from "../dashboard/show.js";
+import { noteHeights, showChoices } from "../dashboard/show.js";
 import { capitalized, count, formatDays, list as joined, quote } from "./format.js";
 import { lists } from "./lists.js";
 import { records } from "./records.js";
@@ -19,6 +19,10 @@ const quietApplications = `${quiet.title} ${application.title.many}`;
 const stickyNote = "Sticky Note";
 
 const show = "Show";
+
+const height = "Height";
+
+const heights = { fit: "Fit Text", small: "Small", large: "Large" } as const;
 
 const rows = { one: "Row", many: "Rows" };
 
@@ -149,6 +153,8 @@ export const dashboard = {
       title: stickyNote,
       description: `One of your ${note.sentence.many}, to read and edit here.`,
       titleLabel: (title: string) => `${title} Title`,
+      height,
+      heights,
       choose: `Choose a ${note.title.one}`,
       search: `Search ${note.title.many}`,
       noNotes: `No ${note.sentence.many} yet. Type a title to add one.`,
@@ -160,9 +166,14 @@ export const dashboard = {
       choicesError: common.loadError(note.title.many),
       changed: {
         note: (name: string) => `${name} ${note.sentence.one} changed`,
+        height: (name: string) => `${name} ${height.toLowerCase()} changed`,
       },
       errors: {
         note: `${note.title.one} must be a ${note.sentence.one}’s ID.`,
+        height: `${height} must be ${joined(
+          noteHeights.map((one) => heights[one]),
+          "or",
+        )}.`,
       },
     },
     savedView: {

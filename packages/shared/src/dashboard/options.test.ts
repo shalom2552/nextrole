@@ -1,13 +1,23 @@
 import { describe, expect, test } from "vitest";
 import { copy } from "../copy/index.js";
 import { parseWidgetOptions, widgetNamedBy } from "./options.js";
-import { showChoices } from "./show.js";
+import { noteHeights, showChoices } from "./show.js";
 
 const words = copy.dashboard.kinds.stickyNote;
 const note = (options: Record<string, unknown>) => parseWidgetOptions("stickyNote", options);
 const refused = (message: string) => ({ ok: false, message });
 const viewId = "0190a1b2-0000-7000-8000-0000000000c1";
 const noteId = "0190a1b2-0000-7000-8000-0000000000d1";
+
+describe("a Sticky Note's height", () => {
+  test.each(noteHeights.map((height) => [height]))("%s is kept", (height) => {
+    expect(note({ height })).toEqual({ ok: true, value: { height } });
+  });
+
+  test.each([["tall"], [5], [null]])("%j is refused", (value) => {
+    expect(note({ height: value })).toEqual(refused(words.errors.height));
+  });
+});
 
 describe("a Sticky Note's note", () => {
   test("is a Note's id or null", () => {

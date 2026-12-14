@@ -295,6 +295,30 @@ test("an empty Dashboard keeps Add Widget in Edit mode, and Escape out of the wi
   expect(button(edit.done)).toBeDefined();
 });
 
+test("a Settings pick in Edit mode goes to the draft: nothing is sent, Discard drops it, and Save sends it in the one PUT", async () => {
+  const note = words.kinds.stickyNote;
+  const api = await editing(holding([widget(1, "stickyNote", { note: null })]));
+  const pickLarge = async () => {
+    fireEvent.click(within(cellNamed(note.title)).getByRole("button", { name: words.settings(note.title) }));
+    fireEvent.click(await screen.findByRole("option", { name: note.heights.large }));
+    await waitFor(() => expect(button(edit.discard)).toHaveProperty("disabled", false));
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: words.settings(note.title) })).toBeNull());
+  };
+
+  await pickLarge();
+  expect(api.dashboard.writes).toEqual([]);
+
+  fireEvent.click(button(edit.discard));
+  await waitFor(() => expect(button(edit.discard)).toHaveProperty("disabled", true));
+  expect(api.dashboard.writes).toEqual([]);
+
+  await pickLarge();
+  fireEvent.click(button(edit.save));
+
+  await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PUT", body: holding([widget(1, "stickyNote", { note: null, height: "large" })]) }]));
+});
+
 test("Discard stays in Edit mode with the saved layout, sends nothing, and its Undo brings the draft back", async () => {
   const api = await editing();
   fireEvent.click(removeOf(quiet.title));

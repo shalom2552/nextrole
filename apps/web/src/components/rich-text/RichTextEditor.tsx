@@ -159,12 +159,33 @@ function CappedContent({ editor }: { editor: Editor }) {
   const box = useRef<HTMLDivElement>(null);
   const { more, measure } = useScrollEdges(box, "y");
   useEffect(() => {
+    const at = box.current;
+    let frame = 0;
+    let pressed: number | null = null;
     const showCaret = () => {
       if (editor.isFocused) editor.commands.scrollIntoView();
     };
+    const press = (event: MouseEvent) => {
+      const plain = event.button === 0 && event.detail === 1 && !event.shiftKey && !editor.isFocused;
+      pressed = plain ? (editor.view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? null) : null;
+    };
+    const land = () => {
+      if (pressed !== null && editor.isFocused && editor.state.selection.empty) editor.commands.setTextSelection(pressed);
+      pressed = null;
+      showCaret();
+    };
+    const landOnceLaidOut = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(land);
+    };
+    at?.addEventListener("mousedown", press, true);
     editor.on("selectionUpdate", showCaret);
+    editor.on("focus", landOnceLaidOut);
     return () => {
+      cancelAnimationFrame(frame);
+      at?.removeEventListener("mousedown", press, true);
       editor.off("selectionUpdate", showCaret);
+      editor.off("focus", landOnceLaidOut);
     };
   }, [editor]);
   return <EditorContent editor={editor} innerRef={box} data-capped="" data-more={more || undefined} onScroll={measure} className={cn("edge-fade-y", richTextSize)} />;

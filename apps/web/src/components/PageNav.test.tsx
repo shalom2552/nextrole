@@ -1,6 +1,6 @@
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { PageNav, type PageNavItem } from "./PageNav";
 
 afterEach(() => {
@@ -102,6 +102,7 @@ test("a nav each page draws for itself slides on the page it opens, not the one 
     { label: "Two", to: "/things/two" },
   ];
   const slid: string[] = [];
+  onTestFinished(() => void Reflect.deleteProperty(HTMLElement.prototype, "animate"));
   Object.defineProperty(HTMLElement.prototype, "animate", {
     configurable: true,
     value(this: HTMLElement) {
@@ -129,5 +130,4 @@ test("a nav each page draws for itself slides on the page it opens, not the one 
 
   await vi.waitFor(() => expect(current(screen.getByRole("navigation", { name: "Tabs" }))).toEqual(["Two"]));
   expect(slid).toEqual(["Two"]);
-  Reflect.deleteProperty(HTMLElement.prototype, "animate");
 });

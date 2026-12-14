@@ -72,11 +72,11 @@ export function RichTextToolbar({ editor }: { editor: Editor }) {
             <Tooltip key={action.label}>
               <TooltipTrigger asChild>
                 {action.active ? (
-                  <Toggle aria-label={action.label} pressed={level > 0} className={pressedStyle} onMouseDown={(event) => event.preventDefault()} onPressedChange={() => action.run(editor)}>
+                  <Toggle aria-label={action.label} pressed={level > 0} className={pressedStyle} onPressedChange={() => action.run(editor)}>
                     <Icon />
                   </Toggle>
                 ) : (
-                  <button type="button" aria-label={action.label} className={cn(toggleVariants(), pressedStyle)} onMouseDown={(event) => event.preventDefault()} onClick={() => action.run(editor)}>
+                  <button type="button" aria-label={action.label} className={cn(toggleVariants(), pressedStyle)} onClick={() => action.run(editor)}>
                     <Icon />
                   </button>
                 )}
