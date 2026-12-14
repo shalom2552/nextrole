@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import { canMove, startOnNextFrame, timing } from "../settings/motion";
 
@@ -9,27 +9,27 @@ export function slideHeightFrom(box: HTMLElement, from: number, easing = timing(
   return startOnNextFrame(box.animate(keyframes, { duration: timing().collapse, easing, fill: "backwards" }));
 }
 
-export function slideHeight(box: Element | null | undefined, change: () => void, settle?: () => void): Animation | undefined {
+export function slideHeight(box: Element | null | undefined, change: () => void): Animation | undefined {
   if (!(box instanceof HTMLElement) || !canMove(box)) {
     flushSync(change);
-    settle?.();
     return undefined;
   }
   const from = box.getBoundingClientRect().height;
   flushSync(change);
-  settle?.();
   return slideHeightFrom(box, from);
 }
 
 export function useHeightSlide<T extends HTMLElement>(key: unknown) {
   const box = useRef<T>(null);
-  const last = useRef({ key, height: 0 });
+  const from = useRef<number | null>(null);
+  const mark = useCallback(() => {
+    from.current = box.current?.getBoundingClientRect().height ?? null;
+  }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the key is what changes the height.
   useLayoutEffect(() => {
-    const element = box.current;
-    if (!element) return;
-    const { key: before, height: from } = last.current;
-    last.current = { key, height: element.getBoundingClientRect().height };
-    if (before !== key && canMove(element)) slideHeightFrom(element, from);
-  });
-  return box;
+    const start = from.current;
+    from.current = null;
+    if (start !== null && box.current && canMove(box.current)) slideHeightFrom(box.current, start);
+  }, [key]);
+  return { box, mark };
 }

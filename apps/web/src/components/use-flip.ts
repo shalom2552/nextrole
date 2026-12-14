@@ -18,6 +18,7 @@ interface Taken {
   root: Element;
   boxes: Map<string, Lifted["box"]>;
   until: number;
+  stop: () => void;
 }
 
 export function useFlip({ selector, keyOf, wait = 0 }: Sliding): Slide {
@@ -37,8 +38,11 @@ export function useFlip({ selector, keyOf, wait = 0 }: Sliding): Slide {
       const y = from.top - to.top;
       return Math.abs(x) < 1 && Math.abs(y) < 1 ? [] : [{ element, x, y }];
     });
-    if (steps.length === 0 && performance.now() < before.until) return;
+    const late = wait > 0 && performance.now() > before.until;
+    if (steps.length === 0 && !late) return;
     taken.current = null;
+    before.stop();
+    if (late) return;
     const { fade, easing } = timing();
     running.current = steps.map(({ element, x, y }) => {
       element.style.setProperty("--slide-from", `${x}px ${y}px`);
@@ -50,7 +54,17 @@ export function useFlip({ selector, keyOf, wait = 0 }: Sliding): Slide {
       if (!canMove(root)) return 0;
       const boxes = new Map<string, Lifted["box"]>([...root.querySelectorAll<HTMLElement>(selector)].map((element) => [keyOf(element), element.getBoundingClientRect()]));
       if (lifted) boxes.set(lifted.id, lifted.box);
-      taken.current = { root, boxes, until: performance.now() + wait };
+      taken.current?.stop();
+      const stop = new AbortController();
+      const drop = () => {
+        taken.current = null;
+        stop.abort();
+      };
+      if (wait > 0) {
+        root.addEventListener("scroll", drop, { capture: true, signal: stop.signal });
+        window.addEventListener("resize", drop, { signal: stop.signal });
+      }
+      taken.current = { root, boxes, until: performance.now() + wait, stop: () => stop.abort() };
       return timing().fade;
     },
     [selector, keyOf, wait],

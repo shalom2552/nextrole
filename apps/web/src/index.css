@@ -3054,12 +3054,12 @@ html[data-theme-switching] {
   height: var(--calendar-hour);
   margin-inline: calc(var(--spacing-calendar-item-gap) / 2);
 }
-[data-slot="skeleton"] {
+[data-slot="calendar"] [data-slot="skeleton"] {
   animation:
     var(--animate-pulse),
-    skeleton-in var(--duration-surface) var(--ease-out) var(--delay-loading) backwards;
+    calendar-loading-in var(--duration-surface) var(--ease-out) var(--delay-loading) backwards;
 }
-@keyframes skeleton-in {
+@keyframes calendar-loading-in {
   from {
     opacity: 0;
   }

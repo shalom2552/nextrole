@@ -1,17 +1,17 @@
 import { copy } from "@nextrole/shared";
-import { createContext, type ReactNode, type RefObject, useContext, useId, useLayoutEffect, useRef, useState } from "react";
+import { createContext, type ReactNode, type RefObject, useCallback, useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { FoldButton } from "./FoldButton";
-import { slideHeight } from "./height-motion";
+import { useHeightSlide } from "./height-motion";
 
 const words = copy.common.components.fold;
 
 interface FoldState {
-  root: RefObject<HTMLDivElement | null>;
+  box: RefObject<HTMLDivElement | null>;
   contentId: string;
   open: boolean;
   over: boolean;
-  setOpen: (open: boolean) => void;
+  show: (open: boolean) => void;
   setOver: (over: boolean) => void;
 }
 
@@ -28,8 +28,23 @@ export function Fold({ className, children }: { className?: string; children: Re
   const contentId = useId();
   const [open, setOpen] = useState(false);
   const [over, setOver] = useState(false);
+  const folded = useRef(false);
+  useLayoutEffect(() => {
+    if (open || !folded.current) return;
+    folded.current = false;
+    root.current?.scrollIntoView({ block: "nearest" });
+  }, [open]);
+  const { box, mark } = useHeightSlide<HTMLDivElement>(open);
+  const show = useCallback(
+    (next: boolean) => {
+      mark();
+      folded.current = !next;
+      setOpen(next);
+    },
+    [mark],
+  );
   return (
-    <FoldContext value={{ root, contentId, open, over, setOpen, setOver }}>
+    <FoldContext value={{ box, contentId, open, over, show, setOver }}>
       <div ref={root} data-slot="fold" className={cn("flex w-full min-w-0 flex-col", className)}>
         {children}
       </div>
@@ -56,8 +71,7 @@ export function FoldContent({ className, children }: FoldContentProps) {
 }
 
 function FoldBox({ fold, className, children }: FoldContentProps & { fold: FoldState }) {
-  const { contentId, open, over, setOpen, setOver } = fold;
-  const box = useRef<HTMLDivElement>(null);
+  const { box, contentId, open, over, show, setOver } = fold;
   const content = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const at = box.current;
@@ -69,7 +83,7 @@ function FoldBox({ fold, className, children }: FoldContentProps & { fold: FoldS
     watch.observe(inner);
     watch.observe(at);
     return () => watch.disconnect();
-  }, [setOver]);
+  }, [setOver, box]);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: it hears focus moving into the content, which keys already reach, and opens so the focused part shows.
     <div
@@ -79,7 +93,7 @@ function FoldBox({ fold, className, children }: FoldContentProps & { fold: FoldS
       data-open={open || undefined}
       data-more={over && !open ? "end" : undefined}
       onFocus={() => {
-        if (!open) slideHeight(box.current, () => setOpen(true));
+        if (!open) show(true);
       }}
       className={cn(over && !open && "edge-fade-y", className)}
     >
@@ -89,14 +103,10 @@ function FoldBox({ fold, className, children }: FoldContentProps & { fold: FoldS
 }
 
 export function FoldTrigger({ className }: { className?: string }) {
-  const { root, contentId, open, over, setOpen } = useFold();
+  const { contentId, open, over, show } = useFold();
   if (!over) return null;
-  const toggle = () => {
-    const box = root.current?.querySelector('[data-slot="fold-content"]');
-    slideHeight(box, () => setOpen(!open), open ? () => root.current?.scrollIntoView({ block: "nearest" }) : undefined);
-  };
   return (
-    <FoldButton open={open} controls={contentId} opensBelow onClick={toggle} className={cn("text-muted-foreground hover:text-foreground", className)}>
+    <FoldButton open={open} controls={contentId} opensBelow onClick={() => show(!open)} className={cn("text-muted-foreground hover:text-foreground", className)}>
       {open ? words.less : words.more}
     </FoldButton>
   );

@@ -27,7 +27,7 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
   const kept = saved === undefined ? reminder : readReminder(saved);
   const save = (next: Reminder | null) => (onCommit ?? onChange)(next);
   const off = useRef(false);
-  const card = useHeightSlide<HTMLDivElement>(reminder !== null);
+  const { box: card, mark } = useHeightSlide<HTMLDivElement>(reminder !== null);
   const fromWhen = (when: DayTime | null) => when && rescheduled(kept, when, kept !== null && whenDay(when) === whenDay(kept));
 
   return (
@@ -51,6 +51,7 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
           aria-describedby={describedBy}
           onCheckedChange={(on) => {
             off.current = !on;
+            mark();
             void save(on ? reminderOf({ at: placed(today, null), timed: false }, "never") : null);
           }}
         />

@@ -55,7 +55,7 @@ export function restartCssAnimationsOnTheirFrame() {
         const effect = animation.effect;
         if (!(effect instanceof KeyframeEffect) || effect.target !== target || effect.pseudoElement !== pseudo) continue;
         if (!("animationName" in animation) || animation.animationName !== event.animationName) continue;
-        if (effect.getTiming().delay === 0) animation.startTime = document.timeline.currentTime;
+        if (animation.playState === "running" && effect.getTiming().delay === 0) animation.startTime = document.timeline.currentTime;
       }
     },
     true,
