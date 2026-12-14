@@ -16,7 +16,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 - Act at once and offer Undo. Confirm only before a loss Undo cannot restore or the user cannot see coming. (user)
 - Errors show at the field; the client checks only what the server cannot. (user)
 - Toasts sit at the bottom center of the window, not of the main panel. (user)
-- Press the thing to edit it: a value saves in place, with no Save button. (user) The exceptions are Dashboard Edit mode (decisions-dashboard D92) and a repeating Block's panel (decisions-calendar D95).
+- Press the thing to edit it: a value saves in place, with no Save button. (user) The exceptions are Dashboard Edit mode (decisions-dashboard D92) and a repeating Block's panel.
 - New opens the record's full page as a draft, never a create dialog; Tasks also have a one-line add row. (user, 2026-12-06)
 
 ## Containers
@@ -50,22 +50,14 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 
 ## Pieces
 
-Screens compose shared pieces and never re-implement them. (user) Find one by name under `apps/web/src/`.
+Screens compose shared pieces and never re-implement them: find one by name under `apps/web/src/`. (user)
 
-- Use the app piece over the primitive: `ConfirmDialog`, `ResponsiveDialog`, `DataTable`, `IconButton`, `MenuOpener` (every Search or Create opener), `Kbd` (every key cap), `fieldButton` (a button in the field look), `SettingRow` and `SettingField` (a row with its in-place box), a `data-joined` wrapper (buttons joined edge to edge), the undo toast.
 - Text inputs take `nativeInput` and a scoped `inputName`, never per field, so autofill stays off. (user)
 - Every visual value is a token in `apps/web/src/index.css`; colors a user picks come from Colors. (user)
 - A new area that scrolls gets its own attribute in `page-scroller.ts`.
-- Pickers: `PickerSurface` and the `PickerMenu` parts; a searchable fixed set of choices: `ChoiceField`. A box with a unit after it: `WithUnit`. Swapped views with Back: `SubViews`. A dialog with typed text: `useDialogDraft`. Focus back after opening from state: `useReturnFocus`. One choice of a set: `ChoicePicker`. A repeat: `RepeatFields`. A number with minus and plus: `Stepper`. A ⋯ menu: `MoreMenu` (Radix DropdownMenu opened on touch-down, so a scroll opened it).
-- Today's local day: `useToday`; the clock by the minute: `useMinuteClock`. Deleting records: `useDeleteConfirm`, `lossText`. Date boxes: `DateBox`. One-line text boxes: `LineInput`. A date that is read: `readDate`. Loading: `LoadingBlock`, `SkeletonLines`. Empty: `ListEmpty`, `RecordSectionEmpty`.
-- A page's toolbar row under the header (search, tools, New), the Calendar's too: `ToolbarShell`. A heading that folds: `FoldButton`; content cut to a height with Show More: `Fold`. Several fixed choices at once: `SegmentedToggles`. A Palette color: `PaletteSelect`, or `PaletteSurface` opened at an `anchor`.
-- A new filter type: a `ListFilter` variant, a `filterKinds` and a `filterUis` entry. A new bulk action: a `BulkAction` in `lists/bulk/registry.ts`.
-- Calendar views: `calendar/Calendar.tsx` takes `days` and `items`; the page's Week and Day, the Timeline Widget (`glance`), the Planner (`plan`) and a later Month view use it (decisions-calendar D98).
-- A Block panel: `PanelFrame` and the parts in `calendar/panel-parts.tsx`. A docked side panel: `DockedPanel`, `PanelHead`. A day or weekday tab: `DayTab`. A Goal's count line: `GoalCountLine`.
-- A Task's tick: `TaskTick`, round so it never reads as the square select box, in a row's `lead` slot. A one-line add on a list: `AddTaskRow` on `useAddLine`.
-- A windowed list of day or group bands and rows (Interactions, Archive, Calendar List): `TimelineRows`. A pointer press that may become a drag: `components/press.ts` (Dashboard drag, Calendar grid drag).
-- Rows hold their places after a tick or edit until the list loads again, so nothing jumps under the finger: `useKeptPlaces` on lists, `useSteadyOrder` in sheets and panels.
-- Dashboard Widgets: a kind file in `dashboard/kinds/` made with `defineWidgetKind`, framed by `WidgetFrame`. Its body uses the shared pieces, never its own: `Loaded` with `WidgetLoading` (loading, error), `WidgetList` and `WidgetRecordRow` (rows, with `WidgetEmpty` when none), `RowActionButton` (row icons).
+- A Task's tick (`TaskTick`) is round, so it never reads as the square select box.
+- Rows hold their places after a tick or edit until the list loads again, so nothing jumps under the finger: `useKeptPlaces`, `useSteadyOrder`.
+- A Dashboard Widget body uses the shared Widget pieces (`WidgetFrame`, `WidgetList`, `Loaded`), never its own.
 
 ## Self-check
 

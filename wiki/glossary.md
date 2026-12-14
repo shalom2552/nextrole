@@ -28,9 +28,9 @@ Terms are the user's. Terms for features not built yet say what the user asked f
 **Planned Interaction**: an Interaction dated in the future. _Avoid_: Scheduled, Reminder.
 **Interview step**: one step of an Application's hiring process. _Avoid_: Round, Stage.
 **Calendar**: the one place time is edited (Day, Week, Month); also a view type on a list with a date. _Avoid_: Schedule.
-**Routine**: the Routine Blocks, set in the Planner's dateless week; each shows on the Calendar every week from the day it was set (decisions-calendar D95). _Avoid_: Schedule, Template.
+**Routine**: the Routine Blocks, set in the Planner's dateless week (decisions-calendar D95). _Avoid_: Schedule, Template.
 **Routine Block**: one Block of the Routine, at one time on one or more weekdays; `routine` in code. A day of it changed on the Calendar becomes an ordinary Block. _Avoid_: Template block.
-**Planner**: the Workspace page holding the Routine and the Goals (`/planner`). _Avoid_: Week plan.
+**Planner**: the page holding the Routine and the Goals (`/planner`). _Avoid_: Week plan.
 **Block**: time the user placed on the Calendar, with a name ("Outreach 09:00-10:00"); may repeat. _Avoid_: Time block, Slot, Event.
 **Repeat**: the one rule a Reminder, Task or Block repeats by: every N days, weeks on chosen weekdays, or months, with an optional end day (decisions D109). _Avoid_: Recurrence.
 **Series**: a repeating Block, Routine or not, one record whose days are worked out on read; a deleted day, or a changed day of a non-Routine one, is a Block naming it (decisions-calendar D95). _Avoid_: Recurring event.
@@ -40,20 +40,17 @@ Terms are the user's. Terms for features not built yet say what the user asked f
 **Task**: a to-do the user ticks, with an optional day and time; with a time it rings as a Reminder does (decisions-calendar D96). _Avoid_: Todo.
 **To Do**: the Tasks page's starter saved view, Status is Open. _Avoid_: Todo, Inbox.
 **To Do order**: the one order of Tasks and Reminders everywhere: by day, then time, then oldest made first (`toDoOrder`); in lists done ones last. _Avoid_: Due order.
-**Today Widget**: the Dashboard Widget titled Today: today's Blocks in time order (decisions-dashboard D110). The Top Band's landmark is Summary, so the two never share a name. _Avoid_: Today's Plan, Agenda.
-**Tasks Widget**: the Dashboard Widget titled Tasks: open Tasks in To Do order with ticks, tied to no saved view (decisions-dashboard D110).
-**Goals Widget**: the Dashboard Widget titled Goals: each Goal on against its number for this week or last, with + and − on hand Goals.
-**Timeline**: the Dashboard Widget that draws today's Calendar column read-only; a press opens the Calendar (decisions-dashboard D110). Not Stage history. _Avoid_: Agenda, Day Widget.
+**Today Widget**: the Dashboard Widget of today's Blocks (decisions-dashboard D110). _Avoid_: Today's Plan, Agenda.
+**Timeline**: the Dashboard Widget drawing today's Calendar column. Not Stage history. _Avoid_: Agenda, Day Widget.
 **Dashboard**: the home page at `/`: a Top Band over Widgets in Main and side columns, arranged in Edit mode. _Avoid_: Home, Overview.
 **Widget**: one Dashboard tile. _Avoid_: Card, Panel.
-**Edit mode**: the Dashboard while Edit Dashboard is on: cards move on a draft (decisions-dashboard D92); its panel or phone sheet is Dashboard Options. _Avoid_: Layout menu.
+**Edit mode**: the Dashboard while Edit Dashboard is on (decisions-dashboard D92). _Avoid_: Layout menu.
 **Main**: the Dashboard's middle zone, one to three Main Columns; `home: "main"`. _Avoid_: Center, Grid.
 **Side column**: the Left Column or Right Column beside Main, picked in Side Columns; `sides` and `home` in code. _Avoid_: Sidebar (the app's nav).
-**Top Band**: the strip above the board: greeting, numbers or New buttons, Framed or On Page; `band` in code. _Avoid_: Header, Hero.
+**Top Band**: the strip above the Dashboard board; `band` in code. _Avoid_: Header, Hero.
 **Width**: a Main card's One, Two or Three Columns (`width` 1 to 3). _Avoid_: Span, Size, Small or Large.
 **Widget Heights**: how Main lays out cards: Even Rows, Masonry or Stacks; `heights` in code. _Avoid_: Layout mode.
-**Folded**: a side card drawn in Main because its side column is off or does not fit the width; it goes home when the side shows again.
-**Dashboard layout**: side columns, Main Columns, Widget Heights, the Top Band and each Widget's place, width and settings. "Layout" names only this, never a View type.
+**Dashboard layout**: the Dashboard's whole arrangement. "Layout" names only this, never a View type.
 **Archived**: hidden by default, never deleted, restorable. _Avoid_: Deleted, Closed.
 **Document**: a file in the Docs library, with versions. _Avoid_: Attachment, File.
 **CV**: a Document of kind CV. _Avoid_: Resume.

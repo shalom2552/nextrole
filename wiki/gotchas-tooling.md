@@ -10,6 +10,7 @@ Traps in Docker, compose, Vite, TypeScript config, the service worker, Tailscale
 - Compose recreates a container only when its own settings change, never for a config's content: after a serve config edit, `docker compose up -d --no-deps --force-recreate tailscale`.
 - PostgreSQL 18+ keeps data under `/var/lib/postgresql`, not `/var/lib/postgresql/data`: the volume mounts the former.
 - The `playwright` version in root `package.json` must equal the `browser` image tag in `compose.yaml`: the image ships browsers for that version only.
+- The Tailscale state volume is external: lost state means a new certificate per restart, and those are rate-limited (as of 2026-05-25).
 - `TS_DEBUG_FIREWALL_MODE=auto` on `tailscale` is the fix for nftables hosts, where the image's default iptables backend fails.
 - Backups cover every schema: Drizzle's migration journal is in `drizzle`, and without it `api` applies the baseline again on a restored database and fails.
 - `./start` exports `BACKUP_DIR` as compose resolves it: compose has no project-folder variable, so a relative one reached the Data & Backup tab as typed.

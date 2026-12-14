@@ -29,13 +29,13 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 - A sticky cell needs an opaque fill, so row hover is a `background-image` over `--row-fill`; at a fractional y it covered the collapsed row rule, so `td[data-pinned]` clips its background to the padding box.
 - A sticky header's bottom line is an inset shadow: with collapsed borders a border stays where the row was.
 - A fixed bar inside a page pins to its container, so the phone New page portals its Save bar to `body`.
-- An inline-flex box with a clipped child sits a pixel low beside text: `align-top`.
 - A `truncate` span at a button's default line height clips descenders: phone roles at the body step take a 1.25rem line (`tokens.test.ts` guards it).
 - Chrome breaks before an inline-block after text, even with a word joiner: `text-wrap: pretty` keeps a record name's last word with its link icon.
 - Chrome leaves a textarea's end padding out of its scroll width, so long text ends under the cap: the picker search draws its end space as a transparent border (`--line-end`, `data-picker-search`).
 - A wrapped `max-content` box stays as wide as its `max-width`: `fitToLines` narrows the toast title.
 - A phone sheet is bottom-anchored, so a height change moves its top under the thumb: a picker page never shrinks while shown (`held-height.ts`). `Comparison` keeps the height of its tallest state likewise, with an inert copy of the Between layout.
 - On the phone New page the tab bar stays hidden after a field blurs, or it jumps under the finger on Save.
+- Masonry sets each card's row span from a `ResizeObserver` (`use-masonry.ts`): native masonry is not in Chromium (as of 2026-12-04).
 - Pipeline tiles get their columns from `tileGrid` and a `ResizeObserver`, not `auto-fit`: `auto-fit` leaves a framed empty cell or a lone tile.
 - `LinkedRecordRow` with `twoLines` puts the min height on the link too: the li's min height includes its border, so a one-line row came out 1px short.
 

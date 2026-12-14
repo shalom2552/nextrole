@@ -49,7 +49,6 @@ A count that grows with the number of records is a bug. How to measure: docs/age
 
 - Subagent prompts include "finish the whole task". (user)
 - Plans set each agent's model and effort explicitly: Opus for most work, Sonnet or Haiku for mechanical work. (user)
-- Fable is usage-limited, so save it (as of 2026-11-15). (user)
 - Agents clean up before reporting (databases, test records, `.browser/` scratch, containers) and list what they could not. (user)
 - Each accepted study or decision item goes into the issue's acceptance list. (user)
 - Every UI step gets a separate reviewer on the live app at phone and desktop width. (user)

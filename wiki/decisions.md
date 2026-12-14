@@ -3,7 +3,7 @@
 _Cap: 150 lines. List them: `grep -n '^## D' decisions.md`._
 
 What is in force and why. How it is built: the code.
-Notifications and the Dashboard (D82 to D86, D89, D92 to D94, D110) are on [decisions-dashboard](decisions-dashboard.md); the Calendar, Blocks, Tasks and Goals (D95 to D104, D108) on [decisions-calendar](decisions-calendar.md); Quiet and Follow-Ups (D106, D107) on [decisions-follow-ups](decisions-follow-ups.md). Numbers run across all four pages: a new one is the highest plus one.
+Notifications and the Dashboard are on [decisions-dashboard](decisions-dashboard.md); the Calendar, Blocks, Tasks and Goals on [decisions-calendar](decisions-calendar.md); Quiet and Follow-Ups on [decisions-follow-ups](decisions-follow-ups.md). Numbers run across all four pages: a new one is the highest plus one.
 
 ## D1 Application is the hub; there is no Role entity
 - Why: referrals often have no opening yet; a Role option on the Application covers the rest. (user)
@@ -15,7 +15,6 @@ Notifications and the Dashboard (D82 to D86, D89, D92 to D94, D110) are on [deci
 
 ## D4 Stack: TypeScript end to end, React SPA, Fastify, PostgreSQL, one Docker stack on the tailnet
 - Why: one language defines each schema once; React has the best libraries for boards, tables and palettes. (user)
-- The Tailscale state volume is external: lost state means a new certificate per restart, and those are rate-limited (as of 2026-05-25).
 - Rejected: Next.js (SSR buys nothing behind a tailnet); FastAPI (two languages duplicate types); SQLite (stats, pg_trgm, JSONB).
 - Rejected: Prisma and Kysely (Drizzle keeps the schema in TypeScript); separate dev and prod stacks.
 
@@ -66,7 +65,6 @@ Notifications and the Dashboard (D82 to D86, D89, D92 to D94, D110) are on [deci
 ## D35 Record lists share one table, and one search, sort, filter and group function over the full list
 - Why the function sits outside the table: phone rows, Kanban and widgets do not use the table. (user)
 - A filter naming something deleted is kept in the URL and views, so Undo of the delete brings it back.
-- A relation filter on a record no row links to any more still applies and shows No Matches; `use-chosen-records.ts` reads it to tell it from a deleted one. (user)
 
 ## D66 A mention shows its record's live name and greys out when the record is deleted
 - Rejected: removing a deleted record's mentions from every note, which edits other records. (user)
@@ -103,13 +101,9 @@ Notifications and the Dashboard (D82 to D86, D89, D92 to D94, D110) are on [deci
 
 ## D80 A date filter can hold days from today, stored as `{ days }`
 - Why: a saved view stays current on later days, and old filters read unchanged. (user)
-- Today is the browser's local day.
 
 ## D87 The Profile is one row in its own typed table, apart from Settings
 - Why: the user chose its own record, one checked column per field (2026-11-29). (user)
-- Its fields are record field definitions (`profileFields`), so each kind brings its column, check, parser and control (D32).
-- Target Roles, Target Locations and the user's own Location are picks from the Roles and Locations Option lists, with add-new in the picker. (user)
-- It saves each value in place like the rest of Settings; #72's "cards with Save (D25)" line is out of date. (user)
 - Rejected: fields on the settings row, because every records read, which reads settings, would carry the pitch, and Roles and Locations could not be links.
 - Rejected: one JSON value, because the database stops checking types (D19).
 
@@ -117,8 +111,6 @@ Notifications and the Dashboard (D82 to D86, D89, D92 to D94, D110) are on [deci
 - Why: the user asked for a Notes page of cards, where a Note with a date, time and repeat is a Reminder (2026-11-29). (user)
 - The Notes page is its own list screen, the `list` web part, against D32's "no pages per entity": routes, record and New pages, undo and custom fields stay generic, and its search runs the D35 function.
 - Repeat is D109; Done moves it to the next date. (user)
-- A monthly one keeps its day: the Reminder's `anchor` holds it while a short month moved the date earlier (Jan 31, Feb 28, Mar 31). An overdue one skips the missed dates.
-- A repeating Reminder with State Done is done; the last Done keeps its rule (decisions-calendar D96), and a new date writes State Open.
 - Rejected: a separate Reminders type on the generic list, because it gives no Notes page, and moving to Notes later rewrites the type, page and seed.
 - Rejected: one thing where a Follow-Up is a Reminder on a record, because the user kept them two things and Follow-Ups unchanged. (user)
 - Rejected: a cards view type on every list with the segments as built-in views, because it is bigger and the list toolkit is heavier than one page of cards needs.
@@ -140,4 +132,3 @@ Notifications and the Dashboard (D82 to D86, D89, D92 to D94, D110) are on [deci
 - No yearly and no "nth weekday of the month". (user)
 - Every N weeks counts weeks from the Settings week start, which the web sends as `weekStart` on each request (default Monday).
 - Rejected: reading Settings in the routes, because it adds a statement per request; storing the week start on the rule, because it is a table change.
-- `RepeatFields` writes once, when it folds, its surface closes or the page is left, because each rule change cuts a series; Escape drops the edit.

@@ -1,6 +1,6 @@
 # Wiki index
 
-_Cap: 60 lines. Linted: 2026-11-24._
+_Cap: 60 lines. Linted: 2026-12-14._
 
 Single-user, self-hosted workspace for running a job search end to end: pipeline, network, documents and the week's plan in one place. (user)
 
@@ -41,7 +41,7 @@ Read the pages whose "Read when" matches your task, and only those. On long page
 
 ## Open
 
-- Not checked on a real device: date boxes, the date filter sheet under a keyboard, board Rename on iOS, the list toolkit on iOS Safari and with a screen reader, the native date picker popup in light, Search or Create on a Mac (Cmd+K) and under a phone keyboard; on iOS, long press against scroll (Dashboard, boards, sortable rows, list rows), the jump when Edit mode opens (Safari has no scroll anchoring), the safe-area inset under the Dashboard Options bar, and Calendar and Planner touch (long press against scroll, the callout, the resize handle, the Planner's weekday swipe) (as of 2026-12-14).
+- Not checked on a real device: date boxes and pickers, Search or Create under a phone keyboard and on a Mac, the list toolkit with a screen reader, and on iOS long press against scroll, Edit mode and Calendar and Planner touch (as of 2026-12-14).
 - Android Chrome bugs parked by the user: pull-to-refresh lost after a dialog closes; a picker sheet's first swipe with the keyboard up.
 - Not built: filtering or grouping by a link with a Role (a Contact's Organizations, an Application's People); a custom field in a record header or phone row; turning a repeating Block into a Routine Block; the Planner marking days changed on the Calendar.
 - Offline, a record not viewed lately does not open (TanStack's default `gcTime` dropped it); `PageError` Retry only resets the error boundary, so a crash caused by cached data repeats; server unreachable, once retries are used up the error stays until Retry, a refocus or another answered read.
