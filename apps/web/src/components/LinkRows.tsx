@@ -100,7 +100,7 @@ function LinkRowItem({ row, icon: Icon, detailed, marked }: { row: LinkRow; icon
           {...row.link}
           aria-labelledby={ids.label}
           aria-describedby={described}
-          className={cn(inner, row.details !== undefined && "max-md:min-h-linked-row-min", "outline-none hover:bg-row-hover aria-[current=page]:bg-muted", marked && "bg-muted")}
+          className={cn(inner, row.details !== undefined && "max-md:min-h-linked-row-min", "outline-none transition-colors hover:bg-row-hover aria-[current=page]:bg-muted", marked && "bg-muted")}
         >
           {content}
           <ChevronRightIcon aria-hidden className="size-icon text-faint" />

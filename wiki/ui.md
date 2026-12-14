@@ -2,7 +2,7 @@
 
 _Cap: 80 lines._
 
-What every screen follows where the code cannot say why. Text: [ui-writing](ui-writing.md).
+What every screen follows where the code cannot say why. Text: [ui-writing](ui-writing.md). Motion: [motion](motion.md).
 
 ## Standards
 

@@ -1,31 +1,34 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
-import { canMove, timing } from "../../settings/motion";
+import { canMove, timing } from "../settings/motion";
 
 export interface Lifted {
   id: string;
-  box: DOMRect;
+  box: Pick<DOMRect, "left" | "top" | "width">;
 }
 
 export type Slide = (root: Element, lifted?: Lifted) => number;
 
-interface Taken {
-  root: Element;
-  boxes: Map<string, DOMRect>;
+export interface Sliding {
+  selector: string;
+  keyOf: (element: HTMLElement) => string;
+  wait?: number;
 }
 
-const sliding = "[data-widget-id], [data-drop-slot]";
+interface Taken {
+  root: Element;
+  boxes: Map<string, Lifted["box"]>;
+  until: number;
+}
 
-const keyOf = (element: HTMLElement) => element.dataset.widgetId ?? "drop-slot";
-
-export function useFlip(): Slide {
+export function useFlip({ selector, keyOf, wait = 0 }: Sliding): Slide {
   const taken = useRef<Taken | null>(null);
   const running = useRef<Animation[]>([]);
   useLayoutEffect(() => {
     const before = taken.current;
-    taken.current = null;
     if (!before) return;
-    const elements = [...before.root.querySelectorAll<HTMLElement>(sliding)];
     for (const slide of running.current) slide.cancel();
+    running.current = [];
+    const elements = [...before.root.querySelectorAll<HTMLElement>(selector)];
     const steps = elements.flatMap((element) => {
       const from = before.boxes.get(keyOf(element));
       const to = element.getBoundingClientRect();
@@ -34,17 +37,22 @@ export function useFlip(): Slide {
       const y = from.top - to.top;
       return Math.abs(x) < 1 && Math.abs(y) < 1 ? [] : [{ element, x, y }];
     });
+    if (steps.length === 0 && performance.now() < before.until) return;
+    taken.current = null;
     const { fade, easing } = timing();
     running.current = steps.map(({ element, x, y }) => {
       element.style.setProperty("--slide-from", `${x}px ${y}px`);
       return element.animate([{ translate: "var(--slide-from)" }, { translate: "0 0" }], { duration: fade, easing });
     });
   });
-  return useCallback((root: Element, lifted?: Lifted) => {
-    if (!canMove(root)) return 0;
-    const boxes = new Map([...root.querySelectorAll<HTMLElement>(sliding)].map((element) => [keyOf(element), element.getBoundingClientRect()]));
-    if (lifted) boxes.set(lifted.id, lifted.box);
-    taken.current = { root, boxes };
-    return timing().fade;
-  }, []);
+  return useCallback(
+    (root: Element, lifted?: Lifted) => {
+      if (!canMove(root)) return 0;
+      const boxes = new Map<string, Lifted["box"]>([...root.querySelectorAll<HTMLElement>(selector)].map((element) => [keyOf(element), element.getBoundingClientRect()]));
+      if (lifted) boxes.set(lifted.id, lifted.box);
+      taken.current = { root, boxes, until: performance.now() + wait };
+      return timing().fade;
+    },
+    [selector, keyOf, wait],
+  );
 }

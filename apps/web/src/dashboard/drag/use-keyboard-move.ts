@@ -2,7 +2,7 @@ import { copy, type Dashboard, drawnLayout, dropCard } from "@nextrole/shared";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { edgeText, type Latest, type Say, type Tell, whereText } from "./board-move";
 import { type Arrow, drawnBoxes, drawnRows, keyPlaces } from "./target";
-import type { Slide } from "./use-flip";
+import type { Slide } from "../../components/use-flip";
 
 export interface KeyboardMove {
   lifted: string | null;

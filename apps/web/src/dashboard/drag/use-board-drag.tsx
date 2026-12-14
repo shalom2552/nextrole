@@ -7,7 +7,7 @@ import { edgeScroll, keepTouchesCancelable, type Press, type PressEnd, pressOn }
 import { tokenWidth } from "../../hooks/use-main-reaches";
 import { type BoardDrawn, type Latest, type Place, type Say, type Tell, whereText } from "./board-move";
 import { besideBoard, drawnBoxes, drawnRows, hitAt, placeAt } from "./target";
-import { type Slide, useFlip } from "./use-flip";
+import { type Slide, type Sliding, useFlip } from "../../components/use-flip";
 import { type KeyboardMove, useKeyboardMove } from "./use-keyboard-move";
 
 export interface Drop {
@@ -88,6 +88,8 @@ const handle = "[data-slot=dashboard-widget] > [data-slot=card]";
 
 const headerActions = "[data-slot=widget-header-actions]";
 
+const widgets: Sliding = { selector: "[data-widget-id], [data-drop-slot]", keyOf: (element) => element.dataset.widgetId ?? "drop-slot" };
+
 const stillParts = "[data-tick], [data-slot=add-task]";
 
 function touchedPart(cell: HTMLElement, x: number, y: number): boolean {
@@ -126,7 +128,7 @@ export function useBoardDrag(drawn: BoardDrawn, place: Place | undefined): Board
     told.current = null;
     if (text) say(text());
   });
-  const slide = useFlip();
+  const slide = useFlip(widgets);
   const active = useRef<Press | null>(null);
   const board = useRef<HTMLElement | null>(null);
   const keys = useKeyboardMove(latest, board, place !== undefined, slide, say, tell);

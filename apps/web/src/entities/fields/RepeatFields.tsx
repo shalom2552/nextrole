@@ -240,7 +240,7 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
         controls={ids.well}
         aria-labelledby={property ? undefined : `${labelId} ${wordsId}`}
         data-slot="repeat-row"
-        className={cn("-me-button-x min-w-0 hover:bg-row-hover", property && "grid grid-cols-[var(--spacing-property-label)_minmax(0,auto)_1fr] items-center gap-property-gap")}
+        className={cn("-me-button-x min-w-0 transition-colors hover:bg-row-hover", property && "grid grid-cols-[var(--spacing-property-label)_minmax(0,auto)_1fr] items-center gap-property-gap")}
         onClick={toggle}
       >
         {property && label}

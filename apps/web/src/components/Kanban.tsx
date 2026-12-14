@@ -44,6 +44,7 @@ import { kanbanColumnScrollerProps, kanbanColumnSelector } from "./page-scroller
 import { useScrollEdges, useSidewaysWheel } from "./scroll-edges";
 import { usePressSensors } from "./press-sensors";
 import { type DragWords, useDragAnnouncements } from "./SortableRows";
+import { type Sliding, useFlip } from "./use-flip";
 
 interface KanbanAdd {
   label: string;
@@ -149,6 +150,8 @@ class ColumnKeyboardSensor extends KeyboardSensor {
     });
   }
 }
+
+const cards: Sliding = { selector: "[data-card-id]", keyOf: (element) => element.dataset.cardId ?? "", wait: 1000 };
 
 const columnFrame = "flex w-kanban-column shrink-0 flex-col rounded-card border bg-panel-tint";
 
@@ -315,6 +318,7 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, lead, onMove,
   const centered = useRef(snaps);
   centered.current = snaps;
   const [dragged, setDragged] = useState<Dragged<Row> | null>(null);
+  const slide = useFlip(cards);
   const [headDragged, setHeadDragged] = useState<HeadDragged | null>(null);
   const hasEmpty = all.some((column) => column.hidden === "empty");
   const revealed = dragged !== null && hasEmpty;
@@ -381,6 +385,8 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, lead, onMove,
     }
     if (!from || !over || !into?.accepts || over.id === from.column) return settle(ownColumn(active));
     settle(over.id);
+    const dropped = active.rect.current.translated;
+    if (board.current) slide(board.current, dropped ? { id: String(active.id), box: dropped } : undefined);
     onMove(from.row as Row, into.key as string | null);
   };
   const cancelled = ({ active, activatorEvent }: DragCancelEvent) => {
@@ -683,6 +689,7 @@ const KanbanCard = memo(function KanbanCard<Row>({ row, id, column, columnLabel,
       ref={ref}
       to={rowLink(row)}
       data-slot="kanban-card"
+      data-card-id={id}
       aria-describedby={attributes["aria-describedby"]}
       onFocus={() => keep(id)}
       className={cn(cardFrame, "hover:border-rule-strong [-webkit-touch-callout:none]", led && "ps-kanban-card-lead", isDragging && "opacity-idle")}

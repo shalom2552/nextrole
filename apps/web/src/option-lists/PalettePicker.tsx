@@ -78,7 +78,7 @@ function PaletteSwatches({ value, onChange, none }: PaletteSwatchesProps) {
     [measure],
   );
   const columns = (count: number) => ({ "--swatch-columns": `repeat(${equalGrid(count, across).columns},minmax(0,1fr))` }) as CSSProperties;
-  const swatch = cn("relative flex items-center justify-center rounded-control hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", cell);
+  const swatch = cn("relative flex items-center justify-center rounded-control transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", cell);
   return (
     <Loaded
       query={palette}

@@ -30,6 +30,7 @@ Read the pages whose "Read when" matches your task, and only those. On long page
 | [decisions-calendar](decisions-calendar.md) | changing the Calendar, Blocks, the Routine, Tasks or Goals |
 | [decisions-follow-ups](decisions-follow-ups.md) | changing Quiet, Needs You, Follow-Ups or logging an Interaction |
 | [ui](ui.md) | building, reviewing or briefing UI work |
+| [motion](motion.md) | adding or fixing an animation, a slide, a fade or a closing surface |
 | [ui-writing](ui-writing.md) | writing or reviewing text a user sees or hears |
 | [gotchas](gotchas.md) | the api, database or shared code surprises you, or code there looks needless |
 | [testing](testing.md) | before writing, changing or deleting a test |

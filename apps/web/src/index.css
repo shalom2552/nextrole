@@ -1545,8 +1545,9 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
   border-width: var(--spacing-checkbox-border);
   border-radius: var(--radius-checkbox);
   background-color: transparent;
-  transition-property: background-color, border-color, color;
+  transition-property: background-color, border-color, color, box-shadow;
   transition-duration: var(--duration-quick);
+  transition-timing-function: var(--ease-out);
 }
 [data-slot="checkbox"][data-state="unchecked"]:not([aria-invalid="true"], :focus-visible) {
   border-color: var(--control-edge);
@@ -3053,12 +3054,12 @@ html[data-theme-switching] {
   height: var(--calendar-hour);
   margin-inline: calc(var(--spacing-calendar-item-gap) / 2);
 }
-[data-slot="calendar"] [data-slot="skeleton"] {
+[data-slot="skeleton"] {
   animation:
     var(--animate-pulse),
-    calendar-loading-in var(--duration-surface) var(--ease-out) var(--delay-loading) backwards;
+    skeleton-in var(--duration-surface) var(--ease-out) var(--delay-loading) backwards;
 }
-@keyframes calendar-loading-in {
+@keyframes skeleton-in {
   from {
     opacity: 0;
   }

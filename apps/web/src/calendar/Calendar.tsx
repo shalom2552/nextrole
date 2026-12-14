@@ -421,7 +421,7 @@ function DateFace({ day, today }: { day: string; today: boolean }) {
   );
 }
 
-const pressLook = "outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring";
+const pressLook = "outline-none transition-colors hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring";
 
 function DayDate({ day, name, today, openDay }: { day: string; name: string; today: boolean; openDay: ((day: string) => void) | undefined }) {
   const face = <DateFace day={day} today={today} />;
