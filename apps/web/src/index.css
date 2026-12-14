@@ -876,16 +876,16 @@
   overflow-y: auto;
 }
 [data-slot="sticky-note"]:focus-within [data-capped] {
-  scroll-padding-bottom: var(--spacing-note-toolbar);
+  min-height: calc(100% - var(--spacing-note-toolbar));
+  max-height: calc(var(--spacing-note-cap) - var(--spacing-note-toolbar));
+  margin-bottom: var(--spacing-note-toolbar);
 }
 [data-slot="sticky-note"] .rich-text {
   min-height: var(--spacing-note);
   cursor: text;
 }
 [data-slot="sticky-note"]:focus-within .rich-text {
-  min-height: calc(var(--spacing-note) + var(--spacing-note-toolbar));
   margin-bottom: calc(-1 * var(--spacing-note-toolbar));
-  padding-bottom: calc(var(--spacing-rich-text-y) + var(--spacing-note-toolbar));
 }
 [data-slot="sticky-note"] .rich-text > * {
   max-width: var(--spacing-note-line);

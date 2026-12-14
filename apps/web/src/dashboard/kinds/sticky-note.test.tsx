@@ -173,37 +173,6 @@ test("the header edits the Note's title: Enter saves it with the caret kept, and
   expect((renamed as HTMLInputElement).value).toBe("Salary notes");
 });
 
-test("a dated Note shows its Reminder line under the text, with Done; Done on a repeat moves it to its next date", async () => {
-  const api = await openDashboard([sticky(1, { note: weekly.id }), sticky(2, { note: salary.id })]);
-  const region = await screen.findByRole("region", { name: "Weekly review" });
-  const when = await waitFor(() => region.querySelector("[data-slot=note-when]") as HTMLElement);
-  expect(when.textContent).toContain(copy.records.notes.rule.every(1, copy.records.notes.rule.units.weekly));
-  fireEvent.click(within(region).getByRole("button", { name: copy.records.notes.markDone.label("Weekly review") }));
-  await waitFor(() => expect(noteWrites(api)).toEqual([expect.objectContaining({ method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: expect.any(Object), state: "open" } })]));
-  expect((await screen.findByRole("region", { name: "Salary research" })).querySelector("[data-slot=note-when]")).toBeNull();
-});
-
-test("Done on a one-time Note says Done, and focus on its button goes to the Widget as the button leaves", async () => {
-  const cv = note(7, { title: "Update CV", reminder: { at: "2026-11-20T00:00:00.000Z", timed: false } });
-  const api = await openDashboard([sticky(1, { note: cv.id })], [cv]);
-  const region = await screen.findByRole("region", { name: "Update CV" });
-  const done = await within(region).findByRole("button", { name: copy.records.notes.markDone.label("Update CV") });
-  act(() => done.focus());
-  fireEvent.click(done);
-
-  await waitFor(() => expect(region.querySelector("[data-slot=note-when]")?.textContent).toBe(copy.records.notes.doneMark));
-  expect(noteWrites(api)).toEqual([{ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { state: "done" } }]);
-  await waitFor(() => expect(document.activeElement).toBe(region.closest("[data-slot=dashboard-widget]")));
-});
-
-test("a done Note shows Done under its text and no Done button", async () => {
-  const booked = note(6, { title: "Book a mock interview", reminder: { at: "2026-11-20T00:00:00.000Z", timed: false }, state: "done" });
-  await openDashboard([sticky(1, { note: booked.id })], [booked]);
-  const region = await screen.findByRole("region", { name: "Book a mock interview" });
-  await waitFor(() => expect(region.querySelector("[data-slot=note-when]")?.textContent).toBe(copy.records.notes.doneMark));
-  expect(within(region).queryByRole("button", { name: copy.records.notes.markDone.label("Book a mock interview") })).toBeNull();
-});
-
 test("Open leads to the Note's page", async () => {
   await openDashboard([sticky(1, { note: salary.id })]);
 

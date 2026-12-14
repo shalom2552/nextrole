@@ -18,7 +18,7 @@ import {
   updatedKey,
 } from "@nextrole/shared";
 import { act, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, type Mock, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, type Mock, onTestFinished, test, vi } from "vitest";
 import { browserTimeZone } from "../api/client";
 import { api, openAddress, resetPage, serve, toastOf } from "../entities/entity-pages-fixtures";
 import { testRecord } from "../entities/fake-api";
@@ -438,6 +438,8 @@ const openRepeat = () => fireEvent.click(within(reminderCard()).getByRole("butto
 const leaveReminder = () => act(() => screen.getByRole("button", { name: copy.common.moreActions }).focus());
 
 test("a Note's page has Mark as Done before More; pressed it turns to Mark as Not Done, pressed, with its done mark, with focus on it; it asks what mentions it, as any linkable record", async () => {
+  const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
+  onTestFinished(() => width.mockRestore());
   await openAddress(`/notes/${cv.id}`);
   await screen.findByRole("heading", { level: 1, name: "Update CV" });
   const done = markDone() as HTMLElement;

@@ -21,16 +21,18 @@ const noIcon = () => undefined;
 interface WidgetFrameProps {
   shown: ShownWidget;
   editControls?: ReactNode;
+  saveInDraft?: ((options: Readonly<Record<string, unknown>>) => void) | undefined;
 }
 
-export function WidgetFrame({ shown, editControls }: WidgetFrameProps) {
+export function WidgetFrame({ shown, editControls, saveInDraft }: WidgetFrameProps) {
   const { widget, kind, title } = shown;
   const options = readOptions(kind, widget.options);
   const useTint = kind.useTint ?? noTint;
   const tint = useTint(options);
   const useIcon = kind.useIcon ?? noIcon;
   const icon = useIcon(options) ?? kind.icon;
-  const save = savingChanges(widget.options, options, useOptionsSave(widget.id));
+  const send = useOptionsSave(widget.id);
+  const save = savingChanges(widget.options, options, saveInDraft ? async (values) => saveInDraft(values) : send);
   const [menu, setMenu] = useState(false);
   const [picking, setPicking] = useState<string | null>(null);
   const all: Readonly<Record<string, WidgetOption>> = kind.options;
@@ -46,14 +48,19 @@ export function WidgetFrame({ shown, editControls }: WidgetFrameProps) {
   const pick = useWindowPick(body, save, widget.options);
   const gear = configurable && <WidgetOptionsMenu shown={shown} parts={parts} pick={pick} open={menu} onOpenChange={setMenu} />;
   const editing = editControls !== undefined;
-  const actions = editing
-    ? editControls
-    : (Action || gear) && (
-        <>
-          {Action && <Action {...parts} />}
-          {gear}
-        </>
-      );
+  const actions = editing ? (
+    <>
+      {gear}
+      {editControls}
+    </>
+  ) : (
+    (Action || gear) && (
+      <>
+        {Action && <Action {...parts} />}
+        {gear}
+      </>
+    )
+  );
   const pickers = Object.entries(all).flatMap(([key, option]) => (isWindowOption(option) ? [[key, option] as const] : []));
 
   return (

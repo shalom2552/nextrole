@@ -17,19 +17,13 @@ import { recordQuery } from "../../entities/api";
 import { checkEntityField, fieldCopyKey, useSaveEntityField } from "../../entities/EntityInlineField";
 import { sameFieldValue } from "../../entities/fields/kinds";
 import { recordPath } from "../../entities/paths";
-import { useMinuteClock } from "../../hooks/use-minute-clock";
-import { useToday } from "../../hooks/use-today";
-import { whenLine } from "../../notes/note-cards";
 import { NotePicker } from "../../notes/NotePicker";
-import { MarkDoneButton } from "../../notes/MarkDoneButton";
 import { usePalette } from "../../option-lists/api";
 import { usePaletteHex } from "../../option-lists/colors";
 import { ColorDot } from "../../option-lists/OptionBadge";
 import { NoColorMark, PaletteColors } from "../../option-lists/PalettePicker";
 import { SubViewHeader, SubViewItem, SubViews } from "../../lists/SubViews";
 import { useSetNoteColor } from "../../notes/note-color";
-import { markableNote } from "../../notes/use-mark-done";
-import { WhenText } from "../../notes/WhenText";
 import { NoChoice } from "../WidgetOptionsMenu";
 import { defineWidgetKind, type WidgetBodyProps, type WidgetMenuProps } from "../kind";
 import { useKeepHeight } from "../landed";
@@ -101,7 +95,6 @@ function NoteLanded({ record, label }: { record: EntityRecord; label: string }) 
   return (
     <div ref={keep} className="flex flex-1 flex-col">
       <NoteText key={record.id} record={record} label={label} />
-      <NoteWhen record={record} />
     </div>
   );
 }
@@ -147,22 +140,6 @@ function NoteText({ record, label }: { record: EntityRecord; label: string }) {
         </div>
       )}
     </InlineField>
-  );
-}
-
-function NoteWhen({ record }: { record: EntityRecord }) {
-  const line = whenLine(record.values, useToday(), useMinuteClock());
-  const note = markableNote(record);
-  if (!line) return null;
-  return (
-    <div className="flex min-h-option-row items-center gap-buttons border-t px-card">
-      <WhenText line={line} className="flex-1" />
-      {note && (
-        <span data-slot="widget-row-actions" className="flex shrink-0 items-center">
-          <MarkDoneButton note={note} />
-        </span>
-      )}
-    </div>
   );
 }
 

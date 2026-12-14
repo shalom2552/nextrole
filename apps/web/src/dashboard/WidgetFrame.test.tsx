@@ -245,7 +245,7 @@ test("a kind's own heading takes the title's place, and the region keeps its nam
   expect(within(region).getByRole("heading", { name: noted.words.title })).toBeDefined();
 });
 
-test("in Edit mode the header holds the Move grip, the title and the edit controls in place of its actions, and the body is inert", async () => {
+test("in Edit mode the header holds the Move grip, the title, its Settings and the edit controls, and the body is inert", async () => {
   renderFrame(headed, { line: "first" }, { editControls: <button type="button">Edit Control</button> });
 
   const region = await screen.findByRole("region", { name: noted.words.title });
@@ -253,7 +253,11 @@ test("in Edit mode the header holds the Move grip, the title and the edit contro
   const outsideBody = within(region)
     .getAllByRole("button")
     .filter((button) => !button.closest("[data-slot=widget-body]"));
-  expect(outsideBody.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([copy.dashboard.edit.named.move(noted.words.title), "Edit Control"]);
+  expect(outsideBody.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
+    copy.dashboard.edit.named.move(noted.words.title),
+    copy.dashboard.settings(noted.words.title),
+    "Edit Control",
+  ]);
   expect(within(region).getByRole("button", { name: "Edit Control" }).closest("[data-slot=widget-header-actions]")?.closest("[data-slot=card-header]")).not.toBeNull();
   expect(region.querySelector("[data-slot=widget-body]")?.hasAttribute("inert")).toBe(true);
 });

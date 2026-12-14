@@ -14,7 +14,6 @@ interface FileDropDialogProps {
   kind: FileKind;
   multiple?: boolean;
   actionLabel: string;
-  destructive?: boolean;
   onSubmit: (files: File[]) => unknown;
 }
 
@@ -36,7 +35,7 @@ export function FileDropDialog({ open, onOpenChange, title, description, ...body
 
 type BodyProps = Omit<FileDropDialogProps, "open" | "onOpenChange" | "title" | "description">;
 
-function FileDropBody({ warning: openingWarning, kind, multiple = false, actionLabel, destructive = false, onSubmit }: BodyProps) {
+function FileDropBody({ warning: openingWarning, kind, multiple = false, actionLabel, onSubmit }: BodyProps) {
   const view = useDialogView();
   const [files, setFiles] = useState<File[]>([]);
   const [pending, setPending] = useState(false);
@@ -74,7 +73,7 @@ function FileDropBody({ warning: openingWarning, kind, multiple = false, actionL
           <Button type="button" variant="outline" onClick={view.close}>
             {copy.common.cancel}
           </Button>
-          <Button type="button" variant={destructive ? "destructive" : "default"} disabled={files.length === 0} aria-disabled={pending || undefined} onClick={submit}>
+          <Button type="button" disabled={files.length === 0} aria-disabled={pending || undefined} onClick={submit}>
             {pending && <LoaderCircleIcon aria-hidden data-icon="inline-start" className="animate-spin" />}
             {actionLabel}
           </Button>

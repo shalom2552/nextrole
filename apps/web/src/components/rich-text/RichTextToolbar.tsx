@@ -6,7 +6,7 @@ import { Bold, Heading, Heading1, Heading2, Heading3, Italic, List, ListOrdered,
 import { Toggle, toggleVariants } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { useScrollEdges } from "../scroll-edges";
+import { useScrollEdges, useSidewaysWheel } from "../scroll-edges";
 
 interface Action {
   label: string;
@@ -52,6 +52,7 @@ export function RichTextToolbar({ editor }: { editor: Editor }) {
   });
   const row = useRef<HTMLDivElement>(null);
   const { more, measure } = useScrollEdges(row);
+  useSidewaysWheel(row);
 
   return (
     <TooltipProvider>
@@ -62,7 +63,7 @@ export function RichTextToolbar({ editor }: { editor: Editor }) {
         data-more={more}
         onScroll={measure}
         onMouseDown={(event) => event.preventDefault()}
-        className="edge-fade flex gap-toolbar-gap overflow-x-auto border-b border-input p-toolbar [scrollbar-width:none]"
+        className="edge-fade flex gap-toolbar-gap overflow-x-auto overflow-y-hidden border-b border-input p-toolbar [scrollbar-width:none]"
       >
         {actions.map((action, index) => {
           const level = active[index] ?? 0;

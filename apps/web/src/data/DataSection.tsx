@@ -89,7 +89,6 @@ function DataGroups({ summary }: { summary: DataSummary }) {
         warning={words.import.dialogBody(records)}
         kind={backupFileKind}
         actionLabel={words.import.button}
-        destructive
         onSubmit={([file]) => file && wipe.mutateAsync({ kind: "import", file })}
       />
       {asking && (

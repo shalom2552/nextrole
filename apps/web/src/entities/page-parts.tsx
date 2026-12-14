@@ -24,7 +24,7 @@ import { InteractionsSection } from "../interactions/InteractionsSection";
 import { linksQuery } from "../links/api";
 import { LinksSection } from "../links/LinksSection";
 import { EditedLine } from "../notes/EditedLine";
-import { RecordMarkDone } from "../notes/MarkDoneButton";
+import { RecordMarkDone } from "../notes/RecordMarkDone";
 import { NotesPage } from "../notes/NotesPage";
 import { useNoteMenu } from "../notes/use-mark-done";
 import type { PageComponent } from "../shell/nav";

@@ -1,4 +1,4 @@
-import { addCard, copy, type Dashboard, drawnLayout, drawnOrder, removeCard, type SourceNames, setLayout, setWidth, type Widget, widgetNamedBy } from "@nextrole/shared";
+import { addCard, copy, type Dashboard, drawnLayout, drawnOrder, removeCard, type SourceNames, setLayout, setWidgetOptions, setWidth, type Widget, widgetNamedBy } from "@nextrole/shared";
 import { useLocation } from "@tanstack/react-router";
 import { CheckIcon, LayoutDashboardIcon, PencilIcon, PlusIcon } from "lucide-react";
 import { type RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -78,6 +78,11 @@ export function DashboardPage() {
   const cardEdit = useMemo<CardEdit>(
     () => ({
       setWidth: (id, width) => change((current) => setWidth(current, id, width)),
+      setOptions: (id, options) =>
+        change((current) => {
+          const set = setWidgetOptions(current, id, { ...options });
+          return set.ok ? set.value : current;
+        }),
       remove: (id) => {
         const { dashboard, fit } = drawn.current;
         const order = dashboard ? drawnOrder(drawnLayout(dashboard, fit)).map((card) => card.widget.id) : [];

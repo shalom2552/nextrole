@@ -187,7 +187,7 @@ async function editing(dashboard: Dashboard = three, answer?: Answer, mainWidth 
   return api;
 }
 
-test("Edit Dashboard turns Edit mode on with focus on the panel's Add Widget, each card header ends in named Width and Remove and the body is inert, and Done with no change sends nothing", async () => {
+test("Edit Dashboard turns Edit mode on with focus on the panel's Add Widget, each card header ends in its Settings, named Width and Remove and the body is inert, and Done with no change sends nothing", async () => {
   const api = await editing();
 
   expect(document.activeElement).toBe(button(edit.addWidget));
@@ -196,7 +196,7 @@ test("Edit Dashboard turns Edit mode on with focus on the panel's Add Widget, ea
     within(cellNamed(quiet.title))
       .getAllByRole("button")
       .map((one) => one.getAttribute("aria-label") ?? one.textContent),
-  ).toEqual([edit.named.move(quiet.title), edit.named.width(quiet.title), edit.named.remove(quiet.title)]);
+  ).toEqual([edit.named.move(quiet.title), copy.dashboard.settings(quiet.title), edit.named.width(quiet.title), edit.named.remove(quiet.title)]);
   expect(removeOf(quiet.title).closest("[data-slot=card-header]")).not.toBeNull();
   expect(cells().every((cell) => cell.querySelector("[data-slot=widget-body]")?.hasAttribute("inert"))).toBe(true);
 

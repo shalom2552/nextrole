@@ -11,6 +11,7 @@ import type { CardFocus } from "./card-focus";
 
 export interface CardEdit {
   setWidth: (id: string, width: Width) => void;
+  setOptions: (id: string, options: Readonly<Record<string, unknown>>) => void;
   remove: (id: string) => void;
   place: Place;
 }
@@ -51,7 +52,11 @@ export const WidgetCard = memo(function WidgetCard({ widget, kind, title, width,
       style={{ "--card-width": width } as CSSProperties}
       className={cn("col-span-(--card-width) grid min-w-0 rounded-card data-lifted:shadow-lg", held && [slotLook, "*:invisible"])}
     >
-      <WidgetFrame shown={shown} editControls={edit && <EditControls widget={widget} title={title} edit={edit} columns={columns} />} />
+      <WidgetFrame
+        shown={shown}
+        editControls={edit && <EditControls widget={widget} title={title} edit={edit} columns={columns} />}
+        saveInDraft={edit && ((options) => edit.setOptions(widget.id, options))}
+      />
     </div>
   );
 });
