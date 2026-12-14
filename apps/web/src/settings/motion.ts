@@ -44,6 +44,8 @@ export function startOnNextFrame(animation: Animation): Animation {
   return animation;
 }
 
+const lateStart = 34;
+
 export function restartCssAnimationsOnTheirFrame() {
   document.addEventListener(
     "animationstart",
@@ -55,7 +57,9 @@ export function restartCssAnimationsOnTheirFrame() {
         const effect = animation.effect;
         if (!(effect instanceof KeyframeEffect) || effect.target !== target || effect.pseudoElement !== pseudo) continue;
         if (!("animationName" in animation) || animation.animationName !== event.animationName) continue;
-        if (animation.playState === "running" && effect.getTiming().delay === 0) animation.startTime = document.timeline.currentTime;
+        const now = document.timeline.currentTime;
+        if (animation.playState !== "running" || effect.getTiming().delay !== 0 || typeof now !== "number" || typeof animation.startTime !== "number") continue;
+        if (now - animation.startTime > lateStart) animation.startTime = now;
       }
     },
     true,

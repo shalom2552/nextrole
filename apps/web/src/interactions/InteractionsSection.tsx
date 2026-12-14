@@ -295,35 +295,37 @@ function LogButtons({ of, record, linkKey }: { of: EntityType; record: EntityRec
   };
   return (
     // biome-ignore lint/a11y/useSemanticElements: Chrome neither scrolls nor lets shrink what a fieldset holds.
-    <div role="group" aria-label={words.logButtons} data-fill-row="" className="flex min-w-0 flex-wrap items-center gap-buttons border-b px-card py-card-hint md:flex-nowrap">
-      <div data-slot="log-direction" data-joined="" className="grid w-full min-w-0 grid-cols-2 md:flex md:w-auto">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="outline"
-              aria-label={words.directionLine(from, to)}
-              aria-describedby={hint}
-              data-slot="direction-line"
-              className="col-span-2 min-w-0 shrink justify-start pointer-coarse:h-button-hit"
-              onClick={() => setDirection(direction === "outgoing" ? "incoming" : "outgoing")}
-            >
-              {side(from)}
-              <ArrowRightIcon className="text-muted-foreground" />
-              {side(to)}
-              <span data-slot="swap-direction" className="ms-auto flex size-chip shrink-0 items-center justify-center rounded-item text-muted-foreground transition-colors">
-                <ArrowRightLeftIcon />
-              </span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{words.swapDirection}</TooltipContent>
-        </Tooltip>
-        {logButton("message", "min-w-0 pointer-coarse:h-button-hit")}
-        {logButton("call", "min-w-0 pointer-coarse:h-button-hit")}
+    <div role="group" aria-label={words.logButtons} className="@container/log-row border-b">
+      <div className="flex min-w-0 flex-wrap items-center gap-buttons px-card py-card-hint @log-row/log-row:flex-nowrap">
+        <div data-slot="log-direction" data-joined="" className="grid w-full min-w-0 grid-cols-2 @log-row/log-row:flex @log-row/log-row:w-auto">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                aria-label={words.directionLine(from, to)}
+                aria-describedby={hint}
+                data-slot="direction-line"
+                className="col-span-2 min-w-0 shrink justify-start pointer-coarse:h-button-hit"
+                onClick={() => setDirection(direction === "outgoing" ? "incoming" : "outgoing")}
+              >
+                {side(from)}
+                <ArrowRightIcon className="text-muted-foreground" />
+                {side(to)}
+                <span data-slot="swap-direction" className="ms-auto flex size-chip shrink-0 items-center justify-center rounded-item text-muted-foreground transition-colors">
+                  <ArrowRightLeftIcon />
+                </span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{words.swapDirection}</TooltipContent>
+          </Tooltip>
+          {logButton("message", "min-w-0 pointer-coarse:h-button-hit")}
+          {logButton("call", "min-w-0 pointer-coarse:h-button-hit")}
+        </div>
+        <span id={hint} hidden>
+          {words.swapDirection}
+        </span>
+        {logButton("meeting", "pointer-coarse:h-button-hit @max-log-row/log-row:flex-1")}
       </div>
-      <span id={hint} hidden>
-        {words.swapDirection}
-      </span>
-      {logButton("meeting", "pointer-coarse:h-button-hit")}
     </div>
   );
 }

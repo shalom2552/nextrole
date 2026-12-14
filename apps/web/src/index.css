@@ -404,6 +404,7 @@
   --container-record-panel-wider: 100rem;
   --container-note-columns: 36rem;
   --container-note-three: 60rem;
+  --container-log-row: 25rem;
   --container-widget-table: 30rem;
   --container-widget-rows: 30rem;
   --container-calendar-day-narrow: 4rem;
@@ -2088,7 +2089,7 @@ html {
   }
 }
 [data-slot="log-direction"] > button[data-variant][data-size] {
-  @variant max-md {
+  @container log-row (width < --theme(--container-log-row)) {
     &:nth-child(1) {
       border-radius: var(--radius-item) var(--radius-item) 0 0;
     }
