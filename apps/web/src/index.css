@@ -439,7 +439,6 @@
   --spacing-property: 2rem;
   --spacing-property-label-y: 0.375rem;
   --spacing-record-name: calc(var(--text-record-title) * var(--text-record-title--line-height) + 2 * var(--spacing-hairline));
-  --spacing-record-name-max: calc(3 * var(--text-record-title) * var(--text-record-title--line-height) + 2 * var(--spacing-hairline));
   --spacing-tile: 3rem;
   --spacing-tile-gap: 0.875rem;
   --spacing-tile-icon: 1.375rem;
@@ -615,7 +614,8 @@
   --radius-rich-code: 0.25rem;
   --spacing-toolbar: 0.25rem;
   --spacing-toolbar-gap: 0.125rem;
-  --spacing-note-toolbar: calc(2rem + 2 * var(--spacing-toolbar) + var(--spacing-hairline));
+  --spacing-rich-toolbar: calc(2rem + 2 * var(--spacing-toolbar) + var(--spacing-hairline));
+  --spacing-note-toolbar: var(--spacing-rich-toolbar);
   --spacing-note: calc(4lh + var(--spacing-rich-text-y));
   --spacing-note-cap: calc(16lh + var(--spacing-rich-text-y));
   --spacing-fold: calc(10lh + 2 * var(--spacing-rich-text-y));
@@ -862,14 +862,11 @@
   background-color: var(--card-fill, var(--card));
 }
 [data-slot="sticky-note"] [data-slot="rich-text-frame"] {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr);
   border-width: 0;
   border-radius: 0;
   box-shadow: none;
 }
 [data-slot="sticky-note"] [data-capped] {
-  grid-area: 1 / 1;
   min-height: 100%;
   max-height: var(--spacing-note-cap);
   overflow-y: auto;
@@ -1593,24 +1590,32 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
   translate: calc(var(--spacing-switch-width) - var(--spacing-switch-knob) - 2 * var(--spacing-switch-inset));
 }
 
+[data-slot="inline-field"] [data-slot="rich-text-frame"] {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  & > * {
+    grid-area: 1 / 1;
+  }
+}
 [data-slot="inline-field"] [data-slot="rich-text-frame"] [role="toolbar"] {
-  order: 1;
-  border-top: 1px solid var(--input);
-  border-bottom: 0;
-}
-[data-slot="inline-field"] [data-slot="rich-text-frame"]:not(:focus-within) [role="toolbar"] {
-  display: none;
-}
-[data-slot="inline-field"] [data-slot="sticky-note"] [data-slot="rich-text-frame"] [role="toolbar"] {
-  grid-area: 1 / 1;
   align-self: end;
   z-index: 1;
-  border-top: var(--spacing-hairline) solid var(--border);
-  background-color: var(--card-fill, var(--card));
+  border-top: var(--spacing-hairline) solid var(--input);
+  border-bottom: 0;
   transition: opacity var(--duration-quick) var(--ease-out);
   @starting-style {
     opacity: 0;
   }
+}
+[data-slot="inline-field"] [data-slot="rich-text-frame"]:not(:focus-within) [role="toolbar"] {
+  display: none;
+}
+[data-slot="inline-field"] [data-slot="rich-text-frame"]:focus-within .rich-text:not([data-slot="sticky-note"] *) {
+  padding-bottom: calc(var(--spacing-rich-text-y) + var(--spacing-rich-toolbar));
+}
+[data-slot="inline-field"] [data-slot="sticky-note"] [data-slot="rich-text-frame"] [role="toolbar"] {
+  border-top-color: var(--border);
+  background-color: var(--card-fill, var(--card));
 }
 @media (pointer: coarse) {
   :root {
@@ -1897,7 +1902,7 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
     --line-box: var(--spacing-button-hit);
   }
 }
-[data-slot="repeat-fields"][data-editing] > [data-slot="repeat-row"] {
+[data-slot="repeat-row"] {
   min-height: max(var(--spacing-property), var(--text-body--line-height) + var(--text-caption--line-height));
   @media (pointer: coarse) {
     min-height: max(var(--spacing-button-hit), var(--text-body--line-height) + var(--text-caption--line-height));
@@ -1907,10 +1912,10 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
   overflow: hidden;
 }
 [data-slot="record-name"] :is([data-slot="line-input"]:not(:focus), [data-slot="option-picker-trigger"]) {
-  max-height: calc(var(--spacing-record-name-max) + 2 * var(--spacing-picker-item-y));
+  max-height: calc(var(--spacing-record-name) + 2 * var(--spacing-picker-item-y));
 }
 [data-slot="record-name"] [data-slot="record-name-text"] {
-  max-height: var(--spacing-record-name-max);
+  max-height: var(--spacing-record-name);
 }
 [data-slot="record-name"][data-cut] :is([data-slot="line-input"]:not(:focus), [data-slot="option-picker-trigger"], [data-slot="record-name-text"]) {
   --name-last: calc(1lh + var(--spacing-picker-item-y));
