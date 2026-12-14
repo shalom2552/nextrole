@@ -18,8 +18,8 @@ import {
   weekDays,
   weekOf,
 } from "@nextrole/shared";
-import { useNavigate } from "@tanstack/react-router";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { CalendarRangeIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { focusLost } from "@/lib/focus-lost";
@@ -37,6 +37,7 @@ import { useAllCustomFields } from "../custom-fields/api";
 import { recordPath } from "../entities/paths";
 import { useBelow } from "../hooks/use-below";
 import { useExit } from "../hooks/use-exit";
+import { plannerPath } from "../planner/paths";
 import { useToday } from "../hooks/use-today";
 import { ToolbarShell } from "../lists/ToolbarShell";
 import { useSettings } from "../settings/api";
@@ -112,6 +113,7 @@ function useBesideRange({ start, length, drawn }: BesideRange, settings: Setting
 function CalendarDays({ settings }: { settings: Settings }) {
   const today = useToday();
   const phone = useBelow("md");
+  const labeled = !useBelow("xl");
   const navigate = useNavigate();
   const search = useSearchOn(calendarPath);
   const day = dayOf(search, today);
@@ -255,6 +257,16 @@ function CalendarDays({ settings }: { settings: Settings }) {
       onClick={() => leavePanel(() => (listing ? goStep(by) : pager.step(by)))}
     />
   );
+  const plannerButton = labeled ? (
+    <Button variant="outline" asChild>
+      <Link to={plannerPath}>
+        <CalendarRangeIcon />
+        {copy.app.nav.planner}
+      </Link>
+    </Button>
+  ) : (
+    <IconButton label={copy.app.nav.planner} icon={CalendarRangeIcon} to={plannerPath} variant="outline" size="icon" />
+  );
   const showProps = { groups: kinds.groups, hidden, onToggle: toggle, onShowAll: showAll };
   const create = { ...editing.create, label: copy.records.page.new(copy.terms.block) };
   const tools = (
@@ -264,6 +276,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
         {stepButton(-1)}
         {stepButton(1)}
       </div>
+      {plannerButton}
       {!phone && <ViewSwitch view={view} onChange={pickView} />}
       <ShowMenu {...showProps} view={phone ? { view, onChange: pickView } : undefined} />
     </>

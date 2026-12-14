@@ -76,7 +76,7 @@ export function EntityInlineField({
       value={value}
       saveOn={saveOn ?? kindSaveOn}
       equals={(a, b) => sameFieldValue(field, a, b)}
-      check={(next) => checkEntityField(type, field, next)}
+      check={draft ? undefined : (next) => checkEntityField(type, field, next)}
       error={error}
       copy={recordId ? { key: fieldCopyKey(type, recordId, field), current } : undefined}
       revertRefused={type.atLeastOne?.keys.some((key) => key === field.key)}

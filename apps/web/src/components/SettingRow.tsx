@@ -44,6 +44,7 @@ export const fillsRow: ReadonlySet<SettingRowLayout> = new Set(["fill", "under"]
 
 interface SettingRowProps {
   label: string;
+  name?: ReactNode;
   htmlFor?: string;
   description?: ReactNode;
   descriptionId?: string;
@@ -55,7 +56,7 @@ interface SettingRowProps {
   children?: ReactNode;
 }
 
-export function SettingRow({ label, htmlFor, description, descriptionId, layout = "inline", grow, below, className, inert, children }: SettingRowProps) {
+export function SettingRow({ label, name, htmlFor, description, descriptionId, layout = "inline", grow, below, className, inert, children }: SettingRowProps) {
   const inCard = useContext(InRowsCard);
   const classes = layouts[layout];
   const labelId = useId();
@@ -64,9 +65,10 @@ export function SettingRow({ label, htmlFor, description, descriptionId, layout 
       orientation="horizontal"
       aria-labelledby={htmlFor ? undefined : labelId}
       data-setting-row=""
+      data-row=""
       inert={inert}
       className={cn(
-        "min-h-setting-row items-center gap-x-setting-columns gap-y-0 border-b py-setting-row-y last:border-b-0 has-[>[data-slot=field-content]]:items-center",
+        "@container/setting-row min-h-setting-row items-center gap-x-setting-columns gap-y-0 border-b py-setting-row-y last:border-b-0 has-[>[data-slot=field-content]]:items-center",
         classes.row,
         description && "max-md:flex-wrap",
         below && "flex-wrap",
@@ -74,10 +76,16 @@ export function SettingRow({ label, htmlFor, description, descriptionId, layout 
         className,
       )}
     >
-      <FieldContent className={cn("min-w-0", grow && "flex-none", classes.label, below && "grow basis-0")}>
-        <FieldLabel id={labelId} htmlFor={htmlFor} className={cn("max-w-full text-setting-title max-md:min-w-0", grow ? "max-md:flex-none" : classes.phoneLabel, below && "max-md:basis-0")}>
-          <span className="min-w-0 wrap-break-word">{label}</span>
-        </FieldLabel>
+      <FieldContent
+        className={cn("min-w-0 @max-setting-row-narrow/setting-row:[--spacing-setting-label:var(--spacing-setting-label-narrow)]", grow && "flex-none", classes.label, below && "grow basis-0")}
+      >
+        {name ? (
+          <div className={cn("flex min-w-0 max-w-full", classes.phoneLabel)}>{name}</div>
+        ) : (
+          <FieldLabel id={labelId} htmlFor={htmlFor} className={cn("max-w-full text-setting-title max-md:min-w-0", grow ? "max-md:flex-none" : classes.phoneLabel, below && "max-md:basis-0")}>
+            <span className="min-w-0 wrap-break-word">{label}</span>
+          </FieldLabel>
+        )}
         {description && (
           <FieldDescription id={descriptionId} className={cn("text-help text-balance max-md:mt-0 max-md:basis-full max-md:text-pretty", classes.hint)}>
             {description}
@@ -89,6 +97,7 @@ export function SettingRow({ label, htmlFor, description, descriptionId, layout 
           data-setting-control=""
           data-grow={grow || fillsRow.has(layout) ? "" : undefined}
           data-fill-row={layout === "under-on-phone" ? "" : undefined}
+          data-layout={layout}
           className={cn("flex min-w-0 flex-col items-end *:max-w-full", grow ? "flex-1" : classes.control)}
         >
           <InSettingRow value={true}>{children}</InSettingRow>

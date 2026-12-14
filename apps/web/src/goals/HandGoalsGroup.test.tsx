@@ -23,7 +23,7 @@ function renderGoals(goals = [{ id: "gym", name: "Gym", number: 3, on: true }]) 
     <QueryClientProvider client={createQueryClient()}>
       <UndoProvider>
         <TooltipProvider>
-          <HandGoalsGroup below={() => null} />
+          <HandGoalsGroup />
         </TooltipProvider>
       </UndoProvider>
     </QueryClientProvider>,
@@ -31,15 +31,10 @@ function renderGoals(goals = [{ id: "gym", name: "Gym", number: 3, on: true }]) 
   return screen.findByRole("region", { name: words.byYou });
 }
 
-const menuOf = (card: HTMLElement, name: string) => within(card).getByRole("button", { name: words.actions(name) });
+const trashOf = (card: HTMLElement, name: string) => within(card).getByRole("button", { name: copy.common.components.rowDelete.label(name) });
+const nameBoxes = (card: HTMLElement) => within(card).getAllByRole("textbox", { name: words.name }) as HTMLTextAreaElement[];
 
-async function choose(card: HTMLElement, name: string, action: string) {
-  fireEvent.pointerDown(menuOf(card, name), { button: 0, pointerType: "mouse" });
-  fireEvent.click(menuOf(card, name));
-  fireEvent.click(await screen.findByRole("menuitem", { name: action }));
-}
-
-test("Counted by You lists your Goals with a switch and the weekly number of each one on; a typed name and Enter adds one, on, at one a week", async () => {
+test("Custom Goals lists your Goals with a switch and the weekly number of each one on; a typed name and Enter adds one, on, at one a week", async () => {
   const card = await renderGoals([
     { id: "gym", name: "Gym", number: 3, on: true },
     { id: "read", name: "Read", number: 2, on: false },
@@ -110,33 +105,96 @@ test("the switch and the number save in place; a number outside 1 to 999 is refu
   await waitFor(() => expect(within(card).queryByRole("textbox", { name: handGoalNumber("Gym").label })).toBeNull());
 });
 
-test("Rename in the row's menu saves the new name; a taken one shows in the dialog", async () => {
+test("Custom Goals says where they are counted, and its rows are one line with no count, no bar and no plus or minus", async () => {
+  const card = await renderGoals();
+  await within(card).findByRole("switch", { name: "Gym" });
+  expect(within(card).getByText(words.byYouDescription)).toBeDefined();
+  expect(within(card).queryByRole("button", { name: words.more("Gym") })).toBeNull();
+  expect(within(card).queryByRole("button", { name: words.fewer("Gym") })).toBeNull();
+  expect(within(card).queryByText(words.of(0, 3))).toBeNull();
+  expect(within(card).queryByRole("button", { name: /More actions/ })).toBeNull();
+});
+
+test("the name is edited in place: Enter saves it, Escape takes it back, a taken or empty name shows why and saves nothing", async () => {
   const card = await renderGoals([
     { id: "gym", name: "Gym", number: 3, on: true },
     { id: "read", name: "Read", number: 2, on: true },
   ]);
   await within(card).findByRole("switch", { name: "Gym" });
-  await choose(card, "Gym", words.rename);
-  const dialog = await screen.findByRole("dialog", { name: words.renameTitle });
-  const name = within(dialog).getByRole("textbox", { name: words.name });
+  const [name] = nameBoxes(card) as [HTMLTextAreaElement];
+  expect(name.value).toBe("Gym");
+
+  name.focus();
+  fireEvent.change(name, { target: { value: "Gone" } });
+  fireEvent.keyDown(name, { key: "Escape" });
+  await waitFor(() => expect(name.value).toBe("Gym"));
+
+  fireEvent.change(name, { target: { value: "" } });
+  fireEvent.keyDown(name, { key: "Enter" });
+  expect(await within(card).findByText(copy.common.requiredError(words.name))).toBeDefined();
 
   fireEvent.change(name, { target: { value: "read" } });
-  fireEvent.click(within(dialog).getByRole("button", { name: copy.common.save }));
-  expect(await within(dialog).findByText(copy.common.nameTakenError(copy.terms.goal))).toBeDefined();
+  fireEvent.blur(name);
+  expect(await within(card).findByText(copy.common.nameTakenError(copy.terms.goal))).toBeDefined();
+  expect(api.writes.some((write) => write.method === "PATCH" && (write.body as { name?: string }).name === "")).toBe(false);
 
+  name.focus();
   fireEvent.change(name, { target: { value: "Gym Twice" } });
-  fireEvent.click(within(dialog).getByRole("button", { name: copy.common.save }));
+  fireEvent.keyDown(name, { key: "Enter" });
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: "/api/goals/gym", body: { name: "Gym Twice" } }));
   expect(await within(card).findByRole("switch", { name: "Gym Twice" })).toBeDefined();
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
-test("Delete in the row's menu removes the Goal at once, and the toast's Undo brings it back", async () => {
+test("the trash on a row deletes the Goal at once, and the toast's Undo brings it back", async () => {
   const card = await renderGoals();
   await within(card).findByRole("switch", { name: "Gym" });
-  await choose(card, "Gym", copy.common.delete);
+  fireEvent.click(trashOf(card, "Gym"));
 
   await waitFor(() => expect(within(card).queryByRole("switch", { name: "Gym" })).toBeNull());
   const toast = (await screen.findByText(changeToast({ kind: "deleted", thing: copy.terms.goal }) as string)).closest("li") as HTMLElement;
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   expect(await within(card).findByRole("switch", { name: "Gym" })).toBeDefined();
+});
+
+test("a second tap right after a delete, landing on the row that slid up, deletes nothing; a keyboard press is not held back", async () => {
+  const card = await renderGoals([
+    { id: "gym", name: "Gym", number: 3, on: true },
+    { id: "read", name: "Read", number: 2, on: true },
+    { id: "walk", name: "Walk", number: 5, on: true },
+  ]);
+  await within(card).findByRole("switch", { name: "Walk" });
+  fireEvent.click(trashOf(card, "Gym"), { detail: 1, timeStamp: 1000 });
+  await waitFor(() => expect(within(card).queryByRole("switch", { name: "Gym" })).toBeNull());
+  fireEvent.click(trashOf(card, "Read"), { detail: 1, timeStamp: 1060 });
+  fireEvent.click(trashOf(card, "Read"), { detail: 0 });
+  await waitFor(() => expect(within(card).queryByRole("switch", { name: "Read" })).toBeNull());
+
+  expect(api.writes.filter((write) => write.method === "DELETE").map((write) => write.url)).toEqual(["/api/goals/gym", "/api/goals/read"]);
+  expect(within(card).getByRole("switch", { name: "Walk" })).toBeDefined();
+});
+
+test("an empty name left by blur shows why and sends nothing", async () => {
+  const card = await renderGoals();
+  await within(card).findByRole("switch", { name: "Gym" });
+  const [name] = nameBoxes(card) as [HTMLTextAreaElement];
+  name.focus();
+  fireEvent.change(name, { target: { value: "" } });
+  fireEvent.blur(name);
+
+  expect(await within(card).findByText(copy.common.requiredError(words.name))).toBeDefined();
+  expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([]);
+});
+
+test("a row reads name, trash, number, switch, and a refused number names its Goal", async () => {
+  const card = await renderGoals();
+  const box = (await within(card).findByRole("textbox", { name: handGoalNumber("Gym").label })) as HTMLTextAreaElement;
+  const trash = trashOf(card, "Gym");
+  const toggle = within(card).getByRole("switch", { name: "Gym" });
+  expect(trash.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(box.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  box.focus();
+  fireEvent.change(box, { target: { value: "" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect((await within(card).findByRole("alert")).textContent).toContain(handGoalNumber("Gym").label);
 });

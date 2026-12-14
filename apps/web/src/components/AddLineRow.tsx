@@ -12,14 +12,18 @@ interface AddLineRowProps {
   name: string;
   slot: string;
   inCard?: boolean;
+  compact?: boolean;
   ruled?: boolean;
   input?: Partial<ComponentProps<typeof LineInput>>;
   children?: ReactNode;
 }
 
-export function AddLineRow({ line: { error, errorId, input }, label, name, slot, inCard = false, ruled = true, input: more, children }: AddLineRowProps) {
+const rowLook = (inCard: boolean, compact: boolean) =>
+  !inCard ? "px-edge max-md:py-stacked-y md:min-h-table-row" : compact ? "min-h-compact-row px-card" : "min-h-option-row px-card [[data-setting-row]~&]:min-h-setting-row";
+
+export function AddLineRow({ line: { error, errorId, input }, label, name, slot, inCard = false, compact = false, ruled = true, input: more, children }: AddLineRowProps) {
   return (
-    <div data-slot={slot} className={cn(ruled && "border-b last:border-b-0", inCard ? "px-card py-linked-row-y" : "px-edge py-stacked-y")}>
+    <div data-slot={slot} className={cn("flex flex-col justify-center", ruled && "border-b last:border-b-0", rowLook(inCard, compact))}>
       <div className={cn("grid grid-cols-[auto_minmax(0,1fr)] items-center", inCard ? "gap-x-linked-row" : "gap-x-lead-title")}>
         <span aria-hidden className={cn("flex shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-icon", inCard ? "w-avatar" : "w-row-lead")}>
           <PlusIcon />
@@ -28,7 +32,7 @@ export function AddLineRow({ line: { error, errorId, input }, label, name, slot,
           <LineInput {...nativeInput.text} {...input} {...more} name={name} aria-label={label} placeholder={label} className="-ms-input-text" />
         </div>
         {error && (
-          <ErrorText id={errorId} className="col-start-2">
+          <ErrorText id={errorId} className="col-start-2 pb-option-add-y">
             {error}
           </ErrorText>
         )}

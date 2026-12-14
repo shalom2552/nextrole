@@ -73,7 +73,7 @@ export function Page({ title, subtitle, documentTitle, parent, actions = [], chi
         <div data-slot="bar-lead" className="flex min-w-0 flex-1 items-center gap-buttons">
           <div data-slot="bar-title" className="flex min-w-0 items-center gap-buttons">
             {back && <BackButton parent={back} />}
-            {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={cn(pageTitle, subtitle && "shrink-0")}>{title}</h1>}
+            {parent ? <PageBreadcrumb parent={parent} title={title} kept={subtitle !== undefined} /> : <h1 className={cn(pageTitle, subtitle && "shrink-0")}>{title}</h1>}
             {subtitle && (
               <p aria-live="polite" className="min-w-0 truncate text-page-subtitle text-muted-foreground">
                 {subtitle}
@@ -254,7 +254,7 @@ function BackButton({ parent }: { parent: PageParent }) {
   return <IconButton label={copy.common.back} icon={ArrowLeftIcon} size="icon" data-edge="start" onClick={() => void backOr(router, canGoBack, { to: parent.to })} />;
 }
 
-function PageBreadcrumb({ parent, title }: { parent: PageParent; title: string }) {
+function PageBreadcrumb({ parent, title, kept }: { parent: PageParent; title: string; kept: boolean }) {
   const router = useRouter();
   const left = useLeftAt(parent.to);
   const stepBack = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -263,7 +263,7 @@ function PageBreadcrumb({ parent, title }: { parent: PageParent; title: string }
     void backOr(router, true, { to: parent.to });
   };
   return (
-    <Breadcrumb className="min-w-0">
+    <Breadcrumb className={kept ? "shrink-0" : "min-w-0"}>
       <BreadcrumbList className="flex-nowrap gap-inline text-crumb">
         <BreadcrumbItem className="shrink-0 max-md:hidden">
           <BreadcrumbLink asChild className="rounded-item text-muted-foreground">
@@ -275,8 +275,8 @@ function PageBreadcrumb({ parent, title }: { parent: PageParent; title: string }
         <BreadcrumbSeparator className="shrink-0 text-faint max-md:hidden">
           <ChevronRightIcon />
         </BreadcrumbSeparator>
-        <BreadcrumbItem className="min-w-0">
-          <h1 aria-current="page" className={cn(pageTitle, "text-foreground")}>
+        <BreadcrumbItem className={kept ? "shrink-0" : "min-w-0"}>
+          <h1 aria-current="page" className={cn(pageTitle, "text-foreground", kept && "shrink-0")}>
             {title}
           </h1>
         </BreadcrumbItem>

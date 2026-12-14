@@ -1,5 +1,5 @@
 import { blockType, copy, type DatedItem, dayNumber, daysAfter, entityTypeOf, formatDay, isBlockItem, localDay, taskType, textSearch, wallInstant } from "@nextrole/shared";
-import { CalendarIcon, PlusIcon, SearchXIcon } from "lucide-react";
+import { CalendarIcon, CalendarRangeIcon, PlusIcon, SearchXIcon } from "lucide-react";
 import { type ComponentProps, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { MoreMenu } from "../components/Actions";
@@ -10,7 +10,7 @@ import { type RowPlace, type TimelineItem, TimelineRows } from "../components/Ti
 import { LinkedRecordRow } from "../links/LinkedRecordRow";
 import { entityLooks } from "../entities/look";
 import { usePaletteHex } from "../option-lists/colors";
-import { ColorDot } from "../option-lists/OptionBadge";
+import { ColorDot, colorStyle } from "../option-lists/OptionBadge";
 import { AddTaskRow } from "../tasks/AddTaskRow";
 import { dayValues, TaskRow, Trailing } from "./DayTasks";
 import { pieceKey } from "./layout";
@@ -196,7 +196,7 @@ export function CalendarList({
         title={item.title}
         avatar={false}
         done={item.done === true}
-        lead={isBlockItem(item) ? <ColorDot hex={hexOf(item.color)} className="size-group-dot" /> : Icon && <Icon aria-hidden className="size-row-lead text-muted-foreground" />}
+        lead={isBlockItem(item) ? <BlockLead routine={item.routine === true} hex={hexOf(item.color)} /> : Icon && <Icon aria-hidden className="size-row-lead text-muted-foreground" />}
         trailing={<Trailing task={shown} today={today} timeZone={timeZone} />}
         press={isBlockItem(item) ? { "aria-label": labelOf(item), "data-item-type": item.type, "data-item-id": piece, onClick: () => onOpen(item) } : undefined}
         item={{ ...placed, ...(isBlockItem(item) && piece === selected && { "data-state": "selected" }) }}
@@ -256,4 +256,9 @@ function SkeletonRows() {
       <SkeletonLines captions={0} />
     </div>
   );
+}
+
+function BlockLead({ routine, hex }: { routine: boolean; hex: string | undefined }) {
+  if (!routine) return <ColorDot hex={hex} className="size-group-dot" />;
+  return <CalendarRangeIcon aria-hidden data-slot="routine-mark" style={colorStyle(hex)} className="size-row-lead text-(--option-color)" />;
 }

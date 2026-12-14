@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Separator } from "@/components/ui/separator";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { watchKeyboard } from "./keyboard";
-import { currentItem, isCurrent, type Nav, type NavItem, navLink, phoneNav } from "./nav";
+import { currentItem, type Nav, type NavItem, navItems, navLink, phoneNav } from "./nav";
 
 const tabClasses =
   "group flex h-tab-bar min-w-0 flex-1 flex-col items-center justify-center gap-tab-gap rounded-tab text-tab text-muted-foreground outline-none aria-[current=page]:text-foreground aria-[expanded=true]:text-foreground [&_svg]:size-tab-icon";
@@ -14,7 +14,8 @@ export function PhoneNav({ nav }: { nav: Nav }) {
   const { pathname } = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
   const { tabs, more } = phoneNav(nav);
-  const currentInSheet = currentItem(more.flat(), pathname);
+  const current = currentItem(navItems(nav), pathname);
+  const currentInSheet = current && more.flat().includes(current) ? current : undefined;
   const close = () => setMoreOpen(false);
   useEffect(() => watchKeyboard(window, document.documentElement), []);
 
@@ -27,7 +28,7 @@ export function PhoneNav({ nav }: { nav: Nav }) {
         className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-sidebar pr-tab-bar-right pl-tab-bar-left pt-tab-bar-y pb-tab-bar-bottom"
       >
         {tabs.map((item) => (
-          <Link key={item.path} {...navLink(item, pathname)} aria-current={isCurrent(item, pathname) ? "page" : undefined} className={tabClasses}>
+          <Link key={item.path} {...navLink(item, pathname)} aria-current={item === current ? "page" : undefined} className={tabClasses}>
             <TabLabel icon={item.icon} label={item.label} />
           </Link>
         ))}

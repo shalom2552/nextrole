@@ -184,7 +184,7 @@ function NoteTitle({ record, name }: { record: EntityRecord; name: string }) {
     <InlineField
       value={saved}
       equals={(a, b) => sameFieldValue(titleField, a, b)}
-      check={(next) => checkEntityField(noteType, titleField, next)}
+      check={(next) => (next.trim() === "" ? null : checkEntityField(noteType, titleField, next))}
       keepsFocus
       className="flex-1"
       onSave={(next) => (next.trim() === "" ? null : save(titleField, next))}

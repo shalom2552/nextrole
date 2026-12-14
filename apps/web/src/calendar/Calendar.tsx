@@ -19,7 +19,7 @@ import {
 } from "@nextrole/shared";
 import { type ComponentProps, type CSSProperties, type KeyboardEvent, memo, type MouseEvent, type ReactNode, type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ChevronRightIcon, PlusIcon } from "lucide-react";
+import { CalendarRangeIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { grip } from "../components/drag-start";
 import { IconButton } from "../components/IconButton";
@@ -916,7 +916,10 @@ function TimedItem({ item, place, chosen, past, parts }: TimedItemProps) {
           <ChipText item={item} />
         ) : (
           <>
-            <span className="w-full truncate max-md:text-clip">{item.title}</span>
+            <span className="flex w-full min-w-0 items-center gap-inline">
+              <span className="min-w-0 flex-1 truncate max-md:text-clip">{item.title}</span>
+              {item.routine && <CalendarRangeIcon aria-hidden data-slot="routine-mark" className="size-calendar-routine-mark shrink-0 text-muted-foreground" />}
+            </span>
             {item.at && <ItemClock start={item.at} end={item.end} timeZone={parts.timeZone} />}
           </>
         )}
@@ -979,7 +982,6 @@ function ItemButton({ item, selected, parts, className, style, ...props }: ItemB
       data-item-id={pieceKey(item)}
       data-selected={selected ? "true" : undefined}
       data-tint={tinted ? "" : undefined}
-      data-routine={item.routine ? "" : undefined}
       aria-label={parts.labelOf(item)}
       title={item.title}
       style={tinted ? { ...colorStyle(hex), ...style } : style}

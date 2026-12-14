@@ -55,12 +55,13 @@ export function PendingTasks({ pending, className }: { pending: readonly Pending
 interface AddTaskRowProps {
   values?: EntityValues;
   inCard?: boolean;
+  compact?: boolean;
   ruled?: boolean;
   empty?: ReactNode;
   onClose?: (refocus: boolean) => void;
 }
 
-export function AddTaskRow({ values, inCard = false, ruled = true, empty, onClose }: AddTaskRowProps) {
+export function AddTaskRow({ values, inCard = false, compact = false, ruled = true, empty, onClose }: AddTaskRowProps) {
   const { pending, ...line } = useAddTask(values);
   const closing = onClose && {
     autoFocus: true,
@@ -74,8 +75,8 @@ export function AddTaskRow({ values, inCard = false, ruled = true, empty, onClos
   return (
     <>
       {pending.length === 0 && empty}
-      <AddLineRow line={line} label={label} name={inputName(taskType.slug, "add")} slot="add-task" inCard={inCard} ruled={ruled} input={closing}>
-        <PendingTasks pending={pending} className="col-start-2 text-body" />
+      <AddLineRow line={line} label={label} name={inputName(taskType.slug, "add")} slot="add-task" inCard={inCard} compact={compact} ruled={ruled} input={closing}>
+        <PendingTasks pending={pending} className="col-start-2 pb-option-add-y text-body" />
       </AddLineRow>
     </>
   );

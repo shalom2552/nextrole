@@ -719,6 +719,17 @@ test("Never on the first day of a repeating Block makes it a one-off, and the ad
 const routine = testRecord(95, { ...outreach.values, name: "Deep Work", routine: true });
 const routinePath = (day: string) => `/api/entities/blocks/${routine.id}/days/${day}`;
 const routineOn = (name: string) => pieceOn(name, "Deep Work");
+const markedRoutine = (piece: HTMLElement) => piece.querySelector("[data-slot=routine-mark]") !== null;
+
+test("in List view a Routine day's row carries the Routine mark at its end and an ordinary Block's row does not", async () => {
+  setup([routine, outreach]);
+  await openAddress("/calendar?view=list");
+  const row = (title: string) => screen.getAllByRole("button", { name: new RegExp(`^${title}, `) })[0] as HTMLElement;
+  await waitFor(() => expect(row("Deep Work")).toBeDefined());
+
+  expect(markedRoutine(row("Deep Work").closest("li") as HTMLElement)).toBe(true);
+  expect(markedRoutine(row("Outreach").closest("li") as HTMLElement)).toBe(false);
+});
 
 async function openRoutine(day = "2026-12-10") {
   setup([routine]);
@@ -731,8 +742,8 @@ test("a Routine day is marked as one in the grid and its panel says where it com
   await openAddress(`/calendar?block=${routine.id}&on=2026-12-10`);
   const opened = await screen.findByRole("dialog", { name: "Deep Work" });
 
-  expect(routineOn("Thursday, December 10").hasAttribute("data-routine")).toBe(true);
-  expect(pieceOn("Thursday, December 10").hasAttribute("data-routine")).toBe(false);
+  expect(markedRoutine(routineOn("Thursday, December 10"))).toBe(true);
+  expect(markedRoutine(pieceOn("Thursday, December 10"))).toBe(false);
   expect(routineOn("Thursday, December 10").getAttribute("aria-label")).toMatch(new RegExp(`, ${copy.calendar.routineMark}$`));
   expect(within(opened).getByText(copy.calendar.fromRoutine)).toBeDefined();
   expect(within(opened).queryByRole("button", { name: new RegExp(`^${copy.records.notes.repeat}`) })).toBeNull();
@@ -784,7 +795,7 @@ test("a drop of a Routine day asks nothing, sends one write for that day, and th
   );
   expect(screen.queryByRole("alertdialog")).toBeNull();
   await waitFor(() => expect(screen.getByRole("button", { name: /^Deep Work, / }).getAttribute("aria-label")).toContain(copy.calendar.timeRange("11:00 AM", "12:00 PM")));
-  expect(screen.getByRole("button", { name: /^Deep Work, / }).hasAttribute("data-routine")).toBe(false);
+  expect(markedRoutine(screen.getByRole("button", { name: /^Deep Work, / }))).toBe(false);
 });
 
 test("a rename on a Routine day saves at once with no bar, and the panel stays open on the new Block with focus kept where it went and the same rows", async () => {
@@ -931,9 +942,9 @@ test("a Routine day being changed keeps its Routine mark until its own Block is 
   edit(copy.records.blocks.name, "Calls");
   await waitFor(() => expect(held.sent).toHaveLength(1));
   await waitFor(() => expect(labelOf("Calls")).toMatch(new RegExp(`, ${copy.calendar.routineMark}$`)));
-  expect(screen.getByRole("button", { name: /^Calls, /, hidden: true }).hasAttribute("data-routine")).toBe(true);
+  expect(markedRoutine(screen.getByRole("button", { name: /^Calls, /, hidden: true }))).toBe(true);
 
   await held.answer();
-  await waitFor(() => expect(screen.getByRole("button", { name: /^Calls, /, hidden: true }).hasAttribute("data-routine")).toBe(false));
+  await waitFor(() => expect(markedRoutine(screen.getByRole("button", { name: /^Calls, /, hidden: true }))).toBe(false));
   expect(labelOf("Calls")).not.toMatch(new RegExp(`, (${copy.calendar.routineMark}|${copy.calendar.repeatsMark})$`));
 });

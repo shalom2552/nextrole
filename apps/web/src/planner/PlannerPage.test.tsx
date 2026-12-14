@@ -95,7 +95,7 @@ test("the week has no dates: its columns follow week start, each head counts its
   expect(screen.getByRole("group", { name: copy.calendar.planDay("Monday", 1) })).toBeDefined();
   expect(screen.getByRole("group", { name: copy.calendar.planDay("Tuesday", 0) })).toBeDefined();
   expect(screen.getByText(copy.planner.hoursAWeek(2))).toBeDefined();
-  expect(pieceOn("Monday").hasAttribute("data-routine")).toBe(false);
+  expect(pieceOn("Monday").querySelector("[data-slot=routine-mark]")).toBeNull();
   expect(pieceOn("Monday").getAttribute("aria-label")).toContain(copy.planner.routineBlockOn("Monday"));
 });
 
@@ -263,23 +263,94 @@ test("a Planner change shows on the Calendar when it opens again, with no frame 
 
 const goalsRegion = () => screen.findByRole("region", { name: copy.goals.title });
 
-test("below xl the toolbar's Routine and Goals switch shows the Goals in place of the week, with show=goals in the address; each Goal that is on shows this week's count", async () => {
+test("from md to xl the Routine, Goals and Week switch is the section nav under the page bar, as in Settings; Goals shows the Goal rows with no counts, with show=goals in the address", async () => {
   goals.week.counts.applied = 4;
-  goals.ticks.push({ goalId: "gym", day: "2026-12-08" });
   await openPlanner();
-  fireEvent.click(screen.getByRole("radio", { name: copy.goals.title }));
+  expect(screen.queryByRole("button", { name: copy.records.page.new(copy.terms.block) })).toBeNull();
+  expect(screen.queryByText(copy.planner.intro)).toBeNull();
+  expect(within(document.querySelector("header") as HTMLElement).queryByRole("navigation", { name: copy.planner.show })).toBeNull();
+  expect(
+    within(screen.getByRole("navigation", { name: copy.planner.show }))
+      .getByRole("link", { name: copy.planner.routine })
+      .getAttribute("aria-current"),
+  ).toBe("page");
+  fireEvent.click(screen.getByRole("link", { name: copy.goals.title }));
 
   await waitFor(() => expect(window.location.search).toBe("?show=goals"));
   const region = await goalsRegion();
-  expect(await within(region).findByText(copy.goals.of(4, 10))).toBeDefined();
-  expect(within(region).getByText(copy.goals.of(0, 20))).toBeDefined();
-  expect(await within(region).findByText(copy.goals.of(1, 3))).toBeDefined();
+  expect(await within(region).findByRole("switch", { name: "Gym" })).toBeDefined();
+  expect(within(region).getByRole("region", { name: copy.goals.byYou })).toBeDefined();
+  expect(within(region).queryByText(copy.goals.of(4, 10))).toBeNull();
+  expect(within(region).queryByRole("button", { name: copy.goals.more("Gym") })).toBeNull();
+  expect(within(region).queryByRole("region", { name: copy.planner.week })).toBeNull();
   expect(within(region).getByRole("switch", { name: copy.goals.callsHeld }).getAttribute("aria-checked")).toBe("false");
   expect(document.querySelector("[data-slot=calendar-grid]")).toBeNull();
 
-  fireEvent.click(screen.getByRole("radio", { name: copy.planner.routine }));
+  fireEvent.click(screen.getByRole("link", { name: copy.planner.routine }));
   await waitFor(() => expect(window.location.search).toBe(""));
   await waitFor(() => expect(pieces()).toHaveLength(2));
+});
+
+test("Week shows the Week group alone with show=week: Week Starts On, Day Starts and Day Ends with no descriptions, which save as in Settings and turn the week at once", async () => {
+  const calendar = copy.app.settings.calendar;
+  await openPlanner();
+  fireEvent.click(screen.getByRole("link", { name: copy.planner.week }));
+  await waitFor(() => expect(window.location.search).toBe("?show=week"));
+  const week = await screen.findByRole("region", { name: copy.planner.week });
+
+  expect(screen.queryByRole("region", { name: copy.goals.title })).toBeNull();
+  expect([...week.querySelectorAll("[data-setting-row] [data-slot=field-label]")].map((label) => label.textContent)).toEqual([
+    calendar.weekStart.label,
+    calendar.calendarFrom.label,
+    calendar.calendarTo.label,
+  ]);
+  expect(within(week).queryByText(calendar.calendarFrom.description)).toBeNull();
+  fireEvent.click(within(week).getByRole("radio", { name: calendar.weekStart.sunday }));
+  await waitFor(() => expect(stored.weekStart).toBe("sunday"));
+
+  const to = within(week).getByLabelText(calendar.calendarTo.label) as HTMLInputElement;
+  to.focus();
+  fireEvent.change(to, { target: { value: "08:00" } });
+  fireEvent.blur(to);
+  expect(await within(week).findByText(calendar.endsAfterStarts)).toBeDefined();
+  expect(stored.calendarTo).toBe("22:00");
+
+  const from = within(week).getByLabelText(calendar.calendarFrom.label) as HTMLInputElement;
+  from.focus();
+  fireEvent.change(from, { target: { value: "07:00" } });
+  fireEvent.blur(from);
+  await waitFor(() => expect(stored.calendarFrom).toBe("07:00"));
+
+  fireEvent.click(screen.getByRole("link", { name: copy.planner.routine }));
+  await waitFor(() => expect(document.querySelector("[data-slot=calendar-day]")?.getAttribute("aria-label")).toBe("Sunday"));
+});
+
+test.each([
+  ["a phone", 412],
+  ["md", 1024],
+  ["xl", 1440],
+])("an empty Routine says how to add a Block on %s", async (_, width) => {
+  setup([]);
+  const was = window.innerWidth;
+  window.innerWidth = width;
+  try {
+    await openAddress("/planner");
+    expect(await screen.findByText(copy.planner.intro)).toBeDefined();
+  } finally {
+    window.innerWidth = was;
+  }
+});
+
+test("an address with show=week opens on the Week", async () => {
+  await openAddress("/planner?show=week");
+  expect(await screen.findByRole("region", { name: copy.planner.week })).toBeDefined();
+  expect(screen.getByRole("link", { name: copy.planner.week }).getAttribute("aria-current")).toBe("page");
+});
+
+test("the head's Back arrow goes back to the page before, else to the Calendar", async () => {
+  await openPlanner();
+  fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
+  await waitFor(() => expect(window.location.pathname).toBe("/calendar"));
 });
 
 test("leaving the Goals for another page never draws the Routine on the way out", async () => {
@@ -295,46 +366,7 @@ test("leaving the Goals for another page never draws the Routine on the way out"
   expect(drawn).not.toContain(true);
 });
 
-test("plus and minus on a Goal you count change its count at once, one write each, with no toast", async () => {
-  await openAddress("/planner?show=goals");
-  const region = await goalsRegion();
-  const plus = await within(region).findByRole("button", { name: copy.goals.more("Gym") });
-  expect(
-    within(region)
-      .getByRole("button", { name: copy.goals.fewer("Gym") })
-      .getAttribute("aria-disabled"),
-  ).toBe("true");
-  expect(within(region).queryByRole("button", { name: copy.goals.more(copy.goals.applied) })).toBeNull();
-
-  fireEvent.click(plus);
-  expect(within(region).getByText(copy.goals.of(1, 3))).toBeDefined();
-  await waitFor(() => expect(goals.ticks).toHaveLength(1));
-  fireEvent.click(within(region).getByRole("button", { name: copy.goals.fewer("Gym") }));
-  await waitFor(() => expect(goals.ticks).toHaveLength(0));
-  await waitFor(() => expect(within(region).getByText(copy.goals.of(0, 3))).toBeDefined());
-  const fewer = within(region).getByRole("button", { name: copy.goals.fewer("Gym") });
-  expect(fewer).toHaveProperty("disabled", false);
-  fireEvent.click(fewer);
-  await act(async () => {});
-  expect(goals.writes.map((write) => write.method)).toEqual(["POST", "DELETE"]);
-  expect(screen.queryByRole("button", { name: copy.app.undo.button })).toBeNull();
-});
-
-test("two quick presses of plus count two", async () => {
-  await openAddress("/planner?show=goals");
-  const region = await goalsRegion();
-  const plus = await within(region).findByRole("button", { name: copy.goals.more("Gym") });
-
-  act(() => {
-    plus.click();
-    plus.click();
-  });
-
-  expect(within(region).getByText(copy.goals.of(2, 3))).toBeDefined();
-  await waitFor(() => expect(goals.ticks).toHaveLength(2));
-});
-
-test("a counted Goal's switch and weekly number save in place, and its count shows once it is on", async () => {
+test("a counted Goal's switch and weekly number save in place", async () => {
   await openAddress("/planner?show=goals");
   const region = await goalsRegion();
   const people = settingDefinitions[goalNumberKey("peopleAdded")].label;
@@ -343,14 +375,12 @@ test("a counted Goal's switch and weekly number save in place, and its count sho
   fireEvent.click(await within(region).findByRole("switch", { name: copy.goals.peopleAdded }));
   await waitFor(() => expect(stored[goalOnKey("peopleAdded")]).toBe(true));
   expect(await within(region).findByRole("textbox", { name: people })).toBeDefined();
-  expect(await within(region).findByText(copy.goals.of(0, 5))).toBeDefined();
 
   const box = within(region).getByRole("textbox", { name: settingDefinitions[goalNumberKey("applied")].label }) as HTMLTextAreaElement;
   box.focus();
   fireEvent.change(box, { target: { value: "12" } });
   fireEvent.keyDown(box, { key: "Enter" });
   await waitFor(() => expect(stored[goalNumberKey("applied")]).toBe(12));
-  expect(await within(region).findByText(copy.goals.of(0, 12))).toBeDefined();
 });
 
 test("from xl the Goals are the page's right panel with no switch, and an open Block takes the panel's place until it closes", async () => {
@@ -358,7 +388,9 @@ test("from xl the Goals are the page's right panel with no switch, and an open B
     await openPlanner();
     const aside = await screen.findByRole("complementary", { name: copy.goals.title });
     expect(await within(aside).findByRole("switch", { name: "Gym" })).toBeDefined();
-    expect(screen.queryByRole("radio", { name: copy.goals.title })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: copy.planner.show })).toBeNull();
+    expect(document.querySelector("[data-slot=list-toolbar]")).toBeNull();
+    expect(within(aside).getByRole("region", { name: copy.planner.week })).toBeDefined();
 
     fireEvent.click(pieceOn("Monday"));
     await screen.findByRole("dialog", { name: "Outreach" });
@@ -453,7 +485,7 @@ test("Escape in an open Block's name takes the typed name back, and a second Esc
   expect(routineWrites()).toEqual([]);
 });
 
-test("on a phone a tap on a Block opens its sheet and Back closes it; New Block adds on the picked weekday", async () => {
+test("on a phone a tap on a Block opens its sheet and Back closes it; the day's + adds on the picked weekday", async () => {
   await onPhone(async () => {
     await openPlanner();
     fireEvent.click(pieceOn("Wednesday"));
@@ -464,7 +496,7 @@ test("on a phone a tap on a Block opens its sheet and Back closes it; New Block 
 
     pickTab(/^Friday/);
     await waitFor(() => expect(shownColumns()).toEqual(["Friday"]));
-    fireEvent.click(screen.getByRole("button", { name: copy.records.page.new(copy.terms.block), hidden: true }));
+    fireEvent.click(screen.getByRole("button", { name: copy.calendar.addOn("Friday"), hidden: true }));
     await screen.findByRole("textbox", { name: copy.records.blocks.name });
     expect(within(panel()).getByRole("button", { name: "Friday" }).getAttribute("aria-pressed")).toBe("true");
     expect(within(panel()).getByRole("button", { name: "Wednesday" }).getAttribute("aria-pressed")).toBe("false");

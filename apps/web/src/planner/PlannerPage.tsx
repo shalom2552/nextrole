@@ -1,6 +1,5 @@
-import { clockMinutes, copy, type DatedItem, daysAfter, type Settings, type WeekAsked, weekDays, weekdayOf, weekStartOf } from "@nextrole/shared";
-import { cn } from "@/lib/utils";
-import { useNavigate } from "@tanstack/react-router";
+import { clockMinutes, copy, type DatedItem, daysAfter, type Settings, weekDays, weekdayOf, weekStartOf } from "@nextrole/shared";
+import { CalendarCogIcon, CalendarRangeIcon, TargetIcon } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { browserTimeZone } from "../api/client";
@@ -12,16 +11,17 @@ import { Page } from "../components/Page";
 import { DockedPanel, SectionDescription, WithSidePanel } from "../components/page-parts";
 import { usePager } from "../components/pager";
 import { plannerGoalsScrollerProps, useInnerScrollsPage } from "../components/page-scroller";
-import { SegmentedControl, segmentedFill } from "../components/SegmentedControl";
+import { PageNav, type PageNavItem } from "../components/PageNav";
+import { SegmentedNav } from "../components/SegmentedNav";
 import type { Step } from "../components/swipe";
 import { useBelow } from "../hooks/use-below";
 import { useToday } from "../hooks/use-today";
-import { ToolbarShell } from "../lists/ToolbarShell";
 import { useSettings } from "../settings/api";
-import { type Search, useSearchOn } from "../calendar/block-route";
+import { useSearchOn } from "../calendar/block-route";
 import { useExit } from "../hooks/use-exit";
+import { calendarPath } from "../calendar/paths";
 import { useRoutine } from "./api";
-import { plannerPath } from "./paths";
+import { plannerGoals, plannerPath, plannerWeek } from "./paths";
 import { PlannerGoals } from "./PlannerGoals";
 import { countByDay, weeklyHours } from "./routine-items";
 import { useRoutineEditing } from "./use-routine-editing";
@@ -30,18 +30,21 @@ import { WeekdayStrip } from "./WeekdayStrip";
 const noMore: Readonly<Record<string, number>> = {};
 const title = copy.app.nav.planner;
 
-type Shown = "routine" | "goals";
+type Shown = "routine" | "goals" | "week";
 
-const shows = [
-  { value: "routine", label: copy.planner.routine },
-  { value: "goals", label: copy.goals.title },
-] as const;
+const shows: readonly PageNavItem[] = [
+  { label: copy.planner.routine, icon: CalendarRangeIcon, to: plannerPath },
+  { label: copy.goals.title, icon: TargetIcon, to: plannerPath, search: plannerGoals },
+  { label: copy.planner.week, icon: CalendarCogIcon, to: plannerPath, search: plannerWeek },
+];
+
+const calendarParent = { to: calendarPath, label: copy.app.nav.calendar };
 
 export function PlannerPage() {
   const settings = useSettings();
   if (settings.data) return <PlannerWeek settings={settings.data} />;
   return (
-    <Page title={title} layout="fill">
+    <Page title={title} parent={calendarParent} layout="fill">
       <Loaded query={settings} title={copy.app.settings.loadError} loading={<LoadingBlock size="card" className="m-edge" />}>
         {() => null}
       </Loaded>
@@ -53,11 +56,8 @@ function PlannerWeek({ settings }: { settings: Settings }) {
   const today = useToday();
   const phone = useBelow("md");
   const docks = !useBelow("xl");
-  const navigate = useNavigate();
-  const asked = useSearchOn(plannerPath).show === "goals";
-  const shown: Shown = asked && !docks ? "goals" : "routine";
-  const pick = (picked: Shown) =>
-    void navigate({ to: plannerPath, search: ({ show: _, ...rest }: Search) => (picked === "goals" ? { ...rest, show: picked } : rest), replace: true, resetScroll: false });
+  const asked = useSearchOn(plannerPath).show;
+  const shown: Shown = !docks && (asked === "goals" || asked === "week") ? asked : "routine";
   const goalsTitle = useId();
   const timeZone = browserTimeZone();
   const { weekStart } = settings;
@@ -98,15 +98,7 @@ function PlannerWeek({ settings }: { settings: Settings }) {
   const next = useBeside(oneDay, besideAt(1), editing.items, busy);
   const days = useMemo(() => (oneDay ? [day] : week), [oneDay, day, week]);
   const pickDay = (to: string) => editing.leave(() => pager.to(to, () => setPicked(to)));
-  const create = { ...editing.create, ...(oneDay && { onClick: () => editing.addOn(day) }), label: copy.records.page.new(copy.terms.block) };
-  const thisWeek = useMemo(() => ({ day: today, timeZone, weekStart }), [today, timeZone, weekStart]);
   const panelExit = useExit((docks && !editing.open) || null);
-  const tools = (
-    <>
-      {!docks && <SegmentedControl label={copy.planner.show} options={shows} value={shown} onChange={pick} className={phone ? cn(segmentedFill, "min-w-0 shrink") : "shrink-0"} />}
-      {!phone && shown === "routine" && <SectionDescription className="me-auto max-w-none">{copy.planner.intro}</SectionDescription>}
-    </>
-  );
   const grid = (
     <div ref={frame} style={fit} className="flex min-h-0 min-w-0 flex-1 touch-pan-y touch-pinch-zoom flex-col">
       <Calendar
@@ -128,28 +120,30 @@ function PlannerWeek({ settings }: { settings: Settings }) {
   );
   const body = (
     <>
-      <div className="border-b px-edge">
-        <ToolbarShell
-          phone={phone}
-          create={shown === "routine" ? create : undefined}
-          tools={tools}
-          below={
-            oneDay ? (
-              <>
-                {read.data?.length === 0 && <SectionDescription>{copy.planner.intro}</SectionDescription>}
-                <WeekdayStrip days={week} counts={counts} />
-              </>
-            ) : undefined
-          }
-        />
-      </div>
+      {phone ? (
+        <div data-fill-row="" className="sticky top-bar-clear z-10 bg-background px-edge pt-record-phone-y">
+          <SegmentedNav label={copy.planner.show} items={shows} />
+        </div>
+      ) : (
+        !docks && <PageNav label={copy.planner.show} items={shows} className="shrink-0 px-edge" />
+      )}
+      {oneDay && (
+        <div className="border-b px-edge py-list-toolbar-rows">
+          <WeekdayStrip days={week} counts={counts} />
+        </div>
+      )}
+      {shown === "routine" && read.data?.length === 0 && (
+        <div className="border-b px-edge py-list-toolbar-y">
+          <SectionDescription>{copy.planner.intro}</SectionDescription>
+        </div>
+      )}
       {failure && (
         <div className="border-b px-edge py-list-toolbar-y">
           <LoadError inline title={copy.planner.loadError} error={failure} onRetry={() => void read.refetch()} />
         </div>
       )}
-      {shown === "goals" ? (
-        <GoalsColumn titleId={goalsTitle} asked={thisWeek} />
+      {shown !== "routine" ? (
+        <SideColumn titleId={goalsTitle} shows={shown} />
       ) : (
         <WithSidePanel className="relative min-h-0">
           {oneDay ? (
@@ -161,7 +155,7 @@ function PlannerWeek({ settings }: { settings: Settings }) {
           )}
           {panelExit.value && (
             <DockedPanel exit={panelExit.props} labelledBy={goalsTitle}>
-              <PlannerGoals titleId={goalsTitle} asked={thisWeek} />
+              <PlannerGoals titleId={goalsTitle} shows="both" />
             </DockedPanel>
           )}
           {editing.panel}
@@ -171,7 +165,7 @@ function PlannerWeek({ settings }: { settings: Settings }) {
   );
 
   return (
-    <Page title={title} subtitle={total > 0 ? copy.planner.hoursAWeek(total) : undefined} layout="fill">
+    <Page title={title} parent={calendarParent} subtitle={total > 0 ? copy.planner.hoursAWeek(total) : undefined} layout="fill">
       {oneDay ? (
         <Tabs.Root value={tabbed} onValueChange={pickDay} className="contents">
           {body}
@@ -187,13 +181,14 @@ function useBeside(drawn: boolean, day: string | null, items: readonly DatedItem
   return useMemo(() => (drawn && day !== null ? { days: [day], items, more: noMore, busy } : null), [drawn, day, items, busy]);
 }
 
-function GoalsColumn({ titleId, asked }: { titleId: string; asked: WeekAsked }) {
+function SideColumn({ titleId, shows }: { titleId: string; shows: Exclude<Shown, "routine"> }) {
   const scrollsPage = useInnerScrollsPage();
+  const Wrapper = shows === "goals" ? "section" : "div";
   return (
     <div {...plannerGoalsScrollerProps} {...scrollsPage} className="flex min-w-0 flex-1 flex-col md:min-h-0 md:overflow-y-auto">
-      <section aria-labelledby={titleId} className="flex w-full max-w-panel flex-col gap-calendar-panel-gap py-calendar-panel-y">
-        <PlannerGoals titleId={titleId} asked={asked} inset="px-edge" />
-      </section>
+      <Wrapper aria-labelledby={shows === "goals" ? titleId : undefined} className="flex w-full max-w-panel flex-col gap-calendar-panel-gap py-calendar-panel-y">
+        <PlannerGoals titleId={titleId} shows={shows} inset="px-edge" />
+      </Wrapper>
     </div>
   );
 }

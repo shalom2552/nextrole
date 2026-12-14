@@ -39,7 +39,7 @@ export function CalendarPanel({ exit, days, picked, onPick, read, adds, today, t
   const thisWeek = weekOf(first, weekStart).from === weekOf(today, weekStart).from;
   const body = (day: string) => (
     <div className="flex flex-col">
-      <AddTaskRow values={dayValues(day)} inCard ruled={false} />
+      <AddTaskRow values={dayValues(day)} inCard compact ruled={false} />
       {read ? <DayTaskRows tasks={tasksOf(day)} today={today} timeZone={timeZone} compact /> : <LoadingBlock size="row" className="mx-card my-option-row-y w-auto" />}
     </div>
   );

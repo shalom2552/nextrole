@@ -31,6 +31,7 @@ export function fieldSaver<K extends string, P>(parse: (patch: Record<string, un
 interface SettingFieldProps<T> {
   id: string;
   label: string;
+  name?: ReactNode;
   description?: string;
   layout?: SettingRowLayout;
   value: T;
@@ -38,16 +39,15 @@ interface SettingFieldProps<T> {
   equals?: (a: T, b: T) => boolean;
   check: (value: T) => string | null;
   onSave: (value: T) => Promise<string | null>;
+  before?: ReactNode;
   beside?: ReactNode;
-  after?: ReactNode;
-  below?: ReactNode;
   inert?: boolean;
   children: (control: InlineFieldControl<T>) => ReactNode;
 }
 
 const columns = ["", "", "grid-cols-[auto_auto]", "grid-cols-[auto_auto_auto]"];
 
-export function SettingField<T>({ id, label, description, layout, value, saveOn, equals, check, onSave, beside, after, below, inert, children }: SettingFieldProps<T>) {
+export function SettingField<T>({ id, label, name, description, layout, value, saveOn, equals, check, onSave, before, beside, inert, children }: SettingFieldProps<T>) {
   const descriptionId = description ? `${id}-description` : undefined;
   const field = (
     <InlineField id={id} value={value} saveOn={saveOn} equals={equals} check={check} onSave={onSave} boxed className={layout && fillsRow.has(layout) ? "w-full" : undefined}>
@@ -55,17 +55,12 @@ export function SettingField<T>({ id, label, description, layout, value, saveOn,
     </InlineField>
   );
   return (
-    <SettingRow label={label} htmlFor={id} description={description} descriptionId={descriptionId} layout={layout} below={below} inert={inert}>
-      {beside || after ? (
-        <div
-          className={cn(
-            "grid items-center gap-x-setting-columns *:contents [&_[role=alert]]:col-span-full [&_[role=alert]]:row-start-2 [&_[role=alert]]:w-0 [&_[role=alert]]:min-w-full [&_[role=alert]]:text-end",
-            columns[[beside, true, after].filter(Boolean).length],
-          )}
-        >
+    <SettingRow label={label} name={name} htmlFor={id} description={description} descriptionId={descriptionId} layout={layout} inert={inert}>
+      {before || beside ? (
+        <div data-setting-parts="" className={cn("grid items-center gap-x-setting-columns *:contents", columns[[before, beside, true].filter(Boolean).length])}>
+          {before && <div>{before}</div>}
           {beside}
           {field}
-          {after && <div>{after}</div>}
         </div>
       ) : (
         field

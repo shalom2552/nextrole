@@ -28,6 +28,20 @@ export interface PageNavItem {
 
 export const isCurrentItem = (pathname: string, item: PageNavItem) => [item.to, ...(item.under ?? [])].some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
+export function useCurrentItem(items: readonly PageNavItem[]): number {
+  const { pathname, search } = useLocation();
+  const asked = search as Record<string, unknown>;
+  let current = -1;
+  let keys = -1;
+  items.forEach((item, index) => {
+    const wanted = Object.entries(item.search ?? {});
+    if (wanted.length <= keys || !isCurrentItem(pathname, item) || !wanted.every(([key, value]) => asked[key] === value)) return;
+    current = index;
+    keys = wanted.length;
+  });
+  return current;
+}
+
 export function useShownWhenCurrent(ref: RefObject<HTMLElement | null>, current: boolean) {
   useEffect(() => {
     if (!current) return;
@@ -66,7 +80,7 @@ export interface PageNavProps {
 }
 
 export function PageNav({ label, items, className }: PageNavProps) {
-  const { pathname } = useLocation();
+  const at = useCurrentItem(items);
   const row = useRef<HTMLUListElement>(null);
   const { more, measure } = useScrollEdges(row);
 
@@ -78,14 +92,14 @@ export function PageNav({ label, items, className }: PageNavProps) {
         onScroll={measure}
         className="edge-fade flex h-bar items-center gap-rail-gap overflow-x-auto [scrollbar-width:none] @rail-beside/config:h-auto @rail-beside/config:flex-col @rail-beside/config:items-stretch @rail-beside/config:overflow-visible"
       >
-        {items.map((item) => {
-          const current = isCurrentItem(pathname, item);
+        {items.map((item, index) => {
+          const current = index === at;
           const classes = cn(
             "flex h-nav-item shrink-0 select-none items-center gap-nav-gap whitespace-nowrap rounded-item px-nav-item-x text-nav transition-colors [&_svg]:size-control-icon [&_svg]:shrink-0 @rail-beside/config:w-full",
             current ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-row-hover hover:text-foreground active:bg-muted",
           );
           return (
-            <li key={item.to}>
+            <li key={item.label}>
               <PageNavLink item={item} current={current} className={classes} />
             </li>
           );
@@ -100,7 +114,17 @@ function PageNavLink({ item, current, className }: { item: PageNavItem; current:
   useShownWhenCurrent(ref, current);
   const focusPanel = useFocusPanelAfterNavigate(current);
   return (
-    <Link ref={ref} to={item.to} search={item.search} replace data-slot="page-nav-link" aria-current={current ? "page" : undefined} className={className} onClick={focusPanel}>
+    <Link
+      ref={ref}
+      to={item.to}
+      search={item.search}
+      activeOptions={{ exact: true }}
+      replace
+      data-slot="page-nav-link"
+      aria-current={current ? "page" : undefined}
+      className={className}
+      onClick={focusPanel}
+    >
       {item.icon && <item.icon />}
       {item.label}
     </Link>

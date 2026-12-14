@@ -114,7 +114,7 @@ function routineMoveState(h, { tag }) {
     prompt: [...document.querySelectorAll("[role=alertdialog]")].some(h.visible),
     items: [...document.querySelectorAll("[data-slot=calendar] [data-slot=calendar-item]")]
       .filter((item) => h.visible(item) && item.textContent.includes(tag))
-      .map((item) => ({ id: item.dataset.itemId, routine: item.hasAttribute("data-routine"), time: item.querySelector("[data-clock=long]")?.textContent ?? "" })),
+      .map((item) => ({ id: item.dataset.itemId, routine: item.querySelector("[data-slot=routine-mark]") !== null, time: item.querySelector("[data-clock=long]")?.textContent ?? "" })),
   };
 }
 
@@ -127,6 +127,10 @@ function plannerState(h, { tag }) {
   };
 }
 
+function pageState() {
+  return `${location.pathname} ${document.querySelector("h1")?.textContent ?? ""}`;
+}
+
 function weekdayState(h) {
   const tab = [...document.querySelectorAll("[role=tab][aria-selected=true]")].find(h.visible);
   const column = [...document.querySelectorAll("[data-slot=calendar-day]")].find((each) => !each.closest("[inert]"));
@@ -134,8 +138,16 @@ function weekdayState(h) {
 }
 
 function goalCountState(h, { tag }) {
-  const row = [...document.querySelectorAll("[data-setting-row]")].find((each) => h.visible(each) && each.textContent.includes(tag));
+  const row = [...document.querySelectorAll("[data-slot=docked-panel] [data-slot=goal-line]")].find((each) => h.visible(each) && each.textContent.includes(tag));
   return row?.querySelector(".sr-only")?.textContent ?? null;
+}
+
+function goalNamesState(h, { tag }) {
+  return [...document.querySelectorAll("textarea[name=goals-name]")]
+    .filter(h.visible)
+    .map((box) => box.value)
+    .filter((name) => name.startsWith(tag))
+    .join(", ");
 }
 
 function promptState(h) {
@@ -698,7 +710,7 @@ const flows = [
     },
   },
   {
-    name: "a Routine Block moved on the Calendar asks nothing, shows without the Routine edge, leaves the Planner as it was, and Undo brings the Routine day back",
+    name: "a Routine Block moved on the Calendar asks nothing, shows without the Routine mark, leaves the Planner as it was, and Undo brings the Routine day back",
     async run(f) {
       const { page, cdp } = f;
       const tag = `${TAG} routine`;
@@ -713,7 +725,7 @@ const flows = [
       const box = await page.evaluate((s) => {
         const e = document.querySelector(s);
         const r = e.getBoundingClientRect();
-        return { x: r.left + r.width / 2, y: r.top + r.height / 3, height: r.height, routine: e.hasAttribute("data-routine") };
+        return { x: r.left + r.width / 2, y: r.top + r.height / 3, height: r.height, routine: e.querySelector("[data-slot=routine-mark]") !== null };
       }, selector);
       f.expect(box.routine, "the Routine day was not marked before the move");
       f.writes.length = 0;
@@ -731,7 +743,7 @@ const flows = [
       f.expect(asked.length === 0, "the move asked a question");
       f.expect(f.writes.length === 1 && f.writes[0] === `PATCH /api/entities/blocks/${routine.id}/days/${f.today}`, `one write for that day, saw ${f.writes.join(", ") || "none"}`);
       const end = moved.at(-1).state.items;
-      f.expect(end.length === 1 && end[0].id !== key && !end[0].routine, `the moved Block should be one Block with no Routine edge, it shows ${JSON.stringify(end)}`);
+      f.expect(end.length === 1 && end[0].id !== key && !end[0].routine, `the moved Block should be one Block with no Routine mark, it shows ${JSON.stringify(end)}`);
       const [planned] = (await api("GET", `/api/routine?timeZone=${encodeURIComponent(f.timeZone)}`)).filter((each) => each.id === routine.id);
       f.expect(planned?.start === values.start && planned?.end === values.end && planned?.days.join() === values.days.join(), `the Planner changed: ${JSON.stringify(planned)}`);
       await f.watch(routineMoveState, { tag });
@@ -808,6 +820,32 @@ const flows = [
     },
   },
   {
+    name: "the Calendar's Planner button opens the Planner, and Back comes back to the Calendar",
+    async run(f) {
+      const { page } = f;
+      await page.goto(`${BASE}/calendar`);
+      const button = page.locator("[data-slot=list-toolbar]").getByRole("link", { name: "Planner", exact: true });
+      await button.waitFor();
+      await page.waitForTimeout(QUIET_MS);
+      const once = (states, want) => {
+        const shown = states.map((s) => s.state);
+        const first = shown.indexOf(want);
+        f.expect(first >= 0, `it never showed ${want}: ${shown.join(" -> ")}`);
+        f.expect(first < 0 || shown.slice(first).every((each) => each === want), `it left ${want} after showing it: ${shown.join(" -> ")}`);
+      };
+      await f.watch(pageState);
+      await button.tap();
+      const opened = await f.settle();
+      once(opened, "/planner Planner");
+      await f.watch(pageState);
+      await page.goBack();
+      const back = await f.settle();
+      once(back, "/calendar Calendar");
+      f.expect(f.writes.length === 0, `opening the Planner and coming back should write nothing, saw ${f.writes.join(", ")}`);
+      return [...opened, ...back];
+    },
+  },
+  {
     name: "the phone weekday strip and a swipe change the day once",
     async run(f) {
       const { page, cdp } = f;
@@ -851,24 +889,48 @@ const flows = [
     },
   },
   {
-    name: "a hand Goal + in the Planner changes its count once",
+    name: "a hand Goal + in the Calendar side panel changes its count once",
+    desktop: true,
     async run(f) {
       const { page } = f;
       const tag = `${TAG} goal`;
       const goal = await f.post("/api/goals", { name: tag });
-      await page.goto(`${BASE}/planner?show=goals`);
+      await page.goto(`${BASE}/calendar?view=week`);
       const plus = page.getByRole("button", { name: `Count One for ${tag}`, exact: true });
       await plus.waitFor();
       await page.waitForTimeout(QUIET_MS);
       f.writes.length = 0;
       await f.watch(goalCountState, { tag });
-      await plus.tap();
+      await plus.click();
       const states = await f.settle();
       f.expect(f.writes.length === 1 && f.writes[0] === `POST /api/goals/${goal.id}/ticks`, `one write for the count, saw ${f.writes.join(", ") || "none"}`);
       const shown = states.map((s) => s.state);
       const first = shown.indexOf("1 of 1");
       f.expect(first >= 0, `the count never showed 1 of 1: ${shown.join(" -> ")}`);
       f.expect(first < 0 || shown.slice(first).every((count) => count === "1 of 1"), `the count changed again after 1: ${shown.join(" -> ")}`);
+      return states;
+    },
+  },
+  {
+    name: "two quick taps on a Custom Goal's trash in the Planner delete one Goal",
+    async run(f) {
+      const { page } = f;
+      const tag = `${TAG} trash`;
+      const first = await f.post("/api/goals", { name: `${tag} A` });
+      await f.post("/api/goals", { name: `${tag} B` });
+      await page.goto(`${BASE}/planner?show=goals`);
+      const trash = page.getByRole("button", { name: `Delete ${tag} A`, exact: true });
+      await trash.waitFor();
+      await page.waitForTimeout(QUIET_MS);
+      const box = await trash.boundingBox();
+      f.writes.length = 0;
+      await f.watch(goalNamesState, { tag });
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(60);
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      const states = await f.settle();
+      f.expect(f.writes.length === 1 && f.writes[0] === `DELETE /api/goals/${first.id}`, `one delete for the first Goal, saw ${f.writes.join(", ") || "none"}`);
+      f.expect(states.at(-1)?.state === `${tag} B`, `the second Goal should stay, saw ${states.map((s) => s.state).join(" -> ")}`);
       return states;
     },
   },

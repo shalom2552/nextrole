@@ -34,7 +34,6 @@ type GridEdits = Pick<CalendarEdits, "draft" | "onDraft" | "onPlace" | "canLand"
 export interface RoutineEditing {
   items: readonly DatedItem[];
   grid: GridEdits;
-  create: { id: string; onClick: () => void };
   addOn: (day: string) => void;
   open: boolean;
   openDays: readonly string[];
@@ -152,13 +151,10 @@ export function useRoutineEditing({ routine, days, today, timeZone, weekStart, h
   useRevealed(selected, draft?.block.key ?? null, shown !== null && (selected === null || items.some((item) => item.id === selected)));
 
   const draftTimes = useMemo(() => (draft ? { start: draft.block.start, end: draft.block.end } : null), [draft]);
-  const { createId } = route;
-  const newBlock = () => addOn(days.includes(today) ? today : (days[0] ?? today));
 
   return {
     items,
     grid: { selected, draft: draftTimes, onOpen, onDraft, onPlace, canLand, onLift: writes.pause, onDelete },
-    create: { id: createId, onClick: newBlock },
     addOn,
     open: selected !== null || draft !== null,
     openDays,

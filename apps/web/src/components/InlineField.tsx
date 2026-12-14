@@ -242,6 +242,8 @@ export function InlineField<T>({
   function onBlur(event: FocusEvent<HTMLDivElement>) {
     const within = event.relatedTarget instanceof Element && event.currentTarget.contains(event.relatedTarget) && !event.relatedTarget.closest(fieldAction);
     if (saveOn === "change" || within) return;
+    const refusal = latest.current ? (check?.(latest.current.value) ?? null) : null;
+    if (refusal) return setError(refusal);
     void commit();
   }
 

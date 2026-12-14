@@ -56,6 +56,14 @@ test("the tab for the current page is marked current", async () => {
   expect(within(bar).getByRole("button", { name: copy.app.nav.more }).getAttribute("aria-current")).toBeNull();
 });
 
+test("on the Planner the Calendar tab is marked current, and More is not", async () => {
+  renderApp("/planner");
+
+  const bar = await tabBar();
+  expect(within(bar).getByRole("link", { name: copy.app.nav.calendar }).getAttribute("aria-current")).toBe("page");
+  expect(within(bar).getByRole("button", { name: copy.app.nav.more }).getAttribute("aria-current")).toBeNull();
+});
+
 test("a tab opens its page", async () => {
   renderApp();
 
@@ -78,7 +86,7 @@ test("More opens a sheet with every other entry in one grid, the footer last, an
         .map((link) => link.textContent),
     );
   expect(lists).toEqual([
-    [copy.app.nav.planner, copy.app.nav.stats, "Organizations", copy.app.nav.docs, copy.app.nav.projects],
+    [copy.app.nav.stats, "Organizations", copy.app.nav.docs, copy.app.nav.projects],
     [copy.app.nav.archive, copy.app.nav.fields, copy.app.nav.settings],
   ]);
   expect(

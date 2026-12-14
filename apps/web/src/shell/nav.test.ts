@@ -19,6 +19,7 @@ const nav: Nav = {
     { label: "Collections", items: [{ path: "/organizations", label: "Organizations", icon: Building2, phoneTab: true }] },
   ],
   footer: [{ path: "/settings", label: "Settings", icon: Settings }],
+  unlisted: [],
 };
 
 const labels = (items: readonly { label: string }[]) => items.map((item) => item.label);

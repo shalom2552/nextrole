@@ -11,7 +11,7 @@ import type { EntityNav, LoadPage, Nav, NavItem, PageRoute } from "./shell/nav";
 import { NotFoundPage } from "./shell/NotFoundPage";
 import { PlaceholderPage } from "./shell/PlaceholderPage";
 import { AppError, PageError } from "./shell/RouteError";
-import { workspacePages } from "./workspace";
+import { unlistedPages, workspacePages } from "./workspace";
 
 interface AppRouterOptions {
   entityNav?: EntityNav;
@@ -32,6 +32,7 @@ export function appNav(entityNav: EntityNav = defaultEntityNav): Nav {
       { label: copy.app.nav.library, items: [...entityNav.library, ...libraryPages] },
     ],
     footer: footerPages,
+    unlisted: unlistedPages,
   };
 }
 
@@ -44,7 +45,7 @@ export function createAppRouter({ entityNav = defaultEntityNav, entityPages = de
     errorComponent: AppError,
     notFoundComponent: home && (() => <NotFoundPage home={home} />),
   });
-  const navItems: NavItem[] = [...workspacePages, ...libraryPages, ...footerPages];
+  const navItems: NavItem[] = [...workspacePages, ...unlistedPages, ...libraryPages, ...footerPages];
   const pages: PageRoute[] = [...navItems.flatMap((item) => item.pages ?? [{ path: item.path, load: item.load ?? placeholder(item.label) }]), ...entityPages];
   const pageRoutes = pages.map((page) =>
     createRoute({ getParentRoute: () => rootRoute, path: page.path, component: lazyRouteComponent(() => page.load().then((component) => ({ component })), "component") }),

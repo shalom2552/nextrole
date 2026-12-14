@@ -1,7 +1,7 @@
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { type MouseEvent, useRef } from "react";
 import { cn } from "@/lib/utils";
-import { isCurrentItem, type PageNavItem, plainClick, useFocusPanelAfterNavigate } from "./PageNav";
+import { type PageNavItem, plainClick, useCurrentItem, useFocusPanelAfterNavigate } from "./PageNav";
 import { segmentedChoice, segmentedCurrent, segmentedHit, segmentedTrack } from "./SegmentedControl";
 import { SegmentedScroller, segmentedScrollChoice } from "./SegmentedScroller";
 
@@ -13,22 +13,16 @@ interface SegmentedNavProps {
 }
 
 export function SegmentedNav({ label, items, at, pick }: SegmentedNavProps) {
-  const { pathname } = useLocation();
+  const current = useCurrentItem(items);
   const shown = at === undefined || at < 0 ? null : at;
   const nav = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   return (
     <nav ref={nav} aria-label={label} data-slot="segmented-nav" className={cn(segmentedTrack, "flex w-fit items-center")}>
-      <SegmentedScroller ref={scroller} over={nav} current={shown === null ? pathname : String(shown)}>
+      <SegmentedScroller ref={scroller} over={nav} current={String(shown ?? current)}>
         <div data-slot="segmented-nav-choices" className="flex items-center gap-segment">
           {items.map((item, index) => (
-            <SegmentedNavLink
-              key={item.to}
-              item={item}
-              current={isCurrentItem(pathname, item)}
-              shown={shown === null ? isCurrentItem(pathname, item) : index === shown}
-              pick={pick && (() => pick(index))}
-            />
+            <SegmentedNavLink key={item.label} item={item} current={index === current} shown={shown === null ? index === current : index === shown} pick={pick && (() => pick(index))} />
           ))}
         </div>
       </SegmentedScroller>
@@ -47,6 +41,8 @@ function SegmentedNavLink({ item, current, shown, pick }: { item: PageNavItem; c
   return (
     <Link
       to={item.to}
+      search={item.search}
+      activeOptions={{ exact: true }}
       replace
       onClick={onClick}
       aria-current={current ? "page" : undefined}

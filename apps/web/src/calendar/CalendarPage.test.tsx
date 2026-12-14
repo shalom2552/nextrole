@@ -222,7 +222,7 @@ test("a day in the address opens its week", async () => {
 
 const dayTitle = (day: string) => formatDay(day, { weekday: "short", month: "short", day: "numeric" });
 
-test("from a tablet up the page header holds Calendar and the dates, and the Calendar's controls sit in the toolbar row under it: Today, Previous, Next, Day | Week, Show and New Block", async () => {
+test("from a tablet up the page header holds Calendar and the dates, and the Calendar's controls sit in the toolbar row under it: Today, Previous, Next, Planner, Day | Week, Show and New Block", async () => {
   await openCalendar("/calendar?day=2026-12-10");
   await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
   const header = document.querySelector("header") as HTMLElement;
@@ -234,6 +234,7 @@ test("from a tablet up the page header holds Calendar and the dates, and the Cal
     row.getByRole("button", { name: copy.common.when.today }),
     row.getByRole("button", { name: copy.calendar.previousWeek }),
     row.getByRole("button", { name: copy.calendar.nextWeek }),
+    row.getByRole("link", { name: copy.app.nav.planner }),
     row.getByRole("radiogroup", { name: copy.calendar.view }),
     row.getByRole("button", { name: copy.calendar.show }),
     row.getByRole("button", { name: copy.records.page.new(copy.terms.block) }),
@@ -241,6 +242,27 @@ test("from a tablet up the page header holds Calendar and the dates, and the Cal
   for (const [index, each] of shown.entries()) if (index > 0) expect((shown[index - 1] as HTMLElement).compareDocumentPosition(each) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   for (const each of shown) expect(header.contains(each)).toBe(false);
 });
+
+test("Planner in the toolbar opens the Planner, on a phone too, and Back comes back to the Calendar", async () => {
+  for (const width of [1440, 412]) {
+    const was = window.innerWidth;
+    window.innerWidth = width;
+    try {
+      await openCalendar("/calendar?view=week");
+      fireEvent.click(within(document.querySelector("[data-slot=list-toolbar]") as HTMLElement).getByRole("link", { name: copy.app.nav.planner }));
+      expect(await screen.findByRole("heading", { level: 1, name: copy.app.nav.planner })).toBeDefined();
+      expect(window.location.pathname).toBe("/planner");
+
+      act(() => window.history.back());
+      expect(await screen.findByRole("heading", { level: 1, name: copy.app.nav.calendar })).toBeDefined();
+      await waitFor(() => expect(address()).toBe("/calendar?view=week"));
+    } finally {
+      window.innerWidth = was;
+      cleanup();
+    }
+  }
+});
+
 const viewSwitch = () => screen.getByRole("radiogroup", { name: copy.calendar.view });
 
 test("Day view draws the one day from the week's read, with no read of its own", async () => {

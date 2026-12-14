@@ -10,7 +10,9 @@ import {
   type OptionListSave,
   type OptionUsers,
   type SettingKey,
+  type Settings,
   settingDefinitions,
+  settingsPairErrors,
   type UserOptionList,
   userListDefinition,
 } from "@nextrole/shared";
@@ -59,6 +61,9 @@ export function fakeOptionListsApi(
     if (url === "/api/settings") {
       if (method !== "PATCH") return Response.json(settings);
       const patch = JSON.parse(String(init?.body));
+      const errors = settingsPairErrors({ ...settings, ...patch } as Settings, Object.keys(patch));
+      const [message] = Object.values(errors);
+      if (message) return Response.json({ message, errors }, { status: 400 });
       Object.assign(settings, patch);
       const labels = (Object.keys(patch) as SettingKey[]).map((key) => settingDefinitions[key].label);
       return Response.json({ data: settings, change: change(changeLabel.changedWhole({ text: labels.join(", "), user: false }, "changed")) });
