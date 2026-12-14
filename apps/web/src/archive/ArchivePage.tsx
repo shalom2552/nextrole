@@ -26,7 +26,7 @@ import { LinkedRecordRow } from "../links/LinkedRecordRow";
 import { BulkBar } from "../lists/bulk/BulkBar";
 import { restoreAction } from "../lists/bulk/ArchiveAction";
 import { deleteAction } from "../lists/bulk/DeleteAction";
-import { RowBox, type RowPicking, type RowSelection, SelectAllBox, useRowSelection } from "../lists/bulk/row-selection";
+import { RowBox, type RowPicking, type RowSelection, useRowSelection } from "../lists/bulk/row-selection";
 import { optionSourceOf } from "../lists/entity-columns";
 import { useTypeOptions } from "../lists/use-list-data";
 import { useListDefinitionOf } from "../option-lists/api";
@@ -63,13 +63,8 @@ function TabStrip({ type, segmented, phone, selection, disabled, empty }: TabStr
   return (
     <div className={cn("flex flex-col gap-list-toolbar-rows px-edge py-list-toolbar-y", phone && "sticky top-bar-clear z-10 bg-background")}>
       <ActionRow data-fill-row="" data-select-scope="">
-        {!selection.touch && (
-          <div className={cn("flex shrink-0 items-center ps-card", empty && "invisible")}>
-            <SelectAllBox selection={selection} disabled={disabled || empty} />
-          </div>
-        )}
         {segmented}
-        {selection.touch && !empty && (
+        {!empty && (
           <div className="flex shrink-0">
             <IconButton label={copy.lists.bulk.select(type.labels.title.many)} icon={SquareCheckIcon} variant="outline" size="icon" disabled={disabled} onClick={selection.start} />
           </div>
@@ -274,7 +269,7 @@ const ArchivedRow = memo(function ArchivedRow({ type, record, identify, phone, t
       subtitle={subtitle ? <SubtitleCell subtitle={subtitle} values={record.values} today={today} /> : undefined}
       note={record.archivedAt ? copy.records.archived.on(readDate(record.archivedAt, today, { near: copy.common.near })) : undefined}
       actions={<RestoreButton label={words.restoreRow(oneLine)} phone={phone} busy={busy} onClick={() => onRestore({ id: record.id, name: oneLine })} />}
-      lead={boxed && <RowBox picking={picking} row={record} id={record.id} checked={selected} />}
+      box={boxed && <RowBox picking={picking} row={record} id={record.id} checked={selected} />}
       inCard
       ref={place.measure}
       item={{ ...placed(record.id, place, selected), ...picking.press(record.id) }}

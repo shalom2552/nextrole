@@ -228,7 +228,7 @@
   --spacing-bar: 3rem;
   --spacing-bar-clear: calc(var(--spacing-bar) + var(--spacing-safe-top));
   --spacing-banner-y: 0.5rem;
-  --spacing-bar-search: 24rem;
+  --spacing-bar-search: 16rem;
   --spacing-bar-search-min: 12rem;
   --container-bar-search: 40rem;
   --container-bar-search-key: 14.5rem;
@@ -957,6 +957,12 @@
 [data-quiet-boxes]:not([data-picking]) :is(tr, li, [data-select-scope]):not(:hover, :has(:focus-visible)) :is([data-select="row"], [data-select="all"]) {
   opacity: 0;
 }
+[data-boxed] [data-slot="linked-row-avatar"] {
+  opacity: 0;
+}
+[data-quiet-boxes]:not([data-picking]) [data-boxed]:not(:hover, :has(:focus-visible)) [data-slot="linked-row-avatar"] {
+  opacity: 1;
+}
 @media (pointer: coarse) {
   [data-quiet-boxes] :is(tr, li) {
     -webkit-touch-callout: none;
@@ -1377,7 +1383,7 @@
   [data-fill-row] > :is(button, a[data-slot="button"]) {
     flex: 1 1 0;
   }
-  [data-fill-row] :is([data-slot="segmented-control"], [data-slot="segmented-nav"]) {
+  [data-fill-row] [data-slot="segmented-control"] {
     display: flex;
     width: 100%;
   }
@@ -1387,18 +1393,6 @@
   }
   [data-fill-row] [data-slot="segmented-control"][role="radiogroup"] > [data-slot="segmented-choice"] {
     flex: 1 1 0;
-  }
-  [data-fill-row] [data-slot="segmented-nav"] {
-    min-width: 0;
-  }
-  [data-fill-row] [data-slot="segmented-nav"] > * {
-    flex-grow: 1;
-  }
-  [data-fill-row] [data-slot="segmented-nav-choices"] {
-    display: grid;
-    flex-grow: 1;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(max-content, 1fr);
   }
 }
 
@@ -1554,7 +1548,8 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
   border-width: var(--spacing-checkbox-border);
   border-radius: var(--radius-checkbox);
   background-color: transparent;
-  transition: none;
+  transition-property: background-color, border-color, color;
+  transition-duration: var(--duration-quick);
 }
 [data-slot="checkbox"][data-state="unchecked"]:not([aria-invalid="true"], :focus-visible) {
   border-color: var(--control-edge);
@@ -2270,6 +2265,34 @@ html {
     & [data-slot="repeat-well-body"] {
       animation: repeat-well-hide var(--duration-surface) var(--ease-out) forwards;
     }
+  }
+}
+[data-slot="collapsible-content"] {
+  &[data-state="open"] {
+    animation: collapsible-open var(--duration-surface) var(--ease-out);
+  }
+  &[data-state="closed"] {
+    animation: collapsible-fold var(--duration-surface) var(--ease-out) forwards;
+  }
+}
+@keyframes collapsible-open {
+  from {
+    height: 0;
+    overflow: clip;
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+    overflow: clip;
+  }
+}
+@keyframes collapsible-fold {
+  from {
+    height: var(--radix-collapsible-content-height);
+    overflow: clip;
+  }
+  to {
+    height: 0;
+    overflow: clip;
   }
 }
 @keyframes repeat-well-open {

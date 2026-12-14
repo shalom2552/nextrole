@@ -1,11 +1,12 @@
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
-import { type MouseEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
+import { type MouseEvent, type ReactNode, type Ref, type RefObject, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { focusMainColumnIfLost } from "./page-scroller";
 import { focusLost } from "@/lib/focus-lost";
 import { focusFirst } from "./return-focus";
 import { useScrollEdges } from "./scroll-edges";
+import { thumbMotion, useSlidingThumb } from "./sliding-thumb";
 
 export interface PagePart {
   id: string;
@@ -83,33 +84,37 @@ export function PageNav({ label, items, className }: PageNavProps) {
   const at = useCurrentItem(items);
   const row = useRef<HTMLUListElement>(null);
   const { more, measure } = useScrollEdges(row);
+  const thumb = useRef<HTMLSpanElement>(null);
+  useSlidingThumb(row, thumb, at, '[data-slot="page-nav-link"]', label);
 
   return (
-    <nav aria-label={label} className={className}>
-      <ul
-        ref={row}
-        data-more={more}
-        onScroll={measure}
-        className="edge-fade flex h-bar items-center gap-rail-gap overflow-x-auto [scrollbar-width:none] @rail-beside/config:h-auto @rail-beside/config:flex-col @rail-beside/config:items-stretch @rail-beside/config:overflow-visible"
-      >
-        {items.map((item, index) => {
-          const current = index === at;
-          const classes = cn(
-            "flex h-nav-item shrink-0 select-none items-center gap-nav-gap whitespace-nowrap rounded-item px-nav-item-x text-nav transition-colors [&_svg]:size-control-icon [&_svg]:shrink-0 @rail-beside/config:w-full",
-            current ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-row-hover hover:text-foreground active:bg-muted",
-          );
-          return (
-            <li key={item.label}>
-              <PageNavLink item={item} current={current} className={classes} />
-            </li>
-          );
-        })}
-      </ul>
+    <nav aria-label={label} className={cn("flex h-bar items-center @rail-beside/config:block @rail-beside/config:h-auto", className)}>
+      <div className="flex w-full min-w-0 rounded-control border bg-panel-tint p-segment @rail-beside/config:border-0 @rail-beside/config:bg-transparent @rail-beside/config:p-0">
+        <ul
+          ref={row}
+          data-more={more}
+          onScroll={measure}
+          className="edge-fade isolate grid min-w-0 grow auto-cols-[minmax(max-content,1fr)] grid-flow-col items-center gap-rail-gap overflow-x-auto [scrollbar-width:none] @rail-beside/config:flex @rail-beside/config:w-full @rail-beside/config:flex-col @rail-beside/config:items-stretch @rail-beside/config:overflow-visible"
+        >
+          {items.map((item, index) => {
+            const current = index === at;
+            const classes = cn(
+              "relative flex h-nav-item shrink-0 select-none items-center justify-center gap-nav-gap whitespace-nowrap rounded-item px-nav-item-x text-nav transition-colors [&_svg]:size-control-icon [&_svg]:shrink-0 @rail-beside/config:w-full @rail-beside/config:justify-start",
+              current ? "text-foreground" : "text-muted-foreground hover:bg-row-hover hover:text-foreground active:bg-muted",
+            );
+            return (
+              <li key={item.label}>
+                <PageNavLink item={item} current={current} className={classes} thumb={current ? thumb : undefined} />
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </nav>
   );
 }
 
-function PageNavLink({ item, current, className }: { item: PageNavItem; current: boolean; className: string }) {
+function PageNavLink({ item, current, className, thumb }: { item: PageNavItem; current: boolean; className: string; thumb: Ref<HTMLSpanElement> | undefined }) {
   const ref = useRef<HTMLAnchorElement>(null);
   useShownWhenCurrent(ref, current);
   const focusPanel = useFocusPanelAfterNavigate(current);
@@ -125,6 +130,7 @@ function PageNavLink({ item, current, className }: { item: PageNavItem; current:
       className={className}
       onClick={focusPanel}
     >
+      {thumb && <span ref={thumb} aria-hidden className={cn("absolute inset-0 -z-1 rounded-item bg-muted", thumbMotion)} />}
       {item.icon && <item.icon />}
       {item.label}
     </Link>

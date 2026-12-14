@@ -2,6 +2,7 @@ import { copy } from "@nextrole/shared";
 import { createContext, type ReactNode, type RefObject, useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "@/lib/utils";
+import { canMove, durationOf } from "../settings/motion";
 import { FoldButton } from "./FoldButton";
 
 const words = copy.common.components.fold;
@@ -34,6 +35,19 @@ export function Fold({ className, children }: { className?: string; children: Re
         {children}
       </div>
     </FoldContext>
+  );
+}
+
+function slideHeight(box: Element | null | undefined, change: () => void) {
+  if (!(box instanceof HTMLElement) || !canMove(box)) return flushSync(change);
+  const from = box.getBoundingClientRect().height;
+  flushSync(change);
+  const to = box.getBoundingClientRect().height;
+  if (Math.abs(to - from) < 1) return;
+  const root = getComputedStyle(document.documentElement);
+  box.animate(
+    { height: [`${from}px`, `${to}px`], maxHeight: ["none", "none"], overflow: ["clip", "clip"] },
+    { duration: durationOf(root, "--duration-surface"), easing: root.getPropertyValue("--ease-out") || "ease-out" },
   );
 }
 
@@ -90,12 +104,9 @@ export function FoldTrigger({ className }: { className?: string }) {
   const { root, contentId, open, over, setOpen } = useFold();
   if (!over) return null;
   const toggle = () => {
-    if (!open) {
-      setOpen(true);
-      return;
-    }
-    flushSync(() => setOpen(false));
-    root.current?.scrollIntoView({ block: "nearest" });
+    const box = root.current?.querySelector('[data-slot="fold-content"]');
+    slideHeight(box, () => setOpen(!open));
+    if (open) root.current?.scrollIntoView({ block: "nearest" });
   };
   return (
     <FoldButton open={open} controls={contentId} opensBelow onClick={toggle} className={cn("text-muted-foreground hover:text-foreground", className)}>

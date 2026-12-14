@@ -10,8 +10,9 @@ import { IconButton } from "../components/IconButton";
 import { LoadError } from "../components/LoadError";
 import { useBelow } from "../hooks/use-below";
 import { showErrorToast } from "../undo/undo";
-import { segmentedChoice, segmentedCurrent, segmentedHit, segmentedTrack } from "../components/SegmentedControl";
+import { segmentedChoice, segmentedChoiceSlot, segmentedCurrent, segmentedHit, segmentedThumb, segmentedTrack } from "../components/SegmentedControl";
 import { SegmentedScroller, segmentedScrollChoice } from "../components/SegmentedScroller";
+import { useSlidingThumb } from "../components/sliding-thumb";
 import type { ViewsHandle } from "./use-views";
 import { ViewMenu } from "./ViewMenu";
 
@@ -54,6 +55,14 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
   const trackBox = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const actionsBox = useRef<HTMLDivElement>(null);
+  const tabList = useRef<HTMLDivElement>(null);
+  const thumb = useRef<HTMLSpanElement>(null);
+  useSlidingThumb(
+    tabList,
+    thumb,
+    tabs.findIndex((tab) => tab.id === selected),
+    segmentedChoiceSlot,
+  );
   const changedId = useId();
   const optionsId = useId();
 
@@ -171,7 +180,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
   const track = (
     <div ref={trackBox} data-slot="view-tabs" className={cn(segmentedTrack, "min-w-0 items-center")}>
       <SegmentedScroller ref={scroller} over={trackBox} current={tabs.some((tab) => tab.id === selected) ? keyOf(selected) : null}>
-        <div role="tablist" aria-label={copy.lists.views.tabs} onKeyDown={onKeyDown} className="flex items-center gap-segment">
+        <div ref={tabList} role="tablist" aria-label={copy.lists.views.tabs} onKeyDown={onKeyDown} className="isolate flex items-center gap-segment">
           {tabs.map((tab) => {
             const key = keyOf(tab.id);
             const on = tab.id === selected;
@@ -200,6 +209,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
                   on && segmentedCurrent,
                 )}
               >
+                {on && <span ref={thumb} aria-hidden data-slot="segmented-thumb" className={segmentedThumb} />}
                 <span className="grid min-w-0">
                   <span aria-hidden className="invisible col-start-1 row-start-1 truncate text-view-tab-current">
                     {tab.name}

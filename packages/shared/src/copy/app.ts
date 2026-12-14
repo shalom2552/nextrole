@@ -187,7 +187,7 @@ export const app = {
       description: `Days with nothing new before ${article(terms.application.sentence.one)} ${terms.application.sentence.one} goes ${terms.quiet.sentence}.`,
     },
     data: {
-      title: "Data & Backup",
+      title: "Data",
       loadError: common.loadError("Data"),
       records: terms.record.title.many,
       total: "Total",

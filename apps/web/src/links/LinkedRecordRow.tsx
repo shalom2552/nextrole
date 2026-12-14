@@ -30,6 +30,7 @@ interface LinkedRecordRowProps {
   trailing?: ReactNode;
   actions?: ReactNode;
   lead?: ReactNode;
+  box?: ReactNode;
   inCard?: boolean;
   ruled?: boolean;
   compact?: boolean;
@@ -57,6 +58,7 @@ export function LinkedRecordRow({
   trailing,
   actions,
   lead,
+  box,
   inCard = false,
   ruled = inCard,
   compact = false,
@@ -77,8 +79,9 @@ export function LinkedRecordRow({
       data-slot={inCard ? "card-row" : undefined}
       data-row
       data-compact={compact || undefined}
+      data-boxed={box ? "" : undefined}
       className={cn(
-        "flex min-w-0 items-center transition-colors hover:bg-row-hover has-[>a:active,>button:active]:bg-muted data-[state=selected]:bg-primary-tint",
+        "relative flex min-w-0 items-center transition-colors hover:bg-row-hover has-[>a:active,>button:active]:bg-muted data-[state=selected]:bg-primary-tint",
         ruled && !compact && "border-b last:border-b-0",
         !inCard && "-mx-linked-row-x rounded-item",
         compact ? "min-h-compact-row" : inCard && !second && !twoLines ? "min-h-option-row" : "min-h-linked-row-min",
@@ -102,7 +105,14 @@ export function LinkedRecordRow({
           twoLines && "min-h-linked-row-min",
         )}
       >
-        {avatar && <EntityAvatar type={type} title={title} icon={icon} />}
+        {avatar &&
+          (box ? (
+            <span data-slot="linked-row-avatar" className="flex shrink-0">
+              <EntityAvatar type={type} title={title} icon={icon} />
+            </span>
+          ) : (
+            <EntityAvatar type={type} title={title} icon={icon} />
+          ))}
         <span className={cn("flex min-w-0 flex-col", trailing ? "flex-initial" : "flex-auto")}>
           <MarkedName
             archived={archived}
@@ -143,6 +153,7 @@ export function LinkedRecordRow({
         </span>
         {trailing && <span className="ms-auto flex max-w-linked-row-note flex-1 justify-end text-caption">{trailing}</span>}
       </RowTarget>
+      {box && <span className={cn("absolute inset-y-0 flex w-avatar items-center justify-center", inCard ? "start-card" : "start-linked-row-x")}>{box}</span>}
       {actions && <span className={cn("flex shrink-0", inCard ? "pe-card" : "pe-linked-row-x")}>{actions}</span>}
     </li>
   );
