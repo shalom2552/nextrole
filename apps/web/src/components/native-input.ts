@@ -6,7 +6,7 @@ const typed = { autoComplete: "off", enterKeyHint: "done" } as const;
 const verbatim = { ...typed, autoCapitalize: "none", autoCorrect: "off", spellCheck: false } as const;
 
 export const nativeInput = {
-  text: { ...typed, autoCapitalize: "sentences" },
+  text: { ...typed, autoCapitalize: "sentences", spellCheck: false },
   longText: { autoComplete: "off", autoCapitalize: "sentences" },
   url: { ...verbatim, inputMode: "url" },
   email: { ...verbatim, inputMode: "email" },

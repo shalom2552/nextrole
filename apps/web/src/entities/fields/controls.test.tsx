@@ -30,9 +30,11 @@ test("a website field asks for the url keyboard and no autofill", () => {
   expect(input.getAttribute("autocorrect")).toBe("off");
 });
 
-test("a text field turns autofill off", () => {
+test("a text field turns autofill and the spelling underline off", () => {
   render(<TextControl id="name" name="organizations-name" field={{ key: "name", label: "Name", kind: "text" }} value={null} invalid={false} onChange={noop} />);
-  expect(screen.getByRole("textbox").getAttribute("autocomplete")).toBe("off");
+  const input = screen.getByRole("textbox");
+  expect(input.getAttribute("autocomplete")).toBe("off");
+  expect(input.getAttribute("spellcheck")).toBe("false");
 });
 
 test("a website's open button sits after its box, not inside it", () => {
