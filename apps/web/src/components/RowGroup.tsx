@@ -37,25 +37,25 @@ export function RowGroup({ id, title, description, control, foldCount, danger, c
       )}
     </h3>
   );
-  const rows = <RowsCard danger={danger}>{children}</RowsCard>;
+  const rows = (
+    <div className="pt-label">
+      <RowsCard danger={danger}>{children}</RowsCard>
+    </div>
+  );
   const group = (
-    <Wrapper id={id} aria-labelledby={title ? headingId : undefined} aria-describedby={description ? descriptionId : undefined} className="flex flex-col gap-label">
-      {description ? (
-        <div className="flex flex-col gap-chips">
-          {heading}
-          <SectionDescription id={descriptionId}>{description}</SectionDescription>
-        </div>
-      ) : (
-        heading
-      )}
-      {control}
-      {fold ? (
-        <CollapsibleContent id={contentId} className="-mt-label">
-          <div className="pt-label">{rows}</div>
-        </CollapsibleContent>
-      ) : (
-        rows
-      )}
+    <Wrapper id={id} aria-labelledby={title ? headingId : undefined} aria-describedby={description ? descriptionId : undefined}>
+      <div className="flex flex-col gap-label">
+        {description ? (
+          <div className="flex flex-col gap-chips">
+            {heading}
+            <SectionDescription id={descriptionId}>{description}</SectionDescription>
+          </div>
+        ) : (
+          heading
+        )}
+        {control}
+      </div>
+      {fold ? <CollapsibleContent id={contentId}>{rows}</CollapsibleContent> : rows}
     </Wrapper>
   );
   if (!fold) return group;

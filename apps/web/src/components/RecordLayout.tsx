@@ -19,7 +19,7 @@ interface RecordLayoutProps {
   children?: ReactNode;
 }
 
-const clampedName = "[data-slot=line-input], [data-slot=option-picker-trigger], [data-slot=record-name-text]";
+const clampedName = "[data-slot=line-input], [data-slot=option-picker-trigger]";
 
 function useNameCut() {
   const ref = useRef<HTMLDivElement>(null);

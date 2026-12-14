@@ -318,13 +318,13 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, lead, onMove,
   const centered = useRef(snaps);
   centered.current = snaps;
   const [dragged, setDragged] = useState<Dragged<Row> | null>(null);
-  const slide = useFlip(cards);
   const [headDragged, setHeadDragged] = useState<HeadDragged | null>(null);
   const hasEmpty = all.some((column) => column.hidden === "empty");
   const revealed = dragged !== null && hasEmpty;
   const columns = useMemo(() => all.filter((column) => !column.hidden || (revealed && column.hidden === "empty")), [all, revealed]);
   const hold = useStillColumn(board, spacer, revealed);
   useOpeningColumn(board, columns.find((column) => column.opensAt)?.key, snaps);
+  const slide = useFlip(cards);
   const [focused, setFocused] = useState<string | null>(null);
   const focusedRef = useRef<string | null>(null);
   const keep = useCallback((id: string) => {

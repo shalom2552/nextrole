@@ -8,6 +8,7 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/u
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { focusLost } from "@/lib/focus-lost";
 import { cn } from "@/lib/utils";
+import { useLast } from "../hooks/use-last";
 import { useBelow } from "../hooks/use-below";
 import { useExit } from "../hooks/use-exit";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
@@ -50,8 +51,7 @@ export function useSheetTurn(): Turn {
 export function useHeldWhileDocked<T>(value: T | undefined): T | undefined {
   const slot = useSidePanelSlot();
   const [shown, setShown] = useState(false);
-  const [last, setLast] = useState(value);
-  if (value !== undefined && value !== last) setLast(value);
+  const last = useLast(value);
   useEffect(() => {
     if (!slot) return;
     const update = () => setShown(slot.childElementCount > 0);
@@ -60,7 +60,7 @@ export function useHeldWhileDocked<T>(value: T | undefined): T | undefined {
     observer.observe(slot, { childList: true });
     return () => observer.disconnect();
   }, [slot]);
-  return value ?? (shown ? last : undefined);
+  return shown ? last : value;
 }
 
 export function useDialogStack(): DialogStack | null {

@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { focusLost } from "@/lib/focus-lost";
 import { errorMessage } from "../api/client";
+import { useLast } from "../hooks/use-last";
 import type { DialogDraft, DialogHandle } from "../components/ResponsiveDialog";
 import { SharedValue, useSharedValue } from "../lib/shared-value";
 import { showMessageToast } from "../undo/undo";
@@ -19,11 +20,11 @@ export type Search = Record<string, unknown>;
 
 const panelKeys = ["block", "on"];
 
+const noSearch: Search = {};
+
 export function useSearchOn(path: string): Search {
   const search = useLocation({ select: (location): Search | null => (location.pathname === path ? location.search : null) });
-  const [kept, setKept] = useState<Search>(search ?? {});
-  if (search !== null && search !== kept) setKept(search);
-  return search ?? kept;
+  return useLast(search) ?? noSearch;
 }
 
 export const withoutBlock = ({ block: _, on: _on, ...rest }: Search): Search => rest;
