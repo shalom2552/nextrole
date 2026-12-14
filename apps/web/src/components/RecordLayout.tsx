@@ -1,8 +1,9 @@
 import { copy } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { type LucideIcon, SlidersHorizontalIcon } from "lucide-react";
-import { Children, type ReactNode, useEffect, useId, useRef } from "react";
+import { Children, createContext, type ReactNode, useContext, useEffect, useId, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { useReaches } from "../hooks/use-main-reaches";
 import { canMove } from "../settings/motion";
 import { Fold, FoldTrigger } from "./Fold";
 import { Button } from "./ui/button";
@@ -20,6 +21,10 @@ interface RecordLayoutProps {
   caption?: ReactNode;
   children?: ReactNode;
 }
+
+const ActionRoom = createContext(true);
+
+export const useRecordActionRoom = (): boolean => useContext(ActionRoom);
 
 const clampedName = "[data-slot=line-input], [data-slot=option-picker-trigger]";
 
@@ -59,15 +64,17 @@ function useNameCut() {
 
 export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, switches, notes, caption, children }: RecordLayoutProps) {
   const nameRef = useNameCut();
+  const header = useRef<HTMLDivElement>(null);
+  const room = useReaches(header, "--container-record-action");
   const actions = (action || menu) && (
     <div data-slot="record-end" className="col-start-3 row-start-1 flex items-start gap-buttons pt-(--record-control-top)">
-      {action}
+      <ActionRoom.Provider value={room}>{action}</ActionRoom.Provider>
       {menu}
     </div>
   );
   return (
     <div className="flex min-w-0 flex-col gap-cards">
-      <div data-slot="record-header" className="grid min-w-0 grid-cols-[var(--spacing-tile)_minmax(0,1fr)_auto] grid-rows-[auto_1fr] items-start gap-x-tile-gap gap-y-label">
+      <div ref={header} data-slot="record-header" className="grid min-w-0 grid-cols-[var(--spacing-tile)_minmax(0,1fr)_auto] grid-rows-[auto_1fr] items-start gap-x-tile-gap gap-y-label">
         {initials !== undefined ? (
           <span aria-hidden className="row-span-2 flex size-tile items-center justify-center rounded-full bg-primary-tint text-page-title text-primary-ink">
             {initials}

@@ -46,7 +46,7 @@ export function startOnNextFrame(animation: Animation): Animation {
 
 const lateStart = 34;
 const keyframeMeta = new Set(["offset", "computedOffset", "easing", "composite"]);
-const onGpu = new Set(["opacity", "transform", "translate", "scale", "rotate"]);
+const onGpu = new Set(["opacity", "transform", "translate", "scale", "rotate", "filter", "backdropFilter"]);
 
 function runsOnGpu(effect: KeyframeEffect) {
   return effect.getKeyframes().every((frame) => Object.keys(frame).every((name) => keyframeMeta.has(name) || onGpu.has(name)));

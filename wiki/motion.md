@@ -25,7 +25,7 @@ _Topic page, cap 80. How things move here and why; the pieces are in the code._
 - An animation started in a long render ends before its first frame: Chrome gives it the stale frame time, and the next frame too (as of 2026-12-14).
 - `startOnNextFrame` is the way around for script animations: hold the first pose with `fill: "backwards"`, pause, set `startTime` in the next frame.
 - `restartCssAnimationsOnTheirFrame` does the same for CSS keyframe animations that start more than two frames late; it skips delayed ones, since `animationstart` fires after the delay.
-- It leaves alone an animation of only `opacity` and transforms, and one that started on time: the GPU runs those on its own clock, and a restart shows as a flash before a sheet slides, a scrim dims or a picker fades.
+- It leaves alone an animation of only `opacity`, transforms and filters (the picker and tooltip fades carry a `filter` keyframe), and one that started on time: the GPU runs those on its own clock, and a restart shows as a flash before a sheet slides, a scrim dims or a picker fades.
 - `useCurrentItem` reads the resolved location: with the pending one the leaving page's nav slides unseen and the arriving one has nothing to slide from.
 - `useFlip` slides on the first render after its snapshot and then drops it: the boxes are viewport places, stale after any scroll.
 - On the Kanban `useFlip` is called after the hooks that set the board's scroll, so it measures the final places.

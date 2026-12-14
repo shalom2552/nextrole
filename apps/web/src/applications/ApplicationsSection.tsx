@@ -16,10 +16,9 @@ import { ActionButton } from "../components/Actions";
 import { CardFootRow } from "../components/CardRow";
 import { slideHeight } from "../components/height-motion";
 import { Loaded, LoadingBlock } from "../components/LoadError";
-import { RecordSectionEmpty } from "../components/RecordLayout";
+import { RecordSectionEmpty, useRecordActionRoom } from "../components/RecordLayout";
 import { TitledCard } from "../components/TitledCard";
 import { useDependents } from "../entities/api";
-import { useBelow } from "../hooks/use-below";
 import { OptionCell } from "../entities/fields/cells";
 import { entityLooks } from "../entities/look";
 import { useOptionList } from "../option-lists/api";
@@ -34,8 +33,8 @@ const roleOf = (roles: readonly Option[], record: EntityRecord) => roles.find((r
 export const ApplicationStage = ({ values }: { values: EntityValues }) => <OptionCell field={stageField} value={values.stage} />;
 
 export function NewApplicationButton({ id }: { id: string }) {
-  const narrow = useBelow("sm");
-  return <ActionButton action={{ label: newLabel(applicationType), icon: PlusIcon, primary: true, to: newPath(applicationType), search: { organization: id } }} labeled={!narrow} />;
+  const room = useRecordActionRoom();
+  return <ActionButton action={{ label: newLabel(applicationType), icon: PlusIcon, primary: true, to: newPath(applicationType), search: { organization: id } }} labeled={room} />;
 }
 
 export function ApplicationsSection({ id }: { id: string }) {
