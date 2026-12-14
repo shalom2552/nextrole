@@ -45,6 +45,12 @@ export function startOnNextFrame(animation: Animation): Animation {
 }
 
 const lateStart = 34;
+const keyframeMeta = new Set(["offset", "computedOffset", "easing", "composite"]);
+const onGpu = new Set(["opacity", "transform", "translate", "scale", "rotate"]);
+
+function runsOnGpu(effect: KeyframeEffect) {
+  return effect.getKeyframes().every((frame) => Object.keys(frame).every((name) => keyframeMeta.has(name) || onGpu.has(name)));
+}
 
 export function restartCssAnimationsOnTheirFrame() {
   document.addEventListener(
@@ -59,7 +65,7 @@ export function restartCssAnimationsOnTheirFrame() {
         if (!("animationName" in animation) || animation.animationName !== event.animationName) continue;
         const now = document.timeline.currentTime;
         if (animation.playState !== "running" || effect.getTiming().delay !== 0 || typeof now !== "number" || typeof animation.startTime !== "number") continue;
-        if (now - animation.startTime > lateStart) animation.startTime = now;
+        if (now - animation.startTime > lateStart && !runsOnGpu(effect)) animation.startTime = now;
       }
     },
     true,

@@ -8,7 +8,7 @@ import { watchKeyboard } from "./keyboard";
 import { currentItem, type Nav, type NavItem, navItems, navLink, phoneNav } from "./nav";
 
 const tabClasses =
-  "group flex h-tab-bar min-w-0 flex-1 flex-col items-center justify-center gap-tab-gap rounded-tab text-tab text-muted-foreground outline-none aria-[current=page]:text-foreground aria-[expanded=true]:text-foreground [&_svg]:size-tab-icon";
+  "flex h-tab-bar min-w-0 flex-1 flex-col items-center justify-center gap-tab-gap rounded-tab text-tab text-muted-foreground outline-none transition-colors aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-foreground aria-[expanded=true]:bg-sidebar-accent aria-[expanded=true]:text-foreground [&_svg]:size-tab-icon";
 
 export function PhoneNav({ nav }: { nav: Nav }) {
   const { pathname } = useLocation();
@@ -50,7 +50,7 @@ export function PhoneNav({ nav }: { nav: Nav }) {
 function TabLabel({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
   return (
     <>
-      <span className="rounded-full px-tab-pill-x py-tab-pill-y transition-colors group-aria-[current=page]:bg-sidebar-accent group-aria-[expanded=true]:bg-sidebar-accent">
+      <span className="py-tab-pill-y">
         <Icon aria-hidden />
       </span>
       <span className="max-w-full truncate">{label}</span>

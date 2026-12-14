@@ -560,7 +560,6 @@
   --spacing-tab-bar-right: calc(var(--spacing-tab-bar-x) + var(--spacing-safe-right));
   --spacing-tab-icon: 1.25rem;
   --spacing-tab-gap: 0.1875rem;
-  --spacing-tab-pill-x: 1rem;
   --spacing-tab-pill-y: 0.125rem;
   --spacing-safe-bottom: env(safe-area-inset-bottom, 0px);
   --spacing-safe-top: env(safe-area-inset-top, 0px);
@@ -823,10 +822,13 @@
 [data-slot="tall-notes"] [data-slot="fold-content"] {
   --fold-cap: var(--spacing-fold-tall);
 }
+[data-slot="card"]:has([data-slot="sticky-note"]) {
+  position: relative;
+}
 [data-slot="sticky-note"]::after {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: calc(-1 * var(--spacing-hairline));
   border: var(--spacing-hairline) solid transparent;
   border-radius: var(--radius-card);
   pointer-events: none;
@@ -2095,11 +2097,10 @@ html {
     }
     &:nth-child(2) {
       margin-inline-start: 0;
-      border-start-start-radius: 0;
-      border-end-start-radius: var(--radius-item);
     }
-    &:nth-child(3) {
-      border-start-end-radius: 0;
+    &:nth-child(4) {
+      margin-inline-start: 0;
+      border-radius: 0 0 var(--radius-item) var(--radius-item);
     }
     &:nth-child(n + 2) {
       margin-top: calc(-1 * var(--spacing-hairline));
