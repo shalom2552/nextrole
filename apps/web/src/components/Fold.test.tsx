@@ -40,15 +40,15 @@ test("content past the cap folds, and Show More and Show Less open and close it"
   expect(content?.dataset.more).toBe("end");
 
   fireEvent.click(toggle);
-  expect(toggle.textContent).toBe(words.less);
-  expect(toggle.getAttribute("aria-expanded")).toBe("true");
-  expect(toggle.getAttribute("aria-controls")).toBe(content?.id);
+  const opened = screen.getByRole("button", { name: words.less });
+  expect(opened.getAttribute("aria-expanded")).toBe("true");
+  expect(opened.getAttribute("aria-controls")).toBe(content?.id);
   expect(content?.hasAttribute("data-open")).toBe(true);
   expect(content?.hasAttribute("data-more")).toBe(false);
 
   const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
-  fireEvent.click(toggle);
-  expect(toggle.textContent).toBe(words.more);
+  fireEvent.click(opened);
+  expect(screen.getByRole("button", { name: words.more })).toBeTruthy();
   expect(content?.hasAttribute("data-open")).toBe(false);
   expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
 });

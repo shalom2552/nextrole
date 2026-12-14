@@ -24,13 +24,42 @@ export function durationOf(root: CSSStyleDeclaration, name: string) {
   return value.endsWith("ms") || !value.endsWith("s") ? amount : amount * 1000;
 }
 
+export const easingOf = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "ease-out";
+
 export function timing() {
   const root = getComputedStyle(document.documentElement);
   return {
     fade: durationOf(root, "--duration-quick"),
     collapse: durationOf(root, "--duration-surface"),
-    easing: root.getPropertyValue("--ease-out").trim() || "ease-out",
+    easing: easingOf("--ease-out"),
   };
+}
+
+export function startOnNextFrame(animation: Animation): Animation {
+  animation.pause();
+  const frame = requestAnimationFrame(() => {
+    animation.startTime = performance.now();
+  });
+  animation.addEventListener("cancel", () => cancelAnimationFrame(frame));
+  return animation;
+}
+
+export function restartCssAnimationsOnTheirFrame() {
+  document.addEventListener(
+    "animationstart",
+    (event) => {
+      const target = event.target;
+      if (!(target instanceof Element) || typeof target.getAnimations !== "function") return;
+      const pseudo = event.pseudoElement || null;
+      for (const animation of target.getAnimations({ subtree: pseudo !== null })) {
+        const effect = animation.effect;
+        if (!(effect instanceof KeyframeEffect) || effect.target !== target || effect.pseudoElement !== pseudo) continue;
+        if (!("animationName" in animation) || animation.animationName !== event.animationName) continue;
+        if (effect.getTiming().delay === 0) animation.startTime = document.timeline.currentTime;
+      }
+    },
+    true,
+  );
 }
 
 function setMotion(choice: string, systemReduces: boolean) {

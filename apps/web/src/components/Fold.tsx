@@ -1,9 +1,8 @@
 import { copy } from "@nextrole/shared";
 import { createContext, type ReactNode, type RefObject, useContext, useId, useLayoutEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { cn } from "@/lib/utils";
-import { canMove, durationOf } from "../settings/motion";
 import { FoldButton } from "./FoldButton";
+import { slideHeight } from "./height-motion";
 
 const words = copy.common.components.fold;
 
@@ -35,19 +34,6 @@ export function Fold({ className, children }: { className?: string; children: Re
         {children}
       </div>
     </FoldContext>
-  );
-}
-
-function slideHeight(box: Element | null | undefined, change: () => void) {
-  if (!(box instanceof HTMLElement) || !canMove(box)) return flushSync(change);
-  const from = box.getBoundingClientRect().height;
-  flushSync(change);
-  const to = box.getBoundingClientRect().height;
-  if (Math.abs(to - from) < 1) return;
-  const root = getComputedStyle(document.documentElement);
-  box.animate(
-    { height: [`${from}px`, `${to}px`], maxHeight: ["none", "none"], overflow: ["clip", "clip"] },
-    { duration: durationOf(root, "--duration-surface"), easing: root.getPropertyValue("--ease-out") || "ease-out" },
   );
 }
 
@@ -92,7 +78,9 @@ function FoldBox({ fold, className, children }: FoldContentProps & { fold: FoldS
       data-slot="fold-content"
       data-open={open || undefined}
       data-more={over && !open ? "end" : undefined}
-      onFocus={() => setOpen(true)}
+      onFocus={() => {
+        if (!open) slideHeight(box.current, () => setOpen(true));
+      }}
       className={cn(over && !open && "edge-fade-y", className)}
     >
       <div ref={content}>{children}</div>
@@ -105,8 +93,7 @@ export function FoldTrigger({ className }: { className?: string }) {
   if (!over) return null;
   const toggle = () => {
     const box = root.current?.querySelector('[data-slot="fold-content"]');
-    slideHeight(box, () => setOpen(!open));
-    if (open) root.current?.scrollIntoView({ block: "nearest" });
+    slideHeight(box, () => setOpen(!open), open ? () => root.current?.scrollIntoView({ block: "nearest" }) : undefined);
   };
   return (
     <FoldButton open={open} controls={contentId} opensBelow onClick={toggle} className={cn("text-muted-foreground hover:text-foreground", className)}>

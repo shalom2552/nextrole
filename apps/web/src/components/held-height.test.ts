@@ -13,7 +13,7 @@ test.each([".28s", "280ms"])("a sheet's height change runs for the surface durat
   const durations: unknown[] = [];
   Element.prototype.animate = ((_frames: Keyframe[], options?: KeyframeAnimationOptions) => {
     durations.push(options?.duration);
-    return { cancel() {}, onfinish: null } as unknown as Animation;
+    return { cancel() {}, pause() {}, addEventListener() {}, onfinish: null } as unknown as Animation;
   }) as typeof Element.prototype.animate;
   const sheet = document.createElement("div");
   document.body.append(sheet);

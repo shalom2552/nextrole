@@ -1,6 +1,7 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { flushSync } from "react-dom";
-import { durationOf, motionIsReduced } from "../settings/motion";
+import { canMove, easingOf } from "../settings/motion";
+import { slideHeightFrom } from "./height-motion";
 
 interface Heights {
   floor: number;
@@ -55,10 +56,8 @@ export function useHeldSheetHeight(sheet: HTMLElement | null): Turn {
     current.floor = 0;
     surface.style.removeProperty(heldHeight);
     flushSync(change);
-    const to = surface.getBoundingClientRect().height;
-    if (Math.abs(to - from) < 1 || motionIsReduced()) return hold(surface, current);
-    const root = getComputedStyle(document.documentElement);
-    const moving = surface.animate({ height: [`${from}px`, `${to}px`] }, { duration: durationOf(root, "--duration-surface"), easing: root.getPropertyValue("--ease-sheet") || "ease-out" });
+    const moving = canMove(surface) ? slideHeightFrom(surface, from, easingOf("--ease-sheet")) : undefined;
+    if (!moving) return hold(surface, current);
     current.moving = moving;
     moving.onfinish = () => {
       if (current.moving !== moving) return;

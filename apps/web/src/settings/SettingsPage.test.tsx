@@ -504,6 +504,7 @@ function watchPager() {
     let cancelled = false;
     return {
       pause: () => {},
+      addEventListener: () => {},
       cancel: () => {
         cancelled = true;
       },
@@ -555,6 +556,7 @@ test("on a phone the tab strip moves to the next section as a swipe is let go, b
   Element.prototype.animate = () =>
     ({
       pause: () => {},
+      addEventListener: () => {},
       cancel: () => {},
       set onfinish(done: () => void) {
         finishes.push(done);

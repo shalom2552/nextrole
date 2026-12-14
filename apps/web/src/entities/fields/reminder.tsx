@@ -2,6 +2,7 @@ import { copy, type DayTime, doneRuleOf, type Reminder, readReminder, reminderOf
 import { useRef } from "react";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { useHeightSlide } from "../../components/height-motion";
 import { TitledCard } from "../../components/TitledCard";
 import { whenTones } from "../../components/when-tone";
 import { useBelow } from "../../hooks/use-below";
@@ -26,10 +27,12 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
   const kept = saved === undefined ? reminder : readReminder(saved);
   const save = (next: Reminder | null) => (onCommit ?? onChange)(next);
   const off = useRef(false);
+  const card = useHeightSlide<HTMLDivElement>(reminder !== null);
   const fromWhen = (when: DayTime | null) => when && rescheduled(kept, when, kept !== null && whenDay(when) === whenDay(kept));
 
   return (
     <TitledCard
+      ref={card}
       title={field.label}
       icon={reminderIcon}
       hint={

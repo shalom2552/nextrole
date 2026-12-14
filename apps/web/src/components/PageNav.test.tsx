@@ -106,7 +106,7 @@ test("a nav each page draws for itself slides on the page it opens, not the one 
     configurable: true,
     value(this: HTMLElement) {
       slid.push(this.closest("main")?.dataset.page ?? "");
-      return { effect: { getComputedTiming: () => ({ progress: null }) }, cancel: () => undefined, pause: () => undefined, startTime: null };
+      return { effect: { getComputedTiming: () => ({ progress: null }) }, cancel: () => undefined, pause: () => undefined, addEventListener: () => undefined, startTime: null };
     },
   });
   const root = createRootRoute({ component: Outlet });

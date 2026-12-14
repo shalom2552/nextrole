@@ -12,9 +12,9 @@ import {
 } from "@nextrole/shared";
 import { ChevronsDownIcon, PlusIcon } from "lucide-react";
 import { useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { ActionButton } from "../components/Actions";
 import { CardFootRow } from "../components/CardRow";
+import { slideHeight } from "../components/height-motion";
 import { Loaded, LoadingBlock } from "../components/LoadError";
 import { RecordSectionEmpty } from "../components/RecordLayout";
 import { TitledCard } from "../components/TitledCard";
@@ -47,7 +47,7 @@ export function ApplicationsSection({ id }: { id: string }) {
   const cut = allFor !== id && (rows?.length ?? 0) > firstShown;
   const listRef = useRef<HTMLUListElement>(null);
   const showAll = () => {
-    flushSync(() => setAllFor(id));
+    slideHeight(listRef.current, () => setAllFor(id));
     listRef.current?.children[firstShown]?.querySelector("a")?.focus({ preventScroll: true });
   };
   const loading = <LoadingBlock size="row" />;

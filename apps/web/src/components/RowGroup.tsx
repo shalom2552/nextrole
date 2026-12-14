@@ -49,7 +49,13 @@ export function RowGroup({ id, title, description, control, foldCount, danger, c
         heading
       )}
       {control}
-      {fold ? <CollapsibleContent id={contentId}>{rows}</CollapsibleContent> : rows}
+      {fold ? (
+        <CollapsibleContent id={contentId} className="-mt-label">
+          <div className="pt-label">{rows}</div>
+        </CollapsibleContent>
+      ) : (
+        rows
+      )}
     </Wrapper>
   );
   if (!fold) return group;

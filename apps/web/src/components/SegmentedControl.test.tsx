@@ -24,7 +24,7 @@ function slideSpy(progress: number | null = null) {
     return DOMRect.fromRect({ x: 40 * at, y: 0, width: 36, height: 28 });
   });
   const cancel = vi.fn();
-  const animate = vi.fn((_keyframes: Keyframe[]) => ({ effect: { getComputedTiming: () => ({ progress }) }, cancel, pause: vi.fn(), startTime: null }));
+  const animate = vi.fn((_keyframes: Keyframe[]) => ({ effect: { getComputedTiming: () => ({ progress }) }, cancel, pause: vi.fn(), addEventListener: vi.fn(), startTime: null }));
   Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, value: animate });
   return animate;
 }

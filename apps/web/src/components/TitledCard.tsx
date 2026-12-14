@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { isValidElement, type ReactElement, type ReactNode, useId } from "react";
+import { isValidElement, type ReactElement, type ReactNode, type Ref, useId } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { colorStyle } from "../option-lists/OptionBadge";
@@ -15,9 +15,10 @@ interface TitledCardProps {
   flush?: boolean;
   fill?: boolean;
   children?: ReactNode;
+  ref?: Ref<HTMLDivElement>;
 }
 
-export function TitledCard({ title, icon: Icon, count, hint, control, heading, tint, flush = false, fill = false, children }: TitledCardProps) {
+export function TitledCard({ title, icon: Icon, count, hint, control, heading, tint, flush = false, fill = false, children, ref }: TitledCardProps) {
   const headingId = useId();
   const titleText = (
     <CardTitle id={headingId} role="heading" aria-level={2} title={title} className={cn("min-w-0 truncate text-card-title", heading !== undefined && "sr-only")}>
@@ -26,6 +27,7 @@ export function TitledCard({ title, icon: Icon, count, hint, control, heading, t
   );
   return (
     <Card
+      ref={ref}
       role="region"
       aria-labelledby={headingId}
       data-tint={tint === undefined ? undefined : ""}

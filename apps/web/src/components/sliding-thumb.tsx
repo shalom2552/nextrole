@@ -1,6 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
-import { canMove, timing } from "@/settings/motion";
+import { canMove, startOnNextFrame, timing } from "@/settings/motion";
 
 const choiceSelector = "[data-thumb-choice]";
 
@@ -52,13 +52,8 @@ export function useSlidingThumb<Root extends HTMLElement>(chosen: number) {
     if (!start) return undefined;
     const offset = offsetOf(start, end);
     const { collapse, easing } = timing();
-    const animation = moving.animate([asKeyframe(end, offset), asKeyframe(end, settled)], { duration: collapse, easing, fill: "backwards" });
-    animation.pause();
-    const frame = requestAnimationFrame(() => {
-      animation.startTime = performance.now();
-    });
+    const animation = startOnNextFrame(moving.animate([asKeyframe(end, offset), asKeyframe(end, settled)], { duration: collapse, easing, fill: "backwards" }));
     return () => {
-      cancelAnimationFrame(frame);
       const at = animation.effect?.getComputedTiming().progress;
       if (typeof at === "number" && at < 1) flight.current = { to: chosen, remaining: scaled(offset, 1 - at) };
       animation.cancel();
