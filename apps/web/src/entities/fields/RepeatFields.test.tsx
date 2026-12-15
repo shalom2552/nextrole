@@ -64,22 +64,22 @@ async function endWith(name: string) {
   await waitFor(() => expect(endChoice(name).getAttribute("aria-checked")).toBe("true"));
 }
 
-test("folded, the row shows the repeat label with a chevron, and opens a labelled well under it", () => {
+test("closed, the trigger shows the repeat label, and opens a labelled popover", () => {
   renderRepeat({ ...once, repeat: "weekly", days: [1, 3], every: 2, until: "2027-01-30" });
   expect(row().getAttribute("aria-expanded")).toBe("false");
-  expect(row().querySelector("[data-slot=repeat-beat]")?.textContent).toBe("Every 2 weeks");
+  expect(row().textContent).toBe("Every 2 weeks");
   expect(screen.queryByRole("group", { name: words.repeat })).toBeNull();
 
   fold();
   expect(row().getAttribute("aria-expanded")).toBe("true");
-  expect(row().getAttribute("aria-controls")).toBe(well().id);
   expect(unit(repeats.weekly).getAttribute("aria-checked")).toBe("true");
   expect((within(well()).getByRole("textbox", { name: words.every }) as HTMLTextAreaElement).value).toBe("2");
 });
 
 test("a rule that does not repeat reads muted, and its surface still offers the units", () => {
   renderRepeat(once);
-  expect(row().querySelector("[data-slot=repeat-beat]")?.textContent).toBe(repeats.never);
+  expect(row().textContent).toBe(repeats.never);
+  expect(row().querySelector("[data-placeholder]")).not.toBeNull();
   fold();
   expect(unit(repeats.never).getAttribute("aria-checked")).toBe("true");
   expect(within(well()).queryByRole("radiogroup", { name: words.ends })).toBeNull();
@@ -89,11 +89,11 @@ test("each change shows at once in the row's words, and nothing is written until
   const { onSave } = renderRepeat(once);
   fold();
   fireEvent.click(unit(repeats.weekly));
-  expect(row().querySelector("[data-slot=repeat-beat]")?.textContent).toBe(repeats.weekly);
+  expect(row().textContent).toBe(repeats.weekly);
   fireEvent.click(more("Weeks"));
   fireEvent.click(day(1));
   fireEvent.click(day(thursday));
-  expect(row().querySelector("[data-slot=repeat-beat]")?.textContent).toBe("Every 2 weeks");
+  expect(row().textContent).toBe("Every 2 weeks");
   await act(async () => {});
   expect(onSave).not.toHaveBeenCalled();
 

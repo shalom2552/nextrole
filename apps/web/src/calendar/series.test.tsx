@@ -228,7 +228,11 @@ test("Delete on a past day asks, deletes that day alone on This Block, and offer
   expect(within(toastOf(await screen.findByText(changeToast({ kind: "deleted", thing: copy.terms.block }) as string))).getByRole("button", { name: copy.common.undo })).toBeDefined();
 });
 
-const panel = () => screen.getByRole("dialog");
+const panel = () => {
+  const dialogs = screen.getAllByRole("dialog").filter((dialog) => dialog.dataset.slot !== "repeat-popover");
+  if (dialogs.length !== 1) throw new Error(`Expected 1 panel dialog, found ${dialogs.length}`);
+  return dialogs[0] as HTMLElement;
+};
 const inPanel = (name: string) => within(panel()).getByRole("button", { name });
 const noBar = () => within(panel()).queryByRole("button", { name: copy.common.save });
 

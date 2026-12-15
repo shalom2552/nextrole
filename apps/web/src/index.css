@@ -483,6 +483,7 @@
   --spacing-picker-chevron: 0.8125rem;
   --spacing-picker-menu: 13.75rem;
   --spacing-picker-menu-max: 20rem;
+  --spacing-repeat-popover: 17.5rem;
   --spacing-relation-picker: 17.5rem;
   --spacing-record-menu: 14.375rem;
   --spacing-menu-pad: 0.25rem;
@@ -1834,7 +1835,8 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
 [data-slot="record-properties"] [data-slot="date-input"] > input::-webkit-datetime-edit-month-field {
   padding: 0;
 }
-[data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="option-picker-trigger"] {
+[data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="option-picker-trigger"],
+[data-slot="reminder-fields"] [data-slot="option-picker-trigger"] {
   width: calc(100% + var(--spacing-choice-x));
   max-width: none;
 }
@@ -1843,7 +1845,8 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
   width: auto;
   max-width: none;
 }
-[data-slot="record-properties"] [data-slot="inline-field"] [data-slot="option-picker-trigger"] {
+[data-slot="record-properties"] [data-slot="inline-field"] [data-slot="option-picker-trigger"],
+[data-slot="reminder-fields"] [data-slot="option-picker-trigger"] {
   justify-content: flex-start;
 }
 @variant md {

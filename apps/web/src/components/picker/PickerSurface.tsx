@@ -30,6 +30,7 @@ export interface PickerSurfaceBase {
   className?: string;
   hold?: boolean;
   form?: boolean;
+  onEscape?: () => void;
   afterClose?: () => unknown;
   footer?: (inSheet: boolean) => ReactNode;
   children: (inSheet: boolean) => ReactNode;
@@ -89,6 +90,7 @@ export function PickerSurface({
   className,
   hold = false,
   form = false,
+  onEscape,
   afterClose,
   footer,
   children,
@@ -136,6 +138,7 @@ export function PickerSurface({
           else event.currentTarget.focus();
         }}
         onInteractOutside={keepForToast}
+        onEscapeKeyDown={onEscape}
         onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
           if (event.key !== "Tab" || event.defaultPrevented || !leavesBy(event.currentTarget, event.shiftKey)) return;
           event.preventDefault();
