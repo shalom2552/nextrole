@@ -141,8 +141,8 @@ test("@ in the Widget lists records, and the mention is saved in the Note's text
   const api = await openDashboard([sticky(1, { note: empty.id })]);
   const box = (await editor("Empty one")) as HTMLElement & { editor: Editor };
 
+  act(() => box.focus());
   act(() => {
-    box.editor.commands.focus();
     box.editor.commands.insertContent("Ask @ac");
   });
   await screen.findByRole("option", { name: /Acme/ });
