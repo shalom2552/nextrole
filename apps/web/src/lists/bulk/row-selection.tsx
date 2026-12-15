@@ -1,7 +1,9 @@
 import { bulkLimit, copy } from "@nextrole/shared";
+import { SquareCheckIcon } from "lucide-react";
 import { type HTMLAttributes, type MouseEvent, type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { dragStart } from "../../components/drag-start";
+import { IconButton } from "../../components/IconButton";
 import { useBelow, useMatches } from "../../hooks/use-below";
 
 export interface Selection {
@@ -12,7 +14,7 @@ export interface Selection {
   active: boolean;
   touch: boolean;
   start: () => void;
-  setAll: (on: boolean) => void;
+  toggleAll: () => void;
   clear: () => void;
 }
 
@@ -30,6 +32,7 @@ export interface RowSelection<Row> extends Selection {
 
 const none: ReadonlySet<string> = new Set();
 const noRows: readonly string[] = [];
+const noRecords: readonly never[] = [];
 
 export const holdToPick = 500;
 
@@ -61,7 +64,13 @@ export function useRowSelection<Row>(shown: readonly string[] | undefined, view:
       return before.size < bulkLimit ? after.add(id) : before;
     });
   }, []);
-  const setAll = useCallback((on: boolean) => setPicked(on ? new Set(order.slice(0, bulkLimit)) : none), [order]);
+  const toggleAll = useCallback(() => {
+    setPicked((before) => {
+      if (order.length === 0) return none;
+      const count = order.reduce((pickedShown, id) => pickedShown + (before.has(id) ? 1 : 0), 0);
+      return count >= Math.min(order.length, bulkLimit) ? none : new Set(order.slice(0, bulkLimit));
+    });
+  }, [order]);
   const clear = useCallback(() => {
     setPicked(none);
     setStarted(false);
@@ -128,7 +137,15 @@ export function useRowSelection<Row>(shown: readonly string[] | undefined, view:
       }),
     };
   }, [name, touch, toggle]);
-  return useMemo(() => ({ ids, has, toggle, all, active, touch, start, setAll, clear, picking }), [ids, has, toggle, all, active, touch, start, setAll, clear, picking]);
+  return useMemo(() => ({ ids, has, toggle, all, active, touch, start, toggleAll, clear, picking }), [ids, has, toggle, all, active, touch, start, toggleAll, clear, picking]);
+}
+
+export function usePickedRecords<Row extends { id: string }>(records: readonly Row[] | undefined, ids: readonly string[]): readonly Row[] {
+  return useMemo(() => {
+    if (ids.length === 0 || !records) return noRecords;
+    const byId = new Map(records.map((record) => [record.id, record]));
+    return ids.flatMap((id) => byId.get(id) ?? []);
+  }, [records, ids]);
 }
 
 type SelectBoxKind = "all" | "row" | "bar";
@@ -145,12 +162,28 @@ interface SelectBoxProps {
   disabled?: boolean;
 }
 
-export function SelectBox({ kind, label, checked, onToggle, disabled }: SelectBoxProps) {
+function SelectBox({ kind, label, checked, onToggle, disabled }: SelectBoxProps) {
   return <Checkbox data-select={kind} aria-label={label} checked={checked === "some" ? "indeterminate" : checked} disabled={disabled} onClick={onToggle} />;
 }
 
-export function SelectAllBox({ selection, disabled }: { selection: Selection; disabled: boolean }) {
-  return <SelectBox kind="all" label={copy.common.components.selectAll} checked={selection.all} disabled={disabled} onToggle={() => selection.setAll(selection.all !== true)} />;
+export function SelectAllBox({ selection, disabled = false, kind = "all" }: { selection: Pick<Selection, "all" | "toggleAll">; disabled?: boolean; kind?: "all" | "bar" }) {
+  return <SelectBox kind={kind} label={copy.lists.bulk.selectAll} checked={selection.all} disabled={disabled} onToggle={selection.toggleAll} />;
+}
+
+export function SelectAllButton({ selection, disabled = false }: { selection: Pick<Selection, "all" | "toggleAll">; disabled?: boolean }) {
+  return (
+    <IconButton
+      data-select="all"
+      label={copy.lists.bulk.selectAll}
+      icon={SquareCheckIcon}
+      variant="outline"
+      size="icon"
+      tone={selection.all === true ? "default" : "muted"}
+      aria-pressed={selection.all === "some" ? "mixed" : selection.all}
+      disabled={disabled}
+      onClick={selection.toggleAll}
+    />
+  );
 }
 
 export function RowBox<Row>({ picking, row, id, checked }: { picking: RowPicking<Row>; row: Row; id: string; checked: boolean }) {

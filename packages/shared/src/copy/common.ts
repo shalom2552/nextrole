@@ -83,7 +83,6 @@ export const common = {
     },
     inlineField: { changedError: "Not saved. This was changed elsewhere while you typed." },
     sortDirection: { ascending: "Ascending", descending: "Descending" },
-    selectAll: "Select All",
     selectRow: (name: string) => `Select ${name}`,
     overflowList: { hidden: (joined: string) => `and ${joined}` },
     pageStatus: { saving: "Saving…", refreshError: "Couldn’t refresh", offline: "Offline" },

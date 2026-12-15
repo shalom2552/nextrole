@@ -973,7 +973,7 @@
     inset: min(0px, 50% - var(--spacing-button-hit) / 2);
   }
 }
-[data-quiet-boxes]:not([data-picking]) :is(tr, li, [data-select-scope]):not(:hover, :has(:focus-visible)) :is([data-select="row"], [data-select="all"]) {
+[data-quiet-boxes]:not([data-picking]) :is(tr, li):not(:hover, :has(:focus-visible)) :is([data-select="row"], [data-select="all"]) {
   opacity: 0;
 }
 [data-boxed] [data-slot="linked-row-avatar"] {

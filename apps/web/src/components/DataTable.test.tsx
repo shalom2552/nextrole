@@ -529,7 +529,7 @@ const box = (name: string) => screen.getByRole("checkbox", { name });
 test("each row's box is named after its record, and Select all picks every row, reading as mixed when some are picked", async () => {
   renderTable({}, { selectable: true });
 
-  const all = await screen.findByRole("checkbox", { name: copy.common.components.selectAll });
+  const all = await screen.findByRole("checkbox", { name: copy.lists.bulk.selectAll });
   expect(within(screen.getAllByRole("row")[0] as HTMLElement).getByRole("checkbox")).toBe(all);
   expect(screen.getByRole("columnheader", { name: "Name" })).toBeDefined();
   expect(all.getAttribute("aria-checked")).toBe("false");
@@ -610,7 +610,7 @@ test.each([
   act(() => start());
   const first = box(copy.common.components.selectRow("Ada"));
   expect(follows(bar, first)).toBe(true);
-  const all = screen.queryByRole("checkbox", { name: copy.common.components.selectAll });
+  const all = screen.queryByRole("checkbox", { name: copy.lists.bulk.selectAll });
   if (!width) expect(all && follows(all, bar)).toBe(true);
 });
 
@@ -676,7 +676,7 @@ test.each([
   const link = await screen.findByRole("link", { name: "Grace" });
   const titleCell = link.closest("td") as HTMLElement;
   expect(within(titleCell).getByRole("checkbox").closest("[data-select-gutter]")).not.toBeNull();
-  expect(screen.getByRole("checkbox", { name: copy.common.components.selectAll }).closest("[data-select-gutter]")).not.toBeNull();
+  expect(screen.getByRole("checkbox", { name: copy.lists.bulk.selectAll }).closest("[data-select-gutter]")).not.toBeNull();
   expect(frameOf(router)?.hasAttribute("data-quiet-boxes")).toBe(true);
   expect(frameOf(router)?.hasAttribute("data-picking")).toBe(false);
 
@@ -691,7 +691,7 @@ test.each([
 
 test("the rule that hides a resting box leaves it in sight on a hovered or focused row and while picking", () => {
   const css = readFileSync(`${import.meta.dirname}/../index.css`, "utf8");
-  expect(css).toContain('[data-quiet-boxes]:not([data-picking]) :is(tr, li, [data-select-scope]):not(:hover, :has(:focus-visible)) :is([data-select="row"], [data-select="all"]) {\n  opacity: 0;');
+  expect(css).toContain('[data-quiet-boxes]:not([data-picking]) :is(tr, li):not(:hover, :has(:focus-visible)) :is([data-select="row"], [data-select="all"]) {\n  opacity: 0;');
 });
 
 test.each([
@@ -929,9 +929,9 @@ test("below md a list that starts down the page leaves no gap above its first ro
 test("Select all picks rows that are not drawn; the focused row stays drawn while scrolled away", async () => {
   renderCrowd();
 
-  fireEvent.click(await screen.findByRole("checkbox", { name: copy.common.components.selectAll }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: copy.lists.bulk.selectAll }));
   expect(picked()).toBe(bulkLimit);
-  fireEvent.click(screen.getByRole("checkbox", { name: copy.common.components.selectAll }));
+  fireEvent.click(screen.getByRole("checkbox", { name: copy.lists.bulk.selectAll }));
   expect(picked()).toBe(0);
 
   const first = box("Select Person 0");

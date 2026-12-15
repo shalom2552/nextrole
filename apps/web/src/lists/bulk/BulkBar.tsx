@@ -14,7 +14,7 @@ import { ownChords } from "../../commands/keys";
 import { useBelow } from "../../hooks/use-below";
 import { useExit } from "../../hooks/use-exit";
 import type { BulkAction, BulkLaunch } from "./registry";
-import { focusSelectAll, type Selection, SelectBox } from "./row-selection";
+import { focusSelectAll, SelectAllBox, type Selection } from "./row-selection";
 
 type BulkButtonProps = Omit<ComponentProps<typeof Button>, "children" | "variant" | "size" | "asChild"> & {
   label: string;
@@ -69,7 +69,7 @@ interface BulkBarProps {
   type: ResolvedEntityType;
   records: readonly EntityRecord[];
   total: number;
-  selection: Pick<Selection, "all" | "active" | "setAll" | "clear">;
+  selection: Pick<Selection, "all" | "active" | "toggleAll" | "clear">;
   actions: readonly BulkAction[];
 }
 
@@ -81,7 +81,7 @@ export function BulkBar({ type, records, total, selection, actions: every }: Bul
   const count = held.length;
   const amount = count === bulkLimit && total > count ? copy.lists.bulk.of(count, total) : String(count);
   const selected = copy.lists.bulk.selected(amount);
-  const { clear, setAll, all } = selection;
+  const { clear } = selection;
   const phone = useBelow("md");
   const inBar = phone ? actions.slice(0, 1) : actions;
   const inMenu = actions.slice(inBar.length);
@@ -128,7 +128,7 @@ export function BulkBar({ type, records, total, selection, actions: every }: Bul
       >
         {phone && (
           <div className="flex size-control shrink-0 items-center justify-center">
-            <SelectBox kind="bar" label={copy.lists.bulk.selectAll} checked={all} onToggle={() => setAll(all !== true)} />
+            <SelectAllBox selection={selection} kind="bar" />
           </div>
         )}
         <span aria-hidden className={cn("shrink-0 whitespace-nowrap text-button text-foreground", !phone && "ps-button-x")}>

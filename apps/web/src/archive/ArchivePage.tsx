@@ -1,6 +1,6 @@
 import { copy, type EntityRecord, type EntityType, type RecordIdentity, readDate, shownTypes } from "@nextrole/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { ArchiveIcon, ArchiveRestoreIcon, SquareCheckIcon } from "lucide-react";
+import { ArchiveIcon, ArchiveRestoreIcon } from "lucide-react";
 import { type ComponentProps, memo, type ReactNode, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -26,7 +26,7 @@ import { LinkedRecordRow } from "../links/LinkedRecordRow";
 import { BulkBar } from "../lists/bulk/BulkBar";
 import { restoreAction } from "../lists/bulk/ArchiveAction";
 import { deleteAction } from "../lists/bulk/DeleteAction";
-import { RowBox, type RowPicking, type RowSelection, useRowSelection } from "../lists/bulk/row-selection";
+import { RowBox, type RowPicking, type RowSelection, SelectAllButton, usePickedRecords, useRowSelection } from "../lists/bulk/row-selection";
 import { optionSourceOf } from "../lists/entity-columns";
 import { useTypeOptions } from "../lists/use-list-data";
 import { useListDefinitionOf } from "../option-lists/api";
@@ -51,20 +51,19 @@ export function ArchivePage({ type }: { type: EntityType }) {
 }
 
 interface TabStripProps {
-  type: EntityType;
   segmented: ReactNode;
   phone: boolean;
   selection: RowSelection<EntityRecord>;
   disabled: boolean;
 }
 
-function TabStrip({ type, segmented, phone, selection, disabled }: TabStripProps) {
+function TabStrip({ segmented, phone, selection, disabled }: TabStripProps) {
   return (
     <div className={cn("flex flex-col gap-list-toolbar-rows px-edge py-list-toolbar-y", phone && "sticky top-bar-clear z-10 bg-background")}>
-      <ActionRow data-fill-row="" data-select-scope="">
+      <ActionRow data-fill-row="">
         {segmented}
         <div className="flex shrink-0">
-          <IconButton label={copy.lists.bulk.select(type.labels.title.many)} icon={SquareCheckIcon} variant="outline" size="icon" disabled={disabled} onClick={selection.start} />
+          <SelectAllButton selection={selection} disabled={disabled} />
         </div>
       </ActionRow>
     </div>
@@ -174,10 +173,7 @@ function ArchivedTab({ type, tabs }: { type: EntityType; tabs: readonly PageNavI
   const { data, records, selection } = archived;
   const restore = useArchiveRow(type, records);
   const count = tabs.find((tab) => tab.to === archivedPath(type))?.count;
-  const picked = useMemo(() => {
-    const byId = new Map(records?.map((record) => [record.id, record]));
-    return selection.ids.flatMap((id) => byId.get(id) ?? []);
-  }, [records, selection.ids]);
+  const picked = usePickedRecords(records, selection.ids);
   return (
     <div data-quiet-boxes="" data-picking={selection.active || undefined} className="flex flex-1 flex-col">
       <TabPages
@@ -186,7 +182,7 @@ function ArchivedTab({ type, tabs }: { type: EntityType; tabs: readonly PageNavI
         beside="bottom-0 flex flex-col"
         ready={records !== undefined && data.identify !== undefined}
         className="flex flex-1 flex-col"
-        strip={(segmented, phone) => <TabStrip type={type} segmented={segmented} phone={phone} selection={selection} disabled={(records?.length ?? count) === 0} />}
+        strip={(segmented, phone) => <TabStrip segmented={segmented} phone={phone} selection={selection} disabled={(records?.length ?? count ?? 0) === 0} />}
       >
         <ArchivedRows type={type} archived={archived} restore={restore} />
       </TabPages>

@@ -33,7 +33,7 @@ import { useOptionColors } from "../option-lists/colors";
 import { useSavedViews } from "../views/api";
 import { BulkBar } from "./bulk/BulkBar";
 import { bulkActionsOf } from "./bulk/registry";
-import { useRowSelection } from "./bulk/row-selection";
+import { usePickedRecords, useRowSelection } from "./bulk/row-selection";
 import { ListToolbar } from "./ListToolbar";
 import { useListData } from "./use-list-data";
 import { useListState, useListUrl } from "./use-list-state";
@@ -122,10 +122,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
   const shown = useMemo(() => kept.groups && [...new Set(kept.groups.flatMap((group) => group.rows.map(rowId)))], [kept.groups]);
   const name = useMemo(() => (record: EntityRecord) => (type ? (identify ? identify(type, record).oneLine : recordIdentity(type, record).title) : ""), [type, identify]);
   const selection = useRowSelection(waiting ? undefined : shown, `${list.current ?? ""}|${state.viewType}`, name);
-  const picked = useMemo(() => {
-    const byId = new Map(data?.records.map((record) => [record.id, record]));
-    return selection.ids.flatMap((id) => byId.get(id) ?? []);
-  }, [data, selection.ids]);
+  const picked = usePickedRecords(data?.records, selection.ids);
   const shownCount = shown?.length ?? 0;
   const actions = useMemo(() => (type ? bulkActionsOf(type) : []), [type]);
   const selectable = actions.length > 0 ? selection : undefined;

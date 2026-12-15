@@ -1,4 +1,4 @@
-import { applicationType, copy, shownTypes } from "@nextrole/shared";
+import { applicationType, bulkLimit, copy, shownTypes } from "@nextrole/shared";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { acme, api, backend, bootcamp, elsewhere, hold, openAddress, organization, resetPage, setupApplications } from "../entities/entity-pages-fixtures";
@@ -92,17 +92,85 @@ test("on a phone a swipe that starts on a row opens the next or previous tab", a
   await waitFor(() => expect(window.location.pathname).toBe(tabPath(0)));
 });
 
-test("on a phone no row rests with a box; Select starts picking, a tap picks a row, and a swipe to another tab clears the selection and closes the bulk bar", async () => {
+test("Select All selects every archived row, toggles off on a second click, and returns focus to Select All when the bulk bar closes", async () => {
+  vi.stubGlobal("innerWidth", 1280);
+  setupApplications([backend], {
+    organizations: [
+      { ...organization(1, "Acme"), archivedAt },
+      { ...organization(2, "Bootcamp"), archivedAt },
+    ],
+  });
+  await openAddress("/archive/organizations");
+  await screen.findByRole("button", { name: words.restoreRow("Acme") });
+
+  const selectAll = screen.getByRole("button", { name: copy.lists.bulk.selectAll });
+  expect(selectAll.getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(selectAll);
+
+  expect(selectAll.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("checkbox", { name: copy.common.components.selectRow("Acme") }).getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByRole("checkbox", { name: copy.common.components.selectRow("Bootcamp") }).getAttribute("aria-checked")).toBe("true");
+  const bar = await screen.findByRole("toolbar", { name: copy.lists.bulk.selected(2) });
+  expect(within(bar).getByRole("button", { name: copy.lists.bulk.restore })).toBeDefined();
+  expect(within(bar).getByRole("button", { name: copy.lists.bulk.delete })).toBeDefined();
+
+  fireEvent.click(screen.getByRole("checkbox", { name: copy.common.components.selectRow("Bootcamp") }));
+  expect(selectAll.getAttribute("aria-pressed")).toBe("mixed");
+  expect(screen.getByRole("toolbar", { name: copy.lists.bulk.selected(1) })).toBeDefined();
+
+  fireEvent.click(selectAll);
+  expect(selectAll.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("toolbar", { name: copy.lists.bulk.selected(2) })).toBeDefined();
+
+  fireEvent.click(selectAll);
+  expect(selectAll.getAttribute("aria-pressed")).toBe("false");
+  await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
+
+  fireEvent.click(selectAll);
+  const clear = within(await screen.findByRole("toolbar", { name: copy.lists.bulk.selected(2) })).getByRole("button", { name: copy.lists.bulk.clearSelection });
+  clear.focus();
+  fireEvent.click(clear);
+  await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(selectAll));
+});
+
+test("Select All on a long archive picks the first rows up to the bulk limit", async () => {
+  vi.stubGlobal("innerWidth", 1280);
+  const total = bulkLimit + 5;
+  const organizations = Array.from({ length: total }, (_, index) => ({ ...organization(index + 1, `Org ${index + 1}`), archivedAt }));
+  setupApplications([backend], { organizations });
+  await openAddress("/archive/organizations");
+  await screen.findByRole("button", { name: words.restoreRow("Org 1") });
+
+  const selectAll = screen.getByRole("button", { name: copy.lists.bulk.selectAll });
+  fireEvent.click(selectAll);
+
+  expect(selectAll.getAttribute("aria-pressed")).toBe("true");
+  expect(await screen.findByRole("toolbar", { name: copy.lists.bulk.selected(copy.lists.bulk.of(bulkLimit, total)) })).toBeDefined();
+  fireEvent.click(selectAll);
+  await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
+});
+
+test("on a phone no row rests with a box; Select All picks every row, a tap toggles a row, and a swipe to another tab clears the selection and closes the bulk bar", async () => {
   vi.stubGlobal("innerWidth", 400);
-  setupApplications([backend], { organizations: [{ ...organization(1, "Acme"), archivedAt }, bootcamp] });
+  setupApplications([backend], {
+    organizations: [
+      { ...organization(1, "Acme"), archivedAt },
+      { ...organization(2, "Bootcamp"), archivedAt },
+    ],
+  });
   await openAddress("/archive/organizations");
   await screen.findByRole("button", { name: words.restoreRow("Acme") });
   expect(screen.queryByRole("checkbox")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: copy.lists.bulk.select(copy.terms.organization.title.many) }));
-  fireEvent.click(screen.getByRole("link", { name: /Acme/ }));
+  fireEvent.click(screen.getByRole("button", { name: copy.lists.bulk.selectAll }));
   expect(screen.getByRole("checkbox", { name: copy.common.components.selectRow("Acme") }).getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByRole("checkbox", { name: copy.common.components.selectRow("Bootcamp") }).getAttribute("aria-checked")).toBe("true");
+  expect(await screen.findByRole("toolbar", { name: copy.lists.bulk.selected(2) })).toBeDefined();
+
+  fireEvent.click(screen.getByRole("link", { name: /Acme/ }));
+  expect(screen.getByRole("checkbox", { name: copy.common.components.selectRow("Acme") }).getAttribute("aria-checked")).toBe("false");
   expect(window.location.pathname).toBe("/archive/organizations");
-  expect(await screen.findByRole("toolbar")).toBeDefined();
+  expect(screen.getByRole("toolbar", { name: copy.lists.bulk.selected(1) })).toBeDefined();
 
   swipe(acmeRow(), 300, 150);
   await waitFor(() => expect(window.location.pathname).toBe(tabPath(1)));
