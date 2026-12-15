@@ -85,7 +85,7 @@ export function BlockPanel({ ref, block, fieldsKey, draft, edits, onClose, after
       draft={draft}
       kind={kindOf}
       headEnd={plannerLink}
-      footer={edits?.dirty && <DraftBar edits={edits} />}
+      footer={edits && <DraftBar edits={edits} />}
       onDelete={onDelete}
       onClose={onClose}
       afterClose={afterClose}
@@ -100,10 +100,10 @@ export function BlockPanel({ ref, block, fieldsKey, draft, edits, onClose, after
 function DraftBar({ edits }: { edits: PanelEdits }) {
   return (
     <>
-      <Button variant="outline" data-draft="" onClick={edits.onCancel}>
+      <Button variant="outline" data-draft="" disabled={!edits.dirty} onClick={edits.onCancel}>
         {copy.common.cancel}
       </Button>
-      <Button data-draft="" onClick={edits.onSave}>
+      <Button data-draft="" disabled={!edits.dirty} onClick={edits.onSave}>
         {copy.common.save}
       </Button>
     </>

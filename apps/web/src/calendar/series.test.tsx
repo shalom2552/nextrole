@@ -235,6 +235,7 @@ const panel = () => {
 };
 const inPanel = (name: string) => within(panel()).getByRole("button", { name });
 const noBar = () => within(panel()).queryByRole("button", { name: copy.common.save });
+const barClean = () => (inPanel(copy.common.save) as HTMLButtonElement).disabled && (inPanel(copy.common.cancel) as HTMLButtonElement).disabled;
 
 function edit(label: string, value: string) {
   const box = within(panel()).getByLabelText(label) as HTMLInputElement;
@@ -262,14 +263,14 @@ const answers = (asked: HTMLElement) =>
 
 test("edits in a repeating Block's panel send nothing until Save, which asks once and sends them in one write with one Undo toast", async () => {
   await openOn("2026-12-10");
-  expect(noBar()).toBeNull();
+  expect(barClean()).toBe(true);
   const watched = watchUndo();
 
   edit(copy.records.blocks.name, "Calls");
   edit(copy.records.blocks.start, "11:00");
   await act(async () => {});
   expect(blockWrites()).toEqual([]);
-  expect(inPanel(copy.common.cancel)).toBeDefined();
+  expect(barClean()).toBe(false);
 
   const asked = await save();
   expect(answers(asked)).toEqual([scope.day, scope.after, scope.all]);
@@ -291,7 +292,7 @@ test("edits in a repeating Block's panel send nothing until Save, which asks onc
   );
   await waitFor(() => expect(pieces("Calls")).toHaveLength(5));
   const undo = within(toastOf(await screen.findByText(changeToast({ kind: "changed", thing: copy.terms.block }) as string))).getByRole("button", { name: copy.common.undo });
-  await waitFor(() => expect(noBar()).toBeNull());
+  await waitFor(() => expect(barClean()).toBe(true));
   fireEvent.click(undo);
   await waitFor(() => expect(watched.undone).toEqual(watched.written));
   expect(watched.written).toHaveLength(1);
@@ -309,7 +310,7 @@ test("notes in a repeating Block's panel save to the whole series when the box i
   await waitFor(() =>
     expect(blockWrites()).toEqual([{ method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "all", values: { notes: doc("Warm intros first") }, timeZone: zone, weekStart: "monday" } }]),
   );
-  expect(noBar()).toBeNull();
+  expect(barClean()).toBe(true);
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
@@ -325,7 +326,7 @@ test("a Link picked in a repeating Block's panel saves to the whole series at on
       { method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "all", values: { links: [{ type: "contacts", id: dana.id }] }, timeZone: zone, weekStart: "monday" } },
     ]),
   );
-  expect(noBar()).toBeNull();
+  expect(barClean()).toBe(true);
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
@@ -439,7 +440,7 @@ test("Cancel in the question keeps the draft and sends nothing", async () => {
   fireEvent.click(within(await save()).getByRole("button", { name: copy.common.cancel }));
 
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-  expect(inPanel(copy.common.save)).toBeDefined();
+  expect(barClean()).toBe(false);
   expect((within(panel()).getByLabelText(copy.records.blocks.name) as HTMLInputElement).value).toBe("Calls");
   expect(blockWrites()).toEqual([]);
 });
@@ -450,7 +451,7 @@ test("Cancel in the bar drops the draft: the panel shows the saved Block again a
   edit(copy.records.blocks.start, "11:00");
   fireEvent.click(inPanel(copy.common.cancel));
 
-  await waitFor(() => expect(noBar()).toBeNull());
+  await waitFor(() => expect(barClean()).toBe(true));
   expect((within(panel()).getByLabelText(copy.records.blocks.name) as HTMLInputElement).value).toBe("Outreach");
   expect((within(panel()).getByLabelText(copy.records.blocks.start) as HTMLInputElement).value).toBe("09:00");
   expect(blockWrites()).toEqual([]);
@@ -464,7 +465,7 @@ test("closing the panel with a draft asks to discard: Keep Editing keeps it, Dis
   fireEvent.click(within(panel()).getByRole("button", { name: copy.common.close }));
   fireEvent.click(within(await question(discard.title)).getByRole("button", { name: discard.cancelButton }));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-  expect(inPanel(copy.common.save)).toBeDefined();
+  expect(barClean()).toBe(false);
 
   fireEvent.click(within(panel()).getByRole("button", { name: copy.common.close }));
   fireEvent.click(within(await question(discard.title)).getByRole("button", { name: discard.confirmButton }));
@@ -480,7 +481,7 @@ test("leaving the Calendar with a draft asks to discard", async () => {
 
   fireEvent.click(screen.getAllByRole("link", { name: copy.app.nav.dashboard, hidden: true })[0] as HTMLElement);
   fireEvent.click(within(await question(discard.title)).getByRole("button", { name: discard.cancelButton }));
-  await waitFor(() => expect(inPanel(copy.common.save)).toBeDefined());
+  await waitFor(() => expect(barClean()).toBe(false));
   expect(window.location.pathname).toBe("/calendar");
   expect(blockWrites()).toEqual([]);
 });
@@ -673,7 +674,7 @@ test("many Repeat changes show the bar at the first one and go out in the one wr
   await openOn("2026-12-10");
   const well = () => screen.getByRole("group", { name: copy.records.notes.repeat });
   fireEvent.click(within(repeatGroup()).getByRole("radio", { name: copy.optionLists.fixed.repeats.daily }));
-  expect(inPanel(copy.common.save)).toBeDefined();
+  expect(barClean()).toBe(false);
   fireEvent.click(within(well()).getByRole("button", { name: "More Days" }));
   fireEvent.click(within(well()).getByRole("radio", { name: copy.optionLists.fixed.repeats.weekly }));
   await act(async () => {});

@@ -293,7 +293,6 @@ export const spacingTokens = [
   "input-digits-min",
   "input-unit",
   "input-date",
-  "input-datetime",
   "input-choice",
   "textarea",
   "input-x",
