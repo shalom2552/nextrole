@@ -17,7 +17,7 @@ import {
 } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { blocks } from "../db/schema.js";
+import { blocks, contacts, mentions, recordLinks } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { countStatements, createTestApp, type TestApp } from "../test-app.js";
 
@@ -38,7 +38,12 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await withoutJournal(testApp.database.db, (tx) => tx.delete(blocks));
+  await withoutJournal(testApp.database.db, async (tx) => {
+    await tx.delete(blocks);
+    await tx.delete(mentions);
+    await tx.delete(recordLinks);
+    await tx.delete(contacts);
+  });
 });
 
 function request(method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object) {
@@ -273,6 +278,65 @@ describe("a Calendar change to a Routine day", () => {
     await written(await removeDay(block.id, "2026-12-17"));
     expect(await week("2026-12-14")).toEqual(["2026-12-16 09:00 Outreach R", "2026-12-18 09:00 Outreach R"]);
     expect(await listed()).toEqual([block]);
+  });
+
+  test("notes and links alone stay on the Routine, follow Planner changes, detach on removed days or Routine delete, and move cleanly on Calendar detach or delete", async () => {
+    const block = await since();
+    const dana = (await written<EntityRecord>(await request("POST", "/api/entities/contacts", { name: "Dana Levi" }))).data;
+    const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "mention", attrs: { type: "contacts", id: dana.id, label: "Dana Levi" } }] }] };
+    const mentioned = async () => (await request("GET", `/api/mentions?to=${dana.id}`)).json<{ id: string }[]>().map((row) => row.id);
+    const links = [{ type: "contacts", id: dana.id }];
+
+    const { data: pastPart } = await written<EntityRecord>(await changeDay(block.id, "2026-12-14", "day", { notes: doc }));
+    const { data: futurePart, change: noted } = await written<EntityRecord>(await changeDay(block.id, "2026-12-17", "day", { notes: doc }));
+    expect(futurePart.values).toMatchObject({ series: block.id, seriesDay: "2026-12-17", skipped: false, routine: true, notes: doc });
+    const { data: linkedPart } = await written<EntityRecord>(await changeDay(block.id, "2026-12-17", "day", { links }));
+    expect(linkedPart.id).toBe(futurePart.id);
+    expect(linkedPart.values).toMatchObject({ notes: doc, links, routine: true });
+    expect(await week("2026-12-14")).toEqual([
+      "2026-12-14 09:00 Outreach R",
+      "2026-12-15 09:00 Outreach R",
+      "2026-12-16 09:00 Outreach R",
+      "2026-12-17 09:00 Outreach R",
+      "2026-12-18 09:00 Outreach R",
+    ]);
+    const datedItems = (await request("GET", datedQuery({ from: "2026-12-14", to: "2026-12-18", timeZone: "UTC", weekStart: "monday" }))).json<DatedAnswer>().items;
+    expect(datedItems.find((item) => item.day === "2026-12-17")?.linked).toEqual({ title: "Dana Levi", more: 0 });
+    expect(datedItems.find((item) => item.day === "2026-12-16")?.linked).toBeUndefined();
+    expect((await mentioned()).toSorted()).toEqual([pastPart.id, futurePart.id].toSorted());
+
+    const beforePlanner = await rows();
+    const { change: moved } = await written<RoutineBlock>(await change(block.id, { name: "Calls", start: "11:00", end: "12:00" }));
+    expect(await week("2026-12-14")).toEqual(["2026-12-14 09:00 Outreach R", "2026-12-15 09:00 Outreach R", "2026-12-16 11:00 Calls R", "2026-12-17 11:00 Calls R", "2026-12-18 11:00 Calls R"]);
+    expect((await request("GET", `/api/entities/blocks/${futurePart.id}`)).json().values).toMatchObject({ name: "Calls", notes: doc, links, routine: true, series: block.id });
+    expect((await request("GET", `/api/entities/blocks/${pastPart.id}`)).json().values).toMatchObject({ name: "Outreach", notes: doc, routine: true, series: await endedCopy() });
+
+    const { change: droppedDay } = await written<RoutineBlock>(await change(block.id, { days: [1, 2, 3, 5] }));
+    expect((await request("GET", `/api/entities/blocks/${futurePart.id}`)).json().values).toMatchObject({ name: "Calls", notes: doc, links, routine: false, series: null, seriesDay: null });
+    expect(await week("2026-12-14")).toEqual(["2026-12-14 09:00 Outreach R", "2026-12-15 09:00 Outreach R", "2026-12-16 11:00 Calls R", "2026-12-17 11:00 Calls", "2026-12-18 11:00 Calls R"]);
+    await undo(droppedDay?.id as string);
+    await undo(moved?.id as string);
+    expect(await rows()).toEqual(beforePlanner);
+
+    const { data: detached, change: renamed } = await written<EntityRecord>(await changeDay(block.id, "2026-12-17", "day", { name: "Special" }));
+    expect(detached.id).not.toBe(futurePart.id);
+    expect(detached.values).toMatchObject({ name: "Special", notes: doc, links, series: null, routine: false });
+    expect((await request("GET", `/api/entities/blocks/${futurePart.id}`)).json().values).toMatchObject({ skipped: true, notes: null, links: [] });
+    expect((await mentioned()).toSorted()).toEqual([pastPart.id, detached.id].toSorted());
+    await undo(renamed?.id as string);
+    expect((await mentioned()).toSorted()).toEqual([pastPart.id, futurePart.id].toSorted());
+
+    const { change: deletedDay } = await written<EntityRecord>(await removeDay(block.id, "2026-12-17"));
+    expect(await mentioned()).toEqual([pastPart.id]);
+    await undo(deletedDay?.id as string);
+    expect((await mentioned()).toSorted()).toEqual([pastPart.id, futurePart.id].toSorted());
+
+    const beforeEnd = await rows();
+    const { change: ended } = await written(await end(block.id));
+    expect((await request("GET", `/api/entities/blocks/${futurePart.id}`)).json().values).toMatchObject({ series: null, seriesDay: null, routine: false, notes: doc, links });
+    await undo(ended?.id as string);
+    expect(await rows()).toEqual(beforeEnd);
+    expect(noted).not.toBeNull();
   });
 });
 

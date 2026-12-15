@@ -1,6 +1,6 @@
 import { blockValues, reminderOf } from "@nextrole/shared";
 import { expect, test } from "vitest";
-import { editValues, pendingEdits, scopesFor } from "./block-draft";
+import { editValues, hasScopedEdits, pendingEdits, scopesFor, wholeEdits } from "./block-draft";
 
 const weekdays = reminderOf({ at: "2026-12-10T09:00:00.000Z", timed: true }, "weekly", { days: [1, 2, 3, 4, 5] });
 const saved = {
@@ -9,6 +9,8 @@ const saved = {
   times: { start: "2026-12-10T11:00:00.000Z", end: "2026-12-10T12:00:00.000Z" },
   rule: { ...weekdays, at: "2026-12-10T11:00:00.000Z" },
   ruleTimes: { start: "2026-12-10T09:00:00.000Z", end: "2026-12-10T10:00:00.000Z" },
+  links: [],
+  notes: null,
 };
 const later = { start: "2026-12-10T14:00:00.000Z", end: "2026-12-10T15:30:00.000Z" };
 
@@ -55,4 +57,19 @@ test("a new rule with no new times starts at the series' own time on that day, n
   const rule = reminderOf(saved.rule, "daily");
   expect(editValues(saved, { rule }, "after")).toEqual(blockValues(saved.ruleTimes, rule));
   expect(editValues(saved, { rule, times: later }, "all")).toEqual(blockValues(later, rule));
+});
+
+test("notes and links count as whole-series draft edits: empty docs match null, and This Block omits them", () => {
+  const note = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Agenda" }] }] };
+  const link = { type: "contacts" as const, id: "00000000-0000-4000-8000-000000000001" };
+  expect(pendingEdits(saved, { notes: { type: "doc", content: [{ type: "paragraph" }] }, links: [] })).toEqual({});
+  const wholeOnly = pendingEdits(saved, { notes: note, links: [link] });
+  expect(wholeOnly).toEqual({ notes: note, links: [link] });
+  expect(hasScopedEdits(wholeOnly)).toBe(false);
+  expect(wholeEdits(wholeOnly)).toEqual({ notes: note, links: [link] });
+  const both = pendingEdits(saved, { name: "Calls", notes: note, links: [link] });
+  expect(hasScopedEdits(both)).toBe(true);
+  expect(editValues(saved, both, "day")).toEqual({ name: "Calls" });
+  expect(editValues(saved, both, "after")).toEqual({ name: "Calls", notes: note, links: [link] });
+  expect(editValues(saved, both, "all")).toEqual({ name: "Calls", notes: note, links: [link] });
 });

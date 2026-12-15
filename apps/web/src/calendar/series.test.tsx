@@ -1,4 +1,4 @@
-import { blockType, blockValues, changeToast, copy, type EntityRecord, emptyEntityValues, formatWeekdayOf, optionLists, reminderOf, settingDefaults, wallInstant } from "@nextrole/shared";
+import { blockType, blockValues, changeToast, contactType, copy, type EntityRecord, emptyEntityValues, formatWeekdayOf, optionLists, reminderOf, settingDefaults, wallInstant } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -252,7 +252,7 @@ async function openOn(day: string) {
 
 async function save() {
   fireEvent.click(inPanel(copy.common.save));
-  return question(scope.saveTitle("Outreach"));
+  return question(scope.saveTitle);
 }
 
 const answers = (asked: HTMLElement) =>
@@ -298,35 +298,66 @@ test("edits in a repeating Block's panel send nothing until Save, which asks onc
   expect(watched.written).toHaveLength(1);
 });
 
-test("notes in a repeating Block's panel save to the whole series when the box is left, with no bar and no scope question", async () => {
+test("notes in a repeating Block's panel enable Save and save to the whole series with no scope question, and Cancel drops them", async () => {
   await openOn("2026-12-10");
   const box = notesBox();
   act(() => {
-    box.editor.commands.focus();
+    box.focus();
     box.editor.commands.insertContent("Warm intros first");
   });
-  fireEvent.blur(box);
+
+  await waitFor(() => expect(barClean()).toBe(false));
+  expect(within(panel()).getByText(scope.saveWholeHint)).toBeDefined();
+  expect(blockWrites()).toEqual([]);
+
+  fireEvent.click(inPanel(copy.common.cancel));
+  await waitFor(() => expect(barClean()).toBe(true));
+  expect(within(panel()).queryByText(scope.saveWholeHint)).toBeNull();
+  expect(notesBox().textContent).toBe("");
+  expect(blockWrites()).toEqual([]);
+
+  const again = notesBox();
+  act(() => {
+    again.focus();
+    again.editor.commands.insertContent("Warm intros first");
+  });
+  await waitFor(() => expect(barClean()).toBe(false));
+  fireEvent.click(inPanel(copy.common.save));
 
   await waitFor(() =>
     expect(blockWrites()).toEqual([{ method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "all", values: { notes: doc("Warm intros first") }, timeZone: zone, weekStart: "monday" } }]),
   );
-  expect(barClean()).toBe(true);
+  await waitFor(() => expect(barClean()).toBe(true));
+  expect(within(panel()).queryByText(scope.saveWholeHint)).toBeNull();
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
-test("a Link picked in a repeating Block's panel saves to the whole series at once, with no bar and no scope question", async () => {
+test("a Link picked in a repeating Block's panel enables Save and saves to the whole series with no scope question, and Cancel drops it", async () => {
   const dana = testRecord(70, { name: "Dana Levi" });
   setup([outreach], [dana]);
   await openOn("2026-12-10");
 
   await addLink(/Dana Levi/);
+  await waitFor(() => expect(barClean()).toBe(false));
+  expect(within(panel()).getByText(scope.saveWholeHint)).toBeDefined();
+  expect(linkNames(panel())).toEqual(["Dana Levi"]);
+  expect(blockWrites()).toEqual([]);
+
+  fireEvent.click(inPanel(copy.common.cancel));
+  await waitFor(() => expect(barClean()).toBe(true));
+  expect(linkNames(panel())).toEqual([]);
+  expect(blockWrites()).toEqual([]);
+
+  await addLink(/Dana Levi/);
+  await waitFor(() => expect(barClean()).toBe(false));
+  fireEvent.click(inPanel(copy.common.save));
 
   await waitFor(() =>
     expect(blockWrites()).toEqual([
       { method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "all", values: { links: [{ type: "contacts", id: dana.id }] }, timeZone: zone, weekStart: "monday" } },
     ]),
   );
-  expect(barClean()).toBe(true);
+  await waitFor(() => expect(barClean()).toBe(true));
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
@@ -420,7 +451,7 @@ test.each([scope.day, scope.after, scope.all])("Save for %s shows the saved valu
   await waitFor(() => expect(names.seen.at(-1)).toBe("Calls Dana Levi | Calls"));
   await act(async () => {});
   patch.release();
-  await waitFor(() => expect(blockWrites()).toHaveLength(1));
+  await waitFor(() => expect(blockWrites()).toHaveLength(answer === scope.day ? 2 : 1));
   await waitFor(() => expect(pieces("Calls").length).toBeGreaterThan(answer === scope.day ? 0 : 1));
   await act(async () => {});
   names.stop();
@@ -711,7 +742,7 @@ test("Never on the first day of a repeating Block makes it a one-off, and the ad
   fireEvent.click(within(repeatGroup()).getByRole("radio", { name: copy.optionLists.fixed.repeats.never }));
   foldRepeat();
   fireEvent.click(inPanel(copy.common.save));
-  fireEvent.click(within(await question(scope.saveTitle("Prep"))).getByRole("button", { name: scope.after }));
+  fireEvent.click(within(await question(scope.saveTitle)).getByRole("button", { name: scope.after }));
 
   await waitFor(() => expect(blockWrites()).toHaveLength(1));
   expect(blockWrites()[0]?.url).toBe(`/api/entities/blocks/${prep.id}/days/2026-12-10`);
@@ -838,11 +869,15 @@ test("a later edit on a Routine day made before its first save is answered goes 
   await waitFor(() => expect(screen.getByRole("button", { name: /^Calls, / }).getAttribute("aria-label")).toContain(copy.calendar.timeRange("11:00 AM", "12:00 PM")));
 });
 
-test("notes typed on a Routine day save to that day alone", async () => {
-  await openRoutine();
+test("notes and links on a Routine day save to that day alone while staying on the Routine, and carry over if the day later detaches", async () => {
+  const dana = testRecord(97, { ...emptyEntityValues(contactType), name: "Dana Levi" });
+  setup([routine], [dana]);
+  await openAddress(`/calendar?block=${routine.id}&on=2026-12-10`);
+  await screen.findByRole("dialog", { name: "Deep Work" });
+
   const box = notesBox();
   act(() => {
-    box.editor.commands.focus();
+    box.focus();
     box.editor.commands.insertContent("Warm intros first");
   });
   fireEvent.blur(box);
@@ -851,6 +886,41 @@ test("notes typed on a Routine day save to that day alone", async () => {
     expect(blockWrites()).toEqual([{ method: "PATCH", url: routinePath("2026-12-10"), body: { scope: "day", values: { notes: doc("Warm intros first") }, timeZone: zone, weekStart: "monday" } }]),
   );
   expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(address()).toBe(`/calendar?block=${routine.id}&on=2026-12-10`);
+  expect(markedRoutine(routineOn("Thursday, December 10"))).toBe(true);
+  expect(within(panel()).getByText(copy.calendar.fromRoutine)).toBeDefined();
+  expect(within(panel()).getByRole("link", { name: copy.calendar.openPlanner }).getAttribute("href")).toBe(`/planner?block=${routine.id}`);
+
+  await addLink(/Dana Levi/);
+  await waitFor(() => expect(blockWrites()).toHaveLength(2));
+  expect(blockWrites()[1]).toEqual({
+    method: "PATCH",
+    url: routinePath("2026-12-10"),
+    body: { scope: "day", values: { links: [{ type: "contacts", id: dana.id }] }, timeZone: zone, weekStart: "monday" },
+  });
+  await waitFor(() => expect(linkNames(panel())).toEqual(["Dana Levi"]));
+
+  fireEvent.click(routineOn("Friday, December 11"));
+  await waitFor(() => expect(address()).toBe(`/calendar?block=${routine.id}&on=2026-12-11`));
+  await waitFor(() => expect(notesBox().textContent).toBe(""));
+  expect(linkNames(panel())).toEqual([]);
+
+  fireEvent.click(routineOn("Thursday, December 10"));
+  await waitFor(() => expect(address()).toBe(`/calendar?block=${routine.id}&on=2026-12-10`));
+  await waitFor(() => expect(notesBox().textContent).toBe("Warm intros first"));
+  expect(linkNames(panel())).toEqual(["Dana Levi"]);
+
+  edit(copy.records.blocks.name, "Calls");
+  const detached = await waitFor(() => {
+    const found = api.records.blocks?.find((record) => record.values.name === "Calls" && record.values.series === null);
+    expect(found).toBeDefined();
+    return found as EntityRecord;
+  });
+  await waitFor(() => expect(address()).toBe(`/calendar?block=${detached.id}`));
+  expect(detached.values.notes).toEqual(doc("Warm intros first"));
+  expect(detached.values.links).toEqual([{ type: "contacts", id: dana.id }]);
+  expect(notesBox().textContent).toBe("Warm intros first");
+  expect(linkNames(panel())).toEqual(["Dana Levi"]);
 });
 
 test("Delete in a Routine day's panel and the Delete key each delete that day alone with no question", async () => {

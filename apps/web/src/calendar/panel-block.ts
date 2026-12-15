@@ -60,14 +60,15 @@ function routineMark(record: EntityRecord | undefined, item: DatedItem | undefin
   return item?.routine ? { routine: "ended" } : {};
 }
 
-export function blockOf(record: EntityRecord | undefined, item: DatedItem | undefined, on: string | null, timeZone: string): PanelBlock | null {
+export function blockOf(record: EntityRecord | undefined, item: DatedItem | undefined, on: string | null, timeZone: string, part?: EntityRecord): PanelBlock | null {
   const drawn = item?.at && item.end ? { start: item.at, end: item.end } : null;
   if (on !== null) {
     const times = drawn ?? (record ? occurrenceTimes(record, on, timeZone) : null);
     const id = record?.id ?? item?.series ?? item?.id;
     if (!times || !id) return null;
     const rule = ruleAt(record, times.start);
-    const whole = { ...wholeOf(record), ...routineMark(record, item) };
+    const own = item?.routine && item.series !== undefined && item.id !== item.series ? part : record;
+    const whole = { ...wholeOf(own), ...routineMark(record, item) };
     if (item) return { id, key: pieceKey(item), name: item.title, times, color: item.color, rule, ...whole };
     return record ? { id, key: `${id}:${on}`, name: String(record.values.name ?? ""), times, color: colorOf(record), rule, ...whole } : null;
   }

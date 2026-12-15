@@ -37,13 +37,14 @@ interface PanelFrameProps<Shown extends FramedBlock> {
   kind: (shown: Shown) => string;
   headEnd?: (shown: Shown) => ReactNode;
   footer?: ReactNode;
+  note?: ReactNode;
   onDelete: () => void;
   onClose: () => void;
   afterClose: (id: string | null) => void;
   children: (shown: Shown, fieldsKey: string | undefined) => ReactNode;
 }
 
-export function PanelFrame<Shown extends FramedBlock>({ ref, block, fieldsKey, draft, kind, headEnd, footer, onDelete, onClose, afterClose, children }: PanelFrameProps<Shown>) {
+export function PanelFrame<Shown extends FramedBlock>({ ref, block, fieldsKey, draft, kind, headEnd, footer, note, onDelete, onClose, afterClose, children }: PanelFrameProps<Shown>) {
   const [held, setHeld] = useState({ block, fieldsKey });
   if (block && block !== held.block) setHeld({ block, fieldsKey });
   const shown = block ?? held.block;
@@ -72,7 +73,11 @@ export function PanelFrame<Shown extends FramedBlock>({ ref, block, fieldsKey, d
         )
       }
     >
-      {shown && <DialogViewBody footer={footer}>{children(shown, block ? fieldsKey : held.fieldsKey)}</DialogViewBody>}
+      {shown && (
+        <DialogViewBody footer={footer} note={note}>
+          {children(shown, block ? fieldsKey : held.fieldsKey)}
+        </DialogViewBody>
+      )}
     </ResponsiveDialog>
   );
 }

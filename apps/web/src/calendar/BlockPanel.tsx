@@ -7,6 +7,7 @@ import { inputName } from "../components/native-input";
 import type { DialogDraft, DialogHandle } from "../components/ResponsiveDialog";
 import { EntityInlineField, type SaveField } from "../entities/EntityInlineField";
 import { RepeatFields } from "../entities/fields/RepeatFields";
+import { useBelow } from "../hooks/use-below";
 import { plannerPath, routineBlockIn } from "../planner/paths";
 import { showErrorToast } from "../undo/undo";
 import type { BlockValues } from "./block-draft";
@@ -25,6 +26,7 @@ export interface PanelBlock extends BlockValues {
 interface PanelEdits {
   fresh: number;
   dirty: boolean;
+  wholeOnly: boolean;
   onSave: () => void;
   onCancel: () => void;
 }
@@ -63,6 +65,7 @@ const plannerLink = (shown: PanelBlock) =>
   shown.routine === "live" && shown.id && <IconButton label={copy.calendar.openPlanner} icon={ArrowUpRightIcon} size="icon" to={plannerPath} search={routineBlockIn(shown.id)} />;
 
 export function BlockPanel({ ref, block, fieldsKey, draft, edits, onClose, afterClose, onDelete, ...props }: BlockPanelProps) {
+  const phone = useBelow("md");
   const [picked, setPicked] = useState<Record<string, RelatedRecord>>({});
   const onRelated = useCallback((record: RelatedRecord) => setPicked((was) => ({ ...was, [record.id]: record })), []);
 
@@ -86,6 +89,7 @@ export function BlockPanel({ ref, block, fieldsKey, draft, edits, onClose, after
       kind={kindOf}
       headEnd={plannerLink}
       footer={edits && <DraftBar edits={edits} />}
+      note={!phone && edits?.wholeOnly && <p className="text-caption text-muted-foreground">{copy.calendar.repeatScope.saveWholeHint}</p>}
       onDelete={onDelete}
       onClose={onClose}
       afterClose={afterClose}
@@ -121,9 +125,10 @@ function PanelFields({ block, instant, timeZone, nameError, onName, onCommitName
   const notesId = useId();
   const notesBoxId = useId();
   const saved = block.id !== null;
+  const fieldId = block.id !== null ? (block.routine ? block.key : block.id) : undefined;
   const save: SaveField = (field, value) => onValue(field.key as PanelKey, value);
   const property = (field: typeof colorField) => (
-    <PanelProperty key={field.key} field={field} value={block[field.key as keyof BlockValues]} recordId={block.id ?? undefined} related={block.related} onRelated={onRelated} onSave={save} />
+    <PanelProperty key={field.key} field={field} value={block[field.key as keyof BlockValues]} recordId={fieldId} related={block.related} onRelated={onRelated} onSave={save} />
   );
   return (
     <div className={panelFieldsLook}>
@@ -141,11 +146,11 @@ function PanelFields({ block, instant, timeZone, nameError, onName, onCommitName
         <EntityInlineField
           type={blockType}
           id={notesBoxId}
-          recordId={block.id ?? undefined}
+          recordId={fieldId}
           field={notesField}
           value={block.notes}
           placeholder={notesField.placeholder}
-          saveOn={saved ? undefined : "change"}
+          saveOn={saved && !instant ? undefined : "change"}
           onSave={save}
         />
       </section>

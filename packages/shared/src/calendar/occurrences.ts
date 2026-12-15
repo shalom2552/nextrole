@@ -4,6 +4,7 @@ import type { EntityType, FieldDefinition, SeriesFields } from "../entity-types.
 import type { EntityValues } from "../fields/entity-values.js";
 import { type Reminder, readReminder, reminderOf } from "../fields/reminder.js";
 import { isOccurrence, movedRule, onItsDays, reminderDay, reminderOn, sameRule } from "../fields/repeat.js";
+import { emptyFieldValue } from "../fields/values.js";
 
 export const occurrenceScopes = ["day", "after", "all"] as const;
 
@@ -73,9 +74,17 @@ function withoutSeries({ keys }: SeriesShape, values: EntityValues): EntityValue
   return rest;
 }
 
-const partOf = ({ keys }: SeriesShape, series: string, day: string, skipped: boolean) => ({ [keys.link]: series, [keys.day]: day, [keys.skipped]: skipped, [keys.routine]: false });
+const partOf = ({ keys }: SeriesShape, series: string, day: string, skipped: boolean, routine = false) => ({
+  [keys.link]: series,
+  [keys.day]: day,
+  [keys.skipped]: skipped,
+  [keys.routine]: routine,
+});
 
 const withoutWhole = ({ keys }: SeriesShape, values: EntityValues): EntityValues => Object.fromEntries(Object.entries(values).filter(([key]) => !keys.whole.includes(key)));
+
+const emptyWhole = (type: EntityType, { keys }: SeriesShape): EntityValues =>
+  Object.fromEntries(type.fields.filter((field) => keys.whole.includes(field.key)).map((field) => [field.key, emptyFieldValue(field)]));
 
 function timesOf({ start, end }: SeriesShape, base: Values, moved: Reminder, edits: EntityValues, from: Reminder = moved): EntityValues {
   if (!end) return { [start.key]: moved };
@@ -175,8 +184,16 @@ export function occurrenceWrite(
     if (whole) return refused(400, words.wholeError(whole.label));
     const base = withoutWhole(shape, shown);
     const planned = once(readReminder(base[start.key]) as Reminder);
-    if (routine && edits !== null) return detached(shape, shown, edits, sent, { ...base, ...timesOf(shape, base, planned, {}), ...partOf(shape, series.id, day, true) });
-    return { kind: "part", values: { ...base, ...edits, ...timesOf(shape, base, sent ? once(sent) : planned, edits ?? {}), ...partOf(shape, series.id, day, edits === null) } };
+    const cleared = routine ? emptyWhole(type, shape) : {};
+    if (routine && edits !== null) {
+      const editKeys = Object.keys(edits);
+      if (editKeys.length > 0 && editKeys.every((key) => keys.whole.includes(key))) {
+        if (!editKeys.some((key) => !same(edits[key], shown[key]))) return { kind: "none" };
+        return { kind: "part", values: { ...shown, ...edits, ...timesOf(shape, base, planned, {}), ...partOf(shape, series.id, day, false, true) } };
+      }
+      return detached(shape, shown, edits, sent, { ...base, ...cleared, ...timesOf(shape, base, planned, {}), ...partOf(shape, series.id, day, true) });
+    }
+    return { kind: "part", values: { ...base, ...cleared, ...edits, ...timesOf(shape, base, sent ? once(sent) : planned, edits ?? {}), ...partOf(shape, series.id, day, edits === null) } };
   }
   if (scope === "all") return edits === null ? { kind: "delete" } : allDays(shape, series.values, rule, day, { timeZone, weekStart }, edits, sent, occurrence);
   if (day < today) return refused(409, words.pastError);

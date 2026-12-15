@@ -13,7 +13,12 @@ interface Asked {
 }
 
 const words = copy.calendar.repeatScope;
-const titles: Readonly<Record<ScopeQuestion, (name: string) => string>> = { move: words.moveTitle, resize: words.resizeTitle, delete: words.deleteTitle, save: words.saveTitle };
+const titles: Readonly<Record<ScopeQuestion, (name: string) => string>> = {
+  move: words.moveTitle,
+  resize: words.resizeTitle,
+  delete: words.deleteTitle,
+  save: () => words.saveTitle,
+};
 
 type Ask = (item: DatedItem, how: ScopeQuestion, scopes?: readonly OccurrenceScope[]) => Promise<OccurrenceScope | null>;
 

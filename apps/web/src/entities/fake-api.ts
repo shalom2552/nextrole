@@ -978,7 +978,7 @@ function datedRoute(world: RecordsAndLists, params: URLSearchParams): Response {
   return Response.json(cutPerDay(named, range));
 }
 
-function linkedIn(world: RecordsAndLists, fields: DatedFields, holders: readonly EntityRecord[], item: Pick<UnnamedDatedItem, "id" | "series">): { linked?: DatedLinked } {
+function linkedIn(world: RecordsAndLists, fields: DatedFields, holders: readonly EntityRecord[], item: Pick<UnnamedDatedItem, "id" | "series" | "routine">): { linked?: DatedLinked } {
   const holderId = linkHolder(fields, item);
   const holder = holders.find((record) => record.id === holderId);
   const [first, ...more] = holder && fields.links ? readRecordLinks(holder.values[fields.links.key]) : [];

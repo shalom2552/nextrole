@@ -175,9 +175,9 @@ const repeatsDue = (dated: DatedFields, field: ResolvedField, when: Reminder) =>
 
 const isDone = (dated: DatedFields, field: ResolvedField, record: DatedRecord) => isDoneField(dated, field) && (dated.done?.is(record.values) ?? false);
 
-export function linkHolder({ links, series }: DatedFields, item: Pick<UnnamedDatedItem, "id" | "series">): string | null {
+export function linkHolder({ links, series }: DatedFields, item: Pick<UnnamedDatedItem, "id" | "series" | "routine">): string | null {
   if (!links) return null;
-  return item.series !== undefined && series?.whole.includes(links.key) ? item.series : item.id;
+  return item.series !== undefined && !item.routine && series?.whole.includes(links.key) ? item.series : item.id;
 }
 
 const marks = (allDay: boolean, done: boolean) => ({ ...(allDay && { allDay: true as const }), ...(done && { done: true as const }) });
@@ -188,7 +188,7 @@ export function datedItemsOf(dated: DatedFields, record: DatedRecord, range: Dat
   if (part?.skipped) return [];
   const ends = endField && whenOf(endField, record.values[endField.key]);
   const color = datedColor(dated, record);
-  const routine = !part && dated.series !== undefined && record.values[dated.series.routine] === true && { routine: true as const };
+  const routine = dated.series !== undefined && record.values[dated.series.routine] === true && { routine: true as const };
   return dates.flatMap((field) => {
     const when = whenOf(field, record.values[field.key]);
     if (when === null) return [];
