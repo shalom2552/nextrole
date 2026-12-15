@@ -189,7 +189,6 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
     <OptionSources value={optionSource ?? null}>
       <div className="flex flex-col md:min-h-0 md:flex-1">
         <div className="border-b px-edge">{toolbar}</div>
-        {!kanban && <AddedRows onAdded={kept.onAdded}>{addRow}</AddedRows>}
         {kanban ? (
           <EntityKanban
             type={data?.type}
@@ -225,6 +224,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
             bar={bar}
             lead={rowLead}
             done={done}
+            addRow={addRow && <AddedRows onAdded={kept.onAdded}>{addRow}</AddedRows>}
           />
         )}
       </div>

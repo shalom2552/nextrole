@@ -283,12 +283,13 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
   const doneRule = type.done;
   const done = useMemo(() => doneOf(doneRule), [doneRule]);
   const narrowed = state.filters.length > 0 || state.search.trim() !== "";
+  const addRow = part?.addRow ? <AddedRows onAdded={kept.onAdded}>{part.addRow()}</AddedRows> : undefined;
 
   return (
     <Loaded query={loaded} title={words.loadError} loading={loading}>
       {() => (
         <div ref={keep} className="flex min-w-0 flex-col">
-          <AddedRows onAdded={kept.onAdded}>{part?.addRow?.()}</AddedRows>
+          {(cut.total === 0 || cut.matched === 0 || board) && addRow}
           {cut.total === 0 && !narrowed ? (
             <WidgetEmpty title={copy.lists.empty.none(plural)} description={copy.lists.empty.noneBody(plural)} adds={type} />
           ) : cut.matched === 0 ? (
@@ -325,6 +326,7 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
                 windowed={false}
                 lead={part?.rowLead}
                 done={done}
+                addRow={addRow}
               />
               <WidgetMore shown={shown} total={cut.matched} />
             </OptionSources>
