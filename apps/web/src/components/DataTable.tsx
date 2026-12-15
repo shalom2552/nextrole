@@ -81,6 +81,7 @@ export interface DataTableProps<Row> {
   bar?: ReactNode;
   stacked?: boolean;
   windowed?: boolean;
+  fitContent?: boolean;
   lead?: ((row: Row) => ReactNode) | undefined;
   done?: ((row: Row) => boolean) | undefined;
   addRow?: ReactNode;
@@ -218,6 +219,7 @@ export function DataTable<Row extends RowData>({
   bar,
   stacked: narrow = false,
   windowed = true,
+  fitContent = false,
   lead,
   done,
   addRow,
@@ -297,7 +299,7 @@ export function DataTable<Row extends RowData>({
               );
             return (
               <>
-                <TableRows {...rowsProps} addRow={addRow} sort={sort} onSort={onSort} measure={measure} />
+                <TableRows {...rowsProps} fitContent={fitContent} addRow={addRow} sort={sort} onSort={onSort} measure={measure} />
                 {none && empty}
               </>
             );
@@ -366,6 +368,7 @@ const cellPadding = "px-cell-x first:pl-edge last:pr-edge";
 const pinned = "sticky left-0 z-1";
 
 interface TableRowsProps<Row> extends RowsProps<Row> {
+  fitContent?: boolean;
   addRow?: ReactNode;
   sort: ListSort | undefined;
   onSort: ((column: string) => void) | undefined;
@@ -428,6 +431,7 @@ function TableRows<Row extends RowData>({
   selection,
   bar,
   windowed = true,
+  fitContent = false,
   lead,
   done,
   addRow,
@@ -465,6 +469,8 @@ function TableRows<Row extends RowData>({
   const picking = selection?.picking;
   const tableRef = useRef<HTMLTableElement>(null);
   const leadShare = useLeadShare(tableRef, lead !== undefined);
+  const fit = fitContent && !loading;
+  const maxWidths = useMemo(() => (fit ? new Map(columns.map((column) => [column.id, column.minWidth + (column === primary ? leadShare : 0)])) : undefined), [fit, columns, primary, leadShare]);
   const widthOf = (column: DataTableColumn<Row>) => column.minWidth + (column === primary ? leadShare : 0);
   const widths = columns.reduce((sum, column) => sum + widthOf(column), 0);
   const fits = useMeasuredBox(tableRef, widths, measure);
@@ -503,16 +509,18 @@ function TableRows<Row extends RowData>({
     <Table
       ref={tableRef}
       container={scrollsPage}
-      className="table-fixed [overflow-anchor:none]"
-      style={{ minWidth: fits ? undefined : widths }}
+      className={cn(fit ? "table-auto" : "table-fixed", "[overflow-anchor:none]")}
+      style={{ minWidth: fit || fits ? undefined : widths }}
       aria-rowcount={items.length + rowOffset - 1}
       onFocus={onFocus}
     >
-      <colgroup>
-        {columns.map((column) => (
-          <col key={column.id} style={{ width: `${(widthOf(column) / widths) * 100}%` }} />
-        ))}
-      </colgroup>
+      {!fit && (
+        <colgroup>
+          {columns.map((column) => (
+            <col key={column.id} style={{ width: `${(widthOf(column) / widths) * 100}%` }} />
+          ))}
+        </colgroup>
+      )}
       <TableHeader ref={head} className="sticky top-0 z-10 bg-background [&_tr]:border-b-0">
         {table.getHeaderGroups().map((group) => (
           <TableRow key={group.id} aria-rowindex={1} className="hover:bg-transparent has-aria-expanded:bg-transparent">
@@ -643,6 +651,7 @@ function TableRows<Row extends RowData>({
                       openRow={openRow}
                       lead={lead}
                       boxed={boxes}
+                      maxWidths={maxWidths}
                     />
                   )
                 );
@@ -671,13 +680,29 @@ interface BodyRowProps<Row extends RowData> {
   openRow: (row: Row) => RowOpeners;
   lead: ((row: Row) => ReactNode) | undefined;
   boxed: boolean;
+  maxWidths: ReadonlyMap<string, number> | undefined;
 }
 
 function sameRow(before: BodyRowProps<RowData>, after: BodyRowProps<RowData>) {
   return (Object.keys(after) as (keyof BodyRowProps<RowData>)[]).every((key) => key === "row" || before[key] === after[key]);
 }
 
-const BodyRow = memo(function BodyRow<Row extends RowData>({ row, index, rowOffset, measure, original, selected, titleId, blank, numeric, picking, openRow, lead, boxed }: BodyRowProps<Row>) {
+const BodyRow = memo(function BodyRow<Row extends RowData>({
+  row,
+  index,
+  rowOffset,
+  measure,
+  original,
+  selected,
+  titleId,
+  blank,
+  numeric,
+  picking,
+  openRow,
+  lead,
+  boxed,
+  maxWidths,
+}: BodyRowProps<Row>) {
   return (
     <TableRow
       ref={measure}
@@ -692,6 +717,7 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({ row, index, rowOffs
     >
       {row.getAllCells().map((cell) => {
         const title = cell.column.id === titleId;
+        const cap = maxWidths?.get(cell.column.id);
         const led = title && lead && (
           <span data-row-lead className={leadSlot}>
             {lead(original)}
@@ -706,6 +732,7 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({ row, index, rowOffs
             )}
             <div
               data-blank={blank.has(cell.column.id) || undefined}
+              style={cap !== undefined ? { maxWidth: cap } : undefined}
               className={cn(title ? oneLine : oneLineClipped, led && boxedLine, numeric.has(cell.column.id) && "text-end")}
               onPointerEnter={title ? undefined : nameIfCut}
             >

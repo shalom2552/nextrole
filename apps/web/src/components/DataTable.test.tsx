@@ -148,6 +148,17 @@ test("a table a little wider than its box fits by narrowing every column a littl
   expect((screen.getAllByRole("table")[1] as HTMLElement).style.minWidth).toBe("500px");
 });
 
+test("a fit-content table sizes columns to their rows without a fixed minimum width and caps each cell at its column budget", async () => {
+  renderTable({ fitContent: true });
+
+  const table = await screen.findByRole("table");
+  expect(table.className).toContain("table-auto");
+  expect(table.style.minWidth).toBe("");
+  expect(table.querySelectorAll("col")).toHaveLength(0);
+  const cells = within((await screen.findAllByRole("row"))[1] as HTMLElement).getAllByRole("cell");
+  expect(cells.map((cell) => (cell.firstElementChild as HTMLElement).style.maxWidth)).toEqual(["200px", "100px", "100px", "100px"]);
+});
+
 test("a cut value shows in full on hover; one that fits gets no tooltip", async () => {
   renderTable();
 
