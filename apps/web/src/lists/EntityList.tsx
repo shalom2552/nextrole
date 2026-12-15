@@ -14,8 +14,8 @@ import {
   type ListField,
   isArchived,
 } from "@nextrole/shared";
-import { EyeOffIcon } from "lucide-react";
-import { type ReactNode, useCallback, useDeferredValue, useMemo, useRef } from "react";
+import { EyeOffIcon, PlusIcon } from "lucide-react";
+import { type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { loadFailure } from "../api/query-client";
 import { DataTable } from "../components/DataTable";
@@ -40,6 +40,7 @@ import { useListState, useListUrl } from "./use-list-state";
 import { useViews } from "./use-views";
 import { useViewTabs } from "./ViewTabs";
 import { boardColumns, showAllColumns, toggleHidden } from "./board-columns";
+import { AddOptionDialog } from "../option-lists/AddOptionDialog";
 import { editListAction } from "../option-lists/edit-list-action";
 import { EntityKanban } from "./EntityKanban";
 import { useCardMoves } from "./use-card-moves";
@@ -103,7 +104,22 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
   const boardTitle = boardDefinition ? boardDefinition.title : boardField?.label;
   const pageField = list.fixed && kanban ? (fields ?? query.shape?.fields)?.find((field) => field.key === state.group)?.field : undefined;
   const pageList = pageField?.kind === "singleOption" ? pageField.list : undefined;
-  const pageMenu = useMemo(() => (pageList ? [editListAction(definitionOf(pageList))] : undefined), [pageList, definitionOf]);
+  const pageDefinition = useMemo(() => (pageList ? definitionOf(pageList) : undefined), [pageList, definitionOf]);
+  const [addingOption, setAddingOption] = useState(false);
+  const [addedColumn, setAddedColumn] = useState<string | null>(null);
+  const pageMenu = useMemo(
+    () => (pageDefinition ? [{ label: copy.optionLists.options.addLabel(pageDefinition.labels), icon: PlusIcon, afterClose: () => setAddingOption(true) }, editListAction(pageDefinition)] : undefined),
+    [pageDefinition],
+  );
+  useEffect(() => {
+    if (!addedColumn || !board) return;
+    const column = board.columns.find((one) => one.key === addedColumn);
+    if (!column) return;
+    setAddedColumn(null);
+    if (column.hidden) return;
+    const button = document.querySelector<HTMLElement>(`[data-slot=kanban] [data-column-menu="${CSS.escape(addedColumn)}"]`);
+    button?.closest("[data-slot=kanban-column]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [addedColumn, board]);
   const cardAge = entityLooks[builtIn.slug as EntitySlug]?.cardAge;
   const cards = useMemo(() => (data && boardField ? cardSetup(data.type, data.fields, boardField.key, cardAge) : undefined), [data, boardField, cardAge]);
   const cardKeys = cards && deferredState ? shownCardFields(deferredState.cardFields, cards).join("\n") : "";
@@ -228,6 +244,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
           />
         )}
       </div>
+      {pageDefinition && <AddOptionDialog definition={pageDefinition} open={addingOption} onClose={() => setAddingOption(false)} onAdded={(option) => setAddedColumn(option.id)} />}
     </OptionSources>
   );
 }

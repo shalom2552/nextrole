@@ -93,6 +93,13 @@ export const optionLists = {
     createButton: common.add,
   },
 
+  addOption: {
+    description: (option: Noun, listTitle: string) => `Adds ${article(option.sentence.one)} ${option.sentence.one} to ${listTitle}.`,
+    error: (option: Noun) => `Couldn’t add the ${option.sentence.one}.`,
+    adding: "Adding…",
+    addButton: common.add,
+  },
+
   sheet: {
     fallbackTitle: terms.list.title.one,
     builtInLabel: `${terms.builtIn.title} ${terms.list.title.one}`,

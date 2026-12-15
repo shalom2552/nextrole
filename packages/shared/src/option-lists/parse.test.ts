@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { copy } from "../copy/index.js";
 import { defineSettings } from "../settings/settings.js";
 import { defineOptionList, initialOption, type Option, optionGroups } from "./definition.js";
-import { extrasDefaults, nextColor, optionNameTaken, parseOptionListSave, parseOptionName } from "./parse.js";
+import { extrasDefaults, nextColor, optionNameTaken, parseOptionCreate, parseOptionListSave, parseOptionName } from "./parse.js";
 import { stagesList } from "./registry.js";
 
 const stages = defineOptionList({
@@ -150,6 +150,16 @@ test("a quick-add refuses a name the list has, whatever its case", () => {
   const taken = parseOptionName(stages, { name: " applied " }, ["Wishlist", "Applied"]);
   expect(taken).toEqual({ ok: false, message: optionNameTaken(stages, "applied") });
   expect(parseOptionName(stages, { name: "Ghosted" }, ["Wishlist", "Applied"])).toEqual({ ok: true, value: "Ghosted" });
+});
+
+test("option create accepts optional color and extras and rejects bad ones", () => {
+  expect(parseOptionCreate(stagesList, { name: "Offer", color: blue, extras: { category: "won" } })).toEqual({
+    ok: true,
+    value: { name: "Offer", color: blue, extras: { category: "won" } },
+  });
+  expect(parseOptionCreate(stagesList, { name: "Offer" })).toEqual({ ok: true, value: { name: "Offer" } });
+  expect(parseOptionCreate(stagesList, { name: "Offer", color: "not-a-uuid" })).toMatchObject({ ok: false });
+  expect(parseOptionCreate(stagesList, { name: "Offer", extras: { category: "nope" } })).toMatchObject({ ok: false });
 });
 
 test("a new option takes the color its list uses least, the first in Colors order on a tie", () => {

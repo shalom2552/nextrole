@@ -1,6 +1,7 @@
 import {
   changeLabel,
   copy,
+  extrasDefaults,
   listName,
   listTitleTaken,
   nextColor,
@@ -106,7 +107,7 @@ export function fakeOptionListsApi(
 
     if (method === "GET") return Response.json(current.toSorted((a, b) => a.position - b.position));
     if (method === "POST") {
-      const { name } = JSON.parse(String(init?.body));
+      const { name, color, extras } = JSON.parse(String(init?.body));
       if (current.some((option) => option.name.toLowerCase() === String(name).toLowerCase())) {
         return Response.json({ message: optionNameTaken(definition, name) }, { status: 409 });
       }
@@ -115,11 +116,13 @@ export function fakeOptionListsApi(
         name,
         position: current.length,
         color:
+          color ??
           nextColor(
-            (lists.palette ?? []).map((color) => color.id),
+            (lists.palette ?? []).map((one) => one.id),
             current.map((one) => one.color),
-          ) ?? "",
-        extras: {},
+          ) ??
+          "",
+        extras: { ...extrasDefaults(definition), ...extras },
       };
       lists[slug] = [...current, option];
       return Response.json({ data: option, change: change(changeLabel.addedTo(name, listName(definition))) });

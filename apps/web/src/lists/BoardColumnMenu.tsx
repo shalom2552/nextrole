@@ -1,5 +1,5 @@
 import { copy, type EntityRecord, groupKeyOf, type Option, type OptionListDefinition, type SelectSetting } from "@nextrole/shared";
-import { ArrowLeftIcon, ArrowRightIcon, EyeOffIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, EyeOffIcon, PaletteIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { type FocusEvent, type KeyboardEvent, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { focusLost } from "@/lib/focus-lost";
 import { failedBecause } from "../api/client";
@@ -11,6 +11,7 @@ import { inputName, nativeInput } from "../components/native-input";
 import { DraftDeleteDialog } from "../option-lists/DeleteOptionDialog";
 import { editListAction } from "../option-lists/edit-list-action";
 import { ColorDot } from "../option-lists/OptionBadge";
+import { PaletteSurface } from "../option-lists/PalettePicker";
 import { type OptionListDraft, type OptionRow, useOptionListDraft } from "../option-lists/use-option-list-draft";
 import { showErrorToast, showMessageToast } from "../undo/undo";
 
@@ -112,22 +113,27 @@ function OptionKanban({ list, columns, onToggleHidden, ...props }: Omit<MenuKanb
   const removing = useRef("");
   const draft = useOptionListDraft(list, { onError: (why) => showMessageToast(failedBecause(copy.lists.board.deleteError(removing.current), why)), refetchOnMount: false });
   const [renaming, setRenaming] = useState<string | null>(null);
-  const { rows } = draft;
+  const [coloring, setColoring] = useState<{ id: string; name: string; color: string; opener: HTMLElement } | null>(null);
+  const [colorOpen, setColorOpen] = useState(false);
+  const pickedColor = useRef<string | null | undefined>(undefined);
+  const { rows, colored, hexOf } = draft;
   const cached = draft.list.data;
   const ordered = useMemo(() => {
     if (!columns.data || rows.length === 0) return columns.data;
     const order = boardOrder(rows, cached ?? []);
     const rank = new Map(order.map((id, index) => [id, index]));
-    const names = new Map(rows.map((row) => [row.id, row.name]));
+    const byId = new Map(rows.map((row) => [row.id, row]));
     const rankOf = (column: Column) => (column.key === null ? order.length : (rank.get(column.key) ?? -1));
     return columns.data
       .filter((column) => rankOf(column) >= 0)
       .toSorted((a, b) => rankOf(a) - rankOf(b))
       .map((column) => {
-        const name = column.key === null ? undefined : names.get(column.key);
-        return name !== undefined && name !== column.label ? { ...column, label: name } : column;
+        const row = column.key === null ? undefined : byId.get(column.key);
+        if (!row) return column;
+        const color = colored ? (hexOf(row.color) ?? column.color) : column.color;
+        return row.name !== column.label || color !== column.color ? { ...column, label: row.name, color } : column;
       });
-  }, [columns.data, rows, cached]);
+  }, [columns.data, rows, cached, colored, hexOf]);
   const shown = shownKeys(ordered);
   const focus = useColumnFocus(shown, allKeys(ordered));
   const options = new Set(rows.map((row) => row.id));
@@ -150,6 +156,20 @@ function OptionKanban({ list, columns, onToggleHidden, ...props }: Omit<MenuKanb
       (failure: unknown) => showErrorToast(failure, copy.lists.board.choiceError(row.name)),
     );
   };
+  const chooseColor = (row: OptionRow, opener: HTMLElement) => {
+    pickedColor.current = undefined;
+    setColoring({ id: row.id, name: row.name, color: row.color, opener });
+    setColorOpen(true);
+  };
+  function afterColorClose() {
+    const next = pickedColor.current;
+    pickedColor.current = undefined;
+    if (!coloring || !next || next === coloring.color) return;
+    draft.update(coloring.id, { color: next }).then(
+      (refused) => refused && showMessageToast(`${copy.lists.board.choiceError(coloring.name)} ${refused}`),
+      (failure: unknown) => showErrorToast(failure, copy.lists.board.choiceError(coloring.name)),
+    );
+  }
   const confirmDelete = (key: string, replacement: string | undefined) => {
     if (replacement === undefined) return focus.focusNext(key);
     if (ordered?.find((column) => column.key === replacement)?.hidden === "picked") onToggleHidden(replacement);
@@ -178,6 +198,7 @@ function OptionKanban({ list, columns, onToggleHidden, ...props }: Omit<MenuKanb
     let removal: ReturnType<OptionListDraft["remove"]> | undefined;
     return [
       { label: copy.lists.board.rename, icon: PencilIcon, onClick: () => setRenaming(row.id), afterClose: focusRename },
+      ...(colored ? [{ label: copy.optionLists.colors.change, icon: PaletteIcon, afterClose: (opener: HTMLElement) => chooseColor(row, opener) }] : []),
       ...choices,
       { label: copy.lists.board.moveLeft, icon: ArrowLeftIcon, disabled: !left, separated: true, onClick: () => move(key, left), afterClose: keepFocus(key) },
       { label: copy.lists.board.moveRight, icon: ArrowRightIcon, disabled: !right, onClick: () => move(key, right), afterClose: keepFocus(key) },
@@ -230,6 +251,20 @@ function OptionKanban({ list, columns, onToggleHidden, ...props }: Omit<MenuKanb
         onCancel={() => deleting !== undefined && focus.focusOn(deleting)}
         onConfirm={(choice) => deleting !== undefined && confirmDelete(deleting, choice.replacement)}
       />
+      {coloring && (
+        <PaletteSurface
+          open={colorOpen}
+          onOpenChange={setColorOpen}
+          anchor={coloring.opener}
+          align="end"
+          afterClose={afterColorClose}
+          value={coloring.color}
+          withNone={false}
+          onPick={(next) => {
+            pickedColor.current = next;
+          }}
+        />
+      )}
     </>
   );
 }

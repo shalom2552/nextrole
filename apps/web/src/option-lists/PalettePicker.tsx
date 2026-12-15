@@ -1,13 +1,14 @@
 import { copy } from "@nextrole/shared";
 import { CheckIcon } from "lucide-react";
-import { ToggleGroup } from "radix-ui";
+import { Slot, ToggleGroup } from "radix-ui";
 import { type CSSProperties, type Ref, useCallback, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
 import { Loaded } from "../components/LoadError";
-import { type PickerOpener, PickerSurface, type PickerSurfaceBase } from "../components/picker/PickerSurface";
+import { type PickerOpener, PickerSurface, type PickerSurfaceBase, SheetBody, usePickerSheet } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
+import { useDialogStack, useDialogView } from "../components/ResponsiveDialog";
 import { equalGrid } from "../components/tile-rows";
 import { useTilesAcross } from "../components/Tiles";
 import { loadFailure } from "../api/query-client";
@@ -125,6 +126,22 @@ const colorWords = copy.optionLists.colors;
 type PaletteSurfaceProps = Omit<PickerSurfaceBase, "title" | "slot" | "children"> & PickerOpener & { value: string | null; withNone?: boolean; onPick: (colorId: string | null) => void };
 
 export function PaletteSurface({ value, withNone = true, onPick, onOpenChange, ...surface }: PaletteSurfaceProps) {
+  const { sheet } = usePickerSheet();
+  const stack = useDialogStack();
+  if (sheet && stack && surface.trigger) {
+    return (
+      <Slot.Root
+        onClick={() =>
+          stack.push({
+            title: colorWords.choose,
+            content: <PaletteView value={value} withNone={withNone} onPick={onPick} />,
+          })
+        }
+      >
+        {surface.trigger}
+      </Slot.Root>
+    );
+  }
   return (
     <PickerSurface {...surface} onOpenChange={onOpenChange} title={colorWords.choose} slot="palette-surface" className="w-relation-picker">
       {() => (
@@ -138,6 +155,22 @@ export function PaletteSurface({ value, withNone = true, onPick, onOpenChange, .
         />
       )}
     </PickerSurface>
+  );
+}
+
+function PaletteView({ value, withNone, onPick }: PaletteColorsProps) {
+  const view = useDialogView();
+  return (
+    <SheetBody slot="palette-surface" form>
+      <PaletteColors
+        value={value}
+        withNone={withNone}
+        onPick={(next) => {
+          onPick(next);
+          view.close();
+        }}
+      />
+    </SheetBody>
   );
 }
 
@@ -157,10 +190,11 @@ interface PaletteSelectProps {
   value: string | null;
   placeholder?: string;
   describedBy?: string;
+  withNone?: boolean;
   onChange: (colorId: string | null) => void;
 }
 
-export function PaletteSelect({ id, label, value, placeholder = copy.common.none, describedBy, onChange }: PaletteSelectProps) {
+export function PaletteSelect({ id, label, value, placeholder = copy.common.none, describedBy, withNone = true, onChange }: PaletteSelectProps) {
   const palette = usePalette();
   const [open, setOpen] = useState(false);
   const current = value === null ? undefined : palette.data?.find((color) => color.id === value);
@@ -170,6 +204,7 @@ export function PaletteSelect({ id, label, value, placeholder = copy.common.none
       open={open}
       onOpenChange={setOpen}
       value={value}
+      withNone={withNone}
       onPick={(next) => {
         if (next !== value) onChange(next);
       }}

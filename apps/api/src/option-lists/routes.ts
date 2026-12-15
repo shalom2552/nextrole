@@ -1,4 +1,4 @@
-import { changeLabel, copy, isUuid, listName, parseOptionListSave, parseOptionName, parseUserListCreate, named, optionNameTaken, type OptionUsages, parseUserListPatch } from "@nextrole/shared";
+import { changeLabel, copy, isUuid, listName, parseOptionCreate, parseOptionListSave, parseUserListCreate, named, optionNameTaken, type OptionUsages, parseUserListPatch } from "@nextrole/shared";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import { Refusal, refusingViolations, accepted } from "../errors.js";
@@ -57,8 +57,8 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
 
     app.post<{ Params: ListParams }>("/api/option-lists/:slug", async (request) => {
       const store = await find(request.params.slug);
-      const name = accepted(parseOptionName(store.definition, request.body));
-      return refusingName(store, optionNameTaken(store.definition, name), () => journal.record(changeLabel.addedTo(name, listName(store.definition)), (tx) => store.add(tx, name)));
+      const created = accepted(parseOptionCreate(store.definition, request.body));
+      return refusingName(store, optionNameTaken(store.definition, created.name), () => journal.record(changeLabel.addedTo(created.name, listName(store.definition)), (tx) => store.add(tx, created)));
     });
 
     app.put<{ Params: ListParams }>("/api/option-lists/:slug", async (request) => {

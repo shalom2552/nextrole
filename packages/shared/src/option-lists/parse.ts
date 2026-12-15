@@ -119,12 +119,33 @@ export function optionNameTaken(definition: OptionListDefinition, name: string):
   return errors.nameTaken(definition.labels, name);
 }
 
+export interface OptionCreate {
+  name: string;
+  color?: string | undefined;
+  extras?: Record<string, unknown> | undefined;
+}
+
 export function parseOptionName(definition: OptionListDefinition, input: unknown, taken: readonly string[] = []): ParseResult<string> {
   return attempt(() => {
     const name = parseName(definition, isRecord(input) ? input.name : undefined);
     const lower = name.toLowerCase();
     if (taken.some((other) => other.toLowerCase() === lower)) throw new Invalid(optionNameTaken(definition, name));
     return name;
+  });
+}
+
+export function parseOptionCreate(definition: OptionListDefinition, input: unknown, taken: readonly string[] = []): ParseResult<OptionCreate> {
+  return attempt(() => {
+    const name = parseName(definition, isRecord(input) ? input.name : undefined);
+    const lower = name.toLowerCase();
+    if (taken.some((other) => other.toLowerCase() === lower)) throw new Invalid(optionNameTaken(definition, name));
+    const color = isRecord(input) && input.color !== undefined ? parseColor(definition, name, input.color) : undefined;
+    let extras: Record<string, unknown> | undefined;
+    if (isRecord(input) && input.extras !== undefined) {
+      if (!isRecord(input.extras)) throw new Invalid(errors.notAList);
+      extras = parseExtras(definition, name, { ...extrasDefaults(definition), ...input.extras });
+    }
+    return { name, ...(color !== undefined && { color }), ...(extras !== undefined && { extras }) };
   });
 }
 

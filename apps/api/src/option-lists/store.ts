@@ -1,4 +1,16 @@
-import { copy, extrasDefaults, isInUse, newColorHex, nextColor, type Option, type OptionDraft, type OptionListDefinition, type OptionListSave, type OptionUsers } from "@nextrole/shared";
+import {
+  copy,
+  extrasDefaults,
+  isInUse,
+  newColorHex,
+  nextColor,
+  type Option,
+  type OptionCreate,
+  type OptionDraft,
+  type OptionListDefinition,
+  type OptionListSave,
+  type OptionUsers,
+} from "@nextrole/shared";
 import { and, asc, eq, getTableName, inArray, type SQL, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
@@ -32,7 +44,7 @@ export interface OptionListStore {
   definition: OptionListDefinition;
   nameUnique: string;
   list: (db: JournalDb) => Promise<Option[]>;
-  add: (tx: JournalTx, name: string) => Promise<Option>;
+  add: (tx: JournalTx, input: string | OptionCreate) => Promise<Option>;
   save: (tx: JournalTx, save: OptionListSave) => Promise<Option[]>;
   seed: (tx: JournalTx, names: readonly string[]) => Promise<Option[]>;
   usages: (db: JournalDb, optionId: string) => Promise<OptionUsers>;
@@ -201,10 +213,29 @@ export function createOptionListStore({ definition, table, scope }: OptionListRe
       return (await rows(db)).map(toOption);
     },
 
-    async add(tx, name) {
-      const [option] = await append(tx, [name]);
-      if (!option) throw new Error("insert returned no option");
-      return option;
+    async add(tx, input) {
+      const created: OptionCreate = typeof input === "string" ? { name: input } : input;
+      if (created.color === undefined && created.extras === undefined) {
+        const [option] = await append(tx, [created.name]);
+        if (!option) throw new Error("insert returned no option");
+        return option;
+      }
+      await hold(tx);
+      const existing = (await tx.select({ position: table.position, color: table.color }).from(table).where(inList)) as { position: number; color: string }[];
+      const position = existing.reduce((last, row) => Math.max(last, row.position), -1) + 1;
+      if (created.color !== undefined) await checkColors(tx, [{ name: created.name, color: created.color, extras: {} }]);
+      const color =
+        created.color ??
+        (definition.color === "own"
+          ? newColorHex
+          : nextColor(
+              await paletteIds(tx),
+              existing.map((row) => row.color),
+            ));
+      if (!color) throw new Refusal(409, paletteEmpty);
+      const [row] = (await insert(tx, [values({ name: created.name, color, extras: { ...extrasDefaults(definition), ...created.extras } }, position)])) as Row[];
+      if (!row) throw new Error("insert returned no option");
+      return toOption(row);
     },
 
     async save(tx, { options, deleted, replacements, cleared = [] }) {
