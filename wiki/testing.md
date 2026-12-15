@@ -16,6 +16,8 @@ When a test is worth writing, and how it stays true on slow CI. jsdom and fake t
 - Assert the end state the user sees, never a moment in between: CI is slower than the dev machine and runs no real animations.
 - A test that fails only under load is rewritten or deleted, never given a longer timeout. (user)
 - Tests find controls by role and stable name, never by whole sentences of copy. (user)
+- Make sure each step has taken effect before the next.
+- Tests leave a clean state so a later test can't fail on it.
 
 ## Existing tests
 
