@@ -1898,6 +1898,13 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+[data-slot="record-properties"] [data-slot="segmented-control"]:where(:not([data-field-look] *)) {
+  --spacing-segment-choice: calc(var(--spacing-control-sm) - 2 * var(--spacing-segment) - 2 * var(--spacing-hairline));
+  @variant max-md {
+    --spacing-segment-choice: calc(var(--spacing-choice) - 2 * var(--spacing-segment) - 2 * var(--spacing-hairline));
+    --text-button: var(--text-step-phone-label);
+  }
+}
 [data-slot="record-properties"] [data-slot="relation-chip"] {
   height: auto;
   min-height: var(--spacing-chip);
