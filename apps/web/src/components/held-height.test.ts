@@ -21,9 +21,28 @@ test.each([".28s", "280ms"])("a sheet's height change runs for the surface durat
   sheet.getBoundingClientRect = () => ({ height }) as DOMRect;
   const { result } = renderHook(() => useHeldSheetHeight(sheet));
 
-  result.current(() => {
+  result.current.turn(() => {
     height = 200;
   });
 
   expect(durations).toEqual([280]);
+});
+
+test("unlocking a sheet's held height clears the floor until re-locked at the smaller height", () => {
+  const sheet = document.createElement("div");
+  document.body.append(sheet);
+  let height = 420;
+  sheet.getBoundingClientRect = () => ({ height }) as DOMRect;
+  const { result } = renderHook(() => useHeldSheetHeight(sheet));
+
+  result.current.turn(() => {});
+  expect(sheet.style.getPropertyValue("--held-height")).toBe("420px");
+
+  const lock = result.current.unlock();
+  height = 640;
+  expect(sheet.style.getPropertyValue("--held-height")).toBe("");
+
+  height = 420;
+  lock();
+  expect(sheet.style.getPropertyValue("--held-height")).toBe("420px");
 });

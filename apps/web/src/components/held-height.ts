@@ -6,6 +6,7 @@ import { slideHeightFrom } from "./height-motion";
 interface Heights {
   floor: number;
   moving: Animation | null;
+  unlocked: number;
 }
 
 const heldHeight = "--held-height";
@@ -22,7 +23,7 @@ function useTallestHeight(surface: HTMLElement | null, heights: RefObject<Height
     current.floor = 0;
     surface.style.removeProperty(heldHeight);
     const observer = new ResizeObserver(() => {
-      if (!current.moving) hold(surface, current);
+      if (!current.moving && current.unlocked === 0) hold(surface, current);
     });
     observer.observe(surface);
     return () => observer.disconnect();
@@ -30,14 +31,20 @@ function useTallestHeight(surface: HTMLElement | null, heights: RefObject<Height
 }
 
 export function useHeldHeight(surface: HTMLElement | null) {
-  const heights = useRef<Heights>({ floor: 0, moving: null });
+  const heights = useRef<Heights>({ floor: 0, moving: null, unlocked: 0 });
   useTallestHeight(surface, heights);
 }
 
 export type Turn = (change: () => void) => void;
+export type Unlock = () => () => void;
 
-export function useHeldSheetHeight(sheet: HTMLElement | null): Turn {
-  const heights = useRef<Heights>({ floor: 0, moving: null });
+export interface SheetHeight {
+  turn: Turn;
+  unlock: Unlock;
+}
+
+export function useHeldSheetHeight(sheet: HTMLElement | null): SheetHeight {
+  const heights = useRef<Heights>({ floor: 0, moving: null, unlocked: 0 });
   const held = useRef<HTMLElement | null>(null);
   useTallestHeight(sheet, heights);
 
@@ -46,7 +53,7 @@ export function useHeldSheetHeight(sheet: HTMLElement | null): Turn {
     sheet?.style.setProperty("min-height", `min(var(${heldHeight}, 0px), var(--spacing-drawer-height))`);
   }, [sheet]);
 
-  return useCallback((change: () => void) => {
+  const turn = useCallback((change: () => void) => {
     const surface = held.current;
     if (!surface) return change();
     const current = heights.current;
@@ -57,12 +64,34 @@ export function useHeldSheetHeight(sheet: HTMLElement | null): Turn {
     surface.style.removeProperty(heldHeight);
     flushSync(change);
     const moving = canMove(surface) ? slideHeightFrom(surface, from, easingOf("--ease-sheet")) : undefined;
-    if (!moving) return hold(surface, current);
+    if (!moving) {
+      if (current.unlocked === 0) hold(surface, current);
+      return;
+    }
     current.moving = moving;
     moving.onfinish = () => {
       if (current.moving !== moving) return;
       current.moving = null;
-      hold(surface, current);
+      if (current.unlocked === 0) hold(surface, current);
     };
   }, []);
+
+  const unlock = useCallback(() => {
+    const current = heights.current;
+    current.unlocked += 1;
+    const surface = held.current;
+    if (surface && current.unlocked === 1) {
+      current.moving?.cancel();
+      current.moving = null;
+      current.floor = 0;
+      surface.style.removeProperty(heldHeight);
+    }
+    return () => {
+      current.unlocked = Math.max(0, current.unlocked - 1);
+      const surface = held.current;
+      if (surface && current.unlocked === 0 && !current.moving) hold(surface, current);
+    };
+  }, []);
+
+  return { turn, unlock };
 }

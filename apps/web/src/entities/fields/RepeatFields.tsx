@@ -10,7 +10,7 @@ import {
   type Reminder,
   type Repeat,
   reminderOf,
-  repeatLines,
+  repeatLabel,
   repeats,
   sameRule,
   type WeekStart,
@@ -23,15 +23,14 @@ import { matchesChord } from "@/lib/chord";
 import { cn } from "@/lib/utils";
 import { browserTimeZone } from "../../api/client";
 import { ownChords } from "../../commands/keys";
-import { ChoicePicker } from "../../components/ChoiceField";
 import { FoldButton } from "../../components/FoldButton";
-import { PickerTrigger } from "../../components/picker/PickerTrigger";
+import { useSheetFlexible } from "../../components/ResponsiveDialog";
 import { SegmentedControl, SegmentedToggles, segmentedFill } from "../../components/SegmentedControl";
 import { Stepper } from "../../components/Stepper";
 import { useUnsavedDraft } from "../../components/UnsavedChangesGuard";
 import { useExit } from "../../hooks/use-exit";
-import { motionIsReduced } from "../../settings/motion";
 import { useWeekStart } from "../../settings/api";
+import { motionIsReduced } from "../../settings/motion";
 import { DateControl } from "./controls";
 
 const words = copy.records.notes;
@@ -106,10 +105,10 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
   const wordsId = useId();
   const button = useRef<HTMLButtonElement>(null);
   const exit = useExit(open || null);
+  useSheetFlexible(open || exit.value !== null);
   const day = whenDay(reminder);
   const shownDraft = draft ?? draftOf(reminder);
   const shown = draft ? ruleOf(reminder, draft, weekStart) : reminder;
-  const lines = repeatLines(shown, day);
   const ids = { well: `${id}-well`, every: `${id}-every`, unit: `${id}-unit`, ends: `${id}-ends`, times: `${id}-times`, timesUnit: `${id}-times-unit` };
 
   const pending = useRef<Reminder | null>(null);
@@ -205,15 +204,8 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
     </span>
   );
   const ruleWords = (
-    <span id={wordsId} className="flex min-w-0 flex-1 flex-col">
-      <span data-slot="repeat-beat" className={cn("truncate text-body", !lines && "text-faint")}>
-        {lines?.beat ?? words.rule.none}
-      </span>
-      {lines?.detail && (
-        <span data-slot="repeat-detail" className={cn("text-caption text-faint", open && "truncate")}>
-          {lines.detail}
-        </span>
-      )}
+    <span id={wordsId} data-slot="repeat-beat" className={cn("min-w-0 truncate text-body", !property && "flex-1", shown.repeat === "never" && "text-faint")}>
+      {repeatLabel(shown)}
     </span>
   );
 
@@ -240,18 +232,24 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
         controls={ids.well}
         aria-labelledby={property ? undefined : `${labelId} ${wordsId}`}
         data-slot="repeat-row"
-        className={cn("-me-button-x min-w-0 transition-colors hover:bg-row-hover", property && "grid grid-cols-[var(--spacing-property-label)_minmax(0,auto)_1fr] items-center gap-property-gap")}
+        className={cn(
+          "-me-button-x min-h-property min-w-0 transition-colors hover:bg-row-hover",
+          property && "grid grid-cols-[var(--spacing-property-label)_minmax(0,auto)_1fr] items-center gap-property-gap",
+        )}
         onClick={toggle}
       >
         {property && label}
         {ruleWords}
       </FoldButton>
       {exit.value && (
-        <fieldset {...exit.props} onAnimationEnd={settled} id={ids.well} aria-labelledby={labelId} data-slot="repeat-well" className="m-0 min-w-0 border-0 p-0">
+        <fieldset {...exit.props} onAnimationEnd={settled} id={ids.well} aria-labelledby={labelId} data-slot="fold-well" className="m-0 min-w-0 border-0 p-0">
           <div className="min-h-0 overflow-hidden">
-            <div data-slot="repeat-well-body" data-fill-row="" data-field-look="" className="mt-label flex flex-col gap-well rounded-panel bg-panel-tint p-well">
+            <div data-slot="fold-well-body" data-fill-row="" data-field-look="" className="mt-label flex flex-col gap-well rounded-panel bg-panel-tint p-well">
               <SegmentedControl label={words.repeat} className={segmentedFill} options={repeats.values} value={shownDraft.repeat} onChange={(repeat: Repeat) => edit({ repeat })} />
-              <div data-slot="repeat-rule" className="@container grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[repeat(3,var(--spacing-control))] items-center gap-x-icon-label gap-y-well">
+              <div
+                data-slot="repeat-rule"
+                className="@container grid grid-cols-[minmax(var(--spacing-repeat-label),auto)_minmax(0,1fr)] grid-rows-[repeat(3,var(--spacing-control))] auto-rows-[var(--spacing-control)] items-center gap-x-icon-label gap-y-well"
+              >
                 {shownDraft.repeat === "never" ? (
                   <p className="col-span-full row-span-3 text-center text-field-label text-faint">{words.rule.pick}</p>
                 ) : (
@@ -292,71 +290,45 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
                       </>
                     )}
                     <span className="text-field-label text-faint">{words.ends}</span>
-                    <div className="flex min-w-0 items-center gap-icon-label">
-                      <ChoicePicker
-                        label={words.ends}
-                        value={shownDraft.ending}
-                        choices={endings}
-                        onPick={(ending) => ending && edit({ ending })}
-                        trigger={(picking) => (
-                          <PickerTrigger
-                            role="combobox"
-                            aria-label={words.ends}
-                            aria-expanded={picking}
-                            text={words.endings[shownDraft.ending]}
-                            display={
-                              <span className="inline-grid">
-                                {endings.map(({ value }) => (
-                                  <span key={value} className={cn("col-start-1 row-start-1", value !== shownDraft.ending && "invisible")}>
-                                    {words.endingsShort[value]}
-                                  </span>
-                                ))}
-                              </span>
-                            }
-                            placeholder=""
-                            className="relative w-auto shrink-0"
-                          />
-                        )}
-                      />
-                      {shownDraft.ending === "on" && (
-                        <div className="min-w-0 flex-1">
-                          <label htmlFor={ids.ends} className="sr-only">
-                            {words.endDay}
-                          </label>
-                          <DateControl
-                            id={ids.ends}
-                            name={`${name}-ends`}
-                            field={endsField}
-                            value={shownDraft.until}
-                            invalid={false}
-                            required
-                            inPlace
-                            min={day}
-                            onChange={(until) => typeof until === "string" && edit({ until })}
-                          />
-                        </div>
-                      )}
-                      {shownDraft.ending === "after" && (
-                        <>
-                          <label htmlFor={ids.times} className="sr-only">
-                            {words.timesLabel}
-                          </label>
-                          <Stepper
-                            id={ids.times}
-                            name={`${name}-times`}
-                            value={shownDraft.times}
-                            max={timesMax}
-                            fewer={words.step.fewer(words.times)}
-                            more={words.step.more(words.times)}
-                            describedBy={ids.timesUnit}
-                            onChange={(times) => edit({ times })}
-                          />
-                          <span id={ids.timesUnit} className="truncate text-body @max-2xs:sr-only">
-                            {plural(shownDraft.times, words.times)}
-                          </span>
-                        </>
-                      )}
-                    </div>
+                    <SegmentedControl label={words.ends} className={segmentedFill} options={endings} value={shownDraft.ending} onChange={(ending: Ending) => edit({ ending })} />
+                    {shownDraft.ending === "on" && (
+                      <div className="col-start-2 min-w-0 **:data-[slot=input]:w-full">
+                        <label htmlFor={ids.ends} className="sr-only">
+                          {words.endDay}
+                        </label>
+                        <DateControl
+                          id={ids.ends}
+                          name={`${name}-ends`}
+                          field={endsField}
+                          value={shownDraft.until}
+                          invalid={false}
+                          required
+                          inPlace
+                          min={day}
+                          onChange={(until) => typeof until === "string" && edit({ until })}
+                        />
+                      </div>
+                    )}
+                    {shownDraft.ending === "after" && (
+                      <div className="col-start-2 flex min-w-0 items-center gap-icon-label">
+                        <label htmlFor={ids.times} className="sr-only">
+                          {words.timesLabel}
+                        </label>
+                        <Stepper
+                          id={ids.times}
+                          name={`${name}-times`}
+                          value={shownDraft.times}
+                          max={timesMax}
+                          fewer={words.step.fewer(words.times)}
+                          more={words.step.more(words.times)}
+                          describedBy={ids.timesUnit}
+                          onChange={(times) => edit({ times })}
+                        />
+                        <span id={ids.timesUnit} className="truncate text-body @max-2xs:sr-only">
+                          {plural(shownDraft.times, words.times)}
+                        </span>
+                      </div>
+                    )}
                   </>
                 )}
               </div>

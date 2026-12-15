@@ -558,10 +558,10 @@ const foldRepeat = () => fireEvent.click(repeatRow());
 
 async function endWith(name: string) {
   repeatGroup();
-  const ends = () => screen.getByRole("combobox", { name: copy.records.notes.ends });
-  fireEvent.click(ends());
-  fireEvent.click(await screen.findByRole("option", { name }));
-  await waitFor(() => expect(ends().getAttribute("title")).toBe(name));
+  const group = screen.getByRole("radiogroup", { name: copy.records.notes.ends });
+  const choice = within(group).getByRole("radio", { name });
+  fireEvent.click(choice);
+  await waitFor(() => expect(choice.getAttribute("aria-checked")).toBe("true"));
 }
 
 test("Weekly on a one-off Block saves its repeat in one change, and the panel then shows that day of it", async () => {

@@ -1,11 +1,14 @@
 import { copy, dayOfTimes, type FieldOfKind, formatWeekdayOf, monthAfter, noteType, type Reminder, readReminder, settingDefaults } from "@nextrole/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { browserTimeZone } from "../../api/client";
+import { ResponsiveDialog } from "../../components/ResponsiveDialog";
 import { EntityInlineField } from "../EntityInlineField";
+import { RepeatFields } from "./RepeatFields";
 
 const field = noteType.fields.find((candidate) => candidate.kind === "reminder") as FieldOfKind<"reminder">;
 const words = copy.records.notes;
@@ -53,19 +56,18 @@ const unit = (name: string) => within(well()).getByRole("radio", { name });
 const day = (weekday: number) => within(well()).getByRole("button", { name: formatWeekdayOf(weekday, "long") });
 const more = (things: string) => within(well()).getByRole("button", { name: `More ${things}` });
 const fewer = (things: string) => within(well()).getByRole("button", { name: `Fewer ${things}` });
-const ends = () => within(well()).getByRole("combobox", { name: words.ends });
+const ends = () => within(well()).getByRole("radiogroup", { name: words.ends });
+const endChoice = (name: string) => within(ends()).getByRole("radio", { name });
 
 async function endWith(name: string) {
-  fireEvent.click(ends());
-  fireEvent.click(await screen.findByRole("option", { name }));
-  await waitFor(() => expect(ends().getAttribute("title")).toBe(name));
+  fireEvent.click(endChoice(name));
+  await waitFor(() => expect(endChoice(name).getAttribute("aria-checked")).toBe("true"));
 }
 
-test("folded, the row reads the rule in two short lines with a chevron, and opens a labelled well under it", () => {
+test("folded, the row shows the repeat label with a chevron, and opens a labelled well under it", () => {
   renderRepeat({ ...once, repeat: "weekly", days: [1, 3], every: 2, until: "2027-01-30" });
   expect(row().getAttribute("aria-expanded")).toBe("false");
   expect(row().querySelector("[data-slot=repeat-beat]")?.textContent).toBe("Every 2 weeks");
-  expect(row().querySelector("[data-slot=repeat-detail]")?.textContent).toBe("Mon, Wed, until Jan 30, 2027");
   expect(screen.queryByRole("group", { name: words.repeat })).toBeNull();
 
   fold();
@@ -75,25 +77,23 @@ test("folded, the row reads the rule in two short lines with a chevron, and open
   expect((within(well()).getByRole("textbox", { name: words.every }) as HTMLTextAreaElement).value).toBe("2");
 });
 
-test("a rule that does not repeat reads muted, and its well still offers the units", () => {
+test("a rule that does not repeat reads muted, and its surface still offers the units", () => {
   renderRepeat(once);
-  expect(row().querySelector("[data-slot=repeat-beat]")?.textContent).toBe(words.rule.none);
+  expect(row().querySelector("[data-slot=repeat-beat]")?.textContent).toBe(repeats.never);
   fold();
   expect(unit(repeats.never).getAttribute("aria-checked")).toBe("true");
-  expect(within(well()).queryByRole("combobox", { name: words.ends })).toBeNull();
+  expect(within(well()).queryByRole("radiogroup", { name: words.ends })).toBeNull();
 });
 
 test("each change shows at once in the row's words, and nothing is written until the well folds; then one write holds them all", async () => {
   const { onSave } = renderRepeat(once);
   fold();
   fireEvent.click(unit(repeats.weekly));
-  expect(row().querySelector("[data-slot=repeat-beat]")?.textContent).toBe("Every week");
-  expect(row().querySelector("[data-slot=repeat-detail]")?.textContent).toBe(formatWeekdayOf(thursday, "short"));
+  expect(row().querySelector("[data-slot=repeat-beat]")?.textContent).toBe(repeats.weekly);
   fireEvent.click(more("Weeks"));
   fireEvent.click(day(1));
   fireEvent.click(day(thursday));
   expect(row().querySelector("[data-slot=repeat-beat]")?.textContent).toBe("Every 2 weeks");
-  expect(row().querySelector("[data-slot=repeat-detail]")?.textContent).toBe("Mon");
   await act(async () => {});
   expect(onSave).not.toHaveBeenCalled();
 
@@ -169,17 +169,16 @@ test("Ends After starts at 10 times, and saves the day of the 10th time as the e
   const weekly = { ...once, repeat: "weekly", every: 2 };
   const { onSave } = renderRepeat(weekly);
   fold();
-  expect(ends().getAttribute("title")).toBe(words.endings.never);
+  expect(endChoice(words.endings.never).getAttribute("aria-checked")).toBe("true");
   await endWith(words.endings.after);
   expect((within(well()).getByRole("textbox", { name: words.timesLabel }) as HTMLTextAreaElement).value).toBe("10");
   fireEvent.click(fewer("Times"));
   const until = dayOfTimes(readReminder(weekly) as Reminder, 9, browserTimeZone(), "monday");
-  expect(row().querySelector("[data-slot=repeat-detail]")?.textContent).toContain("until");
 
   fold();
   await waitFor(() => expect(onSave).toHaveBeenCalledWith({ ...weekly, until }));
   fold();
-  expect(ends().getAttribute("title")).toBe(words.endings.on);
+  expect(endChoice(words.endings.on).getAttribute("aria-checked")).toBe("true");
   expect((within(well()).getByLabelText(words.endDay) as HTMLInputElement).value).toBe(until);
 });
 
@@ -201,19 +200,19 @@ test("Ends On Date starts a month after the start day, and Never takes the end a
   expect(onSave).toHaveBeenCalledTimes(2);
 });
 
-test("Escape drops the changes, folds the well and gives focus back to the row", async () => {
+test("Escape drops the changes, closes the popover and gives focus back to the row", async () => {
   const { onSave } = renderRepeat(once);
   fold();
   fireEvent.click(unit(repeats.daily));
   fireEvent.keyDown(unit(repeats.daily), { key: "Escape" });
-  expect(row().getAttribute("aria-expanded")).toBe("false");
-  expect(document.activeElement).toBe(row());
-  expect(row().textContent).toContain(words.rule.none);
+  await waitFor(() => expect(row().getAttribute("aria-expanded")).toBe("false"));
+  await waitFor(() => expect(document.activeElement).toBe(row()));
+  expect(row().textContent).toContain(repeats.never);
   await act(async () => {});
   expect(onSave).not.toHaveBeenCalled();
 });
 
-test("focus moving out of the well folds it and writes the changes once", async () => {
+test("focus moving out of the popover closes it and writes the changes once", async () => {
   const { onSave } = renderRepeat(once);
   fold();
   act(() => unit(repeats.never).focus());
@@ -225,17 +224,22 @@ test("focus moving out of the well folds it and writes the changes once", async 
   expect(onSave).toHaveBeenCalledWith({ ...once, repeat: "monthly" });
 });
 
-test("a press outside the well folds it and writes the changes once", async () => {
+test("a press outside the popover closes it and writes the changes once", async () => {
   const { onSave } = renderRepeat(once);
   fold();
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
   fireEvent.click(unit(repeats.daily));
-  fireEvent.pointerDown(screen.getByRole("button", { name: "Elsewhere" }));
+  const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+  fireEvent.pointerDown(elsewhere, { button: 0 });
+  fireEvent.click(elsewhere);
   await waitFor(() => expect(row().getAttribute("aria-expanded")).toBe("false"));
   expect(onSave).toHaveBeenCalledTimes(1);
   expect(onSave).toHaveBeenCalledWith({ ...once, repeat: "daily" });
 });
 
-test("presses and focus inside the well and its Ends menu keep it open and write nothing", async () => {
+test("presses and focus inside the popover and its Ends choices keep it open and write nothing", async () => {
   const { onSave } = renderRepeat({ ...once, repeat: "weekly" });
   fold();
   fireEvent.pointerDown(day(1));
@@ -257,7 +261,13 @@ test("leaving the well with nothing changed writes nothing", async () => {
   act(() => screen.getByRole("button", { name: "Elsewhere" }).focus());
   await waitFor(() => expect(row().getAttribute("aria-expanded")).toBe("false"));
   fold();
-  fireEvent.pointerDown(screen.getByRole("button", { name: "Elsewhere" }));
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+  fireEvent.pointerDown(elsewhere, { button: 0 });
+  fireEvent.click(elsewhere);
+  await waitFor(() => expect(row().getAttribute("aria-expanded")).toBe("false"));
   fold();
   unmount();
   expect(onSave).not.toHaveBeenCalled();
@@ -299,7 +309,7 @@ test("the last chosen day cannot be turned off", () => {
   expect(day(thursday).getAttribute("aria-pressed")).toBe("true");
 });
 
-test("turning the card off while the well holds changes writes only the off", async () => {
+test("turning the card off while the popover holds changes writes only the off", async () => {
   const { onSave } = renderRepeat(once);
   fold();
   fireEvent.click(unit(repeats.daily));
@@ -307,4 +317,47 @@ test("turning the card off while the well holds changes writes only the off", as
   await waitFor(() => expect(onSave).toHaveBeenCalledWith(null));
   await act(async () => {});
   expect(onSave).toHaveBeenCalledTimes(1);
+});
+
+test("on a phone inside a sheet opening and closing Repeat releases the tall height so the sheet shrinks back", async () => {
+  const desktopWidth = window.innerWidth;
+  window.innerWidth = 500;
+  try {
+    const onSave = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } } });
+    client.setQueryData(["settings"], { ...settingDefaults, weekStart: "monday" });
+    const router = createRouter({
+      routeTree: createRootRoute({
+        component: () => (
+          <QueryClientProvider client={client}>
+            <TooltipProvider>
+              <ResponsiveDialog open onOpenChange={() => {}} title="Block">
+                <RepeatFields id="block-repeat" name="block-repeat" reminder={readReminder(once) as Reminder} property onSave={onSave} />
+              </ResponsiveDialog>
+            </TooltipProvider>
+          </QueryClientProvider>
+        ),
+      }),
+      history: createMemoryHistory({ initialEntries: ["/"] }),
+    });
+    render(<RouterProvider router={router} />);
+
+    const sheet = await screen.findByRole("dialog", { name: "Block" });
+    let height = 420;
+    sheet.getBoundingClientRect = () => new DOMRect(0, 0, 0, height);
+    const trigger = within(sheet).getByRole("button", { name: new RegExp(`^${words.repeat}`) });
+
+    fireEvent.click(trigger);
+    height = 640;
+    expect(sheet.style.getPropertyValue("--held-height")).toBe("");
+    fireEvent.click(within(sheet).getByRole("radio", { name: repeats.weekly }));
+
+    height = 420;
+    fireEvent.click(trigger);
+    await waitFor(() => expect(sheet.style.getPropertyValue("--held-height")).toBe("420px"));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({ ...once, repeat: "weekly" });
+  } finally {
+    window.innerWidth = desktopWidth;
+  }
 });

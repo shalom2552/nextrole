@@ -5,7 +5,7 @@ _Topic page, cap 80. How things move here and why; the pieces are in the code._
 ## Rules
 
 - Move things with `translate`, `scale` and `opacity`: box offsets and `height` run on the main thread and freeze under a heavy render.
-- Height is the one exception. A box whose height changes by state slides through `components/height-motion.ts`; Radix collapsibles and the repeat well use their CSS keyframes, and rows use `row-motion.ts`.
+- Height is the one exception. A box whose height changes by state slides through `components/height-motion.ts`; inline fold wells (`[data-slot="fold-well"]`) use their CSS keyframes, and rows use `row-motion.ts`.
 - Reduce motion: script animations ask `canMove` first; CSS ones are stopped by the unlayered reduce-motion block.
 - A surface that closes keeps its last content until it is gone: `useLast` for the value, `useExit` for the node.
 

@@ -15,7 +15,7 @@ import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { layersAt, useBackCloses } from "./history-layers";
 import { TopLayer, useNestedLayer } from "./nested-layer";
 import { IconButton } from "./IconButton";
-import { type Turn, useHeldSheetHeight } from "./held-height";
+import { type Turn, type Unlock, useHeldSheetHeight } from "./held-height";
 import { durationOf } from "../settings/motion";
 import { focusFirst, openedByKey, pressedOpener, useReturnFocus } from "./return-focus";
 import { ActionRow, SectionDescription, useDockFrom, useSidePanelSlot } from "./page-parts";
@@ -43,9 +43,15 @@ interface DialogView {
 const StackContext = createContext<DialogStack | null>(null);
 const ViewContext = createContext<DialogView | null>(null);
 const TurnContext = createContext<Turn>((change) => change());
+const UnlockContext = createContext<Unlock | null>(null);
 
 export function useSheetTurn(): Turn {
   return useContext(TurnContext);
+}
+
+export function useSheetFlexible(active: boolean) {
+  const unlock = useContext(UnlockContext);
+  useLayoutEffect(() => (active ? unlock?.() : undefined), [active, unlock]);
 }
 
 export function useHeldWhileDocked<T>(value: T | undefined): T | undefined {
@@ -191,7 +197,7 @@ export function ResponsiveDialog({
     [exitRef, focus.ref],
   );
   const sheet = open && mobile && !dock ? surface : null;
-  const turn = useHeldSheetHeight(sheet);
+  const { turn, unlock } = useHeldSheetHeight(sheet);
   const onCloseAutoFocus = (event: Event) => {
     event.preventDefault();
     if (open) return;
@@ -399,13 +405,15 @@ export function ResponsiveDialog({
     <StackContext.Provider value={stack}>
       <TopLayer>
         <TurnContext.Provider value={turn}>
-          {views.map((view) => (
-            <ViewScope key={view.id} id={view.id} markDirty={markDirty} action={viewAction}>
-              <div hidden={view !== top} className="flex min-h-0 flex-1 flex-col">
-                {view.content}
-              </div>
-            </ViewScope>
-          ))}
+          <UnlockContext.Provider value={unlock}>
+            {views.map((view) => (
+              <ViewScope key={view.id} id={view.id} markDirty={markDirty} action={viewAction}>
+                <div hidden={view !== top} className="flex min-h-0 flex-1 flex-col">
+                  {view.content}
+                </div>
+              </ViewScope>
+            ))}
+          </UnlockContext.Provider>
         </TurnContext.Provider>
       </TopLayer>
     </StackContext.Provider>

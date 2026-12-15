@@ -110,7 +110,6 @@ export const optionLists = {
     usedByTitle: "Used By",
     fieldsLoadError: common.loadError(terms.field.title.many),
     unused: `No ${terms.field.sentence.many}`,
-    colorDescription: `Shows each ${terms.option.sentence.one}’s ${terms.color.sentence.one} by its name.`,
   },
 
   options: {

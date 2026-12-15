@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { formatDay, formatWeekdayOf } from "../copy/format.js";
+import { optionLists } from "../copy/option-lists.js";
 import { records } from "../copy/records.js";
 import type { Repeat } from "../fixed-lists.js";
-import { repeatLines, repeatWords } from "./repeat-words.js";
+import { repeatLabel, repeatWords } from "./repeat-words.js";
 
 const words = records.notes.rule;
 const short = (day: number) => formatWeekdayOf(day, "short");
@@ -49,25 +50,17 @@ describe("the words for a repeat", () => {
   });
 });
 
-describe("the words for a repeat in two short lines", () => {
-  test("a one-time one has none", () => {
-    expect(repeatLines(rule("never"), wednesday)).toBeNull();
+describe("the short label for a repeat row", () => {
+  test("never and every-1 rules use the unit names", () => {
+    expect(repeatLabel(rule("never"))).toBe(optionLists.fixed.repeats.never);
+    expect(repeatLabel(rule("daily"))).toBe(optionLists.fixed.repeats.daily);
+    expect(repeatLabel(rule("weekly"))).toBe(optionLists.fixed.repeats.weekly);
+    expect(repeatLabel(rule("monthly"))).toBe(optionLists.fixed.repeats.monthly);
   });
 
-  test("the first line is the beat and the second the days and the end", () => {
-    expect(repeatLines(rule("weekly", { days: [1, 3], every: 2 }), wednesday)).toEqual({ beat: "Every 2 weeks", detail: "Mon, Wed" });
-    expect(repeatLines(rule("weekly", { days: [1, 3], every: 2, until: "2027-01-30" }), wednesday)).toEqual({ beat: "Every 2 weeks", detail: "Mon, Wed, until Jan 30, 2027" });
-    expect(repeatLines(rule("weekly"), wednesday)).toEqual({ beat: "Every week", detail: short(3) });
-  });
-
-  test("every day and every weekday need no days line", () => {
-    expect(repeatLines(rule("daily"), wednesday)).toEqual({ beat: words.everyDay, detail: null });
-    expect(repeatLines(rule("weekly", { days: [1, 2, 3, 4, 5] }), wednesday)).toEqual({ beat: words.everyWeekday, detail: null });
-    expect(repeatLines(rule("daily", { every: 3, until: "2026-12-30" }), wednesday)).toEqual({ beat: "Every 3 days", detail: "Until Dec 30" });
-  });
-
-  test("monthly says the day it lands on", () => {
-    expect(repeatLines(rule("monthly", { every: 2 }), wednesday)).toEqual({ beat: "Every 2 months", detail: "On the 9th" });
-    expect(repeatLines(rule("monthly", { anchor: 31, until: "2027-03-31" }), "2027-01-31")).toEqual({ beat: "Every month", detail: "On the 31st, until Mar 31" });
+  test("every greater than 1 names the interval", () => {
+    expect(repeatLabel(rule("daily", { every: 3 }))).toBe("Every 3 days");
+    expect(repeatLabel(rule("weekly", { days: [1, 3], every: 2, until: "2027-01-30" }))).toBe("Every 2 weeks");
+    expect(repeatLabel(rule("monthly", { every: 2 }))).toBe("Every 2 months");
   });
 });

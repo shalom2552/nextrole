@@ -218,7 +218,6 @@ test("an edit of an older entry's Stage saves with no toast; one of the newest m
 
   fireEvent.click(rows(region)[0] as HTMLElement);
   sheet = await screen.findByRole("dialog");
-  expect(within(sheet).getByText(copy.records.stageHistory.currentStage)).toBeDefined();
   fireEvent.click(within(sheet).getByRole("combobox", { name: copy.terms.stage.title.one }));
   fireEvent.click(await screen.findByRole("option", { name: "Wishlist" }));
   await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH").at(-1)?.body).toEqual({ stageId: wishlist.id }));

@@ -79,16 +79,16 @@ test("the switch on writes a Reminder for today with no time and no repeat, and 
   expect(toggle().getAttribute("aria-checked")).toBe("true");
   expect(date()).toBeDefined();
   expect(time()).toBeDefined();
-  expect(repeatRow().textContent).toContain(words.rule.none);
+  expect(repeatRow().textContent).toContain(copy.optionLists.fixed.repeats.never);
   openRepeat();
   expect(repeat(copy.optionLists.fixed.repeats.never).getAttribute("aria-checked")).toBe("true");
   noDays();
 });
 
-test("Monthly says the day of the month it lands on, and its well shows the start day", () => {
+test("Monthly shows Monthly on the row and the start day in its well", () => {
   renderReminder({ ...once(dec3), repeat: "monthly" });
+  expect(repeatRow().textContent).toContain(copy.optionLists.fixed.repeats.monthly);
   openRepeat();
-  expect(document.querySelector("[data-slot=repeat-detail]")?.textContent).toBe(words.rule.landsOn("3rd"));
   expect(within(screen.getByRole("group", { name: words.repeat })).getByText(words.starts).nextElementSibling?.textContent).toBe("Thu, Dec 3");
 });
 
