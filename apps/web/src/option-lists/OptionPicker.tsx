@@ -1,6 +1,6 @@
 import { copy, list as listOf, type Option, type OptionListDefinition, optionGroups } from "@nextrole/shared";
 import { SlidersHorizontalIcon } from "lucide-react";
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useRef, useState } from "react";
 import { CommandGroup } from "@/components/ui/command";
 import { showErrorToast } from "../undo/undo";
 import { inputName } from "../components/native-input";
@@ -61,6 +61,7 @@ export function OptionPicker(props: OptionPickerProps) {
   const list = useOptionList(definition);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const openEditorAfterClose = useRef(false);
   const stack = useDialogStack();
   const { touch, sheet } = usePickerSheet();
 
@@ -90,14 +91,23 @@ export function OptionPicker(props: OptionPickerProps) {
     ) : undefined;
 
   const menu = (inSheet: boolean) => <PickerMenu {...props} options={options} list={list} touch={touch} close={() => setOpen(false)} onEdit={inSheet ? undefined : openEditor} />;
+  const view = listEditView(definition);
 
   function openEditor() {
+    openEditorAfterClose.current = true;
     setOpen(false);
-    if (stack) stack.push(listEditView(definition));
-    else setEditing(true);
   }
 
-  const view = listEditView(definition);
+  function afterPickerClose() {
+    if (!openEditorAfterClose.current) return;
+    openEditorAfterClose.current = false;
+    requestAnimationFrame(() => {
+      if (stack) stack.push(view);
+      else setEditing(true);
+    });
+    return true;
+  }
+
   const trigger = props.trigger ?? (
     <PickerTrigger
       role="combobox"
@@ -116,7 +126,7 @@ export function OptionPicker(props: OptionPickerProps) {
 
   return (
     <>
-      <PickerSurface open={open} onOpenChange={setOpen} title={label} trigger={trigger} slot="option-picker">
+      <PickerSurface open={open} onOpenChange={setOpen} title={label} trigger={trigger} slot="option-picker" afterClose={afterPickerClose}>
         {menu}
       </PickerSurface>
       {!stack && !sheet && (

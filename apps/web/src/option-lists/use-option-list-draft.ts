@@ -138,7 +138,7 @@ export function useOptionListDraft(definition: OptionListDefinition, { onError, 
     if (!name.ok) return Promise.resolve(name.message);
     const row: OptionRow = { id: `adding-${nextKey.current + 1}`, name: name.value, position: rows.length, color: "", extras: {}, adding: true };
     return enqueue(
-      (current) => [...current, row],
+      (current) => (current.some((option) => option.name.toLowerCase() === row.name.toLowerCase()) ? current : [...current, row]),
       () => addOption.mutateAsync(name.value),
     ).then(
       () => null,
