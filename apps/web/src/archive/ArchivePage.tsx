@@ -92,14 +92,16 @@ interface RowsBodyProps {
   type: EntityType;
   data: ReturnType<typeof useRowsData>;
   records: readonly EntityRecord[] | undefined;
+  counted: number | undefined;
   none: { title: string; description: string };
   renderRow: (record: EntityRecord, place: RowPlace, identify: Identify) => ReactNode;
 }
 
-function RowsBody({ type, data, records, none, renderRow }: RowsBodyProps) {
+function RowsBody({ type, data, records, counted, none, renderRow }: RowsBodyProps) {
   const { identify } = data;
   const items = useMemo(() => (records ?? []).map((record): TimelineItem => ({ kind: "row", row: record })), [records]);
   if (data.failure) return <LoadError title={copy.common.loadError(type.labels.title.many)} error={data.failure} onRetry={() => void data.retry()} />;
+  if (counted === 0 && !records) return <EmptyState icon={ArchiveIcon} {...none} />;
   if (!identify || !records) {
     return (
       <div className="px-edge">
@@ -127,18 +129,19 @@ const newestArchivedFirst = (a: EntityRecord, b: EntityRecord) => (b.archivedAt 
 function useArchived(type: EntityType) {
   const list = useArchivedList(type);
   const data = useRowsData(type, list);
+  const counted = (useArchiveCounts().data as Readonly<Record<string, number>> | undefined)?.[type.slug];
   const records = useMemo(() => list.data?.toSorted(newestArchivedFirst), [list.data]);
   const ids = useMemo(() => records?.map((record) => record.id), [records]);
   const { identify } = data;
   const name = useMemo(() => (record: EntityRecord) => identify?.(type, record).oneLine ?? "", [identify, type]);
   const selection = useRowSelection(identify ? ids : undefined, type.slug, name);
-  return { data, records, selection };
+  return { data, records, counted, selection };
 }
 
 type Archived = ReturnType<typeof useArchived>;
 type Restore = ReturnType<typeof useArchiveRow>;
 
-function ArchivedRows({ type, archived: { data, records, selection }, restore }: { type: EntityType; archived: Archived; restore: Restore }) {
+function ArchivedRows({ type, archived: { data, records, counted, selection }, restore }: { type: EntityType; archived: Archived; restore: Restore }) {
   const phone = useBelow("md");
   const today = useToday();
   return (
@@ -146,6 +149,7 @@ function ArchivedRows({ type, archived: { data, records, selection }, restore }:
       type={type}
       data={data}
       records={records}
+      counted={counted}
       none={{ title: words.none(type.labels), description: words.noneBody(type.labels) }}
       renderRow={(record, place, identify) => (
         <ArchivedRow

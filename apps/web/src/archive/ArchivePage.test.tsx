@@ -67,6 +67,21 @@ test("on a phone the neighbor tabs' lists wait until the open tab's list has dra
   expect(asked).not.toContain("/api/entities/interactions?archived=true");
 });
 
+test("a tab whose count says 0 shows the empty message while its list is still loading", async () => {
+  setupApplications([backend], { organizations: [organization(2, "Bootcamp")] });
+  const open = "/api/entities/organizations?archived=true";
+  const fetchRest = globalThis.fetch;
+  const held = hold();
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === open) await held.promise;
+    return fetchRest(url, init);
+  });
+  await openAddress("/archive/organizations");
+
+  expect(await screen.findByText(words.none(copy.terms.organization))).toBeDefined();
+  held.release();
+});
+
 const touch = { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, clientY: 300 };
 
 function swipe(on: Element, from: number, to: number) {

@@ -23,7 +23,7 @@ export const segmentedHit = "pointer-coarse:min-w-button-hit";
 export const segmentedCurrent = "text-foreground";
 export const segmentedThumb = "bg-segment-thumb shadow-segment-thumb";
 export const segmentedGrid = "grid grid-flow-col auto-cols-[minmax(max-content,1fr)]";
-export const segmentedFill = "flex w-full shrink-0 *:flex-1 *:basis-0";
+export const segmentedFill = "grid w-full shrink-0 grid-flow-col auto-cols-[minmax(max-content,1fr)]";
 
 const arrowSteps: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
 
