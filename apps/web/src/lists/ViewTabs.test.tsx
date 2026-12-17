@@ -1,4 +1,4 @@
-import { applicationType, copy, defaultListState, type SavedView } from "@nextrole/shared";
+import { allViewKey, applicationType, copy, defaultListState, type SavedView } from "@nextrole/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -56,6 +56,7 @@ function handle(overrides: Partial<ViewsHandle> = {}): ViewsHandle {
     reset: vi.fn(),
     rename: vi.fn(async () => undefined),
     remove: vi.fn(async () => undefined),
+    reorder: vi.fn(async () => undefined),
     ...overrides,
   };
 }
@@ -94,6 +95,7 @@ function Stateful({ initial, current: start = null, loose = false }: { initial: 
 }
 
 const all = copy.lists.views.all;
+const tabNames = () => screen.getAllByRole("tab").map((one) => one.querySelector("[data-tab-name]")?.textContent);
 const tab = (name: string) => screen.getByRole("tab", { name });
 
 async function finishClosing() {
@@ -316,13 +318,51 @@ test("Save as view on All makes a view and opens its name for editing, selected,
   expect([name.selectionStart, name.selectionEnd]).toEqual([0, madeName.length]);
 });
 
-test("Duplicate View in a view's menu opens the new view's menu in its place", async () => {
-  render(<Stateful initial={[remote, berlin]} current="v1" />, { wrapper: WithQueries });
-  fireEvent.click(tab("Remote roles"));
-  fireEvent.click(within(await screen.findByRole("dialog", { name: copy.lists.views.options })).getByRole("menuitem", { name: copy.lists.views.duplicate }));
+test("the tabs follow the order of the views, All included, and Make Default sends the tab first", async () => {
+  const allRow = testView(5, { id: "v5", name: copy.lists.views.all, key: allViewKey });
+  const reorder = vi.fn(async () => undefined);
+  render(<ViewTabs views={handle({ views: loaded([berlin, allRow, remote, pipeline]), current: "v1", reorder })} />, { wrapper: WithQueries });
+  expect(tabNames()).toEqual(["Berlin", all, "Remote roles"]);
 
-  await waitFor(() => expect(within(screen.getByRole("dialog", { name: copy.lists.views.options })).getByRole("textbox", { name: copy.lists.views.name })).toHaveProperty("value", madeName));
-  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  fireEvent.click(tab("Remote roles"));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: copy.lists.views.options })).getByRole("menuitem", { name: copy.lists.views.makeDefault }));
+  await waitFor(() => expect(reorder).toHaveBeenCalledWith(["v1", "v2", null]));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("All has a menu with only Make Default when it is not first, and none when it is", async () => {
+  const allRow = testView(5, { id: "v5", name: copy.lists.views.all, key: allViewKey });
+  const reorder = vi.fn(async () => undefined);
+  const { unmount } = render(<ViewTabs views={handle({ views: loaded([berlin, allRow]), reorder })} />, { wrapper: WithQueries });
+  fireEvent.click(tab(all));
+  const menu = await screen.findByRole("dialog", { name: copy.lists.views.options });
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((row) => row.textContent),
+  ).toEqual([copy.lists.views.makeDefault]);
+  expect(within(menu).queryByRole("textbox")).toBeNull();
+  fireEvent.click(within(menu).getByRole("menuitem", { name: copy.lists.views.makeDefault }));
+  await waitFor(() => expect(reorder).toHaveBeenCalledWith([null, "v2"]));
+  unmount();
+
+  render(<ViewTabs views={handle({ views: loaded([allRow, berlin]) })} />, { wrapper: WithQueries });
+  expect(tab(all).getAttribute("aria-haspopup")).toBeNull();
+  fireEvent.click(tab(all));
+  await act(async () => {});
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("a move that fails says so and puts the tabs back", async () => {
+  const allRow = testView(5, { id: "v5", name: copy.lists.views.all, key: allViewKey });
+  const reorder = vi.fn(async () => {
+    throw new ApiError("down", 500);
+  });
+  render(<ViewTabs views={handle({ views: loaded([allRow, berlin]), current: "v2", reorder })} />, { wrapper: WithToasts });
+  fireEvent.click(tab("Berlin"));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: copy.lists.views.options })).getByRole("menuitem", { name: copy.lists.views.makeDefault }));
+  expect(await screen.findByText(`${copy.lists.views.moveError("Berlin")} down`)).toBeDefined();
+  expect(tabNames()).toEqual([all, "Berlin"]);
 });
 
 test("on a phone, Save as view opens the new view's menu as a sheet that leaves the keyboard down", async () => {

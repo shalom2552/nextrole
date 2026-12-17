@@ -1,4 +1,4 @@
-import { changeToast, copy, count as countOf, defaultListState, type EntityType, entityTypes, type Option, optionLists, type SavedView } from "@nextrole/shared";
+import { allViewKey, changeToast, copy, count as countOf, defaultListState, type EntityType, entityTypes, type Option, optionLists, type SavedView } from "@nextrole/shared";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
@@ -131,7 +131,7 @@ test("Save as view keeps a one-ended filter, sort, group, view type and columns;
   expect(screen.queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
 });
 
-test("a change to a view is kept in it the moment it is made and a search is not, with no Save or toast; Duplicate View makes another without the search", async () => {
+test("a change to a view is kept in it the moment it is made and a search is not, with no Save or toast; New View makes another without the search", async () => {
   const mine = viewOf(1, "Mine", { sort: { field: type.titleField, direction: "asc" } });
   serveViews([mine]);
   await openTypeList(`view=${mine.id}`);
@@ -154,7 +154,7 @@ test("a change to a view is kept in it the moment it is made and a search is not
 
   typeInto(copy.lists.search.label, "gamma");
   await waitFor(() => expect(titles()).toEqual(["Gamma Labs"]));
-  fireEvent.click(within(await openMenu("Mine")).getByRole("menuitem", { name: copy.lists.views.duplicate }));
+  fireEvent.click(screen.getByRole("button", { name: copy.lists.views.new }));
 
   await waitFor(() => expect(selected()).toBe(copy.lists.views.defaultName(1)));
   expect(views.views.map((view) => view.name)).toEqual(["Mine", copy.lists.views.defaultName(1)]);
@@ -230,6 +230,39 @@ test("a switch takes the entry's place; a record opened from a view returns to i
   await waitFor(() => expect(titles()).toEqual(all));
   expect(selected()).toBe(copy.lists.views.all);
   expect(params()).toEqual({});
+});
+
+test("the list opens on the first tab; Make Default moves the current tab first with Undo and keeps it shown, All included", async () => {
+  const allRow = testView(5, { name: copy.lists.views.all, entityType: "organizations", key: allViewKey });
+  const mine = viewOf(1, "Mine", { filters: settings.filters });
+  serveViews([allRow, mine]);
+  const order = () => views.views.map((view) => view.name);
+  const names = () => screen.getAllByRole("tab").map((one) => one.querySelector("[data-tab-name]")?.textContent);
+  await openTypeList();
+  expect(selected()).toBe(copy.lists.views.all);
+
+  fireEvent.click(tab("Mine"));
+  await waitFor(() => expect(titles()).toEqual(scored));
+  fireEvent.click(within(await openMenu("Mine")).getByRole("menuitem", { name: copy.lists.views.makeDefault }));
+  await waitFor(() => expect(order()).toEqual(["Mine", copy.lists.views.all]));
+  expect(names()).toEqual(["Mine", copy.lists.views.all]);
+  expect(selected()).toBe("Mine");
+  const toast = toastOf(await screen.findByText(changeToast({ kind: "reordered", thing: copy.terms.view }) as string));
+  fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
+  await waitFor(() => expect(api.fetch.mock.calls.map(([url]) => String(url))).toContain("/api/changes/view-change-1/undo"));
+
+  fireEvent.click(within(screen.getByRole("group", { name: copy.app.nav.records })).getByRole("link", { name: organizationsTitle }));
+  await waitFor(() => expect(params()).toEqual({}));
+  await waitFor(() => expect(titles()).toEqual(scored));
+  expect(selected()).toBe("Mine");
+
+  fireEvent.click(tab(copy.lists.views.all));
+  await waitFor(() => expect(titles()).toEqual(all));
+  expect(params()).toEqual({ view: allViewKey });
+  fireEvent.click(within(await openMenu(copy.lists.views.all)).getByRole("menuitem", { name: copy.lists.views.makeDefault }));
+  await waitFor(() => expect(order()).toEqual([copy.lists.views.all, "Mine"]));
+  expect(selected()).toBe(copy.lists.views.all);
+  expect(titles()).toEqual(all);
 });
 
 test("while the views load, the list waits for the view the URL names instead of showing All first", async () => {

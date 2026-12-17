@@ -50,9 +50,11 @@ function sortableWords(ids: readonly string[]): DragWords {
   };
 }
 
+export const useSortableAnnouncements = (ids: readonly string[]) => useDragAnnouncements(sortableWords(ids), ownRow);
+
 export function SortableRows({ ids, onMove, children }: { ids: readonly string[]; onMove: (event: DragEndEvent) => void; children: ReactNode }) {
   const sensors = useSensors(...usePressSensors(), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
-  const announcements = useDragAnnouncements(sortableWords(ids), ownRow);
+  const announcements = useSortableAnnouncements(ids);
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[verticalOnly]} accessibility={{ announcements }} onDragEnd={onMove}>
       <SortableContext items={[...ids]} strategy={verticalListSortingStrategy}>

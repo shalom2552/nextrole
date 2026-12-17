@@ -10,7 +10,7 @@ export interface ViewOf {
 }
 
 export function viewOpening({ view, type }: ViewOf): { to: string; search?: { view: string }; place: string } {
-  if (view.key === allViewKey) return { to: listPath(type), place: type.labels.title.many };
+  if (view.key === allViewKey) return { to: listPath(type), search: { view: allViewKey }, place: type.labels.title.many };
   const path = view.key === null ? undefined : builtInPaths[view.key];
   if (path) return { to: path, place: view.name };
   return { to: listPath(type), search: { view: view.id }, place: type.labels.title.many };

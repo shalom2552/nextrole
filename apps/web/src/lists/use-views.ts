@@ -1,7 +1,7 @@
-import { type EntityType, type ListState, type SavedView, copy, viewState } from "@nextrole/shared";
+import { allViewKey, type EntityType, type ListState, type SavedView, copy, viewState } from "@nextrole/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { LoadingQuery } from "../api/query-client";
-import { useCreateView, useDeleteView, useUpdateView } from "../views/api";
+import { useCreateView, useDeleteView, useReorderViews, useUpdateView } from "../views/api";
 import type { ListStateHandle } from "./use-list-state";
 
 export interface ViewsHandle {
@@ -18,6 +18,7 @@ export interface ViewsHandle {
   reset: () => void;
   rename: (id: string, name: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
+  reorder: (tabs: readonly (string | null)[]) => Promise<void>;
 }
 
 const viewName = (n: number) => copy.lists.views.defaultName(n);
@@ -33,7 +34,8 @@ export function useViews(type: EntityType, views: LoadingQuery<readonly SavedVie
   const { mutateAsync: create } = useCreateView(type);
   const { mutateAsync: update } = useUpdateView(type);
   const { mutateAsync: deleteView } = useDeleteView(type);
-  const { current, fixed, dirty, storable, loose, saving, show, reset, settleAfter, forget } = list;
+  const { mutateAsync: sendOrder } = useReorderViews(type);
+  const { current, fixed, dirty, storable, loose, saving, show, pin, reset, settleAfter, forget } = list;
   const view = list.viewQuery.data;
   const loaded = views.data;
 
@@ -79,8 +81,17 @@ export function useViews(type: EntityType, views: LoadingQuery<readonly SavedVie
     [deleteView, forget, current],
   );
 
+  const reorder = useCallback(
+    async (tabs: readonly (string | null)[]) => {
+      const all = loaded?.find(({ key }) => key === allViewKey)?.id;
+      pin();
+      await sendOrder(tabs.flatMap((id) => id ?? all ?? []));
+    },
+    [loaded, pin, sendOrder],
+  );
+
   return useMemo(
-    () => ({ views, current, fixed, dirty, storable, loose, saving, switchTo: show, save, saveAsNew, reset, rename, remove }),
-    [views, current, fixed, dirty, storable, loose, saving, show, save, saveAsNew, reset, rename, remove],
+    () => ({ views, current, fixed, dirty, storable, loose, saving, switchTo: show, save, saveAsNew, reset, rename, remove, reorder }),
+    [views, current, fixed, dirty, storable, loose, saving, show, save, saveAsNew, reset, rename, remove, reorder],
   );
 }

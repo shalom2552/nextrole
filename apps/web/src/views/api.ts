@@ -1,4 +1,4 @@
-import { copy, entityTypeOf, entityTypes, viewTitle } from "@nextrole/shared";
+import { copy, entityTypeOf, entityTypes, viewOrderPath, viewTitle } from "@nextrole/shared";
 import type { EntityRecord, EntityType, SavedView, SavedViewDraft, SavedViewPatch, SourceNames, ViewCut, Written } from "@nextrole/shared";
 import { type QueryClient, type QueryKey, type UseQueryResult, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
@@ -142,6 +142,15 @@ export function useDeleteView(type: EntityType) {
     said: { kind: "deleted", thing: copy.terms.view },
     errorToast: copy.lists.views.deleteError,
     cache: (queryClient, view) => dropRow(queryClient, typeKey(type), view.id),
+    refetch: [typeKey(type)],
+  });
+}
+
+export function useReorderViews(type: EntityType) {
+  return useUndoableMutation({
+    mutationFn: (ids: string[]) => apiRequest<Written<SavedView[]>>(viewOrderPath, { method: "PUT", body: { entityType: type.slug, ids } }),
+    said: { kind: "reordered", thing: copy.terms.view },
+    cache: (queryClient, views) => queryClient.setQueryData(typeKey(type), views),
     refetch: [typeKey(type)],
   });
 }

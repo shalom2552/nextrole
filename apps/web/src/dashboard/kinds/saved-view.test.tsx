@@ -173,7 +173,7 @@ test("the header and every control are named by the view, and two Widgets of one
   expect(screen.getByRole("button", { name: kinds.settings(kinds.nth(recruiters.name, 2)) })).toBeDefined();
 });
 
-test("Open leads to the list page with that view, a built-in view to its own page, and All to the plain list", async () => {
+test("Open leads to the list page with that view, a built-in view to its own page, and All to the list on All", async () => {
   await openDashboard([placed(1, { view: recruiters.id }), placed(2, { view: pipeline.id }), placed(3, { view: everyContact.id })], {
     cuts: { [recruiters.id]: cutOf(recruiters), [pipeline.id]: cutOf(pipeline, { groups: [], matched: 0 }), [everyContact.id]: cutOf(everyContact) },
   });
@@ -181,7 +181,7 @@ test("Open leads to the list page with that view, a built-in view to its own pag
   const open = await screen.findByRole("link", { name: words.open(recruiters.name) });
   expect(open.getAttribute("href")).toBe(`${listPath(contactType)}?view=${recruiters.id}`);
   expect((await screen.findByRole("link", { name: words.open(pipeline.name) })).getAttribute("href")).toBe(pipelinePath);
-  expect((await screen.findByRole("link", { name: words.open(copy.lists.views.allOf(contactType.labels.title.many)) })).getAttribute("href")).toBe(listPath(contactType));
+  expect((await screen.findByRole("link", { name: words.open(copy.lists.views.allOf(contactType.labels.title.many)) })).getAttribute("href")).toBe(`${listPath(contactType)}?view=all`);
 });
 
 test("a deleted view says so and offers to choose another in the Widget's settings", async () => {

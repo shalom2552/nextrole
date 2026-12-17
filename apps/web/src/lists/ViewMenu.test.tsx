@@ -13,7 +13,7 @@ afterEach(() => {
 
 function actions(overrides: Partial<ViewMenuActions> = {}): ViewMenuActions {
   return {
-    onDuplicate: vi.fn(async () => true),
+    onMakeDefault: vi.fn(async () => true),
     onDelete: vi.fn(async () => true),
     onRename: vi.fn(async () => undefined),
     ...overrides,
@@ -115,11 +115,23 @@ test("a name still typed when the menu is dismissed from outside is saved", asyn
   expect(props.onRename).toHaveBeenCalledWith("Berlin");
 });
 
-test("the menu has Duplicate View and no Save changes or Reset changes", async () => {
+test("the menu has Make Default and Delete View, and no Save changes or Reset changes", async () => {
   const menu = await openMenu(renderMenu(actions()));
   expect(within(menu).queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
   expect(within(menu).queryByRole("button", { name: copy.lists.views.resetChanges })).toBeNull();
-  expect(within(menu).getByRole("menuitem", { name: copy.lists.views.duplicate })).toBeDefined();
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((row) => row.textContent),
+  ).toEqual([copy.lists.views.makeDefault, copy.lists.views.delete]);
+  cleanup();
+
+  const first = await openMenu(renderMenu({ ...actions(), onMakeDefault: undefined }));
+  expect(
+    within(first)
+      .getAllByRole("menuitem")
+      .map((row) => row.textContent),
+  ).toEqual([copy.lists.views.delete]);
 });
 
 test("on a phone, a new view's placeholder name is selected when the name is first tapped, to be typed over", async () => {
@@ -137,13 +149,12 @@ test("on a phone, a new view's placeholder name is selected when the name is fir
   expect([name.selectionStart, name.selectionEnd]).toEqual([2, 2]);
 });
 
-test("Duplicate View calls back and leaves closing to the caller, whose new view takes over", async () => {
+test("Make Default calls back and closes the menu once it is done", async () => {
   const props = actions();
   const menu = await openMenu(renderMenu(props));
-  fireEvent.click(within(menu).getByRole("menuitem", { name: copy.lists.views.duplicate }));
-  expect(props.onDuplicate).toHaveBeenCalledOnce();
-  await act(async () => {});
-  expect(screen.getByRole("dialog", { name: copy.lists.views.options })).toBe(menu);
+  fireEvent.click(within(menu).getByRole("menuitem", { name: copy.lists.views.makeDefault }));
+  expect(props.onMakeDefault).toHaveBeenCalledOnce();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
 test("Delete view deletes at once with no question, and a delete that failed leaves the menu open", async () => {
@@ -167,7 +178,7 @@ test("on a phone the menu is a sheet that takes no focus into the name, with row
   const name = nameBox(sheet);
   expect(document.activeElement).not.toBe(name);
   expect(sheet.contains(document.activeElement)).toBe(true);
-  for (const label of [copy.lists.views.duplicate, copy.lists.views.delete]) {
+  for (const label of [copy.lists.views.makeDefault, copy.lists.views.delete]) {
     expect(within(sheet).getByRole("menuitem", { name: label }).className).toContain("min-h-picker-item-phone");
   }
 });

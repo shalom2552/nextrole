@@ -6,6 +6,7 @@ import {
   builtInWith,
   defaultListState,
   type EntityType,
+  inViewOrder,
   isSameSetting,
   type ListState,
   listStateKeys,
@@ -38,6 +39,7 @@ export interface ListStateHandle {
   dirty: boolean;
   saving: ListState;
   show: (id: string | null) => void;
+  pin: () => void;
   reset: () => void;
   settleAfter: () => (saved: SavedView) => Promise<void>;
   forget: (id: string) => Promise<void>;
@@ -109,6 +111,19 @@ interface Place {
   builtIn: BuiltInView | null;
 }
 
+function firstSaved(views: readonly SavedView[] | undefined): SavedView | null {
+  const tabs = views?.filter(inViewOrder) ?? [];
+  const first = tabs[0];
+  return first?.key === null && tabs.some(({ key }) => key === allViewKey) ? first : null;
+}
+
+function showAll(search: Search, views: readonly SavedView[] | undefined): Search {
+  const next = { ...search };
+  if (firstSaved(views)) next[viewParam] = allViewKey;
+  else delete next[viewParam];
+  return next;
+}
+
 function readAll(views: readonly SavedView[], { all, home }: Place): { view: SavedView | null; base: ListState } {
   if (!home) return { view: null, base: all };
   const view = views.find(({ key }) => key === home.key) ?? null;
@@ -119,7 +134,9 @@ function readSearch(search: Search, views: readonly SavedView[] | undefined, pla
   const { all, home, builtIn } = place;
   if (builtIn) return readBuiltIn(search, views, builtIn);
   if (!views && (home || Object.hasOwn(search, viewParam))) return { view: null, base: null, live: overridden(all, search, null), gone: false };
-  if (!Object.hasOwn(search, viewParam)) {
+  const first = firstSaved(views);
+  if (first && !Object.hasOwn(search, viewParam)) return { view: first, base: first.state, live: overridden(first.state, search, null), gone: false };
+  if (!Object.hasOwn(search, viewParam) || search[viewParam] === allViewKey) {
     const { view, base } = views ? readAll(views, place) : { view: null, base: all };
     return { view, base, live: overridden(base, search, null), gone: false };
   }
@@ -206,8 +223,8 @@ export function useListState({ search, place, read: inUrl }: ListUrl, loaded: Li
   const stored = useMemo((): readonly (keyof ListState)[] => {
     if (!read.view) return [];
     if (builtIn) return builtIn.saved;
-    return Object.hasOwn(shown, viewParam) ? listStateKeys : (home?.saved ?? []);
-  }, [read, builtIn, home, shown]);
+    return read.view.key === null ? listStateKeys : (home?.saved ?? []);
+  }, [read, builtIn, home]);
   const { storable, loose } = useMemo(() => {
     if (!dirty || read.base === null) return { storable: false, loose: false };
     const now = asSaved(resolve(saving));
@@ -303,15 +320,15 @@ export function useListState({ search, place, read: inUrl }: ListUrl, loaded: Li
   }, []);
 
   const show = useCallback(
-    (id: string | null) =>
-      replace((previous) => {
-        const next = withoutSettings(previous);
-        if (id === null) delete next[viewParam];
-        else next[viewParam] = id;
-        return next;
-      }, true),
-    [replace],
+    (id: string | null) => replace((previous) => (id === null ? showAll(withoutSettings(previous), views) : { ...withoutSettings(previous), [viewParam]: id }), true),
+    [replace, views],
   );
+
+  const pinned = inUrl.view?.key === null ? inUrl.view.id : null;
+  const pin = useCallback(() => {
+    if (builtIn || Object.hasOwn(latestSearch.current, viewParam)) return;
+    void navigate({ to: ".", search: (previous: Search) => ({ ...previous, [viewParam]: pinned ?? allViewKey }), replace: true, state: true });
+  }, [builtIn, navigate, pinned]);
 
   const reset = useCallback(
     () =>
@@ -340,14 +357,17 @@ export function useListState({ search, place, read: inUrl }: ListUrl, loaded: Li
   const forget = useCallback(
     (id: string) =>
       replace((previous) => {
-        if (previous[viewParam] !== id) return previous;
-        const next = withoutSettings(previous);
-        delete next[viewParam];
-        return next;
+        const on = Object.hasOwn(previous, viewParam) ? previous[viewParam] : firstSaved(views)?.id;
+        if (on !== id) return previous;
+        return showAll(
+          withoutSettings(previous),
+          views?.filter((view) => view.id !== id),
+        );
       }, latestSearch.current[viewParam] === id),
-    [replace],
+    [replace, views],
   );
 
-  const current = builtIn ? (read.view?.id ?? null) : typeof search[viewParam] === "string" ? (search[viewParam] as string) : null;
-  return { data, state, change, typeSearch, settleSearch, current, fixed: builtIn !== null, storable, loose, viewQuery, dirty, saving, show, reset, settleAfter, forget };
+  const asked = typeof search[viewParam] === "string" && search[viewParam] !== allViewKey ? (search[viewParam] as string) : null;
+  const current = builtIn || inUrl.view ? (inUrl.view?.key === allViewKey ? null : (inUrl.view?.id ?? null)) : asked;
+  return { data, state, change, typeSearch, settleSearch, current, fixed: builtIn !== null, storable, loose, viewQuery, dirty, saving, show, pin, reset, settleAfter, forget };
 }
