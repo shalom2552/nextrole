@@ -2544,7 +2544,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
 }
 
 :root {
-  --background: #e8e8ec;
+  --background: #eeeef2;
   --foreground: #1c2024;
   --card: #ffffff;
   --card-foreground: #1c2024;
@@ -2554,17 +2554,17 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   --secondary: #f0f0f3;
   --secondary-foreground: #1c2024;
   --muted: rgba(0, 0, 51, 0.06);
-  --muted-foreground: #565a62;
+  --muted-foreground: #50545c;
   --accent: rgba(0, 0, 51, 0.06);
   --accent-foreground: #1c2024;
-  --destructive: #b52828;
+  --destructive: #ad2626;
   --overdue: #98443a;
   --now-line: #d93025;
   --success: #2f9461;
   --warning: oklch(0.64 0.15 65);
   --border: #cdced6;
   --input: #b9bbc6;
-  --faint: #5b5f67;
+  --faint: #555961;
   --card-tint: 16%;
   --card-tint-light-min: 0.95;
   --card-tint-light-max: 1;
@@ -2584,7 +2584,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   --field-fill: #f0f0f3;
   --field-disabled: rgba(15, 20, 35, 0.065);
   --field-invalid: var(--destructive);
-  --field-invalid-ring: rgba(181, 40, 40, 0.2);
+  --field-invalid-ring: rgba(173, 38, 38, 0.2);
   --switch-knob: #ffffff;
   --switch-knob-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
   --dot-ring: rgba(15, 20, 35, 0.16);
@@ -2596,20 +2596,20 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   --destructive-fill: var(--destructive);
   --on-destructive: #ffffff;
   --radius: 0.4375rem;
-  --sidebar: #d9d9e0;
-  --sidebar-foreground: #50545c;
+  --sidebar: #d5d5dd;
+  --sidebar-foreground: #4a4e56;
   --sidebar-accent: rgba(0, 0, 51, 0.08);
   --sidebar-accent-foreground: #1c2024;
-  --sidebar-border: #c3c4cd;
+  --sidebar-border: #b9bbc6;
   --sidebar-ring: var(--ring);
 }
 
 :root {
   --primary-foreground: oklch(from var(--primary) calc(0.205 + 0.78 * clamp(0, (0.578 - l) * 1000, 1)) 0 0);
   --primary-hover: oklch(from var(--primary) calc(l + 0.06 - 0.12 * clamp(0, (l - 0.5) * 1000, 1)) c h);
-  --primary-ink: oklch(from var(--primary) min(l, 0.47) c h);
+  --primary-ink: oklch(from var(--primary) min(l, 0.455) c h);
   --primary-tint: oklch(from var(--primary-ink) l c h / 0.11);
-  --ring: oklch(from var(--primary-ink) max(calc(l + (1 - l) * 0.16), 0.56) c h);
+  --ring: oklch(from var(--primary-ink) max(calc(l + (1 - l) * 0.15), 0.55) c h);
   --focus-field: 0 0 0 calc(var(--spacing-focus-outline) - var(--spacing-hairline)) var(--ring);
 }
 
