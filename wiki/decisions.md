@@ -127,7 +127,7 @@ Notifications and the Dashboard are on [decisions-dashboard](decisions-dashboard
 - The export is one JSON file: every journaled table's rows, which import reads, and a readable copy per record type. Rejected: CSV in a zip, because it needs a dependency and import cannot read it back whole.
 
 ## D109 One Repeat for Notes, Tasks and Blocks: every N days, N weeks on chosen weekdays, or N months, with an optional end day
-- Why: one rule (`fields/repeat.ts`), one wording (`repeatLines`) and one control (`RepeatFields`), so the three never drift. (user)
+- Why: one rule (`fields/repeat.ts`), one wording (`repeatWords`, `repeatLabel`) and one control (`RepeatFields`), so the three never drift. (user)
 - "After N times" is stored as the end day of the Nth date (`dayOfTimes`) and reopens as On Date: no count column. (user)
 - No yearly and no "nth weekday of the month". (user)
 - Every N weeks counts weeks from the Settings week start, which the web sends as `weekStart` on each request (default Monday).

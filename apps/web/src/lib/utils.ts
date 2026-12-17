@@ -408,6 +408,7 @@ export const spacingTokens = [
   "switch-height",
   "switch-knob",
   "switch-inset",
+  "repeat-label",
 ] as const;
 export const radiusTokens = [
   "inset",

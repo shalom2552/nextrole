@@ -1,8 +1,9 @@
 import { renderHook } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { useHeldSheetHeight } from "./held-height";
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   Reflect.deleteProperty(Element.prototype, "animate");
   document.documentElement.removeAttribute("style");
   document.body.replaceChildren();
@@ -28,7 +29,19 @@ test.each([".28s", "280ms"])("a sheet's height change runs for the surface durat
   expect(durations).toEqual([280]);
 });
 
-test("unlocking a sheet's held height clears the floor until re-locked at the smaller height", () => {
+test("unlocking a sheet's held height clears the floor even while ResizeObserver fires until re-locked at the smaller height", () => {
+  const callbacks: ResizeObserverCallback[] = [];
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: ResizeObserverCallback) {
+        callbacks.push(callback);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   const sheet = document.createElement("div");
   document.body.append(sheet);
   let height = 420;
@@ -40,6 +53,7 @@ test("unlocking a sheet's held height clears the floor until re-locked at the sm
 
   const lock = result.current.unlock();
   height = 640;
+  for (const cb of callbacks) cb([], {} as ResizeObserver);
   expect(sheet.style.getPropertyValue("--held-height")).toBe("");
 
   height = 420;

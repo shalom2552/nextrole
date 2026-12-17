@@ -18,22 +18,20 @@ import {
   weekdayOf,
   whenDay,
 } from "@nextrole/shared";
-import { type AnimationEvent, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { matchesChord } from "@/lib/chord";
 import { cn } from "@/lib/utils";
 import { browserTimeZone } from "../../api/client";
 import { ownChords } from "../../commands/keys";
+import { FoldWell } from "../../components/FoldWell";
 import { PickerSurface } from "../../components/picker/PickerSurface";
 import { PickerTrigger } from "../../components/picker/PickerTrigger";
 import { RecordProperty } from "../../components/RecordLayout";
-import { useSheetFlexible } from "../../components/ResponsiveDialog";
 import { SegmentedControl, SegmentedToggles, segmentedFill } from "../../components/SegmentedControl";
 import { Stepper } from "../../components/Stepper";
 import { useUnsavedDraft } from "../../components/UnsavedChangesGuard";
 import { useBelow } from "../../hooks/use-below";
-import { useExit } from "../../hooks/use-exit";
 import { useWeekStart } from "../../settings/api";
-import { motionIsReduced } from "../../settings/motion";
 import { DateControl } from "./controls";
 
 const words = copy.records.notes;
@@ -105,8 +103,6 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
   const [draft, setDraft] = useState<Draft | null>(null);
   const phone = useBelow("md");
   const weekStart = useWeekStart();
-  const exit = useExit((phone && open) || null);
-  useSheetFlexible(phone && (open || exit.value !== null));
   const day = whenDay(reminder);
   const shownDraft = draft ?? draftOf(reminder);
   const shown = draft ? ruleOf(reminder, draft, weekStart) : reminder;
@@ -114,14 +110,24 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
 
   const pending = useRef<Reminder | null>(null);
   pending.current = draft && !instant && !sameAsSaved(shown, reminder) ? shown : null;
+  const openedRule = useRef<Reminder | null>(null);
   const save = useRef(onSave);
   save.current = onSave;
 
   function commit() {
     const next = pending.current;
     pending.current = null;
+    openedRule.current = null;
     setDraft(null);
     if (next) save.current(next);
+  }
+
+  function revert() {
+    const back = openedRule.current;
+    openedRule.current = null;
+    pending.current = null;
+    setDraft(null);
+    if (instant && back && !sameAsSaved(reminder, back)) save.current(back);
   }
 
   useUnsavedDraft({
@@ -182,11 +188,13 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
 
   function toggle() {
     if (open) commit();
+    else openedRule.current = reminder;
     setOpen(!open);
   }
 
   function surfaceChange(next: boolean) {
     if (next) {
+      openedRule.current = reminder;
       setOpen(true);
       return;
     }
@@ -198,15 +206,9 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
     if (!open || !matchesChord(event.nativeEvent, ownChords.cancelEdit) || !(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
     event.preventDefault();
     event.stopPropagation();
-    pending.current = null;
-    setDraft(null);
+    revert();
     setOpen(false);
     document.getElementById(id)?.focus();
-  }
-
-  function settled(event: AnimationEvent<HTMLElement>) {
-    exit.props.onAnimationEnd(event);
-    if (open && event.target === event.currentTarget) event.currentTarget.scrollIntoView({ block: "nearest", behavior: motionIsReduced() ? "auto" : "smooth" });
   }
 
   const summary = repeatLabel(shown);
@@ -226,7 +228,9 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
 
   const controls = (
     <>
-      <SegmentedControl label={words.repeat} className={segmentedFill} options={repeats.values} value={shownDraft.repeat} onChange={(repeat: Repeat) => edit({ repeat })} />
+      <div data-picker-start="">
+        <SegmentedControl label={words.repeat} className={segmentedFill} options={repeats.values} value={shownDraft.repeat} onChange={(repeat: Repeat) => edit({ repeat })} />
+      </div>
       <div
         data-slot="repeat-rule"
         className="@container grid grid-cols-[minmax(var(--spacing-repeat-label),auto)_minmax(0,1fr)] grid-rows-[repeat(3,var(--spacing-control))] auto-rows-[var(--spacing-control)] items-center gap-x-icon-label gap-y-well"
@@ -324,11 +328,8 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
       onOpenChange={surfaceChange}
       title={words.repeat}
       slot="repeat-popover"
-      onEscape={() => {
-        pending.current = null;
-        setDraft(null);
-      }}
-      className="w-[clamp(var(--spacing-repeat-popover),var(--radix-popover-trigger-width),var(--spacing-picker-menu-max))] p-well"
+      onEscape={revert}
+      className="w-[clamp(var(--spacing-relation-picker),var(--radix-popover-trigger-width),var(--spacing-picker-menu-max))] p-well"
       trigger={trigger}
     >
       {() => (
@@ -365,15 +366,9 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
           {control}
         </>
       )}
-      {phone && exit.value && (
-        <fieldset {...exit.props} onAnimationEnd={settled} id={ids.well} aria-label={words.repeat} data-slot="fold-well" className="m-0 min-w-0 border-0 p-0">
-          <div className="min-h-0 overflow-hidden">
-            <div data-slot="fold-well-body" data-fill-row="" data-field-look="" className="mt-label flex flex-col gap-well rounded-panel bg-panel-tint p-well">
-              {controls}
-            </div>
-          </div>
-        </fieldset>
-      )}
+      <FoldWell open={phone && open} id={ids.well} label={words.repeat} scrollOnOpen fillRow className="mt-label flex flex-col gap-well rounded-panel bg-panel-tint p-well">
+        {controls}
+      </FoldWell>
     </div>
   );
 }

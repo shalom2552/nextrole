@@ -1,5 +1,6 @@
 import { copy, dayOf, type EntityType, type EntityValues, entityTypeOf, type FollowUp, followUpAhead, followUpField, loggedFollowUpTarget, whenDay } from "@nextrole/shared";
 import { useEffect, useState } from "react";
+import { cn } from "@/lib/utils";
 import { ErrorText } from "../components/ErrorText";
 import { RecordProperty } from "../components/RecordLayout";
 import { SegmentedControl } from "../components/SegmentedControl";
@@ -75,7 +76,7 @@ export function FollowUpRow({ id, values, related, error, onExtra }: NewRowProps
         value={choice}
         describedBy={[hintId, errorId].filter(Boolean).join(" ") || undefined}
         invalid={error !== undefined}
-        className="self-start"
+        className={cn("self-start", choice === "choose" && "mb-buttons")}
         onChange={choose}
       />
       {choice === "choose" && <EntityInlineField type={owner} id={dayBoxId} field={followUpField} value={chosen} placeholder={copy.fields.choose.placeholder} onSave={keepDay} />}

@@ -11,7 +11,7 @@ import { inputName, nativeInput } from "../components/native-input";
 import { DraftDeleteDialog } from "../option-lists/DeleteOptionDialog";
 import { editListAction } from "../option-lists/edit-list-action";
 import { ColorDot } from "../option-lists/OptionBadge";
-import { PaletteSurface } from "../option-lists/PalettePicker";
+import { useAnchoredPalette } from "../option-lists/PalettePicker";
 import { type OptionListDraft, type OptionRow, useOptionListDraft } from "../option-lists/use-option-list-draft";
 import { showErrorToast, showMessageToast } from "../undo/undo";
 
@@ -31,11 +31,15 @@ const menuButton = (key: string) => document.querySelector<HTMLElement>(`[data-s
 
 const lines = (joined: string) => (joined ? joined.split("\n") : []);
 
+export function scrollColumnIntoView(key: string) {
+  menuButton(key)?.closest("[data-slot=kanban-column]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
 function focusMenu(key: string | undefined) {
   const button = key === undefined ? null : menuButton(key);
   if (!button) return;
   button.focus({ preventScroll: true });
-  button.closest("[data-slot=kanban-column]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  scrollColumnIntoView(key as string);
 }
 
 function useColumnFocus(shown: readonly string[], all: readonly string[]) {
@@ -113,9 +117,16 @@ function OptionKanban({ list, columns, onToggleHidden, ...props }: Omit<MenuKanb
   const removing = useRef("");
   const draft = useOptionListDraft(list, { onError: (why) => showMessageToast(failedBecause(copy.lists.board.deleteError(removing.current), why)), refetchOnMount: false });
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [coloring, setColoring] = useState<{ id: string; name: string; color: string; opener: HTMLElement } | null>(null);
-  const [colorOpen, setColorOpen] = useState(false);
-  const pickedColor = useRef<string | null | undefined>(undefined);
+  const colorPicker = useAnchoredPalette<{ id: string; name: string }>({
+    withNone: false,
+    onCommit: ({ id, name }, next) => {
+      if (!next) return;
+      draft.update(id, { color: next }).then(
+        (refused) => refused && showMessageToast(`${copy.lists.board.choiceError(name)} ${refused}`),
+        (failure: unknown) => showErrorToast(failure, copy.lists.board.choiceError(name)),
+      );
+    },
+  });
   const { rows, colored, hexOf } = draft;
   const cached = draft.list.data;
   const ordered = useMemo(() => {
@@ -156,20 +167,6 @@ function OptionKanban({ list, columns, onToggleHidden, ...props }: Omit<MenuKanb
       (failure: unknown) => showErrorToast(failure, copy.lists.board.choiceError(row.name)),
     );
   };
-  const chooseColor = (row: OptionRow, opener: HTMLElement) => {
-    pickedColor.current = undefined;
-    setColoring({ id: row.id, name: row.name, color: row.color, opener });
-    setColorOpen(true);
-  };
-  function afterColorClose() {
-    const next = pickedColor.current;
-    pickedColor.current = undefined;
-    if (!coloring || !next || next === coloring.color) return;
-    draft.update(coloring.id, { color: next }).then(
-      (refused) => refused && showMessageToast(`${copy.lists.board.choiceError(coloring.name)} ${refused}`),
-      (failure: unknown) => showErrorToast(failure, copy.lists.board.choiceError(coloring.name)),
-    );
-  }
   const confirmDelete = (key: string, replacement: string | undefined) => {
     if (replacement === undefined) return focus.focusNext(key);
     if (ordered?.find((column) => column.key === replacement)?.hidden === "picked") onToggleHidden(replacement);
@@ -198,7 +195,7 @@ function OptionKanban({ list, columns, onToggleHidden, ...props }: Omit<MenuKanb
     let removal: ReturnType<OptionListDraft["remove"]> | undefined;
     return [
       { label: copy.lists.board.rename, icon: PencilIcon, onClick: () => setRenaming(row.id), afterClose: focusRename },
-      ...(colored ? [{ label: copy.optionLists.colors.change, icon: PaletteIcon, afterClose: (opener: HTMLElement) => chooseColor(row, opener) }] : []),
+      ...(colored ? [{ label: copy.optionLists.colors.change, icon: PaletteIcon, afterClose: (opener: HTMLElement) => colorPicker.choose({ id: row.id, name: row.name }, row.color, opener) }] : []),
       ...choices,
       { label: copy.lists.board.moveLeft, icon: ArrowLeftIcon, disabled: !left, separated: true, onClick: () => move(key, left), afterClose: keepFocus(key) },
       { label: copy.lists.board.moveRight, icon: ArrowRightIcon, disabled: !right, onClick: () => move(key, right), afterClose: keepFocus(key) },
@@ -251,20 +248,7 @@ function OptionKanban({ list, columns, onToggleHidden, ...props }: Omit<MenuKanb
         onCancel={() => deleting !== undefined && focus.focusOn(deleting)}
         onConfirm={(choice) => deleting !== undefined && confirmDelete(deleting, choice.replacement)}
       />
-      {coloring && (
-        <PaletteSurface
-          open={colorOpen}
-          onOpenChange={setColorOpen}
-          anchor={coloring.opener}
-          align="end"
-          afterClose={afterColorClose}
-          value={coloring.color}
-          withNone={false}
-          onPick={(next) => {
-            pickedColor.current = next;
-          }}
-        />
-      )}
+      {colorPicker.picker}
     </>
   );
 }

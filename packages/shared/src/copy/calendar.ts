@@ -67,6 +67,7 @@ export const calendar = {
     deleteTitle: (name: string) => `Delete ${quote(name)}?`,
     saveTitle: "Save to",
     saveWholeHint: "Saves to all repeats.",
+    saveMixedNote: `${terms.notes.title} and ${terms.link.sentence.many} save to all repeats.`,
     day: `This ${terms.block.title.one}`,
     after: `This and Following ${terms.block.title.many}`,
     all: `All ${terms.block.title.many}`,

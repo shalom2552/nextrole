@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { CheckIcon } from "lucide-react";
 import { Slot, ToggleGroup } from "radix-ui";
-import { type CSSProperties, type Ref, useCallback, useState } from "react";
+import { type CSSProperties, type ReactNode, type Ref, useCallback, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
@@ -36,7 +36,7 @@ interface PalettePickerProps {
 }
 
 export function PalettePicker({ value, label, disabled, onChange, ref }: PalettePickerProps) {
-  const palette = usePalette();
+  const palette = usePalette({ refetchOnMount: false });
   const [open, setOpen] = useState(false);
   const current = palette.data?.find((color) => color.id === value);
   return (
@@ -69,7 +69,7 @@ const cell = "size-swatch-cell";
 const grid = "grid w-full grid-cols-(--swatch-columns) justify-items-center gap-swatch-cell-gap";
 
 function PaletteSwatches({ value, onChange, none }: PaletteSwatchesProps) {
-  const palette = usePalette();
+  const palette = usePalette({ refetchOnMount: false });
   const [measure, across] = useTilesAcross("--spacing-swatch-cell");
   const root = useCallback(
     (element: HTMLDivElement | null) => {
@@ -126,9 +126,9 @@ const colorWords = copy.optionLists.colors;
 type PaletteSurfaceProps = Omit<PickerSurfaceBase, "title" | "slot" | "children"> & PickerOpener & { value: string | null; withNone?: boolean; onPick: (colorId: string | null) => void };
 
 export function PaletteSurface({ value, withNone = true, onPick, onOpenChange, ...surface }: PaletteSurfaceProps) {
-  const { sheet } = usePickerSheet();
+  const { touch } = usePickerSheet();
   const stack = useDialogStack();
-  if (sheet && stack && surface.trigger) {
+  if (touch && stack && surface.trigger) {
     return (
       <Slot.Root
         onClick={() =>
@@ -195,7 +195,7 @@ interface PaletteSelectProps {
 }
 
 export function PaletteSelect({ id, label, value, placeholder = copy.common.none, describedBy, withNone = true, onChange }: PaletteSelectProps) {
-  const palette = usePalette();
+  const palette = usePalette({ refetchOnMount: false });
   const [open, setOpen] = useState(false);
   const current = value === null ? undefined : palette.data?.find((color) => color.id === value);
   const unnamed = value !== null && palette.data === undefined;
@@ -223,4 +223,55 @@ export function PaletteSelect({ id, label, value, placeholder = copy.common.none
       }
     />
   );
+}
+
+interface AnchoredPaletteTarget<T> {
+  item: T;
+  value: string | null;
+  opener: HTMLElement;
+}
+
+interface AnchoredPaletteOptions<T> {
+  withNone?: boolean;
+  onCommit: (item: T, next: string | null) => void;
+}
+
+export function useAnchoredPalette<T>({ withNone = true, onCommit }: AnchoredPaletteOptions<T>): {
+  choose: (item: T, value: string | null, opener: HTMLElement) => void;
+  picker: ReactNode;
+} {
+  const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState<AnchoredPaletteTarget<T> | null>(null);
+  const picked = useRef<string | null | undefined>(undefined);
+  const commit = useRef(onCommit);
+  commit.current = onCommit;
+
+  const choose = useCallback((item: T, value: string | null, opener: HTMLElement) => {
+    picked.current = undefined;
+    setTarget({ item, value, opener });
+    setOpen(true);
+  }, []);
+
+  function afterClose() {
+    const next = picked.current;
+    picked.current = undefined;
+    if (!target || next === undefined || next === target.value) return;
+    commit.current(target.item, next);
+  }
+
+  const picker = target && (
+    <PaletteSurface
+      open={open}
+      onOpenChange={setOpen}
+      anchor={target.opener}
+      align="end"
+      afterClose={afterClose}
+      value={target.value}
+      withNone={withNone}
+      onPick={(next) => {
+        picked.current = next;
+      }}
+    />
+  );
+  return { choose, picker };
 }

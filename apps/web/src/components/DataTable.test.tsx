@@ -148,7 +148,7 @@ test("a table a little wider than its box fits by narrowing every column a littl
   expect((screen.getAllByRole("table")[1] as HTMLElement).style.minWidth).toBe("500px");
 });
 
-test("a fit-content table sizes columns to their rows without a fixed minimum width and caps each cell at its column budget", async () => {
+test("a fit-content table lets the primary column absorb spare width while capping non-primary cells at their column budgets", async () => {
   renderTable({ fitContent: true });
 
   const table = await screen.findByRole("table");
@@ -156,7 +156,9 @@ test("a fit-content table sizes columns to their rows without a fixed minimum wi
   expect(table.style.minWidth).toBe("");
   expect(table.querySelectorAll("col")).toHaveLength(0);
   const cells = within((await screen.findAllByRole("row"))[1] as HTMLElement).getAllByRole("cell");
-  expect(cells.map((cell) => (cell.firstElementChild as HTMLElement).style.maxWidth)).toEqual(["200px", "100px", "100px", "100px"]);
+  expect(((cells[0] as HTMLElement).firstElementChild as HTMLElement).style.minWidth).toContain("200px");
+  expect(cells.map((cell) => (cell.firstElementChild as HTMLElement).style.maxWidth)).toEqual(["", "100px", "100px", "100px"]);
+  expect(cells.slice(1).every((cell) => cell.className.includes("w-px"))).toBe(true);
 });
 
 test("a cut value shows in full on hover; one that fits gets no tooltip", async () => {
@@ -979,4 +981,14 @@ test("below md scrolling the list draws new rows without measuring where the lis
   }
   expect(listTopReads()).toBe(0);
   expect(screen.queryByText("Person 0")).toBeNull();
+});
+
+test("an addRow sits at aria-rowindex 2, increments aria-rowcount, and shifts data rows down by one", async () => {
+  renderTable({ addRow: <input aria-label="Add person" /> });
+
+  const table = await screen.findByRole("table");
+  expect(table.getAttribute("aria-rowcount")).toBe("4");
+  const rows = within(table).getAllByRole("row");
+  expect(rows.map((row) => row.getAttribute("aria-rowindex"))).toEqual(["1", "2", "3", "4"]);
+  expect(within(rows[1] as HTMLElement).getByRole("textbox", { name: "Add person" })).toBeDefined();
 });

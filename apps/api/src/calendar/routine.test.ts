@@ -376,4 +376,15 @@ describe("statements", () => {
     expect(await countStatements(() => change(other.id, { name: "Calls" }))).toBe(await countStatements(() => change(fresh.id, { name: "Calls" })));
     expect(await countStatements(() => changeDay(other.id, "2026-12-18", "day", { name: "Calls" }))).toBe(await countStatements(() => changeDay(fresh.id, "2026-12-18", "day", { name: "Calls" })));
   }, 60_000);
+
+  test("changing times takes as many statements with thirty noted future days as with one", async () => {
+    const noted = async (count: number) => {
+      const block = await since("2026-12-16", [0, 1, 2, 3, 4, 5, 6]);
+      const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Note" }] }] };
+      for (let index = 0; index < count; index++) await written(await changeDay(block.id, later(index), "day", { notes: doc }));
+      return block.id;
+    };
+    const [few, lots] = [await noted(1), await noted(30)];
+    expect(await countStatements(() => change(lots, { name: "Calls", start: "10:00", end: "11:00" }))).toBe(await countStatements(() => change(few, { name: "Calls", start: "10:00", end: "11:00" })));
+  }, 60_000);
 });

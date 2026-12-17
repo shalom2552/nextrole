@@ -160,6 +160,10 @@ test("option create accepts optional color and extras and rejects bad ones", () 
   expect(parseOptionCreate(stagesList, { name: "Offer" })).toEqual({ ok: true, value: { name: "Offer" } });
   expect(parseOptionCreate(stagesList, { name: "Offer", color: "not-a-uuid" })).toMatchObject({ ok: false });
   expect(parseOptionCreate(stagesList, { name: "Offer", extras: { category: "nope" } })).toMatchObject({ ok: false });
+  expect(parseOptionCreate(stagesList, { name: "Offer", extras: "bad" })).toEqual({
+    ok: false,
+    message: copy.optionLists.errors.extrasNotObject(copy.optionLists.errors.optionLabel(stagesList.labels, "Offer")),
+  });
 });
 
 test("a new option takes the color its list uses least, the first in Colors order on a tie", () => {

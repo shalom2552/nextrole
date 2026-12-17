@@ -92,6 +92,7 @@ export const server = {
     repeatError: `The repeat can’t change on one ${terms.block.sentence.one} alone.`,
     pastError: "A past day can change only on its own.",
     wholeError: (label: string) => `${label} belong to every day of a repeating ${terms.block.sentence.one}, not one day alone.`,
+    wholeOnlyError: (label: string) => `${label} can’t be sent as a series-wide change on one day.`,
     routineError: `Change ${terms.routineBlock.sentence.many} in the ${terms.planner.sentence}.`,
   },
 

@@ -587,3 +587,23 @@ test("Choose a View gives every view its view-type icon and a table widget fits 
   expect(boardIcon).toBeTruthy();
   expect(tableIcon).not.toBe(boardIcon);
 });
+
+test("adding the first Task in an empty Tasks widget keeps focus and typed text in the add row", async () => {
+  await openDashboard([placed(1, { view: todo.id })], {
+    views: taskViews(),
+    tasks: [],
+    cuts: { [todo.id]: tasksCut(todo, true) },
+  });
+
+  const widget = await region(todo.name);
+  const input = (await within(widget).findByRole("textbox", { name: copy.records.tasks.add })) as HTMLInputElement;
+  act(() => input.focus());
+  fireEvent.change(input, { target: { value: "First task" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  fireEvent.change(input, { target: { value: "Second draft" } });
+
+  await within(widget).findByRole("link", { name: /First task/ });
+  expect(document.activeElement).toBe(input);
+  expect(input.isConnected).toBe(true);
+  expect(input.value).toBe("Second draft");
+});

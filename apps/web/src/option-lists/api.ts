@@ -85,7 +85,7 @@ export function useAddOption(definition: OptionListDefinition) {
     mutationFn: (input: string | OptionCreate) => apiRequest<Written<Option>>(listPath(definition), { method: "POST", body: typeof input === "string" ? { name: input } : input }),
     said: { kind: "added", thing: definition.labels },
     cache: (queryClient, option) => putRow(queryClient, optionListKey(definition), option),
-    refetch: [optionListsKey],
+    refetch: [optionListKey(definition)],
   });
 }
 

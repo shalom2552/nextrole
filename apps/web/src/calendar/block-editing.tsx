@@ -23,7 +23,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { isGone } from "../api/query-client";
+import { isGone, loadFailure } from "../api/query-client";
 import { recordQuery } from "../entities/api";
 import { recordPath } from "../entities/paths";
 import { showErrorToast } from "../undo/undo";
@@ -34,7 +34,7 @@ import { blockButton, type Search, useBlockRoute, useGoneClose, useRevealed, wit
 import { type CalendarEdits, inSight, itemAfter } from "./Calendar";
 import { clickSpan, nextHourSpan, pieceKey, spanTimes } from "./layout";
 import { createValues, editsSince, holdsInput, type NewBlock, startDraft } from "./new-block";
-import { addressFixed, baseOf, blockOf, draftValue, occurrenceTimes, panelOf, repeatingDay, startKey, withSaving } from "./panel-block";
+import { addressFixed, baseOf, blockOf, draftValue, occurrenceTimes, panelOf, repeatingDay, routinePartId, startKey, withSaving } from "./panel-block";
 import { calendarPath } from "./paths";
 import { useRepeatScope } from "./RepeatScopeDialog";
 
@@ -116,11 +116,17 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
   const deletedDay = record.data !== undefined && isDeletedDay(record.data.values);
   const opened = deletedDay ? undefined : record.data;
   const item = answered?.find((each) => selectedKey !== null && isBlockItem(each) && pieceKey(each) === selectedKey);
-  const partId = item?.routine && item.series !== undefined && item.id !== item.series ? item.id : null;
+  const partId = routinePartId(item);
   const part = useQuery({ ...recordQuery(blockType, partId ?? ""), enabled: partId !== null });
   const ownPart = partId !== null ? part.data : undefined;
   const onPlaced = on === null || selectedKey === null ? null : placedOn(queryClient, dated.data, !dated.isFetching, on, selectedKey);
   const shut = on !== null && (dated.data === undefined || onPlaced === "away" || onPlaced === "gone");
+  const loadError = selected !== null && !shut && !isGone(record.error) ? (loadFailure(record) ?? (partId !== null ? loadFailure(part) : null)) : null;
+  const loading = selected !== null && !shut && loadError === null && (opened === undefined || (partId !== null && ownPart === undefined));
+  const retryLoad = () => {
+    if (loadFailure(record)) void record.refetch();
+    if (partId !== null && loadFailure(part)) void part.refetch();
+  };
   const block = useMemo<PanelBlock | null>(
     () => (selected ? (shut ? null : blockOf(opened, item, on, timeZone, ownPart)) : draft && panelOf(draft)),
     [selected, shut, opened, item, on, timeZone, ownPart, draft],
@@ -154,6 +160,9 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
   const draftKey = saved ? (block?.key ?? null) : null;
   if (drafted.key !== draftKey) setDrafted({ key: draftKey, edits: {}, fresh: drafted.fresh + 1 });
   const pending = useMemo(() => (saved && drafted.key === draftKey ? pendingEdits(saved, drafted.edits) : {}), [saved, drafted, draftKey]);
+  const draftNameError = saved && drafted.key === draftKey && drafted.edits.name !== undefined && drafted.edits.name.trim() === "" ? copy.fields.value.required(words.name) : null;
+  const draftTimesError = saved && drafted.key === draftKey && drafted.edits.times ? (Object.values(endBeforeStartErrors(blockType, blockValues(drafted.edits.times)))[0] ?? null) : null;
+  const draftInvalid = draftNameError !== null || draftTimesError !== null;
   const dirty = Object.keys(pending).length > 0;
   const shownBlock = useMemo<PanelBlock | null>(() => {
     if (!block || !saved) return block;
@@ -205,8 +214,8 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
     [isOpen, go, timeZone, weekStart],
   );
   const changeOccurrence = useCallback(
-    async (changed: DatedItem, scope: OccurrenceScope, values: EntityValues, kind: ChangeKind, day?: string, onFollow?: (key: string) => void) => {
-      const written = await writes.occurrence(changed, scope, values, kind);
+    async (changed: DatedItem, scope: OccurrenceScope, values: EntityValues, kind: ChangeKind, day?: string, onFollow?: (key: string) => void, whole?: EntityValues) => {
+      const written = await writes.occurrence(changed, scope, values, kind, whole);
       const moved = readReminder(values[startKey]);
       if (scope !== "day" || (written && isDetachedDay(changed, written))) followOccurrence(changed, written, moved ? reminderDay(moved, timeZone) : (changed.occurrence ?? today), day, onFollow);
     },
@@ -266,12 +275,12 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
   }
 
   async function saveEdits() {
-    if (!piece?.occurrence || !saved || !block) return;
+    if (!piece?.occurrence || !saved || !block || draftInvalid) return;
     const edits = pending;
     const scoped = hasScopedEdits(edits);
     const whole = wholeEdits(edits);
     const hasWhole = Object.keys(whole).length > 0;
-    const scope = scoped ? await ask(piece, "save", scopesFor(piece.occurrence, today, edits)) : "all";
+    const scope = scoped ? await ask(piece, "save", scopesFor(piece.occurrence, today, edits), hasWhole ? copy.calendar.repeatScope.saveMixedNote : undefined) : "all";
     if (!scope) return;
     const { key } = block;
     let sending: Saving = { keys: [key], edits };
@@ -281,20 +290,16 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
       sending = { keys: [key, next], edits };
       setSaving(sending);
     };
-    let left: BlockEdits = edits;
     try {
       if (scoped) {
-        await changeOccurrence(piece, scope, editValues(saved, edits, scope), "changed", edits.times && follow(edits.times), followed);
-        left = scope === "day" && hasWhole ? (whole as BlockEdits) : {};
-      }
-      if ((!scoped || scope === "day") && hasWhole) {
+        await changeOccurrence(piece, scope, editValues(saved, edits, scope), "changed", edits.times && follow(edits.times), followed, scope === "day" && hasWhole ? whole : undefined);
+      } else if (hasWhole) {
         await writes.occurrence(piece, "all", whole, "changed");
-        left = {};
       }
       await writes.settled();
     } catch (error) {
       showErrorToast(error, copy.common.saveError);
-      setDrafted((was) => (was.key === key ? { ...was, edits: { ...left, ...was.edits }, fresh: was.fresh + 1 } : was));
+      setDrafted((was) => (was.key === key ? { ...was, edits: { ...edits, ...was.edits }, fresh: was.fresh + 1 } : was));
     } finally {
       setSaving((was) => (was === sending ? null : was));
     }
@@ -304,6 +309,10 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
     const at = openBlock();
     if (!at) return null;
     const { block, piece, saved } = at;
+    if (piece && !piece.routine) {
+      if (saved) draftEdit({ times });
+      return null;
+    }
     const refused = Object.values(endBeforeStartErrors(blockType, blockValues(times)))[0];
     if (refused && (block.id === null || piece)) return refused;
     if (block.id === null) {
@@ -312,10 +321,6 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
     }
     if (piece?.routine) {
       await changeOccurrence(piece, "day", blockValues(times), "edited", follow(times), keepRoutineFields(block.key));
-      return null;
-    }
-    if (piece) {
-      if (saved) draftEdit({ times });
       return null;
     }
     await writes.save(block.id, blockValues(times), baseOf(block));
@@ -328,6 +333,10 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
     const at = openBlock();
     if (!at) return null;
     const { block, piece, saved } = at;
+    if (piece && !piece.routine) {
+      if (saved) draftEdit(draftValue(key, value) as BlockEdits);
+      return null;
+    }
     if (key === "name" && (typeof value !== "string" || value.trim() === "")) return copy.fields.value.required(words.name);
     if (block.id === null) {
       editNew(draftValue(key, value));
@@ -335,10 +344,6 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
     }
     if (piece?.routine) {
       await changeOccurrence(piece, "day", { [key]: value }, "edited", undefined, keepRoutineFields(block.key));
-      return null;
-    }
-    if (piece) {
-      if (saved) draftEdit(draftValue(key, value) as BlockEdits);
       return null;
     }
     await writes.save(block.id, { [key]: value }, baseOf(block));
@@ -432,14 +437,18 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
         block={panelBlock}
         fieldsKey={fieldsKeyOf(panelBlock)}
         timeZone={timeZone}
-        nameError={draft?.error ?? null}
+        loading={loading}
+        loadError={loadError}
+        onRetry={retryLoad}
+        nameError={draft?.error ?? draftNameError}
+        timesError={draftTimesError}
         onName={(name) => editNew({ name })}
         onCommitName={route.commitNew}
         onValue={saveValue}
         onTimes={saveTimes}
         onRule={saveRule}
         draft={panelDraft}
-        edits={saved && { fresh: drafted.fresh, dirty, wholeOnly: dirty && !hasScopedEdits(pending), onSave: () => void saveEdits(), onCancel: dropEdits }}
+        edits={saved && { fresh: drafted.fresh, dirty, invalid: draftInvalid, wholeOnly: dirty && !hasScopedEdits(pending), onSave: () => void saveEdits(), onCancel: dropEdits }}
         onDelete={() => void deleteOpen()}
         onClose={close}
         afterClose={afterPanel}

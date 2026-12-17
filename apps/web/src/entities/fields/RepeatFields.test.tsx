@@ -313,7 +313,9 @@ test("turning the card off while the popover holds changes writes only the off",
   const { onSave } = renderRepeat(once);
   fold();
   fireEvent.click(unit(repeats.daily));
-  fireEvent.click(screen.getByRole("switch", { name: field.label }));
+  const toggle = screen.getByRole("switch", { name: field.label });
+  fireEvent.pointerDown(toggle);
+  fireEvent.click(toggle);
   await waitFor(() => expect(onSave).toHaveBeenCalledWith(null));
   await act(async () => {});
   expect(onSave).toHaveBeenCalledTimes(1);
@@ -342,21 +344,44 @@ test("on a phone inside a sheet opening and closing Repeat releases the tall hei
     });
     render(<RouterProvider router={router} />);
 
-    const sheet = await screen.findByRole("dialog", { name: "Block" });
-    let height = 420;
-    sheet.getBoundingClientRect = () => new DOMRect(0, 0, 0, height);
-    const trigger = within(sheet).getByRole("button", { name: new RegExp(`^${words.repeat}`) });
+    const observers: ResizeObserverCallback[] = [];
+    const OriginalResizeObserver = globalThis.ResizeObserver;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        callback: ResizeObserverCallback;
+        constructor(callback: ResizeObserverCallback) {
+          this.callback = callback;
+          observers.push(callback);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const fireResize = () => {
+      for (const cb of observers) cb([], {} as ResizeObserver);
+    };
+    try {
+      const sheet = await screen.findByRole("dialog", { name: "Block" });
+      let height = 420;
+      sheet.getBoundingClientRect = () => new DOMRect(0, 0, 0, height);
+      const trigger = within(sheet).getByRole("button", { name: new RegExp(`^${words.repeat}`) });
 
-    fireEvent.click(trigger);
-    height = 640;
-    expect(sheet.style.getPropertyValue("--held-height")).toBe("");
-    fireEvent.click(within(sheet).getByRole("radio", { name: repeats.weekly }));
+      fireEvent.click(trigger);
+      height = 640;
+      act(() => fireResize());
+      expect(sheet.style.getPropertyValue("--held-height")).toBe("");
+      fireEvent.click(within(sheet).getByRole("radio", { name: repeats.weekly }));
 
-    height = 420;
-    fireEvent.click(trigger);
-    await waitFor(() => expect(sheet.style.getPropertyValue("--held-height")).toBe("420px"));
-    expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSave).toHaveBeenCalledWith({ ...once, repeat: "weekly" });
+      height = 420;
+      fireEvent.click(trigger);
+      await waitFor(() => expect(sheet.style.getPropertyValue("--held-height")).toBe("420px"));
+      expect(onSave).toHaveBeenCalledTimes(1);
+      expect(onSave).toHaveBeenCalledWith({ ...once, repeat: "weekly" });
+    } finally {
+      vi.stubGlobal("ResizeObserver", OriginalResizeObserver);
+    }
   } finally {
     window.innerWidth = desktopWidth;
   }

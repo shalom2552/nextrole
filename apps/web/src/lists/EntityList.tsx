@@ -39,6 +39,7 @@ import { useListData } from "./use-list-data";
 import { useListState, useListUrl } from "./use-list-state";
 import { useViews } from "./use-views";
 import { useViewTabs } from "./ViewTabs";
+import { scrollColumnIntoView } from "./BoardColumnMenu";
 import { boardColumns, showAllColumns, toggleHidden } from "./board-columns";
 import { AddOptionDialog } from "../option-lists/AddOptionDialog";
 import { editListAction } from "../option-lists/edit-list-action";
@@ -117,8 +118,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
     if (!column) return;
     setAddedColumn(null);
     if (column.hidden) return;
-    const button = document.querySelector<HTMLElement>(`[data-slot=kanban] [data-column-menu="${CSS.escape(addedColumn)}"]`);
-    button?.closest("[data-slot=kanban-column]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    scrollColumnIntoView(addedColumn);
   }, [addedColumn, board]);
   const cardAge = entityLooks[builtIn.slug as EntitySlug]?.cardAge;
   const cards = useMemo(() => (data && boardField ? cardSetup(data.type, data.fields, boardField.key, cardAge) : undefined), [data, boardField, cardAge]);

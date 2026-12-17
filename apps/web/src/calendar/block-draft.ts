@@ -1,16 +1,6 @@
-import {
-  type BlockTimes,
-  blockType,
-  blockValues,
-  type EntityValues,
-  type FieldDefinition,
-  type OccurrenceScope,
-  parseFieldValue,
-  type RecordRef,
-  type Reminder,
-  type RichTextDoc,
-  sameRule,
-} from "@nextrole/shared";
+import { type BlockTimes, blockValues, type EntityValues, type OccurrenceScope, type RecordRef, type Reminder, type RichTextDoc, sameRule } from "@nextrole/shared";
+import { sameFieldValue } from "../entities/fields/kinds";
+import { blockField } from "./panel-parts";
 
 export interface BlockValues {
   color: string | null;
@@ -37,16 +27,9 @@ export interface SavedBlock {
   notes: RichTextDoc | null;
 }
 
-const linksField = blockType.fields.find((field) => field.key === "links") as FieldDefinition;
-const notesField = blockType.fields.find((field) => field.key === "notes") as FieldDefinition;
+const linksField = blockField("links");
+const notesField = blockField("notes");
 
-function normalized(field: FieldDefinition, value: unknown): unknown {
-  const result = parseFieldValue(field, value);
-  return result.ok ? result.value : value;
-}
-
-const sameJson = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-const sameValue = (field: FieldDefinition, a: unknown, b: unknown) => sameJson(a, b) || sameJson(normalized(field, a), normalized(field, b));
 const sameTimes = (a: BlockTimes, b: BlockTimes) => Date.parse(a.start) === Date.parse(b.start) && Date.parse(a.end) === Date.parse(b.end);
 
 export function pendingEdits(saved: Omit<SavedBlock, "ruleTimes">, edits: BlockEdits): BlockEdits {
@@ -56,8 +39,8 @@ export function pendingEdits(saved: Omit<SavedBlock, "ruleTimes">, edits: BlockE
     ...(edits.color !== undefined && edits.color !== saved.color && { color: edits.color }),
     ...(edits.times && !sameTimes(edits.times, saved.times) && { times: edits.times }),
     ...(edits.rule && !sameRule(edits.rule, saved.rule) && { rule: edits.rule }),
-    ...(edits.links !== undefined && !sameValue(linksField, edits.links, saved.links) && { links: edits.links }),
-    ...(edits.notes !== undefined && !sameValue(notesField, edits.notes, saved.notes) && { notes: edits.notes }),
+    ...(edits.links !== undefined && !sameFieldValue(linksField, edits.links, saved.links) && { links: edits.links }),
+    ...(edits.notes !== undefined && !sameFieldValue(notesField, edits.notes, saved.notes) && { notes: edits.notes }),
   };
 }
 

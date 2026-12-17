@@ -105,18 +105,20 @@ export function createOptionListStore({ definition, table, scope }: OptionListRe
     return colors.map((row) => row.id as string);
   }
 
-  async function append(tx: JournalTx, names: readonly string[]): Promise<Option[]> {
+  async function append(tx: JournalTx, items: readonly OptionCreate[]): Promise<Option[]> {
     await hold(tx);
-    if (names.length === 0) return [];
+    if (items.length === 0) return [];
     const existing = (await tx.select({ position: table.position, color: table.color }).from(table).where(inList)) as { position: number; color: string }[];
     const start = existing.reduce((last, row) => Math.max(last, row.position), -1) + 1;
-    const colors = definition.color === "own" ? [] : await paletteIds(tx);
+    const givenColors = items.flatMap((item) => (item.color !== undefined ? [{ name: item.name, color: item.color, extras: {} }] : []));
+    if (givenColors.length > 0) await checkColors(tx, givenColors);
+    const colors = definition.color !== "own" && items.some((item) => item.color === undefined) ? await paletteIds(tx) : [];
     const used = existing.map((row) => row.color);
-    const added = names.map((name, index) => {
-      const color = definition.color === "own" ? newColorHex : nextColor(colors, used);
+    const added = items.map((item, index) => {
+      const color = item.color ?? (definition.color === "own" ? newColorHex : nextColor(colors, used));
       if (!color) throw new Refusal(409, paletteEmpty);
       used.push(color);
-      return values({ name, color, extras: extrasDefaults(definition) }, start + index);
+      return values({ name: item.name, color, extras: { ...extrasDefaults(definition), ...item.extras } }, start + index);
     });
     return ((await insert(tx, added)) as Row[]).map(toOption);
   }
@@ -214,28 +216,9 @@ export function createOptionListStore({ definition, table, scope }: OptionListRe
     },
 
     async add(tx, input) {
-      const created: OptionCreate = typeof input === "string" ? { name: input } : input;
-      if (created.color === undefined && created.extras === undefined) {
-        const [option] = await append(tx, [created.name]);
-        if (!option) throw new Error("insert returned no option");
-        return option;
-      }
-      await hold(tx);
-      const existing = (await tx.select({ position: table.position, color: table.color }).from(table).where(inList)) as { position: number; color: string }[];
-      const position = existing.reduce((last, row) => Math.max(last, row.position), -1) + 1;
-      if (created.color !== undefined) await checkColors(tx, [{ name: created.name, color: created.color, extras: {} }]);
-      const color =
-        created.color ??
-        (definition.color === "own"
-          ? newColorHex
-          : nextColor(
-              await paletteIds(tx),
-              existing.map((row) => row.color),
-            ));
-      if (!color) throw new Refusal(409, paletteEmpty);
-      const [row] = (await insert(tx, [values({ name: created.name, color, extras: { ...extrasDefaults(definition), ...created.extras } }, position)])) as Row[];
-      if (!row) throw new Error("insert returned no option");
-      return toOption(row);
+      const [option] = await append(tx, [typeof input === "string" ? { name: input } : input]);
+      if (!option) throw new Error("insert returned no option");
+      return option;
     },
 
     async save(tx, { options, deleted, replacements, cleared = [] }) {
@@ -276,7 +259,11 @@ export function createOptionListStore({ definition, table, scope }: OptionListRe
       return (await rows(tx)).map(toOption);
     },
 
-    seed: append,
+    seed: (tx, names) =>
+      append(
+        tx,
+        names.map((name) => ({ name })),
+      ),
 
     clearable: () => references.clearable(table),
 

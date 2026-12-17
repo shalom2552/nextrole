@@ -5,14 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { failureMessage } from "../api/client";
-import { CardRow } from "../components/CardRow";
+import { loadFailure } from "../api/query-client";
 import { ErrorText } from "../components/ErrorText";
+import { FoldWell } from "../components/FoldWell";
 import { IconMark } from "../components/IconMark";
 import { LinkRows } from "../components/LinkRows";
 import { Loaded, LoadingBlock } from "../components/LoadError";
-import { DialogViewBody, ResponsiveDialog, useSheetFlexible } from "../components/ResponsiveDialog";
+import { DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog";
 import { useAllCustomFields } from "../custom-fields/api";
-import { useExit } from "../hooks/use-exit";
 import { useLast } from "../hooks/use-last";
 import { listDescription, useDeleteList, useListDefinition } from "./api";
 import { ListTitleField } from "./ListEditView";
@@ -83,12 +83,12 @@ const usedByRowLook = "flex min-h-setting-row w-full items-center justify-betwee
 function UsedByRow({ listRef }: { listRef: OptionListRef }) {
   const [open, setOpen] = useState(false);
   const contentId = useId();
-  const exit = useExit(open || null);
-  useSheetFlexible(open || exit.value !== null);
   const custom = useAllCustomFields(shownTypes);
   const users = custom.data && (listUsage(shownTypes, custom.data).get(listRef) ?? []);
+  const empty = users !== undefined && users.length === 0;
+  const shown = open && !empty;
 
-  if (users && users.length === 0) {
+  if (empty) {
     return (
       <div className={cn(usedByRowLook, "border-b last:border-b-0")}>
         <span>{copy.optionLists.sheet.usedByTitle}</span>
@@ -97,54 +97,42 @@ function UsedByRow({ listRef }: { listRef: OptionListRef }) {
     );
   }
 
-  const note = custom.error ? (
+  const note = loadFailure(custom) ? (
     <span role="alert" className="text-help text-destructive">
       {copy.optionLists.sheet.fieldsLoadError}
     </span>
   ) : users ? (
     <span className="text-help text-muted-foreground tabular-nums">{count(users.length, copy.terms.field.sentence)}</span>
   ) : (
-    <Skeleton className="h-line w-12" />
+    <Skeleton className="h-line w-loading-short" />
   );
 
   return (
-    <div className="border-b last:border-b-0">
+    <div data-slot="card-row" className="border-b last:border-b-0">
       <button
         type="button"
-        aria-expanded={open}
-        aria-controls={open ? contentId : undefined}
+        aria-expanded={shown}
+        aria-controls={shown ? contentId : undefined}
         className={cn(usedByRowLook, "outline-none transition-colors hover:bg-row-hover focus-visible:bg-row-hover")}
         onClick={() => setOpen((was) => !was)}
       >
         <span>{copy.optionLists.sheet.usedByTitle}</span>
         <span className="flex items-center gap-option-columns">
           {note}
-          <ChevronDownIcon aria-hidden className={cn("size-icon text-faint transition-transform duration-(--duration-surface)", open && "rotate-180")} />
+          <ChevronDownIcon aria-hidden className={cn("size-icon text-faint transition-transform duration-(--duration-surface)", shown && "rotate-180")} />
         </span>
       </button>
-      {exit.value && (
-        <div {...exit.props} id={contentId} data-slot="fold-well">
-          <div className="min-h-0 overflow-hidden">
-            <div data-slot="fold-well-body" className="border-t bg-panel-tint">
-              <Loaded
-                query={custom}
-                title={copy.optionLists.sheet.fieldsLoadError}
-                inline
-                className="px-card py-option-row-y"
-                loading={<LoadingBlock size="row" className="mx-card my-option-row-y w-auto" />}
-              >
-                {() =>
-                  users && users.length > 0 ? (
-                    <LinkRows rows={users.map((user) => ({ key: `${user.group}/${user.label}`, to: user.to, label: user.label, note: user.group }))} />
-                  ) : (
-                    <CardRow className="text-body text-muted-foreground">{copy.optionLists.sheet.unused}</CardRow>
-                  )
-                }
-              </Loaded>
-            </div>
-          </div>
-        </div>
-      )}
+      <FoldWell open={shown} id={contentId} className="border-t bg-panel-tint">
+        <Loaded
+          query={custom}
+          title={copy.optionLists.sheet.fieldsLoadError}
+          inline
+          className="px-card py-option-row-y"
+          loading={<LoadingBlock size="row" className="mx-card my-option-row-y w-auto" />}
+        >
+          {() => <LinkRows rows={(users ?? []).map((user) => ({ key: `${user.group}/${user.label}`, to: user.to, label: user.label, note: user.group }))} />}
+        </Loaded>
+      </FoldWell>
     </div>
   );
 }

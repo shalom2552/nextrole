@@ -360,7 +360,6 @@ interface RowsProps<Row> {
   windowed?: boolean;
   lead?: ((row: Row) => ReactNode) | undefined;
   done?: ((row: Row) => boolean) | undefined;
-  addRow?: ReactNode;
 }
 
 const cellPadding = "px-cell-x first:pl-edge last:pr-edge";
@@ -470,8 +469,8 @@ function TableRows<Row extends RowData>({
   const tableRef = useRef<HTMLTableElement>(null);
   const leadShare = useLeadShare(tableRef, lead !== undefined);
   const fit = fitContent && !loading;
-  const maxWidths = useMemo(() => (fit ? new Map(columns.map((column) => [column.id, column.minWidth + (column === primary ? leadShare : 0)])) : undefined), [fit, columns, primary, leadShare]);
-  const widthOf = (column: DataTableColumn<Row>) => column.minWidth + (column === primary ? leadShare : 0);
+  const widthOf = useCallback((column: DataTableColumn<Row>) => column.minWidth + (column === primary ? leadShare : 0), [primary, leadShare]);
+  const maxWidths = useMemo(() => (fit ? new Map(columns.map((column) => [column.id, widthOf(column)])) : undefined), [fit, columns, widthOf]);
   const widths = columns.reduce((sum, column) => sum + widthOf(column), 0);
   const fits = useMeasuredBox(tableRef, widths, measure);
   const id = useId();
@@ -535,7 +534,14 @@ function TableRows<Row extends RowData>({
                   aria-sort={sorted?.word}
                   aria-labelledby={boxed(header.column.id) ? `${id}-title` : undefined}
                   data-pinned={title || undefined}
-                  className={cn("h-table-head text-field-label text-faint shadow-rule-under", !sortable && "truncate", column?.numeric && "text-end", cellPadding, title && pinned)}
+                  className={cn(
+                    "h-table-head text-field-label text-faint shadow-rule-under",
+                    !sortable && "truncate",
+                    column?.numeric && "text-end",
+                    fit && !title && "w-px",
+                    cellPadding,
+                    title && pinned,
+                  )}
                 >
                   {boxed(header.column.id) && (
                     <>
@@ -724,7 +730,7 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({
           </span>
         );
         return (
-          <TableCell key={cell.id} data-pinned={title || undefined} className={cn("py-0 text-body", cellPadding, title && pinned)}>
+          <TableCell key={cell.id} data-pinned={title || undefined} className={cn("py-0 text-body", maxWidths && !title && "w-px", cellPadding, title && pinned)}>
             {title && picking && boxed && (
               <span data-select-gutter className={gutterBox}>
                 <RowBox picking={picking} row={original} id={row.id} checked={selected} />
@@ -732,8 +738,8 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({
             )}
             <div
               data-blank={blank.has(cell.column.id) || undefined}
-              style={cap !== undefined ? { maxWidth: cap } : undefined}
-              className={cn(title ? oneLine : oneLineClipped, led && boxedLine, numeric.has(cell.column.id) && "text-end")}
+              style={cap !== undefined ? (title ? { width: 0, minWidth: `max(100%,${cap}px)` } : { maxWidth: cap }) : undefined}
+              className={cn(title ? oneLine : oneLineClipped, led && boxedLine, numeric.has(cell.column.id) && cn("text-end", maxWidths && "ms-auto"))}
               onPointerEnter={title ? undefined : nameIfCut}
             >
               <LeadLine lead={led}>

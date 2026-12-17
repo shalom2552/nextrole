@@ -211,6 +211,7 @@ export const optionLists = {
     hexColor: (label: string) => `${label} must be a hex color, like #3b82f6.`,
     paletteColor: (label: string) => `${label} needs a color from ${terms.palette.sentence}.`,
     unknownExtra: (label: string, key: string) => `${label} has an unknown setting ${quote(key)}.`,
+    extrasNotObject: (label: string) => `${label} settings must be a set of named values.`,
     extra: (label: string, error: string) => `${label}: ${error}`,
     notAList: `The ${terms.option.sentence.many} must be sent as a list.`,
     invalidId: `${article(terms.option.sentence.one, { start: true })} ${terms.option.sentence.one} in the ${terms.list.sentence.one} has an ID that isn’t valid.`,

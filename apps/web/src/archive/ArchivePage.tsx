@@ -172,7 +172,7 @@ function ArchivedTab({ type, tabs }: { type: EntityType; tabs: readonly PageNavI
   const archived = useArchived(type);
   const { data, records, selection } = archived;
   const restore = useArchiveRow(type, records);
-  const count = tabs.find((tab) => tab.to === archivedPath(type))?.count;
+  const ready = records !== undefined && data.identify !== undefined;
   const picked = usePickedRecords(records, selection.ids);
   return (
     <div data-quiet-boxes="" data-picking={selection.active || undefined} className="flex flex-1 flex-col">
@@ -180,9 +180,9 @@ function ArchivedTab({ type, tabs }: { type: EntityType; tabs: readonly PageNavI
         label={words.sectionsLabel}
         items={tabs}
         beside="bottom-0 flex flex-col"
-        ready={records !== undefined && data.identify !== undefined}
+        ready={ready}
         className="flex flex-1 flex-col"
-        strip={(segmented, phone) => <TabStrip segmented={segmented} phone={phone} selection={selection} disabled={(records?.length ?? count ?? 0) === 0} />}
+        strip={(segmented, phone) => <TabStrip segmented={segmented} phone={phone} selection={selection} disabled={!ready || records.length === 0} />}
       >
         <ArchivedRows type={type} archived={archived} restore={restore} />
       </TabPages>

@@ -1,5 +1,5 @@
 import { bulkLimit, copy } from "@nextrole/shared";
-import { SquareCheckIcon } from "lucide-react";
+import { SquareCheckIcon, SquareMinusIcon } from "lucide-react";
 import { type HTMLAttributes, type MouseEvent, type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { dragStart } from "../../components/drag-start";
@@ -175,10 +175,9 @@ export function SelectAllButton({ selection, disabled = false }: { selection: Pi
     <IconButton
       data-select="all"
       label={copy.lists.bulk.selectAll}
-      icon={SquareCheckIcon}
+      icon={selection.all === "some" ? SquareMinusIcon : SquareCheckIcon}
       variant="outline"
       size="icon"
-      tone={selection.all === true ? "default" : "muted"}
       aria-pressed={selection.all === "some" ? "mixed" : selection.all}
       disabled={disabled}
       onClick={selection.toggleAll}

@@ -8,7 +8,7 @@ import { inputName, nativeInput } from "../components/native-input";
 import { DialogViewBody, ResponsiveDialog, useDialogDraft, useDialogView } from "../components/ResponsiveDialog";
 import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
-import { controlByKind } from "../settings/controls/controls";
+import { controlByKind, layoutOf } from "../settings/controls/controls";
 import type { ControlProps } from "../settings/controls/types";
 import { useAddOption, useOptionList, usePalette } from "./api";
 import { isColored } from "./colors";
@@ -135,7 +135,7 @@ function AddOptionView({ definition, onAdded }: Pick<AddOptionDialogProps, "defi
             const Control = controlByKind[extra.kind] as (props: ControlProps<SettingDefinition>) => ReactElement;
             const extraId = `${formId}-${key}`;
             return (
-              <SettingRow key={key} label={extra.label} htmlFor={extraId} layout="wrap">
+              <SettingRow key={key} label={extra.label} htmlFor={extraId} layout={layoutOf(extra)}>
                 <Control
                   id={extraId}
                   name={inputName(definition.slug, key)}

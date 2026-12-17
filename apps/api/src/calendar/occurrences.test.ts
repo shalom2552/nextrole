@@ -46,7 +46,8 @@ async function create(values: object, slug = "blocks"): Promise<EntityRecord> {
 
 const outreach = () => create({ name: "Outreach", ...times("2026-11-16", "09:00", "10:00", rule("weekly", weekdays)) });
 
-const change = (id: string, day: string, scope: string, values: object, timeZone = "UTC") => request("PATCH", occurrencePath("blocks", id, day), { scope, values, timeZone });
+const change = (id: string, day: string, scope: string, values: object, timeZone = "UTC", whole?: object) =>
+  request("PATCH", occurrencePath("blocks", id, day), { scope, values, ...(whole && { whole }), timeZone });
 
 const remove = (id: string, day: string, scope: "day" | "after" | "all") => request("DELETE", occurrenceDeletePath("blocks", id, day, scope, "UTC", "monday"));
 
@@ -167,6 +168,21 @@ describe("only this day", () => {
     expect(refused.statusCode).toBe(400);
     expect(refused.json().message).toBe(words.wholeError(copy.terms.notes.title));
     expect(await mentionedBy(contact.id)).toEqual([series.id]);
+  });
+
+  test("whole-series notes sent alongside a single-day change write both in one Undo, and non-whole keys in whole are refused", async () => {
+    const series = await outreach();
+    const before = await rows();
+    const { data: part, change: made } = await written(await change(series.id, "2026-11-24", "day", { name: "Calls" }, "UTC", { notes: notes("Shared") }));
+    expect(part.values).toMatchObject({ name: "Calls", notes: null });
+    expect((await request("GET", `/api/entities/blocks/${series.id}`)).json().values.notes).toEqual(notes("Shared"));
+
+    const bad = await change(series.id, "2026-11-25", "day", { name: "Other" }, "UTC", { name: "Bad" });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().message).toBe(words.wholeOnlyError(copy.records.blocks.name));
+
+    await undo(made.id);
+    expect(await rows()).toEqual(before);
   });
 
   test("a new repeat is refused: it changes only from this day on", async () => {
@@ -451,6 +467,18 @@ describe("all days", () => {
       return countStatements(() => change(series.id, "2026-11-24", "all", { name: "Reach Out", ...times("2026-11-24", "09:00", "10:00", rule("daily", [], "2026-11-26")) }));
     };
     expect(await counted(50)).toBe(await counted(2));
+  });
+
+  test("changing times takes as many statements with thirty renamed days as with two", async () => {
+    const counted = async (parts: number) => {
+      const series = await create({ name: "Outreach", ...times("2026-11-23", "09:00", "10:00", rule("daily")) });
+      for (let day = 0; day < parts; day++) {
+        const on = daysAfter("2026-11-26", day);
+        await create({ name: "Calls", start: { at: at(on, "09:00"), timed: true }, end: at(on, "10:00"), series: series.id, seriesDay: on });
+      }
+      return countStatements(() => change(series.id, "2026-11-24", "all", times("2026-11-24", "10:00", "11:30", rule("daily"))));
+    };
+    expect(await counted(30)).toBe(await counted(2));
   });
 });
 

@@ -14,8 +14,8 @@ function hexOf(definition: OptionListDefinition, color: string, palette: readonl
 }
 
 export function useOptionHex(definition: OptionListDefinition, read: OptionListRead = {}): (color: string) => string | undefined {
-  const palette = usePalette(read);
-  return (color) => hexOf(definition, color, palette.data);
+  const palette = usePalette(read).data;
+  return useCallback((color: string) => hexOf(definition, color, palette), [definition, palette]);
 }
 
 export function useOptionColors(): (list: OptionListRef, color: string) => string | undefined {

@@ -26,7 +26,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 - No dead ends: a picker can add to its set or leads where you can, and every view has a way back. (user)
 - On a phone Back closes the top sheet, question, view, picker or menu first (`useBackCloses`).
 - The phone keyboard opens only when typing is the task.
-- A phone sheet keeps its height within a page (`held-height.ts`), so a control never jumps from under the finger; a page turn resizes it.
+- A phone sheet keeps its height within a page (`held-height.ts`), so a control never jumps from under the finger; a page turn resizes it, and an inline fold releases the hold while open (`useSheetFlexible`).
 
 ## Rows and values
 

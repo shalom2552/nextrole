@@ -87,12 +87,13 @@ export const panelFieldsLook = "flex flex-col gap-calendar-panel-gap";
 interface NameFieldProps {
   block: FramedBlock;
   error: string | null;
+  instant?: boolean;
   onChange: (name: string) => void;
   onCommit: () => void;
   onSave: SaveField;
 }
 
-export function NameField({ block, error, onChange, onCommit, onSave }: NameFieldProps) {
+export function NameField({ block, error, instant = false, onChange, onCommit, onSave }: NameFieldProps) {
   const id = useId();
   return (
     <div data-slot="panel-name" className="relative min-w-0">
@@ -100,7 +101,7 @@ export function NameField({ block, error, onChange, onCommit, onSave }: NameFiel
         {words.name}
       </label>
       {block.id !== null ? (
-        <EntityInlineField type={blockType} id={id} field={nameField} value={block.name} onSave={onSave} />
+        <EntityInlineField type={blockType} id={id} field={nameField} value={block.name} error={error ?? undefined} saveOn={instant ? "change" : undefined} onSave={onSave} />
       ) : (
         <DraftName id={id} value={block.name} error={error} onChange={onChange} onCommit={onCommit} />
       )}
@@ -187,17 +188,27 @@ interface WhenFieldsProps {
   times: BlockTimes;
   timeZone: string;
   day?: boolean;
+  instant?: boolean;
+  error?: string | null;
   onSave: (times: BlockTimes) => Promise<string | null>;
 }
 
-export function WhenFields({ times, timeZone, day = true, onSave }: WhenFieldsProps) {
+export function WhenFields({ times, timeZone, day = true, instant = false, error, onSave }: WhenFieldsProps) {
   const dayId = useId();
   const startId = useId();
   const endId = useId();
   const laterId = `${endId}-later`;
   const span = useMemo(() => spanOf(times, timeZone), [times, timeZone]);
   return (
-    <InlineField<Span> id={endId} value={span} equals={sameSpan} onSave={(next) => onSave(timesOf(next, timeZone))} className="flex flex-col gap-label">
+    <InlineField<Span>
+      id={endId}
+      value={span}
+      equals={sameSpan}
+      saveOn={instant ? "change" : undefined}
+      error={error ?? undefined}
+      onSave={(next) => onSave(timesOf(next, timeZone))}
+      className="flex flex-col gap-label"
+    >
       {(control) => {
         const at = control.value;
         const later = daysLater(at.bottom);

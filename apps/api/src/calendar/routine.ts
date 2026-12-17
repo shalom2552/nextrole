@@ -6,7 +6,6 @@ import {
   dayOf,
   detachedPart,
   type EntityRecord,
-  type EntityValues,
   hasRoutineOwn,
   isRecord,
   isUuid,
@@ -36,6 +35,7 @@ import { accepted, Refusal } from "../errors.js";
 import type { Journal, JournalTx } from "../journal/journal.js";
 import { queryOf, timeZoneOf } from "../query.js";
 import { columnKeys } from "./dated.js";
+import { type PartUpdate, updatePartRows } from "./part-updates.js";
 
 interface RoutineParams {
   id: string;
@@ -73,16 +73,13 @@ export function routineRoutes(db: Db, registrations: readonly EntityRegistration
       .orderBy(asc(table.id));
     if (later.length === 0) return;
     const dropped: string[] = [];
-    const groups = new Map<string, { values: EntityValues; ids: string[] }>();
+    const updates: PartUpdate[] = [];
     for (const row of later) {
       const synced = routinePartSync(was, now, row.day as string, timeZone);
       if (synced === "detach") dropped.push(row.id as string);
-      else if (synced !== null) {
-        const key = JSON.stringify(synced);
-        groups.set(key, { values: synced, ids: [...(groups.get(key)?.ids ?? []), row.id as string] });
-      }
+      else if (synced !== null) updates.push({ id: row.id as string, values: synced });
     }
-    for (const { values, ids } of groups.values()) await store.updateMany(tx, ids, values);
+    await updatePartRows(tx, store, table, blockType, updates);
     await detachOwned(tx, dropped);
   }
 

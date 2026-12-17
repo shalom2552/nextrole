@@ -3,6 +3,7 @@ import { ArrowUpRightIcon } from "lucide-react";
 import { type Ref, useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "../components/IconButton";
+import { LoadError, LoadingBlock } from "../components/LoadError";
 import { inputName } from "../components/native-input";
 import type { DialogDraft, DialogHandle } from "../components/ResponsiveDialog";
 import { EntityInlineField, type SaveField } from "../entities/EntityInlineField";
@@ -26,6 +27,7 @@ export interface PanelBlock extends BlockValues {
 interface PanelEdits {
   fresh: number;
   dirty: boolean;
+  invalid: boolean;
   wholeOnly: boolean;
   onSave: () => void;
   onCancel: () => void;
@@ -39,8 +41,12 @@ interface BlockPanelProps {
   fieldsKey: string | undefined;
   draft: DialogDraft;
   edits: PanelEdits | null;
+  loading?: boolean;
+  loadError?: unknown;
+  onRetry?: () => void;
   timeZone: string;
   nameError: string | null;
+  timesError?: string | null;
   onName: (name: string) => void;
   onCommitName: () => void;
   onValue: (key: PanelKey, value: unknown) => Promise<string | null>;
@@ -64,10 +70,13 @@ function kindOf(block: PanelBlock): string {
 const plannerLink = (shown: PanelBlock) =>
   shown.routine === "live" && shown.id && <IconButton label={copy.calendar.openPlanner} icon={ArrowUpRightIcon} size="icon" to={plannerPath} search={routineBlockIn(shown.id)} />;
 
-export function BlockPanel({ ref, block, fieldsKey, draft, edits, onClose, afterClose, onDelete, ...props }: BlockPanelProps) {
+export function BlockPanel({ ref, block, fieldsKey, draft, edits, loading = false, loadError = null, onRetry, onClose, afterClose, onDelete, ...props }: BlockPanelProps) {
   const phone = useBelow("md");
   const [picked, setPicked] = useState<Record<string, RelatedRecord>>({});
   const onRelated = useCallback((record: RelatedRecord) => setPicked((was) => ({ ...was, [record.id]: record })), []);
+  const [heldEdits, setHeldEdits] = useState(edits);
+  if (block && edits !== heldEdits) setHeldEdits(edits);
+  const shownEdits = block ? edits : heldEdits && { ...heldEdits, dirty: false, invalid: false };
 
   const shownRule = useRef(props.onRule);
   useLayoutEffect(() => {
@@ -88,15 +97,28 @@ export function BlockPanel({ ref, block, fieldsKey, draft, edits, onClose, after
       draft={draft}
       kind={kindOf}
       headEnd={plannerLink}
-      footer={edits && <DraftBar edits={edits} />}
-      note={!phone && edits?.wholeOnly && <p className="text-caption text-muted-foreground">{copy.calendar.repeatScope.saveWholeHint}</p>}
+      footer={shownEdits && <DraftBar edits={shownEdits} />}
+      note={!phone && shownEdits?.wholeOnly && <p className="text-caption text-muted-foreground">{copy.calendar.repeatScope.saveWholeHint}</p>}
       onDelete={onDelete}
       onClose={onClose}
       afterClose={afterClose}
     >
-      {(shown, key) => (
-        <PanelFields key={`${key}:${edits?.fresh ?? 0}`} block={{ ...shown, related: { ...shown.related, ...picked } }} instant={edits !== null} {...props} onRule={saveRule} onRelated={onRelated} />
-      )}
+      {(shown, key) =>
+        loadError ? (
+          <LoadError title={copy.common.loadError(blockType.labels.title.one)} error={loadError} onRetry={onRetry ?? (() => {})} />
+        ) : loading ? (
+          <LoadingBlock size="card" />
+        ) : (
+          <PanelFields
+            key={`${key}:${shownEdits?.fresh ?? 0}`}
+            block={{ ...shown, related: { ...shown.related, ...picked } }}
+            instant={shownEdits !== null}
+            {...props}
+            onRule={saveRule}
+            onRelated={onRelated}
+          />
+        )
+      }
     </PanelFrame>
   );
 }
@@ -104,24 +126,24 @@ export function BlockPanel({ ref, block, fieldsKey, draft, edits, onClose, after
 function DraftBar({ edits }: { edits: PanelEdits }) {
   return (
     <>
-      <Button variant="outline" data-draft="" disabled={!edits.dirty} onClick={edits.onCancel}>
+      <Button variant="outline" disabled={!edits.dirty && !edits.invalid} onClick={edits.onCancel}>
         {copy.common.cancel}
       </Button>
-      <Button data-draft="" disabled={!edits.dirty} onClick={edits.onSave}>
+      <Button disabled={!edits.dirty || edits.invalid} onClick={edits.onSave}>
         {copy.common.save}
       </Button>
     </>
   );
 }
 
-type FieldsProps = Pick<BlockPanelProps, "timeZone" | "nameError" | "onName" | "onCommitName" | "onValue" | "onTimes"> & {
+type FieldsProps = Pick<BlockPanelProps, "timeZone" | "nameError" | "timesError" | "onName" | "onCommitName" | "onValue" | "onTimes"> & {
   block: PanelBlock;
   instant: boolean;
   onRule: (rule: Reminder, name: string) => void;
   onRelated: (record: RelatedRecord) => void;
 };
 
-function PanelFields({ block, instant, timeZone, nameError, onName, onCommitName, onValue, onTimes, onRule, onRelated }: FieldsProps) {
+function PanelFields({ block, instant, timeZone, nameError, timesError, onName, onCommitName, onValue, onTimes, onRule, onRelated }: FieldsProps) {
   const notesId = useId();
   const notesBoxId = useId();
   const saved = block.id !== null;
@@ -132,8 +154,8 @@ function PanelFields({ block, instant, timeZone, nameError, onName, onCommitName
   );
   return (
     <div className={panelFieldsLook}>
-      <NameField block={block} error={nameError} onChange={onName} onCommit={onCommitName} onSave={save} />
-      <WhenFields times={block.times} timeZone={timeZone} onSave={onTimes} />
+      <NameField block={block} error={nameError} instant={instant} onChange={onName} onCommit={onCommitName} onSave={save} />
+      <WhenFields times={block.times} timeZone={timeZone} instant={instant} error={timesError} onSave={onTimes} />
       <div data-slot="record-properties" className="flex flex-col">
         {block.rule && !block.routine && <RepeatField rule={block.rule} instant={instant || !saved} onSave={(rule) => onRule(rule, block.name)} />}
         {property(colorField)}

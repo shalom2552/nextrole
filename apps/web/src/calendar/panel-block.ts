@@ -26,6 +26,8 @@ import { type NewBlock, type NewBlockDraft, ruleOf } from "./new-block";
 
 export const startKey = seriesShapeOf(blockType).start.key;
 
+export const routinePartId = (item: DatedItem | undefined) => (item?.routine && item.series !== undefined && item.id !== item.series ? item.id : null);
+
 const colorOf = (record: EntityRecord) => datedColor(blockFields, record);
 
 export function occurrenceTimes(record: EntityRecord, on: string, timeZone: string): BlockTimes | null {
@@ -67,7 +69,7 @@ export function blockOf(record: EntityRecord | undefined, item: DatedItem | unde
     const id = record?.id ?? item?.series ?? item?.id;
     if (!times || !id) return null;
     const rule = ruleAt(record, times.start);
-    const own = item?.routine && item.series !== undefined && item.id !== item.series ? part : record;
+    const own = routinePartId(item) ? part : record;
     const whole = { ...wholeOf(own), ...routineMark(record, item) };
     if (item) return { id, key: pieceKey(item), name: item.title, times, color: item.color, rule, ...whole };
     return record ? { id, key: `${id}:${on}`, name: String(record.values.name ?? ""), times, color: colorOf(record), rule, ...whole } : null;

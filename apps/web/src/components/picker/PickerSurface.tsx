@@ -250,8 +250,11 @@ function leavesBy(content: HTMLElement, back: boolean): boolean {
 
 export const pickerStart = "[cmdk-input], input:not([tabindex='-1']), [cmdk-list]";
 
+const pickerMark = "[data-picker-start] [role=radio][aria-checked=true], [data-picker-start]";
+
 function focusList(content: HTMLElement) {
   (
+    content.querySelector<HTMLElement>(pickerMark) ??
     content.querySelector<HTMLElement>(pickerStart) ??
     content.querySelector<HTMLElement>("[role=radio][aria-checked=true]") ??
     content.querySelector<HTMLElement>("[role=menu] [role^=menuitem]") ??

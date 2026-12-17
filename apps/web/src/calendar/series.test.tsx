@@ -236,6 +236,7 @@ const panel = () => {
 const inPanel = (name: string) => within(panel()).getByRole("button", { name });
 const noBar = () => within(panel()).queryByRole("button", { name: copy.common.save });
 const barClean = () => (inPanel(copy.common.save) as HTMLButtonElement).disabled && (inPanel(copy.common.cancel) as HTMLButtonElement).disabled;
+const barDirty = () => !(inPanel(copy.common.save) as HTMLButtonElement).disabled && !(inPanel(copy.common.cancel) as HTMLButtonElement).disabled;
 
 function edit(label: string, value: string) {
   const box = within(panel()).getByLabelText(label) as HTMLInputElement;
@@ -270,7 +271,7 @@ test("edits in a repeating Block's panel send nothing until Save, which asks onc
   edit(copy.records.blocks.start, "11:00");
   await act(async () => {});
   expect(blockWrites()).toEqual([]);
-  expect(barClean()).toBe(false);
+  expect(barDirty()).toBe(true);
 
   const asked = await save();
   expect(answers(asked)).toEqual([scope.day, scope.after, scope.all]);
@@ -444,6 +445,7 @@ test.each([scope.day, scope.after, scope.all])("Save for %s shows the saved valu
   edit(copy.records.blocks.name, "Calls");
   await addLink(/Dana Levi/);
   const asked = await save();
+  expect(within(asked).getByText(scope.saveMixedNote)).toBeDefined();
   const patch = holdPatches();
   const names = watchNames("Thursday, December 10");
 
@@ -451,7 +453,7 @@ test.each([scope.day, scope.after, scope.all])("Save for %s shows the saved valu
   await waitFor(() => expect(names.seen.at(-1)).toBe("Calls Dana Levi | Calls"));
   await act(async () => {});
   patch.release();
-  await waitFor(() => expect(blockWrites()).toHaveLength(answer === scope.day ? 2 : 1));
+  await waitFor(() => expect(blockWrites()).toHaveLength(1));
   await waitFor(() => expect(pieces("Calls").length).toBeGreaterThan(answer === scope.day ? 0 : 1));
   await act(async () => {});
   names.stop();
@@ -721,11 +723,24 @@ test("Escape in the Repeat well drops its changes and keeps the panel open", asy
   const panel = await screen.findByRole("dialog", { name: "Outreach" });
   const never = within(repeatGroup()).getByRole("radio", { name: copy.optionLists.fixed.repeats.never });
   fireEvent.click(never);
+  expect(barDirty()).toBe(true);
   fireEvent.keyDown(never, { key: "Escape" });
   expect(repeatRow().getAttribute("aria-expanded")).toBe("false");
+  expect(repeatRow().textContent).toBe(copy.optionLists.fixed.repeats.weekly);
+  expect(barClean()).toBe(true);
   expect(panel.isConnected).toBe(true);
   await act(async () => {});
   expect(blockWrites()).toEqual([]);
+});
+
+test("typing a new Name in a repeating Block enables Save without blurring first", async () => {
+  await openOn("2026-12-10");
+  const name = within(panel()).getByRole("textbox", { name: copy.records.blocks.name });
+  act(() => name.focus());
+  fireEvent.change(name, { target: { value: "Calls" } });
+  expect(barDirty()).toBe(true);
+  fireEvent.click(inPanel(copy.common.save));
+  expect(await question(scope.saveTitle)).toBeDefined();
 });
 
 test("Never on the first day of a repeating Block makes it a one-off, and the address drops the day", async () => {
@@ -1022,4 +1037,34 @@ test("a Routine day being changed keeps its Routine mark until its own Block is 
   await held.answer();
   await waitFor(() => expect(markedRoutine(screen.getByRole("button", { name: /^Calls, /, hidden: true }))).toBe(false));
   expect(labelOf("Calls")).not.toMatch(new RegExp(`, (${copy.calendar.routineMark}|${copy.calendar.repeatsMark})$`));
+});
+
+test("opening a noted Routine day waits for its part record before mounting editable Notes and Links", async () => {
+  const dana = testRecord(97, { ...emptyEntityValues(contactType), name: "Dana Levi" });
+  const part = testRecord(98, {
+    ...routine.values,
+    series: routine.id,
+    seriesDay: "2026-12-10",
+    skipped: false,
+    routine: true,
+    notes: doc("Keep this note"),
+    links: [{ type: "contacts", id: dana.id }],
+    ...blockValues({ start: at("2026-12-10", 9), end: at("2026-12-10", 10) }),
+  });
+  setup([routine, part], [dana]);
+  const waitPart = hold();
+  const rest = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === `/api/entities/blocks/${part.id}` && (!init?.method || init.method === "GET")) await waitPart.promise;
+    return rest(url, init);
+  });
+
+  await openAddress(`/calendar?block=${routine.id}&on=2026-12-10`);
+  const opened = await screen.findByRole("dialog", { name: "Deep Work" });
+  expect(within(opened).getByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
+  expect(within(opened).queryByRole("textbox", { name: copy.terms.notes.title })).toBeNull();
+
+  act(() => waitPart.release());
+  await waitFor(() => expect(notesBox().textContent).toBe("Keep this note"));
+  expect(linkNames(panel())).toEqual(["Dana Levi"]);
 });
