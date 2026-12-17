@@ -1,6 +1,6 @@
 import { allViewKey, changeToast, copy, count as countOf, defaultListState, type EntityType, entityTypes, type Option, optionLists, type SavedView } from "@nextrole/shared";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { App } from "../App";
 import { testCustomField } from "../custom-fields/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
@@ -385,4 +385,40 @@ test.each(["/organizations", "/organizations?type=kanban"])("with the server unr
   await within(main).findByRole("button", { name: copy.common.retry });
   expect(within(main).getAllByRole("alert")).toHaveLength(1);
   expect(within(main).getAllByRole("button", { name: copy.common.retry })).toHaveLength(1);
+});
+
+const touch = { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, clientY: 300 };
+
+function swipe(on: Element, from: number, to: number, dy = 0) {
+  fireEvent.pointerDown(on, { ...touch, clientX: from });
+  fireEvent.pointerMove(window, { ...touch, clientX: (from + to) / 2, clientY: touch.clientY + dy / 2 });
+  fireEvent.pointerUp(window, { ...touch, clientX: to, clientY: touch.clientY + dy });
+}
+
+const shownRows = () => screen.getAllByRole("link", { name: /Works|Labs/ }).map((link) => link.textContent);
+
+test("on a phone a sideways swipe on the rows moves to the next or previous view in tab order, and an upward drag does not", async () => {
+  vi.stubGlobal("innerWidth", 390);
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  const mine = viewOf(1, "Mine", { filters: settings.filters });
+  serveViews([mine]);
+  await openTypeList();
+  expect(selected()).toBe(copy.lists.views.all);
+
+  swipe(screen.getByRole("link", { name: "Alpha Works" }), 300, 150);
+  await waitFor(() => expect(selected()).toBe("Mine"));
+  await waitFor(() => expect(shownRows()).toEqual(scored));
+
+  swipe(screen.getByRole("link", { name: "Beta Labs" }), 200, 190, -200);
+  await pause();
+  expect(selected()).toBe("Mine");
+
+  swipe(screen.getByRole("link", { name: "Beta Labs" }), 300, 150);
+  await pause();
+  expect(selected()).toBe("Mine");
+
+  swipe(screen.getByRole("link", { name: "Beta Labs" }), 150, 300);
+  await waitFor(() => expect(selected()).toBe(copy.lists.views.all));
 });

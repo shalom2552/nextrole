@@ -38,7 +38,7 @@ export interface ListStateHandle {
   viewQuery: LoadingQuery<SavedView | null>;
   dirty: boolean;
   saving: ListState;
-  show: (id: string | null) => void;
+  show: (id: string | null) => unknown;
   pin: () => void;
   reset: () => void;
   settleAfter: () => (saved: SavedView) => Promise<void>;
@@ -153,6 +153,11 @@ function findBuiltIn(type: EntityType, viewKey: string | undefined): BuiltInView
   const view = builtInViews.find((view) => view.entityType === type.slug && view.key === viewKey);
   if (!view) throw new Error(`No built-in view ${viewKey} for ${type.slug}.`);
   return view;
+}
+
+export function savedStateOf({ place }: ListUrl, views: readonly SavedView[] | undefined, id: string | null): ListState {
+  const read = readSearch({ [viewParam]: id ?? allViewKey }, views, place);
+  return read.base ?? read.live;
 }
 
 export interface ListUrl {

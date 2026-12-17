@@ -51,7 +51,7 @@ interface Tab {
   name: string;
 }
 
-function tabsOf(loaded: readonly { id: string; key: string | null; name: string }[] | undefined): readonly Tab[] {
+export function tabsOf(loaded: readonly { id: string; key: string | null; name: string }[] | undefined): readonly Tab[] {
   const all = { id: null, name: copy.lists.views.all };
   const rows = loaded?.filter(inViewOrder) ?? [];
   const tabs = rows.map((view) => (view.key === allViewKey ? all : { id: view.id, name: view.name }));
@@ -62,7 +62,12 @@ function saveFailed(error: unknown, name: string | null) {
   showErrorToast(error, failed);
 }
 
-export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement | null>, listFailed = false): ViewTabsParts {
+export interface ViewSlide {
+  shown: string | null;
+  pick: (id: string | null) => void;
+}
+
+export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement | null>, listFailed = false, slide?: ViewSlide): ViewTabsParts {
   const { views, current, fixed, storable, loose, saving, switchTo: onSwitch, save: onSave, saveAsNew: onSaveAsNew, reset: onReset, rename: onRename, remove: onDelete, reorder: onReorder } = handle;
   const loaded = views.data;
   const saved = useMemo(() => loaded?.filter((view) => view.key === null), [loaded]);
@@ -94,7 +99,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
   const trackBox = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const actionsBox = useRef<HTMLDivElement>(null);
-  const { root: tabList, thumbAt } = useSlidingThumb<HTMLDivElement>(tabs.findIndex((tab) => tab.id === selected));
+  const { root: tabList, thumbAt } = useSlidingThumb<HTMLDivElement>(tabs.findIndex((tab) => tab.id === (slide ? slide.shown : selected)));
   const changedId = useId();
   const optionsId = useId();
 
@@ -194,7 +199,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
   function choose(id: string | null) {
     if (id === selected) return;
     setMenuFor(null);
-    onSwitch(id);
+    (slide?.pick ?? onSwitch)(id);
   }
 
   async function arrange(keys: string[], name: string): Promise<boolean> {

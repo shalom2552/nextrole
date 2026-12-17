@@ -12,7 +12,7 @@ export interface ViewsHandle {
   storable: boolean;
   loose: boolean;
   saving: ListState;
-  switchTo: (id: string | null) => void;
+  switchTo: (id: string | null) => unknown;
   save: () => Promise<void>;
   saveAsNew: () => Promise<SavedView>;
   reset: () => void;

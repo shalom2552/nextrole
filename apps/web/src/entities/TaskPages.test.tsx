@@ -343,15 +343,16 @@ test("on a phone Display offers Select Tasks: the bar opens with nothing picked,
   fireEvent.click(await screen.findByRole("button", { name: copy.lists.bulk.select(copy.terms.task.title.many) }));
   const bar = await screen.findByRole("toolbar", { name: copy.lists.bulk.selected("0"), hidden: true });
   const hidden = { hidden: true };
+  const listed = (role: string, name: string) => screen.queryAllByRole(role, { name, ...hidden }).filter((node) => !node.closest("[data-beside]"));
   expect(within(bar).queryByRole("button", { name: copy.lists.bulk.markDone, ...hidden })).toBeNull();
-  await waitFor(() => expect(screen.queryByRole("checkbox", { name: "Send the portfolio", ...hidden })).toBeNull());
-  fireEvent.click(screen.getByRole("link", { name: "Send the portfolio", ...hidden }));
-  expect(screen.getByRole("checkbox", { name: copy.common.components.selectRow("Send the portfolio"), ...hidden }).getAttribute("aria-checked")).toBe("true");
+  await waitFor(() => expect(listed("checkbox", "Send the portfolio")).toEqual([]));
+  fireEvent.click(listed("link", "Send the portfolio")[0] as HTMLElement);
+  expect(listed("checkbox", copy.common.components.selectRow("Send the portfolio"))[0]?.getAttribute("aria-checked")).toBe("true");
   expect(window.location.pathname).toBe("/tasks");
   const one = await screen.findByRole("toolbar", { name: copy.lists.bulk.selected("1"), ...hidden });
   fireEvent.click(within(one).getByRole("button", { name: copy.lists.bulk.clearSelection, ...hidden }));
   await waitFor(() => expect(screen.queryByRole("toolbar", hidden)).toBeNull());
-  expect(screen.getByRole("checkbox", { name: "Send the portfolio", ...hidden })).toBeDefined();
+  expect(listed("checkbox", "Send the portfolio")).toHaveLength(1);
 });
 
 test("a done Task's page offers Mark as Not Done, which reopens it with an Undo toast; its Due card heads no state", async () => {
