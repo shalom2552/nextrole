@@ -2177,27 +2177,17 @@ html {
   color: var(--foreground);
 }
 @media (hover: hover) {
-  :is(button, a)[data-variant="outline"][data-size]:hover {
+  :is(button, a):is([data-variant="outline"], [data-variant="destructive"])[data-size]:hover {
     border-color: var(--rule-strong);
     --button-tint: var(--row-hover);
   }
 }
-:is(button, a)[data-variant="outline"][data-size]:is(:active, [aria-expanded="true"], [aria-pressed="true"], [aria-pressed="mixed"]) {
+:is(button, a):is([data-variant="outline"], [data-variant="destructive"])[data-size]:is(:active, [aria-expanded="true"], [aria-pressed="true"], [aria-pressed="mixed"]) {
   border-color: var(--rule-strong);
   --button-tint: var(--muted);
 }
 :is(button, a)[data-variant="destructive"][data-size] {
   color: var(--destructive);
-}
-:is(button, a)[data-variant="destructive"][data-size]:active {
-  border-color: transparent;
-  background-color: var(--destructive-tint);
-}
-@media (hover: hover) {
-  :is(button, a)[data-variant="destructive"][data-size]:hover {
-    border-color: transparent;
-    background-color: var(--destructive-tint);
-  }
 }
 :is(button, a)[data-variant="ghost"][data-size] {
   border-color: transparent;
@@ -2494,6 +2484,7 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):active {
   color: var(--foreground);
 }
 button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:is(*, :hover) {
+  --button-tint: transparent;
   border-color: transparent;
   background-color: var(--destructive-fill);
   color: var(--on-destructive);
@@ -2520,7 +2511,6 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
-  --color-destructive-tint: var(--destructive-tint);
   --color-overdue: var(--overdue);
   --color-now-line: var(--now-line);
   --color-accent-foreground: var(--accent-foreground);

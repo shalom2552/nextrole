@@ -1,7 +1,7 @@
 import { copy, type OptionListDefinition, type SettingDefinition } from "@nextrole/shared";
 import { ListIcon, type LucideIcon, PaletteIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type Ref, useEffect, useId, useRef, useState } from "react";
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { canHover } from "@/lib/can-hover";
 import { cn } from "@/lib/utils";
 import { CardRowLead } from "../components/CardRow";
@@ -211,14 +211,17 @@ function OptionRow({ draft, option, helpId, readout, onDelete }: OptionRowProps)
         }}
       >
         {draft.colored && (
-          <ContextMenuItem
-            onSelect={() => {
-              changeColor.current = true;
-            }}
-          >
-            <PaletteIcon />
-            {copy.optionLists.colors.change}
-          </ContextMenuItem>
+          <>
+            <ContextMenuItem
+              onSelect={() => {
+                changeColor.current = true;
+              }}
+            >
+              <PaletteIcon />
+              {copy.optionLists.colors.change}
+            </ContextMenuItem>
+            <ContextMenuSeparator />
+          </>
         )}
         <ContextMenuItem variant="destructive" onSelect={() => onDelete(option)}>
           <Trash2Icon />

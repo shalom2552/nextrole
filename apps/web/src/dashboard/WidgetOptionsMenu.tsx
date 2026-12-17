@@ -1,10 +1,9 @@
 import { copy, type Width, widthChoices } from "@nextrole/shared";
 import { SettingsIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
-import { CommandGroup, CommandItem } from "@/components/ui/command";
-import { Switch } from "@/components/ui/switch";
+import { CommandGroup } from "@/components/ui/command";
 import { IconButton } from "../components/IconButton";
-import { MenuRule, PickerCommand, PickerFooterAction, PickerItemName, PickerList, PickerSegment, pickerGroup, pickerItem } from "../components/picker/PickerMenu";
+import { MenuRule, PickerChoiceItem, PickerCommand, PickerFooterAction, PickerItemName, PickerList, PickerSegment, pickerGroup } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { useDialogStack } from "../components/ResponsiveDialog";
 import type { CardMenu } from "./board/WidgetCard";
@@ -66,7 +65,7 @@ export function WidgetOptionsMenu({ shown, parts, pick, card, hideEmpty, open, o
               label={words.removeWidget}
               icon={Trash2Icon}
               touch={inSheet}
-              destructive="quiet"
+              destructive
               onSelect={() => {
                 removing.current = true;
                 close();
@@ -97,10 +96,7 @@ function CardItems({ card, hideEmpty, touch }: { card: CardMenu; hideEmpty: Hide
         <>
           <MenuRule />
           <CommandGroup className={pickerGroup}>
-            <CommandItem value="hideEmpty" aria-checked={hideEmpty.on} onSelect={() => hideEmpty.set(!hideEmpty.on)} className={pickerItem(touch)}>
-              <PickerItemName name={words.hideEmpty} />
-              <Switch checked={hideEmpty.on} tabIndex={-1} aria-hidden className="pointer-events-none ml-auto" />
-            </CommandItem>
+            <PickerChoiceItem value="hideEmpty" name={words.hideEmpty} checked={hideEmpty.on} toggle touch={touch} onSelect={() => hideEmpty.set(!hideEmpty.on)} />
           </CommandGroup>
         </>
       )}

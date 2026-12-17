@@ -3,6 +3,7 @@ import { Command as CommandPrimitive } from "cmdk";
 import { CheckIcon, ChevronsDownIcon, type LucideIcon, PlusIcon, RotateCwIcon } from "lucide-react";
 import { type ComponentProps, createContext, type KeyboardEvent, type ReactNode, type RefObject, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { errorReason } from "../../api/client";
 import { SegmentedControl, segmentedFill } from "../SegmentedControl";
@@ -256,6 +257,7 @@ interface PickerChoiceItemProps {
   checked?: boolean | undefined;
   disabled?: boolean;
   box?: boolean;
+  toggle?: boolean;
   keywords?: string[];
   lead?: ReactNode;
   name?: string;
@@ -265,14 +267,15 @@ interface PickerChoiceItemProps {
   children?: ReactNode;
 }
 
-export function PickerChoiceItem({ value, checked, disabled, box = false, keywords, lead, name, touch, className, onSelect, children }: PickerChoiceItemProps) {
+export function PickerChoiceItem({ value, checked, disabled, box = false, toggle = false, keywords, lead, name, touch, className, onSelect, children }: PickerChoiceItemProps) {
   return (
     <CommandItem value={value} disabled={disabled} keywords={keywords} aria-checked={checked} onSelect={onSelect} className={cn(pickerItem(touch), className)}>
       {box && <PickerCheckBox checked={checked === true} />}
       {lead !== undefined && <PickerLead>{lead}</PickerLead>}
       {name !== undefined && <PickerItemName name={name} />}
       {children}
-      {!box && checked !== undefined && <CheckIcon aria-hidden className={cn("ml-auto", !checked && "opacity-0")} />}
+      {toggle && <Switch checked={checked === true} tabIndex={-1} aria-hidden className="pointer-events-none ml-auto" />}
+      {!box && !toggle && checked !== undefined && <CheckIcon aria-hidden className={cn("ml-auto", !checked && "opacity-0")} />}
     </CommandItem>
   );
 }
@@ -340,7 +343,7 @@ interface PickerActionProps {
   icon: LucideIcon;
   touch: boolean;
   disabled?: boolean;
-  destructive?: boolean | "quiet";
+  destructive?: boolean;
   note?: string | undefined;
   className?: string;
   onSelect: (pressed: HTMLButtonElement) => unknown;
@@ -373,12 +376,11 @@ export function PickerAction({ label, icon, touch, disabled = false, destructive
       className={cn(
         menuRow(touch),
         "aria-disabled:cursor-default aria-disabled:hover:bg-transparent",
-        destructive === true && "text-destructive",
-        destructive === "quiet" && "hover:bg-destructive-tint hover:text-destructive focus-visible:bg-destructive-tint focus-visible:text-destructive",
+        destructive && "text-destructive",
         className,
       )}
     >
-      <span className={cn("flex shrink-0", dim, destructive === "quiet" && "text-destructive")}>
+      <span className={cn("flex shrink-0", dim)}>
         <MenuRowIcon icon={icon} />
       </span>
       {note ? (
