@@ -35,8 +35,10 @@ export interface PickerSurfaceBase {
   onEscape?: () => void;
   afterClose?: () => unknown;
   footer?: (inSheet: boolean) => ReactNode;
-  children: (inSheet: boolean, close: () => void) => ReactNode;
+  children: (inSheet: boolean, close: PickerClose) => ReactNode;
 }
+
+export type PickerClose = (then?: () => void) => void;
 
 type PickerSurfaceProps = PickerSurfaceBase & PickerOpener;
 
@@ -81,7 +83,11 @@ export function SheetBody({ slot, form = false, footer, children }: SheetBodyPro
 }
 
 function PickerView({ slot, form, footer, children }: Pick<PickerSurfaceBase, "slot" | "form" | "footer" | "children">) {
-  const { close } = useDialogView();
+  const view = useDialogView();
+  const close: PickerClose = (then) => {
+    view.close();
+    then?.();
+  };
   return (
     <SheetBody slot={slot} form={form} footer={footer?.(true)}>
       {children(true, close)}
@@ -110,7 +116,18 @@ export function PickerSurface({
 }: PickerSurfaceProps) {
   const { sheet, touch } = usePickerSheet();
   const stack = useDialogStack();
-  const close = () => onOpenChange(false);
+  const pending = useRef<(() => void) | null>(null);
+  const close: PickerClose = (then) => {
+    pending.current = then ?? null;
+    onOpenChange(false);
+  };
+  const closed = () => {
+    const then = pending.current;
+    pending.current = null;
+    then?.();
+    const handled = afterClose?.() === true;
+    return then !== null || handled;
+  };
   const triggerRef = useRef<HTMLButtonElement>(null);
   const tabbedOn = useRef(false);
   const [content, setContent] = useState<HTMLDivElement | null>(null);
@@ -130,12 +147,12 @@ export function PickerSurface({
   }
 
   if (sheet) {
-    const closed = () => {
+    const sheetClosed = () => {
       if (anchor?.isConnected) anchor.focus({ preventScroll: true });
-      afterClose?.();
+      closed();
     };
     return (
-      <PickerSheet open={open} onOpenChange={onOpenChange} title={title} shortTitle={shortTitle} trigger={trigger} slot={slot} form={form} afterClose={closed} footer={footer?.(true)}>
+      <PickerSheet open={open} onOpenChange={onOpenChange} title={title} shortTitle={shortTitle} trigger={trigger} slot={slot} form={form} afterClose={sheetClosed} footer={footer?.(true)}>
         {children(true, close)}
       </PickerSheet>
     );
@@ -185,7 +202,7 @@ export function PickerSurface({
             event.preventDefault();
             anchor.focus();
           }
-          if (afterClose?.() === true) event.preventDefault();
+          if (closed()) event.preventDefault();
         }}
         collisionPadding={pageGutter()}
         side={place.side}

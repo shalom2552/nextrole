@@ -16,7 +16,7 @@ import {
   PickerRetry,
 } from "./picker/PickerMenu";
 import { PickerSearch } from "./picker/PickerSearch";
-import { PickerSurface, usePickerSheet } from "./picker/PickerSurface";
+import { type PickerClose, PickerSurface, usePickerSheet } from "./picker/PickerSurface";
 import { PickerTrigger } from "./picker/PickerTrigger";
 import { type LoadingQuery, loadFailure } from "../api/query-client";
 
@@ -144,7 +144,7 @@ interface ChoiceViewProps<V extends string> {
 interface ChoiceMenuProps<V extends string> extends ChoiceViewProps<V> {
   touch: boolean;
   load?: ChoiceLoad | undefined;
-  close: () => void;
+  close: PickerClose;
 }
 
 function ChoiceMenu<V extends string>({ label, value, choices, footer, search, clearable, touch, load, close, onPick }: ChoiceMenuProps<V>) {
@@ -188,17 +188,7 @@ function ChoiceMenu<V extends string>({ label, value, choices, footer, search, c
         ))}
         {canCreate && <PickerCreateItem label={create.label(name)} touch={touch} onSelect={() => pick(create.value(name))} />}
       </PickerList>
-      {footer && (
-        <PickerFooterAction
-          label={footer.label}
-          icon={SlidersHorizontalIcon}
-          touch={touch}
-          onSelect={() => {
-            close();
-            footer.onSelect();
-          }}
-        />
-      )}
+      {footer && <PickerFooterAction label={footer.label} icon={SlidersHorizontalIcon} touch={touch} onSelect={() => close(footer.onSelect)} />}
     </PickerCommand>
   );
 }

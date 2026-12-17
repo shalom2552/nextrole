@@ -51,3 +51,27 @@ test("on a phone a choice inside a confirm dialog over a sheet opens above the d
     window.innerWidth = desktopWidth;
   }
 });
+
+test("a footer action runs only once the menu has closed, so the menu never shows without its field", async () => {
+  let menuOpenOnAction: boolean | undefined;
+  render(
+    <ChoicePicker
+      label="List"
+      value={null}
+      choices={choices}
+      footer={{
+        label: "Edit List",
+        onSelect: () => {
+          menuOpenOnAction = screen.queryByRole("option", { name: "Engineer" }) !== null;
+        },
+      }}
+      onPick={() => {}}
+      trigger={(open) => <PickerTrigger role="combobox" aria-label="List" aria-expanded={open} text={undefined} placeholder="Choose" />}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole("combobox", { name: "List" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit List" }));
+
+  await waitFor(() => expect(menuOpenOnAction).toBe(false));
+});

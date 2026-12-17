@@ -19,7 +19,7 @@ import {
   PickerLoading,
   PickerNoneItem,
 } from "../components/picker/PickerMenu";
-import { PickerSurface, usePickerSheet } from "../components/picker/PickerSurface";
+import { type PickerClose, PickerSurface, usePickerSheet } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
 import { ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
 import { loadFailure } from "../api/query-client";
@@ -61,7 +61,6 @@ export function OptionPicker(props: OptionPickerProps) {
   const list = useOptionList(definition);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
-  const openEditorAfterClose = useRef(false);
   const stack = useDialogStack();
   const { touch, sheet } = usePickerSheet();
 
@@ -92,22 +91,14 @@ export function OptionPicker(props: OptionPickerProps) {
 
   const latest = useRef(props);
   latest.current = props;
-  const menu = (inSheet: boolean, close: () => void) =>
-    inSheet && stack ? <PushedMenu latest={latest} close={close} /> : <PickerMenu {...props} options={options} list={list} touch={touch} close={close} onEdit={inSheet ? undefined : openEditor} />;
   const view = listEditView(definition);
-
-  function openEditor() {
-    openEditorAfterClose.current = true;
-    setOpen(false);
-  }
-
-  function afterPickerClose() {
-    if (!openEditorAfterClose.current) return;
-    openEditorAfterClose.current = false;
-    if (stack) stack.push(view);
-    else setEditing(true);
-    return true;
-  }
+  const openEditor = () => (stack ? stack.push(view) : setEditing(true));
+  const menu = (inSheet: boolean, close: PickerClose) =>
+    inSheet && stack ? (
+      <PushedMenu latest={latest} close={close} />
+    ) : (
+      <PickerMenu {...props} options={options} list={list} touch={touch} close={close} onEdit={inSheet ? undefined : () => close(openEditor)} />
+    );
 
   const trigger = props.trigger ?? (
     <PickerTrigger
@@ -127,7 +118,7 @@ export function OptionPicker(props: OptionPickerProps) {
 
   return (
     <>
-      <PickerSurface open={open} onOpenChange={setOpen} title={label} trigger={trigger} slot="option-picker" dialogView="list" afterClose={afterPickerClose}>
+      <PickerSurface open={open} onOpenChange={setOpen} title={label} trigger={trigger} slot="option-picker" dialogView="list">
         {menu}
       </PickerSurface>
       {!stack && !sheet && (
