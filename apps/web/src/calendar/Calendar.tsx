@@ -182,14 +182,17 @@ interface PlacedWeek {
 
 const withoutChips = (timed: ReadonlyMap<string, Placed[]>) => new Map([...timed].map(([day, placed]) => [day, placed.filter(({ pin }) => pin === null).map((each) => ({ ...each, chipFrom: null }))]));
 
-interface ChipScale {
+interface GridScale {
   width: number;
   rem: number;
   minutes: number;
+  least: number;
 }
 
-function useChipScale(calendar: RefObject<HTMLElement | null>, dayCount: number): ChipScale {
-  const [scale, setScale] = useState<ChipScale>({ width: 0, rem: 0, minutes: shortest });
+const minutesOf = (length: number, hour: number) => Math.max(shortest, Math.ceil((length * 60) / hour));
+
+function useGridScale(calendar: RefObject<HTMLElement | null>, dayCount: number): GridScale {
+  const [scale, setScale] = useState<GridScale>({ width: 0, rem: 0, minutes: shortest, least: shortest });
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new day count changes the column width while the section keeps its size.
   useLayoutEffect(() => {
     const box = calendar.current;
@@ -198,11 +201,14 @@ function useChipScale(calendar: RefObject<HTMLElement | null>, dayCount: number)
     const measure = () => {
       const width = box.querySelector<HTMLElement>("[data-step='0'] [data-slot=calendar-day]")?.clientWidth ?? 0;
       const hour = (grid?.offsetHeight ?? 0) / 24;
-      const row = Number.parseFloat(getComputedStyle(box).getPropertyValue("--calendar-over-row"));
-      if (width === 0 || hour === 0 || !Number.isFinite(row)) return;
+      const style = getComputedStyle(box);
+      const row = Number.parseFloat(style.getPropertyValue("--calendar-over-row"));
+      const item = Number.parseFloat(style.getPropertyValue("--calendar-item-least"));
+      if (width === 0 || hour === 0 || !Number.isFinite(row) || !Number.isFinite(item)) return;
       const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-      const minutes = Math.max(shortest, Math.ceil((row * 60) / hour));
-      setScale((was) => (was.width === width && was.rem === rem && was.minutes === minutes ? was : { width, rem, minutes }));
+      const minutes = minutesOf(row, hour);
+      const least = minutesOf(item, hour);
+      setScale((was) => (was.width === width && was.rem === rem && was.minutes === minutes && was.least === least ? was : { width, rem, minutes, least }));
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -213,10 +219,10 @@ function useChipScale(calendar: RefObject<HTMLElement | null>, dayCount: number)
   return scale;
 }
 
-function useTimed(week: WeekItems | null | undefined, timeZone: string, minutes: number) {
+function useTimed(week: WeekItems | null | undefined, timeZone: string, { minutes, least }: GridScale) {
   const days = week?.days ?? noDays;
   const items = week?.items ?? noItems;
-  return useMemo(() => placeTimed(items, days, timeZone, shortest, minutes), [items, days, timeZone, minutes]);
+  return useMemo(() => placeTimed(items, days, timeZone, shortest, minutes, least), [items, days, timeZone, minutes, least]);
 }
 
 function usePlaced(step: Slot, week: WeekItems | null | undefined, placed: ReadonlyMap<string, Placed[]>, timeZone: string, fits: boolean): PlacedWeek | null {
@@ -280,10 +286,10 @@ export function Calendar({
   const hexOf = usePaletteHex();
   const current = useMemo(() => ({ days, items, more, busy }), [days, items, more, busy]);
   const calendar = useRef<HTMLElement>(null);
-  const scale = useChipScale(calendar, days.length);
-  const shownTimed = useTimed(current, timeZone, scale.minutes);
-  const beforeTimed = useTimed(previous, timeZone, scale.minutes);
-  const afterTimed = useTimed(next, timeZone, scale.minutes);
+  const scale = useGridScale(calendar, days.length);
+  const shownTimed = useTimed(current, timeZone, scale);
+  const beforeTimed = useTimed(previous, timeZone, scale);
+  const afterTimed = useTimed(next, timeZone, scale);
   const fitsWith = (placed: ReadonlyMap<string, Placed[]>) => glance !== undefined || scale.width === 0 || chipsFit(scale.width, scale.rem, chipLanes(placed));
   const fits = fitsWith(shownTimed);
   const shown = usePlaced(0, current, shownTimed, timeZone, fits) as PlacedWeek;
@@ -309,7 +315,7 @@ export function Calendar({
   const oneDay = days.length === 1;
   const fit = useMemo(() => (glance?.fits ? fitAround(hours, timed) : null), [glance?.fits, hours, timed]);
   const shownHours = fit ?? hours;
-  const style = { "--calendar-days": days.length, "--calendar-hours-shown": Math.max(1, (shownHours.to - shownHours.from) / 60), "--calendar-shortest": shortest } as CSSProperties;
+  const style = { "--calendar-days": days.length, "--calendar-hours-shown": Math.max(1, (shownHours.to - shownHours.from) / 60), "--calendar-shortest": scale.least } as CSSProperties;
   const headBox = useRef<HTMLDivElement>(null);
   const headHeight = useRef(0);
   useLayoutEffect(() => {
@@ -813,7 +819,7 @@ const WeekColumns = memo(function WeekColumns({ step, days, today, dayLabel, bus
 });
 
 const spanStyle = ({ span, lane, lanes }: Pick<Placed, "span" | "lane" | "lanes">) =>
-  ({ top: percent(span.top), height: `calc(${percent(span.bottom - span.top)} - var(--spacing-calendar-item-below))`, "--item-lane": lane, "--item-lanes": lanes }) as CSSProperties;
+  ({ top: percent(span.top), "--item-minutes": span.bottom - span.top, "--item-lane": lane, "--item-lanes": lanes }) as CSSProperties;
 
 const placeStyle = (place: Omit<Placed, "item">): CSSProperties =>
   place.pin
@@ -967,7 +973,6 @@ function BlockHandle({ item, place, onTap }: { item: DatedItem; place: Omit<Plac
           ...spanStyle(place),
           "--handle-above": `min(var(--spacing-calendar-handle-above), ${percent((place.span.bottom - place.span.top) / 2)})`,
           top: `calc(${percent(place.span.bottom)} - var(--handle-above))`,
-          height: undefined,
         } as CSSProperties
       }
       onClick={(event) => {

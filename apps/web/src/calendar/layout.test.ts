@@ -198,6 +198,19 @@ test("lanes go by drawn height: an item shorter than the shortest drawn length s
   expect(shape(placeTimed([sweep], days, "UTC", shortest).get("2026-12-07"))).toEqual([["Sweep", 600, 615, 0, 1, false]]);
 });
 
+test("a drawn least longer than the shortest puts back-to-back items side by side and keeps their spans", () => {
+  const days = daysFrom("2026-12-07");
+  const items = [block("Log", "2026-12-07T19:00:00.000Z", "2026-12-07T19:30:00.000Z"), block("Walkthrough", "2026-12-07T19:30:00.000Z", "2026-12-07T20:00:00.000Z")];
+  expect(shape(placeTimed(items, days, "UTC", shortest).get("2026-12-07"))).toEqual([
+    ["Log", 1140, 1170, 0, 1, false],
+    ["Walkthrough", 1170, 1200, 0, 1, false],
+  ]);
+  expect(shape(placeTimed(items, days, "UTC", shortest, shortest, 40).get("2026-12-07"))).toEqual([
+    ["Log", 1140, 1170, 0, 2, false],
+    ["Walkthrough", 1170, 1200, 1, 2, false],
+  ]);
+});
+
 test("a one-line item takes no lane from a Block: it is a chip at its own time, items close in time stack down from the first, and the Block notes where its first chip starts", () => {
   const at = (time: string) => `2026-12-07T${time}:00.000Z`;
   const placed = placeTimed(

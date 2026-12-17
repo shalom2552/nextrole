@@ -128,10 +128,10 @@ function placeDay(pieces: readonly Piece[], shortest: number, chipMinutes: numbe
   return [...spans, ...pinned, ...inLanes(free, shortest)].sort(byPlace);
 }
 
-export function placeTimed(items: readonly DatedItem[], days: readonly string[], timeZone: string, shortest: number, chipMinutes = shortest): ReadonlyMap<string, Placed[]> {
+export function placeTimed(items: readonly DatedItem[], days: readonly string[], timeZone: string, shortest: number, chipMinutes = shortest, least = shortest): ReadonlyMap<string, Placed[]> {
   const pieces = new Map(days.map((day) => [day, [] as Piece[]]));
   for (const item of items) for (const piece of piecesOf(item, days, timeZone, shortest)) pieces.get(piece.span.day)?.push(piece);
-  return new Map([...pieces].map(([day, list]) => [day, placeDay(list, shortest, Math.max(shortest, chipMinutes))]));
+  return new Map([...pieces].map(([day, list]) => [day, placeDay(list, Math.max(shortest, least), Math.max(shortest, chipMinutes))]));
 }
 
 function allDayOrder(timeZone: string): (a: DatedItem, b: DatedItem) => number {

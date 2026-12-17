@@ -328,6 +328,8 @@
   --spacing-calendar-item-gap: 0.375rem;
   --spacing-calendar-routine-mark: 0.75rem;
   --spacing-calendar-item-below: 0.125rem;
+  --spacing-calendar-item-line: max(var(--text-calendar-title--line-height), var(--spacing-control-icon));
+  --spacing-calendar-item-least: calc(var(--spacing-calendar-item-line) + 2 * var(--spacing-hairline) + var(--spacing-calendar-item-below));
   --spacing-calendar-hour-min: 2.5rem;
   --spacing-calendar-hour-x: 0.5rem;
   --spacing-calendar-hour-y: 0.125rem;
@@ -2823,10 +2825,16 @@ html[data-theme-switching] {
   inherits: true;
   initial-value: 0px;
 }
+@property --calendar-item-least {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
 [data-slot="calendar"] {
   contain: size layout style;
   --calendar-chip-share: 0.4;
   --calendar-over-row: var(--spacing-calendar-over-row);
+  --calendar-item-least: var(--spacing-calendar-item-least);
   --calendar-columns: var(--spacing-calendar-gutter) minmax(0, 1fr);
   --calendar-week: repeat(var(--calendar-days), minmax(0, 1fr));
 }
@@ -2886,7 +2894,6 @@ html[data-theme-switching] {
   right: var(--pin-edge);
   width: calc(var(--calendar-chip-share) * ((100% - var(--calendar-end-inset)) / var(--item-lanes) - var(--spacing-calendar-item-gap)));
   height: var(--calendar-over-row);
-  min-height: 0;
   margin-top: calc(var(--item-slot) * var(--calendar-over-row));
   border-width: var(--spacing-hairline);
   container: none;
@@ -2915,8 +2922,10 @@ html[data-theme-switching] {
     var(--spacing-calendar-item-x)
   );
 }
-:is([data-slot="calendar-item"], [data-slot="calendar-tick"], [data-slot="calendar-draft"], [data-slot="calendar-ghost"]) {
-  min-height: max(calc(var(--calendar-hour) * var(--calendar-shortest) / 60), calc(var(--text-calendar-title--line-height) + 2 * (var(--spacing-calendar-item-y) + var(--spacing-hairline))));
+:is([data-slot="calendar-item"], [data-slot="calendar-tick"], [data-slot="calendar-draft"], [data-slot="calendar-ghost"]):not([data-pinned]) {
+  --item-height: calc(var(--calendar-hour) * max(var(--item-minutes, 0), var(--calendar-shortest)) / 60 - var(--spacing-calendar-item-below));
+  height: var(--item-height);
+  padding-block: clamp(0px, (var(--item-height) - var(--spacing-calendar-item-line)) / 2 - var(--spacing-hairline), var(--spacing-calendar-item-y));
 }
 [data-slot="calendar-item"][data-ends]::after {
   content: "";

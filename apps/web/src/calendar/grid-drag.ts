@@ -217,7 +217,7 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
   let liftKey: string | null = null;
   let changed = false;
   let drawn: { key: string; span: Span; times: BlockTimes } | null = null;
-  let height = -1;
+  let shownMinutes = -1;
   let width = -1;
   let frame = 0;
 
@@ -246,11 +246,11 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
     const column = geometry.width / days.length;
     const x = days.indexOf(next.span.day) * column;
     const y = (next.span.top / 60) * geometry.hour;
-    const tall = ((next.span.bottom - next.span.top) / 60) * geometry.hour;
+    const length = next.span.bottom - next.span.top;
     ghost.style.setProperty("translate", `${x}px ${y}px`);
-    if (tall !== height) {
-      height = tall;
-      ghost.style.height = `calc(${tall}px - var(--spacing-calendar-item-below))`;
+    if (length !== shownMinutes) {
+      shownMinutes = length;
+      ghost.style.setProperty("--item-minutes", `${length}`);
     }
     if (column !== width) {
       width = column;
@@ -285,7 +285,6 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
     () => {
       measure();
       width = -1;
-      height = -1;
       drawn = null;
       soon();
     },
