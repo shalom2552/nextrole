@@ -167,7 +167,7 @@ function NewRecordForm({ type, icon, caption, newRow }: Omit<NewPageProps, "type
       relatedRecords={related}
       fieldsPath={fieldsPagePath(type.slug)}
       notesCaption={caption && <p aria-hidden className="h-(--text-caption--line-height)" />}
-      headerAction={phone ? undefined : buttons}
+      formActions={phone ? undefined : buttons}
       onSave={editField}
       onNameEnter={() => setSaveNext(true)}
       onRelated={(record) => setPicked((current) => ({ ...current, [record.id]: record }))}

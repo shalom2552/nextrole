@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { richTextSize } from "../components/rich-text/RichTextFrame";
 import { type Action, MoreMenu } from "../components/Actions";
 import { Page } from "../components/Page";
+import { ActionRow } from "../components/page-parts";
 import { RecordFact, RecordLayout, RecordProperties, RecordProperty, RecordSwitch } from "../components/RecordLayout";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { useToday } from "../hooks/use-today";
@@ -38,6 +39,7 @@ interface EntityRecordViewProps {
   related?: ReactNode;
   notesCaption?: ReactNode;
   headerAction?: ReactNode;
+  formActions?: ReactNode;
   recordId?: string;
   current?: boolean;
   relatedRecords?: EntityRecord["related"];
@@ -151,6 +153,7 @@ export function EntityRecordView({
   related,
   notesCaption,
   headerAction,
+  formActions,
   recordId,
   current,
   relatedRecords,
@@ -281,6 +284,11 @@ export function EntityRecordView({
           {inline(field)}
         </div>
       ))}
+      {formActions && (
+        <ActionRow data-slot="record-form-end" className="justify-end">
+          {formActions}
+        </ActionRow>
+      )}
     </Page>
   );
   return draft ? <UnsavedChangesGuard when={draftDirty === true}>{page}</UnsavedChangesGuard> : page;
