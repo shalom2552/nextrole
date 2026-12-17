@@ -18,7 +18,7 @@ import {
   weekdayOf,
   whenDay,
 } from "@nextrole/shared";
-import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { matchesChord } from "@/lib/chord";
 import { cn } from "@/lib/utils";
 import { browserTimeZone } from "../../api/client";
@@ -27,6 +27,7 @@ import { FoldWell } from "../../components/FoldWell";
 import { PickerSurface } from "../../components/picker/PickerSurface";
 import { PickerTrigger } from "../../components/picker/PickerTrigger";
 import { RecordProperty } from "../../components/RecordLayout";
+import { pressedOn } from "../../components/ResponsiveDialog";
 import { SegmentedControl, SegmentedToggles, segmentedFill } from "../../components/SegmentedControl";
 import { Stepper } from "../../components/Stepper";
 import { useUnsavedDraft } from "../../components/UnsavedChangesGuard";
@@ -95,10 +96,11 @@ interface RepeatFieldsProps {
   reminder: Reminder;
   property?: boolean;
   instant?: boolean;
+  offSwitch?: RefObject<HTMLElement | null>;
   onSave: (next: Reminder) => unknown;
 }
 
-export function RepeatFields({ id, name, reminder, property = false, instant = false, onSave }: RepeatFieldsProps) {
+export function RepeatFields({ id, name, reminder, property = false, instant = false, offSwitch, onSave }: RepeatFieldsProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const phone = useBelow("md");
@@ -157,8 +159,8 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
     const forget = () => {
       pressedInside.current = false;
     };
-    const pressed = () => {
-      if (!pressedInside.current) leave.current();
+    const pressed = (event: PointerEvent) => {
+      if (!pressedInside.current && !pressedOn(event, offSwitch?.current)) leave.current();
     };
     document.addEventListener("pointerdown", forget, true);
     document.addEventListener("keydown", forget, true);
@@ -169,13 +171,14 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
       document.removeEventListener("keydown", forget, true);
       document.removeEventListener("pointerdown", pressed);
     };
-  }, [phone, open]);
+  }, [phone, open, offSwitch]);
 
   function blurred() {
     if (!phone || !open) return;
     window.clearTimeout(leaving.current);
     leaving.current = window.setTimeout(() => {
-      if (!document.hasFocus() || pressedInside.current || root.current?.contains(document.activeElement)) return;
+      const inside = [root, offSwitch].some((part) => part?.current?.contains(document.activeElement));
+      if (!document.hasFocus() || pressedInside.current || inside) return;
       leave.current();
     });
   }
@@ -328,6 +331,7 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
       onOpenChange={surfaceChange}
       title={words.repeat}
       slot="repeat-popover"
+      keepOpenOn={offSwitch}
       onEscape={revert}
       className="w-[clamp(var(--spacing-relation-picker),var(--radix-popover-trigger-width),var(--spacing-picker-menu-max))] p-well"
       trigger={trigger}
@@ -366,7 +370,7 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
           {control}
         </>
       )}
-      <FoldWell open={phone && open} id={ids.well} label={words.repeat} scrollOnOpen fillRow className="mt-label flex flex-col gap-well rounded-panel bg-panel-tint p-well">
+      <FoldWell open={phone && open} id={ids.well} label={words.repeat} scrollOnOpen fieldLook className="mt-label flex flex-col gap-well rounded-panel bg-panel-tint p-well">
         {controls}
       </FoldWell>
     </div>

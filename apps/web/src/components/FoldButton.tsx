@@ -2,14 +2,15 @@ import { ChevronDownIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
-type FoldButtonProps = ComponentProps<"button"> & { open: boolean; controls: string; opensBelow?: boolean };
+type FoldButtonProps = ComponentProps<"button"> & { open: boolean; controls: string; opensBelow?: boolean; row?: boolean };
 
-export function FoldButton({ open, controls, opensBelow = false, className, children, ...props }: FoldButtonProps) {
+export function FoldButton({ open, controls, opensBelow = false, row = false, className, children, ...props }: FoldButtonProps) {
   return (
     <button
       type="button"
+      data-slot={row ? "fold-row" : undefined}
       aria-expanded={open}
-      className={cn("-ms-button-x flex items-center gap-group-gap rounded-item px-button-x text-start pointer-coarse:min-h-button-hit", className)}
+      className={cn("flex items-center text-start", !row && "-ms-button-x gap-group-gap rounded-item px-button-x pointer-coarse:min-h-button-hit", className)}
       {...props}
       aria-controls={open ? controls : undefined}
     >

@@ -57,12 +57,19 @@ export function routineRoutes(db: Db, registrations: readonly EntityRegistration
   const read = blockType.fields.filter((field) => ["name", "color", start.key, "end"].includes(field.key));
   const columns = Object.fromEntries([["id", table.id], ...read.flatMap((field) => columnKeys(field).map((key) => [key, column(key)]))]);
 
-  async function detachOwned(tx: JournalTx, ids: readonly string[], removeEmpty = true, extraRemove: readonly string[] = []) {
+  const idOf = (row: { id: unknown }) => row.id as string;
+
+  async function detachOwned(tx: JournalTx, ids: readonly string[]): Promise<ReadonlySet<string>> {
     const records = ids.length > 0 ? await store.getMany(tx, ids, []) : [];
-    const detach = records.filter((record) => hasRoutineOwn(record.values)).map((record) => record.id);
-    const drop = [...extraRemove, ...(removeEmpty ? records.filter((record) => !hasRoutineOwn(record.values)).map((record) => record.id) : [])];
-    if (detach.length > 0) await store.updateMany(tx, detach, detachedPart);
-    if (drop.length > 0) await store.remove(tx, drop);
+    const owned = records.filter((record) => hasRoutineOwn(record.values)).map(idOf);
+    if (owned.length > 0) await store.updateMany(tx, owned, detachedPart);
+    return new Set(owned);
+  }
+
+  async function dropParts(tx: JournalTx, ids: readonly string[]) {
+    const kept = await detachOwned(tx, ids);
+    const dropped = ids.filter((id) => !kept.has(id));
+    if (dropped.length > 0) await store.remove(tx, dropped);
   }
 
   async function syncFutureParts(tx: JournalTx, id: string, was: RoutineBlock, now: RoutineBlock, today: string, timeZone: string) {
@@ -76,11 +83,11 @@ export function routineRoutes(db: Db, registrations: readonly EntityRegistration
     const updates: PartUpdate[] = [];
     for (const row of later) {
       const synced = routinePartSync(was, now, row.day as string, timeZone);
-      if (synced === "detach") dropped.push(row.id as string);
-      else if (synced !== null) updates.push({ id: row.id as string, values: synced });
+      if (synced === "detach") dropped.push(idOf(row));
+      else if (synced !== null) updates.push({ id: idOf(row), values: synced });
     }
     await updatePartRows(tx, store, table, blockType, updates);
-    await detachOwned(tx, dropped);
+    await dropParts(tx, dropped);
   }
 
   async function lockedRoutine(tx: JournalTx, id: string): Promise<EntityRecord> {
@@ -159,25 +166,16 @@ export function routineRoutes(db: Db, registrations: readonly EntityRegistration
               .from(table)
               .where(and(eq(link, found.id), eq(skipped, false)))
               .orderBy(asc(table.id));
-            await detachOwned(
-              tx,
-              liveParts.map((row) => row.id as string),
-              false,
-            );
+            await detachOwned(tx, liveParts.map(idOf));
             await store.remove(tx, [found.id]);
           } else {
             await store.update(tx, found.id, { [start.key]: ending.start });
             const later = await tx
-              .select({ id: table.id, skipped })
+              .select({ id: table.id })
               .from(table)
               .where(and(eq(link, found.id), gte(day, today)))
               .orderBy(asc(table.id));
-            await detachOwned(
-              tx,
-              later.filter((row) => !row.skipped).map((row) => row.id as string),
-              true,
-              later.filter((row) => row.skipped === true).map((row) => row.id as string),
-            );
+            await dropParts(tx, later.map(idOf));
           }
           return changeLabel.deleted(thing, routineOf(found, timeZone).name);
         },

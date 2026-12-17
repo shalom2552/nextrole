@@ -21,7 +21,7 @@ export function calendarDate(value: string): string | null {
 
 export const isCalendarDay = (value: unknown): value is string => typeof value === "string" && calendarDate(value) !== null;
 
-function utcDay(year: number, month: number, date: number): Date {
+export function utcDay(year: number, month: number, date: number): Date {
   const at = new Date(0);
   at.setUTCFullYear(year, month, date);
   return at;

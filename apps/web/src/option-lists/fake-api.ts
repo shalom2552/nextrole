@@ -6,6 +6,7 @@ import {
   listTitleTaken,
   nextColor,
   optionNameTaken,
+  parseOptionCreate,
   type Option,
   type OptionListDefinition,
   type OptionListSave,
@@ -107,8 +108,10 @@ export function fakeOptionListsApi(
 
     if (method === "GET") return Response.json(current.toSorted((a, b) => a.position - b.position));
     if (method === "POST") {
-      const { name, color, extras } = JSON.parse(String(init?.body));
-      if (current.some((option) => option.name.toLowerCase() === String(name).toLowerCase())) {
+      const created = parseOptionCreate(definition, JSON.parse(String(init?.body)));
+      if (!created.ok) return Response.json({ message: created.message }, { status: 400 });
+      const { name, color, extras = extrasDefaults(definition) } = created.value;
+      if (current.some((option) => option.name.toLowerCase() === name.toLowerCase())) {
         return Response.json({ message: optionNameTaken(definition, name) }, { status: 409 });
       }
       const option: Option = {
@@ -122,7 +125,7 @@ export function fakeOptionListsApi(
             current.map((one) => one.color),
           ) ??
           "",
-        extras: { ...extrasDefaults(definition), ...extras },
+        extras,
       };
       lists[slug] = [...current, option];
       return Response.json({ data: option, change: change(changeLabel.addedTo(name, listName(definition))) });

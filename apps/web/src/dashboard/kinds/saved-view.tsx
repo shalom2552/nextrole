@@ -297,7 +297,7 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
       {() => (
         <div ref={keep} className="flex min-w-0 flex-col">
           {board && addRow}
-          {empty && (board || !addRow) ? (
+          {board && empty ? (
             empty
           ) : board ? (
             <OptionSources value={optionSource}>

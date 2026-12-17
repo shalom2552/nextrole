@@ -35,12 +35,11 @@ const { notes } = apiEntityParts;
 const noteNames = { id: notes.table.id, name: notes.title() };
 
 async function sourceNames(tx: JournalTx, named: Record<NameSource, string[]>): Promise<SourceNames> {
-  const views =
+  const viewRows =
     named.views.length === 0
       ? []
-      : tx.select({ id: savedViews.id, entityType: savedViews.entityType, key: savedViews.key, name: savedViews.name }).from(savedViews).where(inArray(savedViews.id, named.views));
-  const noted = named.notes.length === 0 ? [] : tx.select(noteNames).from(notes.table).where(inArray(notes.table.id, named.notes));
-  const [viewRows, noteRows] = await Promise.all([views, noted]);
+      : await tx.select({ id: savedViews.id, entityType: savedViews.entityType, key: savedViews.key, name: savedViews.name }).from(savedViews).where(inArray(savedViews.id, named.views));
+  const noteRows = named.notes.length === 0 ? [] : await tx.select(noteNames).from(notes.table).where(inArray(notes.table.id, named.notes));
   return new Map([...viewRows.map((row) => [row.id, viewTitle(row)] as const), ...(noteRows as { id: string; name: string }[]).map((row) => [row.id, row.name] as const)]);
 }
 

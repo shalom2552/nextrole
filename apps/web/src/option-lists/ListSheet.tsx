@@ -1,5 +1,5 @@
 import { copy, count, isBuiltInList, type OptionListRef, shownTypes } from "@nextrole/shared";
-import { ChevronDownIcon, LockIcon, Trash2Icon } from "lucide-react";
+import { LockIcon, Trash2Icon } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -7,11 +7,13 @@ import { cn } from "@/lib/utils";
 import { failureMessage } from "../api/client";
 import { loadFailure } from "../api/query-client";
 import { ErrorText } from "../components/ErrorText";
+import { FoldButton } from "../components/FoldButton";
 import { FoldWell } from "../components/FoldWell";
 import { IconMark } from "../components/IconMark";
 import { LinkRows } from "../components/LinkRows";
 import { Loaded, LoadingBlock } from "../components/LoadError";
 import { DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog";
+import { settingRowLook } from "../components/SettingRow";
 import { useAllCustomFields } from "../custom-fields/api";
 import { useLast } from "../hooks/use-last";
 import { listDescription, useDeleteList, useListDefinition } from "./api";
@@ -78,7 +80,7 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
   );
 }
 
-const usedByRowLook = "flex min-h-setting-row w-full items-center justify-between gap-setting-columns px-card py-setting-row-y text-start text-setting-title";
+const usedByRowLook = cn(settingRowLook, "flex w-full px-card text-setting-title");
 
 function UsedByRow({ listRef }: { listRef: OptionListRef }) {
   const [open, setOpen] = useState(false);
@@ -90,7 +92,7 @@ function UsedByRow({ listRef }: { listRef: OptionListRef }) {
 
   if (empty) {
     return (
-      <div className={cn(usedByRowLook, "border-b last:border-b-0")}>
+      <div className={cn(usedByRowLook, "justify-between border-b last:border-b-0")}>
         <span>{copy.optionLists.sheet.usedByTitle}</span>
         <span className="text-help text-muted-foreground">{copy.optionLists.sheet.unused}</span>
       </div>
@@ -108,20 +110,18 @@ function UsedByRow({ listRef }: { listRef: OptionListRef }) {
   );
 
   return (
-    <div data-slot="card-row" className="border-b last:border-b-0">
-      <button
-        type="button"
-        aria-expanded={shown}
-        aria-controls={shown ? contentId : undefined}
-        className={cn(usedByRowLook, "outline-none transition-colors hover:bg-row-hover focus-visible:bg-row-hover")}
+    <div className="border-b last:border-b-0">
+      <FoldButton
+        row
+        open={shown}
+        controls={contentId}
+        opensBelow
+        className={cn(usedByRowLook, "gap-x-option-columns outline-none transition-colors hover:bg-row-hover focus-visible:bg-row-hover")}
         onClick={() => setOpen((was) => !was)}
       >
-        <span>{copy.optionLists.sheet.usedByTitle}</span>
-        <span className="flex items-center gap-option-columns">
-          {note}
-          <ChevronDownIcon aria-hidden className={cn("size-icon text-faint transition-transform duration-(--duration-surface)", shown && "rotate-180")} />
-        </span>
-      </button>
+        <span className="flex-1">{copy.optionLists.sheet.usedByTitle}</span>
+        {note}
+      </FoldButton>
       <FoldWell open={shown} id={contentId} className="border-t bg-panel-tint">
         <Loaded
           query={custom}

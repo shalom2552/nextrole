@@ -16,6 +16,7 @@ _Topic page, cap 80. How things move here and why; the pieces are in the code._
 | Start a script animation safely | `startOnNextFrame` in `settings/motion.ts` |
 | Durations and easings from the tokens | `timing`, `easingOf` in `settings/motion.ts` |
 | Grow or shrink a box | `slideHeight`, `slideHeightFrom`, `useHeightSlide` in `components/height-motion.ts` |
+| Content folding open in place | `FoldWell` in `components/FoldWell.tsx` |
 | Sliding highlight | `useSlidingThumb` in `components/sliding-thumb.tsx` |
 | Items sliding to a new place | `useFlip` in `components/use-flip.ts` |
 | Rows entering, leaving and resizing | `dashboard/row-motion.ts` |

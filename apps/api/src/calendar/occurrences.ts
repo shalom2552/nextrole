@@ -72,6 +72,11 @@ export function occurrenceRoutes(db: Db, registrations: readonly EntityRegistrat
           return saved;
         }
         if (write.kind === "none") return part ?? series;
+        if (write.kind === "clear") {
+          if (!part) return series;
+          await store.remove(tx, [part.id]);
+          return { ...part, values: { ...part.values, ...write.values } };
+        }
         if (write.kind === "detach") {
           await (part ? store.update(tx, part.id, write.skip) : store.create(tx, write.skip));
           return store.create(tx, write.own);

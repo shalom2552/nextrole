@@ -923,6 +923,9 @@
   transition-duration: var(--duration-surface);
   transition-timing-function: var(--ease-out);
 }
+[data-sonner-toast][data-removed="true"] {
+  pointer-events: none;
+}
 
 [data-sonner-toaster][data-x-position="center"] [data-sonner-toast] {
   left: 50%;
@@ -1900,9 +1903,10 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
   overflow-wrap: anywhere;
 }
 [data-slot="record-properties"] [data-slot="segmented-control"]:where(:not([data-field-look] *)) {
-  --spacing-segment-choice: calc(var(--spacing-control-sm) - 2 * var(--spacing-segment) - 2 * var(--spacing-hairline));
+  --segment-box: var(--spacing-control-sm);
+  --spacing-segment-choice: calc(var(--segment-box) - 2 * var(--spacing-segment) - 2 * var(--spacing-hairline));
   @variant max-md {
-    --spacing-segment-choice: calc(var(--spacing-choice) - 2 * var(--spacing-segment) - 2 * var(--spacing-hairline));
+    --segment-box: var(--spacing-choice);
     --text-button: var(--text-step-phone-label);
   }
 }
@@ -1979,6 +1983,7 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
 :is(
   [data-slot="card-row"] > :is(a, button),
   button[data-slot="card-foot-row"],
+  button[data-slot="fold-row"],
   [data-slot="page-nav-link"],
   a[data-slot="segmented-choice"],
   [data-slot="kanban-card"],

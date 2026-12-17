@@ -166,7 +166,7 @@ function SelectBox({ kind, label, checked, onToggle, disabled }: SelectBoxProps)
   return <Checkbox data-select={kind} aria-label={label} checked={checked === "some" ? "indeterminate" : checked} disabled={disabled} onClick={onToggle} />;
 }
 
-export function SelectAllBox({ selection, disabled = false, kind = "all" }: { selection: Pick<Selection, "all" | "toggleAll">; disabled?: boolean; kind?: "all" | "bar" }) {
+export function SelectAllBox({ selection, disabled = false, kind = "all" }: { selection: Pick<Selection, "all" | "toggleAll">; disabled?: boolean; kind?: Exclude<SelectBoxKind, "row"> }) {
   return <SelectBox kind={kind} label={copy.lists.bulk.selectAll} checked={selection.all} disabled={disabled} onToggle={selection.toggleAll} />;
 }
 

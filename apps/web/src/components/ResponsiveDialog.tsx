@@ -526,8 +526,15 @@ function leaveEscapeToField(event: KeyboardEvent) {
   if (event.target instanceof Element && event.target.closest("[data-editing]")) event.preventDefault();
 }
 
+const pressedAt = (event: Event) => (event as CustomEvent<{ originalEvent?: Event }>).detail?.originalEvent?.target ?? event.target;
+
+export function pressedOn(event: Event, element: Element | null | undefined): boolean {
+  const target = pressedAt(event);
+  return target instanceof Node && element?.contains(target) === true;
+}
+
 export function keepForToast(event: Event) {
-  const target = (event as CustomEvent<{ originalEvent?: Event }>).detail?.originalEvent?.target ?? event.target;
+  const target = pressedAt(event);
   if (target instanceof Element && target.closest("[data-sonner-toast]")) event.preventDefault();
 }
 

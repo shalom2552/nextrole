@@ -1,6 +1,6 @@
-import { type BlockTimes, blockValues, type EntityValues, type OccurrenceScope, type RecordRef, type Reminder, type RichTextDoc, sameRule } from "@nextrole/shared";
+import { type BlockTimes, blockType, blockValues, type EntityValues, type OccurrenceScope, type RecordRef, type Reminder, type RichTextDoc, sameRule, seriesShapeOf } from "@nextrole/shared";
 import { sameFieldValue } from "../entities/fields/kinds";
-import { blockField } from "./panel-parts";
+import { linksField, notesField } from "./block-fields";
 
 export interface BlockValues {
   color: string | null;
@@ -27,8 +27,7 @@ export interface SavedBlock {
   notes: RichTextDoc | null;
 }
 
-const linksField = blockField("links");
-const notesField = blockField("notes");
+const { whole } = seriesShapeOf(blockType).keys;
 
 const sameTimes = (a: BlockTimes, b: BlockTimes) => Date.parse(a.start) === Date.parse(b.start) && Date.parse(a.end) === Date.parse(b.end);
 
@@ -44,14 +43,9 @@ export function pendingEdits(saved: Omit<SavedBlock, "ruleTimes">, edits: BlockE
   };
 }
 
-export const hasScopedEdits = (edits: BlockEdits) => edits.name !== undefined || edits.color !== undefined || edits.times !== undefined || edits.rule !== undefined;
+export const hasScopedEdits = (edits: BlockEdits) => Object.keys(edits).some((key) => !whole.includes(key));
 
-export function wholeEdits(edits: BlockEdits): EntityValues {
-  return {
-    ...(edits.links !== undefined && { links: edits.links }),
-    ...(edits.notes !== undefined && { notes: edits.notes }),
-  };
-}
+export const wholeEdits = (edits: BlockEdits): EntityValues => Object.fromEntries(Object.entries(edits).filter(([key]) => whole.includes(key)));
 
 export function scopesFor(occurrence: string, today: string, edits: BlockEdits = {}): readonly OccurrenceScope[] {
   const past = occurrence < today;

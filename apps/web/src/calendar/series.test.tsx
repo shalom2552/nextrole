@@ -610,6 +610,7 @@ test("Weekly on a one-off Block saves its repeat in one change, and the panel th
 
   fireEvent.click(within(repeatGroup()).getByRole("radio", { name: copy.optionLists.fixed.repeats.weekly }));
   expect(blockWrites()).toEqual([]);
+  const repeat = repeatRow();
   foldRepeat();
 
   await waitFor(() =>
@@ -623,6 +624,8 @@ test("Weekly on a one-off Block saves its repeat in one change, and the panel th
   );
   await waitFor(() => expect(address()).toBe(`/calendar?block=${single.id}&on=2026-12-10`));
   expect(screen.queryByRole("alertdialog")).toBeNull();
+  await waitFor(() => expect(noBar()).not.toBeNull());
+  expect(repeat.isConnected).toBe(true);
 });
 
 test("Weekly on days that leave out a one-off Block's day moves the Block to the first chosen day on or after it, keeping its length", async () => {
@@ -739,6 +742,8 @@ test("typing a new Name in a repeating Block enables Save without blurring first
   act(() => name.focus());
   fireEvent.change(name, { target: { value: "Calls" } });
   expect(barDirty()).toBe(true);
+  fireEvent.change(name, { target: { value: "Calls " } });
+  expect(name).toHaveProperty("value", "Calls ");
   fireEvent.click(inPanel(copy.common.save));
   expect(await question(scope.saveTitle)).toBeDefined();
 });
@@ -1067,4 +1072,104 @@ test("opening a noted Routine day waits for its part record before mounting edit
   act(() => waitPart.release());
   await waitFor(() => expect(notesBox().textContent).toBe("Keep this note"));
   expect(linkNames(panel())).toEqual(["Dana Levi"]);
+});
+
+test.each([scope.after, scope.all])("what is typed after Save for %s and before its answer stays in the panel, and the next Save sends it", async (answer) => {
+  await openOn("2026-12-10");
+  edit(copy.records.blocks.name, "Calls");
+  const asked = await save();
+  const patch = holdPatches();
+  fireEvent.click(within(asked).getByRole("button", { name: answer }));
+  await act(async () => {});
+
+  const name = within(panel()).getByRole("textbox", { name: copy.records.blocks.name });
+  act(() => name.focus());
+  fireEvent.change(name, { target: { value: "Calls with leads" } });
+  act(() => {
+    notesBox().editor.commands.insertContent("Warm intros first");
+  });
+  patch.release();
+  await waitFor(() => expect(blockWrites()).toHaveLength(1));
+  await waitFor(() => expect(pieces("Calls").length).toBeGreaterThan(0));
+  await act(async () => {});
+
+  expect((within(panel()).getByRole("textbox", { name: copy.records.blocks.name }) as HTMLTextAreaElement).value).toBe("Calls with leads");
+  expect(notesBox().textContent).toBe("Warm intros first");
+  expect(document.activeElement).toBe(name);
+
+  fireEvent.click(within(await save()).getByRole("button", { name: scope.all }));
+  await waitFor(() => expect(blockWrites()).toHaveLength(2));
+  expect(blockWrites()[1]).toMatchObject({ body: { scope: "all", values: { name: "Calls with leads", notes: doc("Warm intros first") } } });
+});
+
+test("what is typed after a Save that ends the repeat, and before its answer, saves to the Block it became", async () => {
+  await openOn("2026-12-10");
+  fireEvent.click(within(repeatGroup()).getByRole("radio", { name: copy.optionLists.fixed.repeats.never }));
+  foldRepeat();
+  const asked = await save();
+  const patch = holdPatches();
+  fireEvent.click(within(asked).getByRole("button", { name: scope.after }));
+  await act(async () => {});
+  edit(copy.records.blocks.name, "Last outreach");
+  patch.release();
+
+  await waitFor(() => expect(blockWrites()).toHaveLength(2));
+  const made = api.records.blocks?.find((record) => record.values.name === "Last outreach");
+  expect(blockWrites()[1]).toEqual({ method: "PATCH", url: `/api/entities/blocks/${made?.id}`, body: { name: "Last outreach" } });
+  await waitFor(() => expect(address()).toBe(`/calendar?block=${made?.id}`));
+  expect(await screen.findByRole("dialog", { name: "Last outreach" })).toBeDefined();
+});
+
+test("a Block whose record fails to load says so in its panel, and Try Again loads its fields", async () => {
+  const rest = globalThis.fetch;
+  let failing = true;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (failing && url === `/api/entities/blocks/${outreach.id}`) return Response.json({ message: "The server is busy." }, { status: 400 });
+    return rest(url, init);
+  });
+  await openAddress(`/calendar?block=${outreach.id}&on=2026-12-10`);
+  const opened = await screen.findByRole("dialog", { name: "Outreach" });
+  const alert = await within(opened).findByRole("alert");
+  expect(alert.textContent).toContain(copy.common.loadError(blockType.labels.title.one));
+  expect(within(opened).queryByRole("textbox", { name: copy.records.blocks.name })).toBeNull();
+
+  failing = false;
+  fireEvent.click(within(alert).getByRole("button", { name: copy.common.retry }));
+  expect(await within(opened).findByRole("textbox", { name: copy.records.blocks.name })).toBeDefined();
+  expect(within(opened).queryByRole("alert")).toBeNull();
+});
+
+test("Undo of a Routine day's first note with its panel open goes back to the Routine's notes, with no load error while the week is read", async () => {
+  await openRoutine();
+  const box = notesBox();
+  act(() => {
+    box.focus();
+    box.editor.commands.insertContent("Warm intros first");
+  });
+  fireEvent.blur(box);
+  await waitFor(() => expect(blockWrites()).toHaveLength(1));
+  await act(async () => {});
+
+  const week = hold();
+  const rest = globalThis.fetch;
+  const answered: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url.startsWith("/api/changes/")) {
+      api.records.blocks = (api.records.blocks ?? []).filter((record) => record.values.series !== routine.id);
+      return Response.json({ undone: { id: "1", label: "undone" } });
+    }
+    if (url.includes("/dated")) await week.promise;
+    const answer: Response = await rest(url, init);
+    answered.push(`${answer.status} ${url}`);
+    return answer;
+  });
+  act(() => (document.activeElement as HTMLElement).blur());
+  fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+  await waitFor(() => expect(answered.some((line) => line.startsWith("404 /api/entities/blocks/"))).toBe(true));
+  await act(async () => {});
+  expect(within(panel()).queryByRole("alert")).toBeNull();
+
+  week.release();
+  await waitFor(() => expect(notesBox().textContent).toBe(""));
+  expect(within(panel()).queryByRole("alert")).toBeNull();
 });

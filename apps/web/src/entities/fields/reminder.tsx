@@ -1,5 +1,5 @@
 import { copy, type DayTime, doneRuleOf, type Reminder, readReminder, reminderOf, rescheduled, whenDay } from "@nextrole/shared";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { useHeightSlide } from "../../components/height-motion";
@@ -26,26 +26,11 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
   const dateId = `${id}-date`;
   const kept = saved === undefined ? reminder : readReminder(saved);
   const save = (next: Reminder | null) => (onCommit ?? onChange)(next);
-  const off = useRef(false);
-  const reminderOn = useRef(reminder !== null);
-  reminderOn.current = reminder !== null;
-  const resetTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(resetTimer.current), []);
+  const on = useRef(false);
+  on.current = reminder !== null;
+  const offSwitch = useRef<HTMLButtonElement>(null);
   const card = useHeightSlide<HTMLDivElement>(reminder !== null);
   const fromWhen = (when: DayTime | null) => when && rescheduled(kept, when, kept !== null && whenDay(when) === whenDay(kept));
-
-  function pressSwitch() {
-    if (!reminderOn.current) return;
-    off.current = true;
-    const clear = () => {
-      window.clearTimeout(resetTimer.current);
-      resetTimer.current = window.setTimeout(() => {
-        if (reminderOn.current) off.current = false;
-      });
-    };
-    window.addEventListener("pointerup", clear, { once: true });
-    window.addEventListener("pointercancel", clear, { once: true });
-  }
 
   return (
     <TitledCard
@@ -61,16 +46,13 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
       }
       control={
         <Switch
+          ref={offSwitch}
           id={id}
           checked={reminder !== null}
           aria-label={field.label}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
-          onPointerDownCapture={pressSwitch}
-          onCheckedChange={(on) => {
-            off.current = !on;
-            void save(on ? reminderOf({ at: placed(today, null), timed: false }, "never") : null);
-          }}
+          onCheckedChange={(checked) => void save(checked ? reminderOf({ at: placed(today, null), timed: false }, "never") : null)}
         />
       }
     >
@@ -96,7 +78,7 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
             onCommit={async (when) => (onCommit ? onCommit(fromWhen(when)) : true)}
           />
           <div className="col-span-full mt-label">
-            <RepeatFields id={`${id}-repeat`} name={name} reminder={reminder} instant={draft} onSave={(next) => !off.current && save(next)} />
+            <RepeatFields id={`${id}-repeat`} name={name} reminder={reminder} instant={draft} offSwitch={offSwitch} onSave={(next) => on.current && save(next)} />
           </div>
         </div>
       )}

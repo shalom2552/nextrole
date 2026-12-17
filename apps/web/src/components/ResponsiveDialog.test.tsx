@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { useEffect, useState } from "react";
 import { expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { fakeResizes, sized } from "./fake-resizes";
 import { SidePanelContext } from "./page-parts";
 import { DialogViewBody, ResponsiveDialog, useDialogStack, useDialogView } from "./ResponsiveDialog";
 
@@ -174,31 +175,6 @@ test("each opening starts from a fresh first view", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Open" }));
   expect(await screen.findByRole("textbox", { name: "Draft" })).toHaveProperty("value", "");
 });
-
-function fakeResizes() {
-  const callbacks: ((entries: ResizeObserverEntry[]) => void)[] = [];
-  const Observer = window.ResizeObserver;
-  window.ResizeObserver = class {
-    constructor(callback: (entries: ResizeObserverEntry[]) => void) {
-      callbacks.push(callback);
-    }
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  } as unknown as typeof ResizeObserver;
-  return {
-    resized: () => {
-      for (const callback of callbacks) callback([]);
-    },
-    restore: () => {
-      window.ResizeObserver = Observer;
-    },
-  };
-}
-
-function sized(element: HTMLElement, height: () => number) {
-  element.getBoundingClientRect = () => new DOMRect(0, 0, 0, height());
-}
 
 test("on a phone a sheet keeps the tallest height it reached while its content shrinks, up to the sheet's own cap, and the next opening starts over", async () => {
   const desktopWidth = window.innerWidth;

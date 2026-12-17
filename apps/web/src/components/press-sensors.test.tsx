@@ -5,7 +5,11 @@ import { dragStart, grip } from "./drag-start";
 import { usePressSensors } from "./press-sensors";
 
 beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  release(screen.getByRole("button"));
+  act(() => vi.runAllTimers());
+  vi.useRealTimers();
+});
 
 function Item({ onGrip }: { onGrip: boolean }) {
   const { attributes, listeners, setNodeRef } = useDraggable({ id: "item" });
@@ -27,6 +31,11 @@ const finger = (y: number) => ({ pointerId: 1, isPrimary: true, button: 0, point
 function touchDown(item: HTMLElement) {
   fireEvent.pointerDown(item, finger(100));
   fireEvent.touchStart(item, at(100));
+}
+
+function release(item: HTMLElement) {
+  fireEvent.pointerUp(item, finger(100));
+  fireEvent.touchEnd(item);
 }
 
 function moveInsideSlop(item: HTMLElement) {
@@ -51,8 +60,7 @@ test("a tap on a grip starts no drag", () => {
   const item = screen.getByRole("button");
 
   touchDown(item);
-  fireEvent.pointerUp(item, finger(100));
-  fireEvent.touchEnd(item);
+  release(item);
   act(() => {
     vi.advanceTimersByTime(dragStart.delay * 2);
   });

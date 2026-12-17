@@ -101,10 +101,8 @@ export function OptionPicker(props: OptionPickerProps) {
   function afterPickerClose() {
     if (!openEditorAfterClose.current) return;
     openEditorAfterClose.current = false;
-    requestAnimationFrame(() => {
-      if (stack) stack.push(view);
-      else setEditing(true);
-    });
+    if (stack) stack.push(view);
+    else setEditing(true);
     return true;
   }
 
@@ -194,7 +192,7 @@ function PickerMenu(props: PickerMenuProps) {
 
   async function create() {
     try {
-      const { data } = await addOption.mutateAsync(typed);
+      const { data } = await addOption.mutateAsync({ name: typed });
       setSearch("");
       choose(data.id);
     } catch (failure) {

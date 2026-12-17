@@ -1,5 +1,5 @@
 import { dayMs } from "./clock.js";
-import { daysAfter, pad } from "./days.js";
+import { daysAfter, pad, utcDay } from "./days.js";
 
 export function isTimeZone(value: unknown): value is string {
   if (typeof value !== "string" || value === "") return false;
@@ -50,13 +50,13 @@ export function localDateTime(iso: string, timeZone: string): string {
 
 const wallOf = (ms: number, timeZone: string) => {
   const p = zoneParts(ms, timeZone);
-  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+  return utcDay(+p.year, +p.month - 1, +p.day).getTime() + ((+p.hour * 60 + +p.minute) * 60 + +p.second) * 1000;
 };
 
 export function zonedInstant(date: string, time: string, timeZone: string): string {
   const [year, month, day] = date.split("-").map(Number) as [number, number, number];
   const [hour, minute] = time.split(":").map(Number) as [number, number];
-  const wall = Date.UTC(year, month - 1, day, hour, minute);
+  const wall = utcDay(year, month - 1, day).getTime() + (hour * 60 + minute) * minuteMs;
   const [before, after] = [wall - dayMs, wall + dayMs].map((near) => wall - (wallOf(near, timeZone) - near)) as [number, number];
   const fitting = [before, after].filter((at) => wallOf(at, timeZone) === wall);
   return new Date(fitting.length > 0 ? Math.min(...fitting) : before).toISOString();

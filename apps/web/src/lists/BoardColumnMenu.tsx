@@ -32,14 +32,17 @@ const menuButton = (key: string) => document.querySelector<HTMLElement>(`[data-s
 const lines = (joined: string) => (joined ? joined.split("\n") : []);
 
 export function scrollColumnIntoView(key: string) {
-  menuButton(key)?.closest("[data-slot=kanban-column]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  showColumnOf(menuButton(key));
+}
+
+function showColumnOf(button: HTMLElement | null) {
+  button?.closest("[data-slot=kanban-column]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 function focusMenu(key: string | undefined) {
   const button = key === undefined ? null : menuButton(key);
-  if (!button) return;
-  button.focus({ preventScroll: true });
-  scrollColumnIntoView(key as string);
+  button?.focus({ preventScroll: true });
+  showColumnOf(button);
 }
 
 function useColumnFocus(shown: readonly string[], all: readonly string[]) {
@@ -117,14 +120,15 @@ function OptionKanban({ list, columns, onToggleHidden, ...props }: Omit<MenuKanb
   const removing = useRef("");
   const draft = useOptionListDraft(list, { onError: (why) => showMessageToast(failedBecause(copy.lists.board.deleteError(removing.current), why)), refetchOnMount: false });
   const [renaming, setRenaming] = useState<string | null>(null);
+  const report = (done: Promise<string | null>, name: string) =>
+    done.then(
+      (refused) => refused && showMessageToast(`${copy.lists.board.choiceError(name)} ${refused}`),
+      (failure: unknown) => showErrorToast(failure, copy.lists.board.choiceError(name)),
+    );
   const colorPicker = useAnchoredPalette<{ id: string; name: string }>({
     withNone: false,
     onCommit: ({ id, name }, next) => {
-      if (!next) return;
-      draft.update(id, { color: next }).then(
-        (refused) => refused && showMessageToast(`${copy.lists.board.choiceError(name)} ${refused}`),
-        (failure: unknown) => showErrorToast(failure, copy.lists.board.choiceError(name)),
-      );
+      if (next) void report(draft.update(id, { color: next }), name);
     },
   });
   const { rows, colored, hexOf } = draft;
@@ -161,12 +165,7 @@ function OptionKanban({ list, columns, onToggleHidden, ...props }: Omit<MenuKanb
   const moveColumn = (key: string | null, over: string | null) => {
     if (key !== null && over !== null) move(key, over);
   };
-  const choose = (row: OptionRow, extraKey: string, value: string) => {
-    draft.update(row.id, { extras: { ...row.extras, [extraKey]: value } }, "changed").then(
-      (refused) => refused && showMessageToast(`${copy.lists.board.choiceError(row.name)} ${refused}`),
-      (failure: unknown) => showErrorToast(failure, copy.lists.board.choiceError(row.name)),
-    );
-  };
+  const choose = (row: OptionRow, extraKey: string, value: string) => void report(draft.update(row.id, { extras: { ...row.extras, [extraKey]: value } }, "changed"), row.name);
   const confirmDelete = (key: string, replacement: string | undefined) => {
     if (replacement === undefined) return focus.focusNext(key);
     if (ordered?.find((column) => column.key === replacement)?.hidden === "picked") onToggleHidden(replacement);

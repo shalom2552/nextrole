@@ -42,6 +42,10 @@ function zoneOf(value: unknown): string | Response {
   return typeof value === "string" && isTimeZone(value) ? value : refused(copy.server.fields.timeZoneError(String(value)), 400);
 }
 
+function keptPart(record: EntityRecord): EntityRecord[] {
+  return record.values[keys.skipped] !== true && hasRoutineOwn(record.values) ? [{ ...record, values: { ...record.values, ...detachedPart } }] : [];
+}
+
 export function fakeRoutineApi(world: World, fallback: Fetch): { fetch: Mock<Fetch> } {
   let next = 900;
   let change = 1;
@@ -109,7 +113,7 @@ export function fakeRoutineApi(world: World, fallback: Fetch): { fetch: Mock<Fet
           if (record.id === found.id) return [updated];
           if (record.values[keys.link] !== found.id || record.values[keys.skipped] === true || String(record.values[keys.day]) < today) return [record];
           const synced = routinePartSync(was, block, String(record.values[keys.day]), timeZone);
-          if (synced === "detach") return hasRoutineOwn(record.values) ? [{ ...record, values: { ...record.values, ...detachedPart } }] : [];
+          if (synced === "detach") return keptPart(record);
           return [synced ? { ...record, values: { ...record.values, ...synced } } : record];
         }),
       );
@@ -121,17 +125,14 @@ export function fakeRoutineApi(world: World, fallback: Fetch): { fetch: Mock<Fet
         blocks().flatMap((record) => {
           if (record.id === found.id) return [];
           if (record.values[keys.link] !== found.id) return [record];
-          return record.values[keys.skipped] !== true && hasRoutineOwn(record.values) ? [{ ...record, values: { ...record.values, ...detachedPart } }] : [];
+          return keptPart(record);
         }),
       );
     else
       put(
         blocks().flatMap((record) => {
           if (record.id === found.id) return [{ ...record, values: { ...record.values, start: ending.start } }];
-          if (record.values[keys.link] === found.id && String(record.values[keys.day]) >= today) {
-            return record.values[keys.skipped] !== true && hasRoutineOwn(record.values) ? [{ ...record, values: { ...record.values, ...detachedPart } }] : [];
-          }
-          return [record];
+          return record.values[keys.link] === found.id && String(record.values[keys.day]) >= today ? keptPart(record) : [record];
         }),
       );
     return Response.json({ data: null, change: changed(changeLabel.deleted(thing, was.name)) });

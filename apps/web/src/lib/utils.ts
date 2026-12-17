@@ -231,6 +231,7 @@ export const spacingTokens = [
   "property-min",
   "property-columns",
   "property-label",
+  "repeat-label",
   "block-times",
   "property-gap",
   "property-label-y",
@@ -408,7 +409,6 @@ export const spacingTokens = [
   "switch-height",
   "switch-knob",
   "switch-inset",
-  "repeat-label",
 ] as const;
 export const radiusTokens = [
   "inset",

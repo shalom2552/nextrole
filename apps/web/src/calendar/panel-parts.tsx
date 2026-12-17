@@ -15,13 +15,10 @@ import { EntityInlineField, type SaveField } from "../entities/EntityInlineField
 import { usePicks } from "../entities/fields/controls";
 import { newLabel } from "../entities/paths";
 import { useToday } from "../hooks/use-today";
+import { nameField } from "./block-fields";
 import { type Span, spanOf, spanTimes } from "./layout";
 
 const words = copy.records.blocks;
-
-export const blockField = (key: string) => blockType.fields.find((field) => field.key === key) as FieldDefinition;
-const nameField = blockField("name");
-export const colorField = blockField("color");
 
 export interface FramedBlock {
   id: string | null;
@@ -113,12 +110,13 @@ interface PanelPropertyProps {
   field: FieldDefinition;
   value: unknown;
   recordId?: string;
+  copyPart?: string;
   related?: EntityRecord["related"];
   onRelated?: (record: RelatedRecord) => void;
   onSave: SaveField;
 }
 
-export function PanelProperty({ field, value, recordId, related, onRelated, onSave }: PanelPropertyProps) {
+export function PanelProperty({ field, value, recordId, copyPart, related, onRelated, onSave }: PanelPropertyProps) {
   const id = useId();
   return (
     <RecordProperty label={field.label} htmlFor={id}>
@@ -126,6 +124,7 @@ export function PanelProperty({ field, value, recordId, related, onRelated, onSa
         type={blockType}
         id={id}
         recordId={recordId}
+        copyPart={copyPart}
         related={related}
         onRelated={onRelated}
         field={field}

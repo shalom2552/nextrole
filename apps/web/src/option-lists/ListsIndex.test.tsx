@@ -251,13 +251,12 @@ test("a built-in list's sheet has a Color switch that saves its own setting, and
   expect(employer.compareDocumentPosition(within(row).getByRole("textbox", { name: copy.optionLists.name })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
-test("the Options heading shows how many options there are and stays open without folding", async () => {
+test("the Options heading shows how many options there are", async () => {
   await openLists("/fields/lists/locations");
   const sheet = await screen.findByRole("dialog", { name: locationsList.title });
   const boxes = await within(sheet).findAllByRole("textbox", { name: copy.optionLists.name });
   expect(boxes).toHaveLength(3);
   expect(within(sheet).getByRole("heading", { level: 3, name: `${copy.optionLists.options.title} 3` })).toBeDefined();
-  expect(within(sheet).queryByRole("button", { name: new RegExp(`^${copy.optionLists.options.title}`) })).toBeNull();
 });
 
 test("a user list a field uses refuses to delete with the api's message; once unused, deleting closes the sheet and removes the row", async () => {

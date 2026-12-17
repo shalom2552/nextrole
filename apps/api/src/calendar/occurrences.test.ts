@@ -219,13 +219,20 @@ describe("this and following", () => {
     expect(await week("2026-11-23")).toEqual(["2026-11-23 09:00 Outreach", "2026-11-24 09:00 Outreach", "2026-11-25 09:00 Calls", "2026-11-26 09:00 Calls", "2026-11-27 09:00 Calls"]);
   });
 
-  test("the new series takes the series' notes, or the new ones sent, and the old series keeps its own", async () => {
+  test("the new series takes the series' notes, and new ones sent with a change reach both series in one Undo", async () => {
     const series = await create({ name: "Outreach", notes: notes("Old"), ...times("2026-11-16", "09:00", "10:00", rule("weekly", weekdays)) });
     const { data: kept } = await written(await change(series.id, "2026-11-24", "after", { name: "Calls" }));
     expect(kept.values.notes).toEqual(notes("Old"));
-    const { data: fresh } = await written(await change(kept.id, "2026-11-26", "after", { notes: notes("New") }));
-    expect(fresh.values.notes).toEqual(notes("New"));
-    expect((await request("GET", `/api/entities/blocks/${kept.id}`)).json().values.notes).toEqual(notes("Old"));
+    const before = await rows();
+    const { contact, doc } = await mentioning("Dana Levi");
+    const { data: fresh, change: made } = await written(await change(kept.id, "2026-11-26", "after", { name: "Interviews", notes: doc }));
+    expect(fresh.values).toMatchObject({ name: "Interviews", notes: doc });
+    expect((await request("GET", `/api/entities/blocks/${kept.id}`)).json().values).toMatchObject({ name: "Calls", notes: doc });
+    expect((await request("GET", `/api/entities/blocks/${series.id}`)).json().values.notes).toEqual(notes("Old"));
+    expect((await mentionedBy(contact.id)).toSorted()).toEqual([kept.id, fresh.id].toSorted());
+
+    await undo(made.id);
+    expect(await rows()).toEqual(before);
   });
 
   test("a new repeat starts on the day, and Never leaves one Block on it", async () => {
@@ -387,6 +394,19 @@ describe("all days", () => {
     expect(data.id).toBe(series.id);
     expect(data.values.notes).toEqual(notes("Ask about referrals"));
     expect((await request("GET", `/api/entities/blocks/${part.id}`)).json().values).toMatchObject({ name: "Calls", notes: null });
+  });
+
+  test("new notes sent with a new name go on the one series, so a mention lists it once; one Undo restores the exact rows", async () => {
+    const series = await outreach();
+    await written(await change(series.id, "2026-11-24", "day", times("2026-11-24", "15:00", "16:00")));
+    const { contact, doc } = await mentioning("Dana Levi");
+    const before = await rows();
+    const { data, change: made } = await written(await change(series.id, "2026-11-25", "all", { name: "Calls", notes: doc }));
+    expect(data.values).toMatchObject({ name: "Calls", notes: doc });
+    expect(await mentionedBy(contact.id)).toEqual([series.id]);
+
+    await undo(made.id);
+    expect(await rows()).toEqual(before);
   });
 
   test("a new time moves the series' time of day from its first day, a day that changed only its name moves with it, a day with its own time keeps it; one Undo restores the exact rows", async () => {

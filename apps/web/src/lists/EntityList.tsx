@@ -113,12 +113,9 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
     [pageDefinition],
   );
   useEffect(() => {
-    if (!addedColumn || !board) return;
-    const column = board.columns.find((one) => one.key === addedColumn);
-    if (!column) return;
+    if (!addedColumn) return;
     setAddedColumn(null);
-    if (column.hidden) return;
-    scrollColumnIntoView(addedColumn);
+    if (board?.columns.some((column) => column.key === addedColumn && !column.hidden)) scrollColumnIntoView(addedColumn);
   }, [addedColumn, board]);
   const cardAge = entityLooks[builtIn.slug as EntitySlug]?.cardAge;
   const cards = useMemo(() => (data && boardField ? cardSetup(data.type, data.fields, boardField.key, cardAge) : undefined), [data, boardField, cardAge]);

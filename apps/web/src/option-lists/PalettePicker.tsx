@@ -1,14 +1,13 @@
 import { copy } from "@nextrole/shared";
 import { CheckIcon } from "lucide-react";
-import { Slot, ToggleGroup } from "radix-ui";
+import { ToggleGroup } from "radix-ui";
 import { type CSSProperties, type ReactNode, type Ref, useCallback, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
 import { Loaded } from "../components/LoadError";
-import { type PickerOpener, PickerSurface, type PickerSurfaceBase, SheetBody, usePickerSheet } from "../components/picker/PickerSurface";
+import { type PickerOpener, PickerSurface, type PickerSurfaceBase } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
-import { useDialogStack, useDialogView } from "../components/ResponsiveDialog";
 import { equalGrid } from "../components/tile-rows";
 import { useTilesAcross } from "../components/Tiles";
 import { loadFailure } from "../api/query-client";
@@ -36,7 +35,7 @@ interface PalettePickerProps {
 }
 
 export function PalettePicker({ value, label, disabled, onChange, ref }: PalettePickerProps) {
-  const palette = usePalette({ refetchOnMount: false });
+  const palette = usePalette();
   const [open, setOpen] = useState(false);
   const current = palette.data?.find((color) => color.id === value);
   return (
@@ -69,7 +68,7 @@ const cell = "size-swatch-cell";
 const grid = "grid w-full grid-cols-(--swatch-columns) justify-items-center gap-swatch-cell-gap";
 
 function PaletteSwatches({ value, onChange, none }: PaletteSwatchesProps) {
-  const palette = usePalette({ refetchOnMount: false });
+  const palette = usePalette();
   const [measure, across] = useTilesAcross("--spacing-swatch-cell");
   const root = useCallback(
     (element: HTMLDivElement | null) => {
@@ -125,52 +124,20 @@ const colorWords = copy.optionLists.colors;
 
 type PaletteSurfaceProps = Omit<PickerSurfaceBase, "title" | "slot" | "children"> & PickerOpener & { value: string | null; withNone?: boolean; onPick: (colorId: string | null) => void };
 
-export function PaletteSurface({ value, withNone = true, onPick, onOpenChange, ...surface }: PaletteSurfaceProps) {
-  const { touch } = usePickerSheet();
-  const stack = useDialogStack();
-  if (touch && stack && surface.trigger) {
-    return (
-      <Slot.Root
-        onClick={() =>
-          stack.push({
-            title: colorWords.choose,
-            content: <PaletteView value={value} withNone={withNone} onPick={onPick} />,
-          })
-        }
-      >
-        {surface.trigger}
-      </Slot.Root>
-    );
-  }
+export function PaletteSurface({ value, withNone = true, onPick, ...surface }: PaletteSurfaceProps) {
   return (
-    <PickerSurface {...surface} onOpenChange={onOpenChange} title={colorWords.choose} slot="palette-surface" className="w-relation-picker">
-      {() => (
+    <PickerSurface {...surface} title={colorWords.choose} slot="palette-surface" dialogView="form" className="w-relation-picker">
+      {(_, close) => (
         <PaletteColors
           value={value}
           withNone={withNone}
           onPick={(next) => {
             onPick(next);
-            onOpenChange(false);
+            close();
           }}
         />
       )}
     </PickerSurface>
-  );
-}
-
-function PaletteView({ value, withNone, onPick }: PaletteColorsProps) {
-  const view = useDialogView();
-  return (
-    <SheetBody slot="palette-surface" form>
-      <PaletteColors
-        value={value}
-        withNone={withNone}
-        onPick={(next) => {
-          onPick(next);
-          view.close();
-        }}
-      />
-    </SheetBody>
   );
 }
 
@@ -195,7 +162,7 @@ interface PaletteSelectProps {
 }
 
 export function PaletteSelect({ id, label, value, placeholder = copy.common.none, describedBy, withNone = true, onChange }: PaletteSelectProps) {
-  const palette = usePalette({ refetchOnMount: false });
+  const palette = usePalette();
   const [open, setOpen] = useState(false);
   const current = value === null ? undefined : palette.data?.find((color) => color.id === value);
   const unnamed = value !== null && palette.data === undefined;

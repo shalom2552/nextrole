@@ -168,6 +168,13 @@ describe("a Calendar change to one day of a Routine Block", () => {
     expect(second.values).toMatchObject({ notes, links, series: "r", seriesDay: "2026-12-16", skipped: false, routine: true });
   });
 
+  test("clearing the last note or link drops the day's own part", () => {
+    const part = { id: "p", values: { ...since.values, notes, links: [], series: "r", seriesDay: "2026-12-16", skipped: false, routine: true } };
+    expect(occurrenceWrite(blockType, occurrence("2026-12-16", part), "day", { notes: null })).toEqual({ kind: "clear", values: { notes: null } });
+    expect(occurrenceWrite(blockType, occurrence("2026-12-16", { ...part, values: { ...part.values, links } }), "day", { notes: null })).toMatchObject({ kind: "part" });
+    expect(occurrenceWrite(blockType, occurrence("2026-12-16"), "day", { notes: null })).toEqual({ kind: "none" });
+  });
+
   test("with name, color or time edits, detaches into a one-time Block carrying existing notes and links and clearing them on the skipped row", () => {
     const existing = {
       id: "p",

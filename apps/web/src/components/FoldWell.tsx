@@ -8,12 +8,12 @@ interface FoldWellProps {
   id?: string;
   label?: string;
   scrollOnOpen?: boolean;
-  fillRow?: boolean;
+  fieldLook?: boolean;
   className?: string;
   children: ReactNode;
 }
 
-export function FoldWell({ open, id, label, scrollOnOpen = false, fillRow = false, className, children }: FoldWellProps) {
+export function FoldWell({ open, id, label, scrollOnOpen = false, fieldLook = false, className, children }: FoldWellProps) {
   const exit = useExit(open || null);
   useSheetFlexible(open || exit.value !== null);
   if (!exit.value) return null;
@@ -27,7 +27,7 @@ export function FoldWell({ open, id, label, scrollOnOpen = false, fillRow = fals
 
   const inner = (
     <div className="min-h-0 overflow-hidden">
-      <div data-slot="fold-well-body" data-fill-row={fillRow ? "" : undefined} data-field-look={fillRow ? "" : undefined} className={className}>
+      <div data-slot="fold-well-body" data-fill-row={fieldLook ? "" : undefined} data-field-look={fieldLook ? "" : undefined} className={className}>
         {children}
       </div>
     </div>

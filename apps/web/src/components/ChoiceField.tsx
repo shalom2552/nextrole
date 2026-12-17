@@ -1,9 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { SlidersHorizontalIcon } from "lucide-react";
-import { Slot } from "radix-ui";
 import { type ReactElement, type ReactNode, useState } from "react";
 import { InlineField } from "./InlineField";
-import { useDialogStack, useDialogView } from "./ResponsiveDialog";
 import {
   matchesName,
   PickerChoiceItem,
@@ -18,7 +16,7 @@ import {
   PickerRetry,
 } from "./picker/PickerMenu";
 import { PickerSearch } from "./picker/PickerSearch";
-import { PickerSurface, SheetBody, usePickerSheet } from "./picker/PickerSurface";
+import { PickerSurface, usePickerSheet } from "./picker/PickerSurface";
 import { PickerTrigger } from "./picker/PickerTrigger";
 import { type LoadingQuery, loadFailure } from "../api/query-client";
 
@@ -125,14 +123,10 @@ interface ChoicePickerProps<V extends string> extends ChoiceViewProps<V> {
 export function ChoicePicker<V extends string>({ trigger, load, align, ...view }: ChoicePickerProps<V>) {
   const [open, setOpen] = useState(false);
   const { touch } = usePickerSheet();
-  const stack = useDialogStack();
-
-  if (touch && stack && !load?.pending && !load?.failure) {
-    return <Slot.Root onClick={() => stack.push({ title: view.label, content: <ChoiceView {...view} /> })}>{trigger(false)}</Slot.Root>;
-  }
+  const settled = !load?.pending && !load?.failure;
   return (
-    <PickerSurface open={open} onOpenChange={setOpen} title={view.label} slot="option-picker" align={align} trigger={trigger(open)}>
-      {() => <ChoiceMenu {...view} touch={touch} load={load} close={() => setOpen(false)} />}
+    <PickerSurface open={open} onOpenChange={setOpen} title={view.label} slot="option-picker" align={align} dialogView={settled ? "list" : undefined} trigger={trigger(open)}>
+      {(_, close) => <ChoiceMenu {...view} touch={touch} load={load} close={close} />}
     </PickerSurface>
   );
 }
@@ -145,15 +139,6 @@ interface ChoiceViewProps<V extends string> {
   search?: ChoiceSearch<V> | undefined;
   clearable?: boolean;
   onPick: (value: V | null) => void;
-}
-
-function ChoiceView<V extends string>(props: ChoiceViewProps<V>) {
-  const view = useDialogView();
-  return (
-    <SheetBody slot="option-picker">
-      <ChoiceMenu {...props} touch close={view.close} />
-    </SheetBody>
-  );
 }
 
 interface ChoiceMenuProps<V extends string> extends ChoiceViewProps<V> {

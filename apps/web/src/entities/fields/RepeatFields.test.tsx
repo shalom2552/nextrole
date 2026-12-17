@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
-import { expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { browserTimeZone } from "../../api/client";
 import { ResponsiveDialog } from "../../components/ResponsiveDialog";
@@ -63,6 +63,12 @@ async function endWith(name: string) {
   fireEvent.click(endChoice(name));
   await waitFor(() => expect(endChoice(name).getAttribute("aria-checked")).toBe("true"));
 }
+
+const desktopWidth = window.innerWidth;
+
+afterEach(() => {
+  window.innerWidth = desktopWidth;
+});
 
 test("closed, the trigger shows the repeat label, and opens a labelled popover", () => {
   renderRepeat({ ...once, repeat: "weekly", days: [1, 3], every: 2, until: "2027-01-30" });
@@ -200,43 +206,52 @@ test("Ends On Date starts a month after the start day, and Never takes the end a
   expect(onSave).toHaveBeenCalledTimes(2);
 });
 
-test("Escape drops the changes, closes the popover and gives focus back to the row", async () => {
-  const { onSave } = renderRepeat(once);
-  fold();
-  fireEvent.click(unit(repeats.daily));
-  fireEvent.keyDown(unit(repeats.daily), { key: "Escape" });
-  await waitFor(() => expect(row().getAttribute("aria-expanded")).toBe("false"));
-  await waitFor(() => expect(document.activeElement).toBe(row()));
-  expect(row().textContent).toContain(repeats.never);
-  await act(async () => {});
-  expect(onSave).not.toHaveBeenCalled();
-});
-
-test("focus moving out of the popover closes it and writes the changes once", async () => {
-  const { onSave } = renderRepeat(once);
-  fold();
-  act(() => unit(repeats.never).focus());
-  fireEvent.click(unit(repeats.monthly));
-  act(() => unit(repeats.monthly).focus());
-  act(() => screen.getByRole("button", { name: "Elsewhere" }).focus());
-  await waitFor(() => expect(row().getAttribute("aria-expanded")).toBe("false"));
-  expect(onSave).toHaveBeenCalledTimes(1);
-  expect(onSave).toHaveBeenCalledWith({ ...once, repeat: "monthly" });
-});
-
-test("a press outside the popover closes it and writes the changes once", async () => {
-  const { onSave } = renderRepeat(once);
-  fold();
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
+describe.each([
+  ["the popover", desktopWidth],
+  ["the phone's well", 500],
+])("%s", (_, width) => {
+  beforeEach(() => {
+    window.innerWidth = width;
   });
-  fireEvent.click(unit(repeats.daily));
-  const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
-  fireEvent.pointerDown(elsewhere, { button: 0 });
-  fireEvent.click(elsewhere);
-  await waitFor(() => expect(row().getAttribute("aria-expanded")).toBe("false"));
-  expect(onSave).toHaveBeenCalledTimes(1);
-  expect(onSave).toHaveBeenCalledWith({ ...once, repeat: "daily" });
+
+  test("Escape drops the changes, closes it and gives focus back to the row", async () => {
+    const { onSave } = renderRepeat(once);
+    fold();
+    fireEvent.click(unit(repeats.daily));
+    fireEvent.keyDown(unit(repeats.daily), { key: "Escape" });
+    await waitFor(() => expect(row().getAttribute("aria-expanded")).toBe("false"));
+    await waitFor(() => expect(document.activeElement).toBe(row()));
+    expect(row().textContent).toContain(repeats.never);
+    await act(async () => {});
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  test("focus moving out closes it and writes the changes once", async () => {
+    const { onSave } = renderRepeat(once);
+    fold();
+    act(() => unit(repeats.never).focus());
+    fireEvent.click(unit(repeats.monthly));
+    act(() => unit(repeats.monthly).focus());
+    act(() => screen.getByRole("button", { name: "Elsewhere" }).focus());
+    await waitFor(() => expect(row().getAttribute("aria-expanded")).toBe("false"));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({ ...once, repeat: "monthly" });
+  });
+
+  test("a press outside closes it and writes the changes once", async () => {
+    const { onSave } = renderRepeat(once);
+    fold();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    fireEvent.click(unit(repeats.daily));
+    const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+    fireEvent.pointerDown(elsewhere, { button: 0 });
+    fireEvent.click(elsewhere);
+    await waitFor(() => expect(row().getAttribute("aria-expanded")).toBe("false"));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({ ...once, repeat: "daily" });
+  });
 });
 
 test("presses and focus inside the popover and its Ends choices keep it open and write nothing", async () => {
@@ -321,68 +336,94 @@ test("turning the card off while the popover holds changes writes only the off",
   expect(onSave).toHaveBeenCalledTimes(1);
 });
 
+test.each([
+  ["popover", desktopWidth],
+  ["phone's well", 500],
+])("a press on the card's switch that does not turn it off keeps the %s open with its changes", async (_, width) => {
+  window.innerWidth = width;
+  const { onSave } = renderRepeat(once);
+  fold();
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  fireEvent.click(unit(repeats.daily));
+  const toggle = screen.getByRole("switch", { name: field.label });
+  fireEvent.pointerDown(toggle);
+  act(() => toggle.focus());
+  fireEvent.pointerUp(document.body);
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(row().getAttribute("aria-expanded")).toBe("true");
+
+  fold();
+  expect(onSave).toHaveBeenCalledTimes(1);
+  expect(onSave).toHaveBeenCalledWith({ ...once, repeat: "daily" });
+});
+
+test("opened for a mouse, the popover starts on the chosen unit", async () => {
+  renderRepeat({ ...once, repeat: "weekly" });
+  fold();
+  await waitFor(() => expect(document.activeElement).toBe(unit(repeats.weekly)));
+});
+
 test("on a phone inside a sheet opening and closing Repeat releases the tall height so the sheet shrinks back", async () => {
-  const desktopWidth = window.innerWidth;
   window.innerWidth = 500;
+  const onSave = vi.fn();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } } });
+  client.setQueryData(["settings"], { ...settingDefaults, weekStart: "monday" });
+  const router = createRouter({
+    routeTree: createRootRoute({
+      component: () => (
+        <QueryClientProvider client={client}>
+          <TooltipProvider>
+            <ResponsiveDialog open onOpenChange={() => {}} title="Block">
+              <RepeatFields id="block-repeat" name="block-repeat" reminder={readReminder(once) as Reminder} property onSave={onSave} />
+            </ResponsiveDialog>
+          </TooltipProvider>
+        </QueryClientProvider>
+      ),
+    }),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  render(<RouterProvider router={router} />);
+
+  const observers: ResizeObserverCallback[] = [];
+  const OriginalResizeObserver = globalThis.ResizeObserver;
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      callback: ResizeObserverCallback;
+      constructor(callback: ResizeObserverCallback) {
+        this.callback = callback;
+        observers.push(callback);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const fireResize = () => {
+    for (const cb of observers) cb([], {} as ResizeObserver);
+  };
   try {
-    const onSave = vi.fn();
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } } });
-    client.setQueryData(["settings"], { ...settingDefaults, weekStart: "monday" });
-    const router = createRouter({
-      routeTree: createRootRoute({
-        component: () => (
-          <QueryClientProvider client={client}>
-            <TooltipProvider>
-              <ResponsiveDialog open onOpenChange={() => {}} title="Block">
-                <RepeatFields id="block-repeat" name="block-repeat" reminder={readReminder(once) as Reminder} property onSave={onSave} />
-              </ResponsiveDialog>
-            </TooltipProvider>
-          </QueryClientProvider>
-        ),
-      }),
-      history: createMemoryHistory({ initialEntries: ["/"] }),
-    });
-    render(<RouterProvider router={router} />);
+    const sheet = await screen.findByRole("dialog", { name: "Block" });
+    let height = 420;
+    sheet.getBoundingClientRect = () => new DOMRect(0, 0, 0, height);
+    const trigger = within(sheet).getByRole("button", { name: new RegExp(`^${words.repeat}`) });
 
-    const observers: ResizeObserverCallback[] = [];
-    const OriginalResizeObserver = globalThis.ResizeObserver;
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        callback: ResizeObserverCallback;
-        constructor(callback: ResizeObserverCallback) {
-          this.callback = callback;
-          observers.push(callback);
-        }
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    );
-    const fireResize = () => {
-      for (const cb of observers) cb([], {} as ResizeObserver);
-    };
-    try {
-      const sheet = await screen.findByRole("dialog", { name: "Block" });
-      let height = 420;
-      sheet.getBoundingClientRect = () => new DOMRect(0, 0, 0, height);
-      const trigger = within(sheet).getByRole("button", { name: new RegExp(`^${words.repeat}`) });
+    fireEvent.click(trigger);
+    height = 640;
+    act(() => fireResize());
+    expect(sheet.style.getPropertyValue("--held-height")).toBe("");
+    fireEvent.click(within(sheet).getByRole("radio", { name: repeats.weekly }));
 
-      fireEvent.click(trigger);
-      height = 640;
-      act(() => fireResize());
-      expect(sheet.style.getPropertyValue("--held-height")).toBe("");
-      fireEvent.click(within(sheet).getByRole("radio", { name: repeats.weekly }));
-
-      height = 420;
-      fireEvent.click(trigger);
-      await waitFor(() => expect(sheet.style.getPropertyValue("--held-height")).toBe("420px"));
-      expect(onSave).toHaveBeenCalledTimes(1);
-      expect(onSave).toHaveBeenCalledWith({ ...once, repeat: "weekly" });
-    } finally {
-      vi.stubGlobal("ResizeObserver", OriginalResizeObserver);
-    }
+    height = 420;
+    fireEvent.click(trigger);
+    await waitFor(() => expect(sheet.style.getPropertyValue("--held-height")).toBe("420px"));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({ ...once, repeat: "weekly" });
   } finally {
-    window.innerWidth = desktopWidth;
+    vi.stubGlobal("ResizeObserver", OriginalResizeObserver);
   }
 });

@@ -12,7 +12,8 @@ Format and numbering: [decisions](decisions.md).
 - A Planner change applies from today (`routineWrite`): past days split off into an ended copy, and the live record keeps its id.
 - Routine routes are their own (`/api/routine`), against decisions D32: the cut keeps the id, which no scope of the day routes can write.
 - A Routine day's notes and links save on a linked `routine` part (`occurrenceWrite`), so it stays on the Routine and follows future Planner edits. (user)
-- Changing a Routine day's time, name or color detaches it into a one-off Block carrying its notes and links; removing its weekday or Routine detaches noted future days too.
+- Changing a Routine day's time, name or color detaches it into a one-off Block carrying its notes and links.
+- Removing a Routine day's weekday or its Routine detaches noted future days too.
 - Rejected: one record per weekday for the Routine, as the design draws it, because a rename or new time would be a write and an Undo per day.
 - Rejected: notes and links on the Routine template in the Planner, because each cut copies the record, so a mention would list twice.
 - Rejected: a row per day, because a repeating item must not cost a row per day; a day table, because it needs its own routes, undo and export.

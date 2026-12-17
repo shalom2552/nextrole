@@ -159,6 +159,28 @@ test("Edit list opens the list's editor in a dialog, with no Save button", async
   expect(await within(panel).findAllByRole("textbox", { name: copy.optionLists.name })).not.toHaveLength(0);
 });
 
+test("Edit list opens the editor once the picker has finished closing, and the editor takes the focus", async () => {
+  const leaving = document.createElement("style");
+  leaving.textContent = "[data-slot=option-picker][data-state=closed] { animation-name: leave; }";
+  document.head.append(leaving);
+  try {
+    renderInApp(SinglePicker);
+    const picker = (await open("Work mode")).closest("[data-slot=option-picker]") as HTMLElement;
+    fireEvent.click(await screen.findByRole("button", { name: copy.optionLists.picker.editList }));
+    expect(picker.getAttribute("data-state")).toBe("closed");
+    expect(document.querySelector("[data-slot=dialog-content]")).toBeNull();
+
+    act(() => {
+      picker.dispatchEvent(Object.assign(new Event("animationend", { bubbles: true }), { animationName: "leave" }));
+    });
+    const panel = await screen.findByRole("dialog", { name: "Work modes" });
+    expect(picker.isConnected).toBe(false);
+    await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true));
+  } finally {
+    leaving.remove();
+  }
+});
+
 test("Edit list names the add box by the list's own noun, Stages and a user list alike", async () => {
   const reading = { id: testId(90), title: "Reading list", colored: false };
   api.userLists.push(reading);

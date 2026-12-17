@@ -62,7 +62,7 @@ export function notificationFacts({ entities, waiting, reminders, settings }: Fa
 
   return async (db, now) => {
     const current = await settings(db);
-    const [open, rest] = await Promise.all([reminders(db, now), plannedAndWaiting(db, now, current)]);
-    return { facts: { ...rest, reminders: open }, settings: current };
+    const open = await reminders(db, now);
+    return { facts: { ...(await plannedAndWaiting(db, now, current)), reminders: open }, settings: current };
   };
 }

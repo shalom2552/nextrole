@@ -148,19 +148,6 @@ test("a table a little wider than its box fits by narrowing every column a littl
   expect((screen.getAllByRole("table")[1] as HTMLElement).style.minWidth).toBe("500px");
 });
 
-test("a fit-content table lets the primary column absorb spare width while capping non-primary cells at their column budgets", async () => {
-  renderTable({ fitContent: true });
-
-  const table = await screen.findByRole("table");
-  expect(table.className).toContain("table-auto");
-  expect(table.style.minWidth).toBe("");
-  expect(table.querySelectorAll("col")).toHaveLength(0);
-  const cells = within((await screen.findAllByRole("row"))[1] as HTMLElement).getAllByRole("cell");
-  expect(((cells[0] as HTMLElement).firstElementChild as HTMLElement).style.minWidth).toContain("200px");
-  expect(cells.map((cell) => (cell.firstElementChild as HTMLElement).style.maxWidth)).toEqual(["", "100px", "100px", "100px"]);
-  expect(cells.slice(1).every((cell) => cell.className.includes("w-px"))).toBe(true);
-});
-
 test("a cut value shows in full on hover; one that fits gets no tooltip", async () => {
   renderTable();
 
@@ -991,4 +978,62 @@ test("an addRow sits at aria-rowindex 2, increments aria-rowcount, and shifts da
   const rows = within(table).getAllByRole("row");
   expect(rows.map((row) => row.getAttribute("aria-rowindex"))).toEqual(["1", "2", "3", "4"]);
   expect(within(rows[1] as HTMLElement).getByRole("textbox", { name: "Add person" })).toBeDefined();
+});
+
+const waiting = { data: undefined, error: null, failureReason: null, isFetching: true, refetch: onRetry };
+const failed = { ...waiting, error: new ApiError("The database is down.", 500), isFetching: false };
+
+let answer: (groups: DataTableProps<Person>["groups"]) => void = () => {};
+
+function AddingTable(props: Partial<DataTableProps<Person>>) {
+  const [groups, setGroups] = useState<DataTableProps<Person>["groups"]>(waiting);
+  answer = (next) => act(() => setGroups(next));
+  return <PeopleTable addRow={<input aria-label="Add person" />} {...props} groups={groups} />;
+}
+
+async function typeInAddRow() {
+  const input = (await screen.findByRole("textbox", { name: "Add person" })) as HTMLInputElement;
+  act(() => input.focus());
+  fireEvent.change(input, { target: { value: "Edsger" } });
+  input.setSelectionRange(2, 2);
+  return () => {
+    expect(screen.getByRole("textbox", { name: "Add person" })).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect([input.value, input.selectionStart]).toEqual(["Edsger", 2]);
+  };
+}
+
+test.each([
+  ["a desktop", desktopWidth],
+  ["a phone", 400],
+])("on %s the add row is there while the rows load, on a load error and over the rows, and keeps its text and focus", async (_, width) => {
+  window.innerWidth = width;
+  renderTable({}, { Table: AddingTable });
+
+  const stays = await typeInAddRow();
+  expect(screen.getByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
+  answer(failed);
+  expect(screen.getByRole("alert")).toBeDefined();
+  stays();
+  answer(loaded(oneGroup));
+  expect(screen.getByText("Ada")).toBeDefined();
+  stays();
+  answer(loaded([]));
+  expect(screen.getByText("No people yet")).toBeDefined();
+  stays();
+});
+
+test("the add row keeps its text and focus when the table turns into phone rows and back", async () => {
+  renderTable({}, { Table: AddingTable });
+  const stays = await typeInAddRow();
+
+  for (const [width, role] of [
+    [400, "list"],
+    [desktopWidth, "table"],
+  ] as const) {
+    window.innerWidth = width;
+    answer(loaded(oneGroup));
+    expect(screen.getByRole(role)).toBeDefined();
+    stays();
+  }
 });

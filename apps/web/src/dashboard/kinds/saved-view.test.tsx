@@ -568,15 +568,10 @@ test("a Tasks board in a Widget has the tick on each card, outside the card's li
   expect(tickOf(widget, "Renew the domain").getAttribute("aria-checked")).toBe("false");
 });
 
-test("Choose a View gives every view its view-type icon and a table widget fits columns to its rows", async () => {
+test("Choose a View gives every view its view-type icon", async () => {
   await openDashboard([placed(1, { view: recruiters.id })], { cuts: { [recruiters.id]: cutOf(recruiters) }, views: [recruiters, board] });
 
-  const widget = await region(recruiters.name);
-  const table = await within(widget).findByRole("table");
-  expect(table.className).toContain("table-auto");
-  expect(table.querySelectorAll("col")).toHaveLength(0);
-
-  fireEvent.click(screen.getByRole("button", { name: kinds.settings(recruiters.name) }));
+  fireEvent.click(await screen.findByRole("button", { name: kinds.settings(recruiters.name) }));
   const menu = await screen.findByRole("dialog", { name: kinds.settings(recruiters.name) });
   fireEvent.click(await within(menu).findByRole("option", { name: `${words.options.view}${recruiters.name}` }));
 

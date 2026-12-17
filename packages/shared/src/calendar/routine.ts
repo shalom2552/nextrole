@@ -5,11 +5,10 @@ import { isRequiredField } from "../entity-types.js";
 import { type EntityValues, parseFields } from "../fields/entity-values.js";
 import { isWeekday, type Reminder, readReminder, reminderOf } from "../fields/reminder.js";
 import { reminderDay } from "../fields/repeat.js";
-import { isEmptyValue } from "../fields/values.js";
 import { failFields, type FieldsResult, isRecord } from "../parse.js";
 import { clockMinutes, minuteMs, minutesInDay, wallClock, wallInstant, zonedWall } from "../zone.js";
 import type { DatedItem } from "./dated.js";
-import { seriesShapeOf } from "./occurrences.js";
+import { holdsWhole, seriesShapeOf } from "./occurrences.js";
 
 export interface RoutineValues {
   name: string;
@@ -69,7 +68,7 @@ export function routineStatus(values: Stored["values"]): RoutineStatus | null {
 export const isDetachedDay = (day: Pick<DatedItem, "id" | "series" | "occurrence">, record: Stored) =>
   day.occurrence !== undefined && record.id !== (day.series ?? day.id) && record.values[keys.link] == null;
 
-export const hasRoutineOwn = (values: Stored["values"]) => keys.whole.some((key) => !isEmptyValue(values[key]));
+export const hasRoutineOwn = (values: Stored["values"]) => holdsWhole(keys, values);
 
 export const detachedPart: EntityValues = { [keys.link]: null, [keys.day]: null, [keys.skipped]: false, [keys.routine]: false };
 
