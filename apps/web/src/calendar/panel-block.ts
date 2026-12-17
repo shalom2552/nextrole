@@ -14,6 +14,7 @@ import {
   readReminder,
   type Reminder,
   type RichTextDoc,
+  routineDayNotes,
   routineStatus,
   seriesShapeOf,
   type WeekStart,
@@ -42,16 +43,27 @@ function ruleAt(record: EntityRecord | undefined, at: string): Reminder | null {
 
 const idOf = (value: unknown) => (typeof value === "string" ? value : null);
 
-function wholeOf(series: EntityRecord | undefined): Omit<BlockValues, "color"> & Pick<PanelBlock, "related"> {
+type Whole = Omit<BlockValues, "color"> & Pick<PanelBlock, "related">;
+
+const remindOf = (value: unknown) => (typeof value === "number" ? value : null);
+
+function wholeOf(series: EntityRecord | undefined): Whole {
   return {
     links: readRecordLinks(series?.values.links),
     notes: (series?.values.notes as RichTextDoc | null | undefined) ?? null,
+    remind: remindOf(series?.values.remind),
     related: series?.related,
   };
 }
 
+const routineWhole = (series: EntityRecord | undefined, part: EntityRecord | undefined): Whole => ({
+  ...wholeOf(part),
+  notes: routineDayNotes(part?.values ?? {}, series?.values ?? {}),
+});
+
 export function draftValue(key: PanelKey, value: unknown): Partial<NewBlock> {
   if (key === "notes") return { notes: (value as RichTextDoc | null) ?? null };
+  if (key === "remind") return { remind: remindOf(value) };
   if (key === "links") return { links: readRecordLinks(value) };
   return { [key]: idOf(value) };
 }
@@ -69,8 +81,8 @@ export function blockOf(record: EntityRecord | undefined, item: DatedItem | unde
     const id = record?.id ?? item?.series ?? item?.id;
     if (!times || !id) return null;
     const rule = ruleAt(record, times.start);
-    const own = routinePartId(item) ? part : record;
-    const whole = { ...wholeOf(own), ...routineMark(record, item) };
+    const mark = routineMark(record, item);
+    const whole = { ...(mark.routine ? routineWhole(record, part) : wholeOf(record)), ...mark };
     if (item) return { id, key: pieceKey(item), name: item.title, times, color: item.color, rule, ...whole };
     return record ? { id, key: `${id}:${on}`, name: String(record.values.name ?? ""), times, color: colorOf(record), rule, ...whole } : null;
   }
@@ -121,5 +133,6 @@ export const panelOf = ({ block }: NewBlockDraft): PanelBlock => ({
   color: block.color,
   links: block.links,
   notes: block.notes,
+  remind: block.remind,
   rule: ruleOf(block),
 });

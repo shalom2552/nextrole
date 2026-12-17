@@ -72,7 +72,7 @@ const words = copy.server.occurrences;
 const refused = (status: OccurrenceRefusal["status"], message: string): OccurrenceRefusal => ({ status, message });
 
 function withoutSeries({ keys }: SeriesShape, values: EntityValues): EntityValues {
-  const { [keys.link]: _link, [keys.day]: _day, [keys.skipped]: _skipped, ...rest } = values;
+  const { [keys.link]: _link, [keys.day]: _day, [keys.skipped]: _skipped, [keys.notesCleared]: _cleared, ...rest } = values;
   return rest;
 }
 
@@ -90,8 +90,16 @@ const splitWhole = ({ keys }: SeriesShape, values: EntityValues) => {
 
 export const holdsWhole = ({ whole }: Pick<SeriesFields, "whole">, values: Values) => whole.some((key) => !isEmptyValue(values[key]));
 
-const emptyWhole = (type: EntityType, { keys }: SeriesShape): EntityValues =>
-  Object.fromEntries(type.fields.filter((field) => keys.whole.includes(field.key)).map((field) => [field.key, emptyFieldValue(field)]));
+const emptyWhole = (type: EntityType, { keys }: SeriesShape): EntityValues => ({
+  ...Object.fromEntries(type.fields.filter((field) => keys.whole.includes(field.key)).map((field) => [field.key, emptyFieldValue(field)])),
+  [keys.notesCleared]: false,
+});
+
+export const dayNotes = ({ notes, notesCleared }: Pick<SeriesFields, "notes" | "notesCleared">, part: Values, series: Values): unknown =>
+  part[notesCleared] === true || !isEmptyValue(part[notes]) ? part[notes] : series[notes];
+
+const ownNotes = ({ notes, notesCleared }: SeriesFields, shown: unknown, shared: unknown): EntityValues =>
+  same(shown, shared) ? { [notes]: null, [notesCleared]: false } : { [notes]: shown ?? null, [notesCleared]: isEmptyValue(shown) };
 
 function timesOf({ start, end }: SeriesShape, base: Values, moved: Reminder, edits: EntityValues, from: Reminder = moved): EntityValues {
   if (!end) return { [start.key]: moved };
@@ -157,7 +165,7 @@ function detached(shape: SeriesShape, values: Values, edits: EntityValues, sent:
   const own = { ...base, ...edits, ...timesOf(shape, base, once(sent ?? (readReminder(base[start.key]) as Reminder)), edits) };
   const changed = !sameTimes(shape, own, base) || Object.keys(edits).some((key) => key !== start.key && !same(edits[key], base[key]));
   if (!changed) return { kind: "none" };
-  return { kind: "detach", skip, own: { ...own, [keys.link]: null, [keys.day]: null, [keys.skipped]: false, [keys.routine]: false } };
+  return { kind: "detach", skip, own: { ...own, [keys.link]: null, [keys.day]: null, [keys.skipped]: false, [keys.routine]: false, [keys.notesCleared]: false } };
 }
 
 function sameTimes({ start, end }: SeriesShape, part: Values, series: EntityValues): boolean {
@@ -193,7 +201,7 @@ export function occurrenceWrite(
   }
   if (scope === "day") {
     if (!kept && sent?.repeat !== "never") return refused(400, words.repeatError);
-    const shown = part ? { ...part.values, [keys.remind]: series.values[keys.remind] } : occurrence;
+    const shown = part ? { ...part.values, [keys.remind]: series.values[keys.remind], ...(routine && { [keys.notes]: dayNotes(keys, part.values, series.values) }) } : occurrence;
     const whole = !routine && edits && type.fields.find((field) => keys.whole.includes(field.key) && Object.hasOwn(edits, field.key));
     if (whole) return refused(400, words.wholeError(whole.label));
     const base = splitWhole(shape, shown).scoped;
@@ -205,8 +213,10 @@ export function occurrenceWrite(
         const remind = type.fields.find((field) => field.key === keys.remind && Object.hasOwn(edits, field.key));
         if (remind) return refused(400, words.wholeError(remind.label));
         if (!editKeys.some((key) => !same(edits[key], shown[key]))) return { kind: "none" };
-        const own = { ...shown, ...edits, [keys.remind]: null };
-        if (part && !holdsWhole(keys, own)) return { kind: "clear", values: edits };
+        const next = { ...shown, ...edits };
+        const notes = ownNotes(keys, next[keys.notes], series.values[keys.notes]);
+        const own = { ...next, ...notes, [keys.remind]: null };
+        if (part && !holdsWhole(keys, own) && notes[keys.notesCleared] !== true) return { kind: "clear", values: { ...edits, ...notes } };
         return { kind: "part", values: { ...own, ...timesOf(shape, base, planned, {}), ...partOf(shape, series.id, day, false, true) } };
       }
       return detached(shape, shown, edits, sent, { ...base, ...cleared, ...timesOf(shape, base, planned, {}), ...partOf(shape, series.id, day, true) });

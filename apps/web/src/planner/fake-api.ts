@@ -12,6 +12,7 @@ import {
   isTimeZone,
   parseRoutineCreate,
   parseRoutinePatch,
+  type RoutineBlock,
   routineEnd,
   routineOf,
   routinePartSync,
@@ -42,8 +43,8 @@ function zoneOf(value: unknown): string | Response {
   return typeof value === "string" && isTimeZone(value) ? value : refused(copy.server.fields.timeZoneError(String(value)), 400);
 }
 
-function keptPart(record: EntityRecord, remind: number | null): EntityRecord[] {
-  return record.values[keys.skipped] !== true && hasRoutineOwn(record.values) ? [{ ...record, values: { ...record.values, ...detachedPart(remind) } }] : [];
+function keptPart(record: EntityRecord, shared: Pick<RoutineBlock, "remind" | "notes">): EntityRecord[] {
+  return record.values[keys.skipped] !== true && hasRoutineOwn(record.values) ? [{ ...record, values: { ...record.values, ...detachedPart(record.values, shared) } }] : [];
 }
 
 export function fakeRoutineApi(world: World, fallback: Fetch): { fetch: Mock<Fetch> } {
@@ -84,8 +85,8 @@ export function fakeRoutineApi(world: World, fallback: Fetch): { fetch: Mock<Fet
       if (!parsed.ok) return refused(parsed.message, 400, parsed.errors);
       const timeZone = zoneOf(sent.timeZone);
       if (timeZone instanceof Response) return timeZone;
-      const { name, color, remind } = parsed.value;
-      const record = create({ name, color, remind, ...routineStart(parsed.value, dayOf(new Date(), timeZone), timeZone), [keys.routine]: true });
+      const { name, color, remind, notes } = parsed.value;
+      const record = create({ name, color, remind, notes, ...routineStart(parsed.value, dayOf(new Date(), timeZone), timeZone), [keys.routine]: true });
       return Response.json({ data: routineOf(record, timeZone), change: changed(changeLabel.added(thing, name)) });
     }
     const parsed = method === "PATCH" ? parseRoutinePatch(sent.values) : null;
@@ -113,7 +114,7 @@ export function fakeRoutineApi(world: World, fallback: Fetch): { fetch: Mock<Fet
           if (record.id === found.id) return [updated];
           if (record.values[keys.link] !== found.id || record.values[keys.skipped] === true || String(record.values[keys.day]) < today) return [record];
           const synced = routinePartSync(was, block, String(record.values[keys.day]), timeZone);
-          if (synced === "detach") return keptPart(record, block.remind);
+          if (synced === "detach") return keptPart(record, { remind: block.remind, notes: was.notes });
           return [synced ? { ...record, values: { ...record.values, ...synced } } : record];
         }),
       );
@@ -125,14 +126,14 @@ export function fakeRoutineApi(world: World, fallback: Fetch): { fetch: Mock<Fet
         blocks().flatMap((record) => {
           if (record.id === found.id) return [];
           if (record.values[keys.link] !== found.id) return [record];
-          return keptPart(record, was.remind);
+          return keptPart(record, was);
         }),
       );
     else
       put(
         blocks().flatMap((record) => {
           if (record.id === found.id) return [{ ...record, values: { ...record.values, start: ending.start } }];
-          return record.values[keys.link] === found.id && String(record.values[keys.day]) >= today ? keptPart(record, was.remind) : [record];
+          return record.values[keys.link] === found.id && String(record.values[keys.day]) >= today ? keptPart(record, was) : [record];
         }),
       );
     return Response.json({ data: null, change: changed(changeLabel.deleted(thing, was.name)) });

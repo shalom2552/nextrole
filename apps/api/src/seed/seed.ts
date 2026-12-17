@@ -622,18 +622,26 @@ async function main() {
   let monthsBack = 0;
   while (lastDateOf(thisYear, thisMonth - 1 - monthsBack) !== 31 || thirtyFirst(monthsBack) > today) monthsBack++;
   const routineFrom = daysAfter(monday, -21);
-  const routineBlocks: [name: string, from: string, to: string, days: number[], color: string | null, remind?: number][] = [
+  const routineBlocks: [name: string, from: string, to: string, days: number[], color: string | null, remind?: number, notes?: Json][] = [
     ["Outreach", "09:00", "10:00", [1, 2, 3, 4, 5], blockColors.outreach, 15],
     ["Applications", "10:00", "12:00", [1, 2, 3, 4, 5], null],
-    ["Interview Prep", "13:00", "14:00", [1, 2, 3, 4, 5], blockColors.prep],
+    [
+      "Interview Prep",
+      "13:00",
+      "14:00",
+      [1, 2, 3, 4, 5],
+      blockColors.prep,
+      undefined,
+      note(paragraph(text("One story out loud, then one question from "), mention("contacts", contactIds[0] as string, contacts[0]?.[0] as string), text("."))),
+    ],
     ["Follow-Ups", "16:00", "17:00", [1, 2, 3, 4], blockColors.followUps],
     ["Weekly Review", "16:00", "17:00", [5], null],
     ["Side Project", "10:00", "11:30", [6], null],
   ];
   const routine: Record<string, Record_> = {};
-  for (const [name, from, to, days, color, remind = null] of routineBlocks) {
+  for (const [name, from, to, days, color, remind = null, notes = null] of routineBlocks) {
     const first = daysAfter(routineFrom, ((((days[0] as number) - weekdayOf(routineFrom)) % 7) + 7) % 7);
-    routine[name] = await addBlock({ name, ...repeating(first, from, to, "weekly", days), color, remind, routine: true });
+    routine[name] = await addBlock({ name, ...repeating(first, from, to, "weekly", days), color, remind, notes, routine: true });
   }
   const outreach = await addBlock({
     name: "Job Board Scan",

@@ -1176,3 +1176,34 @@ test("Undo of a Routine day's first note with its panel open goes back to the Ro
   await waitFor(() => expect(notesBox().textContent).toBe(""));
   expect(within(panel()).queryByRole("alert")).toBeNull();
 });
+
+test("Remind in a repeating Block's panel saves to the whole series with no scope question", async () => {
+  await openOn("2026-12-10");
+  fireEvent.click(within(panel()).getByRole("switch", { name: copy.records.blocks.remind }));
+  await waitFor(() => expect(barClean()).toBe(false));
+  expect(blockWrites()).toEqual([]);
+  fireEvent.click(inPanel(copy.common.save));
+  await waitFor(() => expect(blockWrites()).toEqual([{ method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "all", values: { remind: 0 }, timeZone: zone, weekStart: "monday" } }]));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test("a Routine day shows the Planner's note and no Remind; emptied, it stays empty while the other days keep the note", async () => {
+  setup([testRecord(95, { ...routine.values, notes: doc("Every week") })]);
+  await openAddress(`/calendar?block=${routine.id}&on=2026-12-10`);
+  await screen.findByRole("dialog", { name: "Deep Work" });
+  await waitFor(() => expect(notesBox().textContent).toBe("Every week"));
+  expect(within(panel()).queryByRole("switch", { name: copy.records.blocks.remind })).toBeNull();
+  const box = notesBox();
+  act(() => {
+    box.focus();
+    box.editor.commands.clearContent(true);
+  });
+  fireEvent.blur(box);
+  await waitFor(() => expect(blockWrites().map((write) => write.body)).toEqual([{ scope: "day", values: { notes: null }, timeZone: zone, weekStart: "monday" }]));
+
+  fireEvent.click(routineOn("Friday, December 11"));
+  await waitFor(() => expect(notesBox().textContent).toBe("Every week"));
+  fireEvent.click(routineOn("Thursday, December 10"));
+  await waitFor(() => expect(address()).toBe(`/calendar?block=${routine.id}&on=2026-12-10`));
+  await waitFor(() => expect(notesBox().textContent).toBe(""));
+});

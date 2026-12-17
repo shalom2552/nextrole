@@ -6,6 +6,7 @@ export interface BlockValues {
   color: string | null;
   links: readonly RecordRef[];
   notes: RichTextDoc | null;
+  remind: number | null;
 }
 
 export interface BlockEdits {
@@ -15,6 +16,7 @@ export interface BlockEdits {
   rule?: Reminder;
   links?: readonly RecordRef[];
   notes?: RichTextDoc | null;
+  remind?: number | null;
 }
 
 export interface SavedBlock {
@@ -25,6 +27,7 @@ export interface SavedBlock {
   ruleTimes: BlockTimes;
   links: readonly RecordRef[];
   notes: RichTextDoc | null;
+  remind: number | null;
 }
 
 const { whole } = seriesShapeOf(blockType).keys;
@@ -40,6 +43,7 @@ export function pendingEdits(saved: Omit<SavedBlock, "ruleTimes">, edits: BlockE
     ...(edits.rule && !sameRule(edits.rule, saved.rule) && { rule: edits.rule }),
     ...(edits.links !== undefined && !sameFieldValue(linksField, edits.links, saved.links) && { links: edits.links }),
     ...(edits.notes !== undefined && !sameFieldValue(notesField, edits.notes, saved.notes) && { notes: edits.notes }),
+    ...(edits.remind !== undefined && edits.remind !== saved.remind && { remind: edits.remind }),
   };
 }
 

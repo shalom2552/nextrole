@@ -108,6 +108,10 @@ export function parseRichText(label: string, input: unknown): ParseResult<RichTe
   return ok({ doc: node.toJSON(), text: plainText(node) });
 }
 
+const canonical = (input: unknown) => JSON.stringify(documentNode(input)?.toJSON() ?? null);
+
+export const sameRichText = (a: unknown, b: unknown) => canonical(a) === canonical(b);
+
 export function richTextFirstLine(input: unknown): string {
   const node = documentNode(input);
   if (!node) return "";

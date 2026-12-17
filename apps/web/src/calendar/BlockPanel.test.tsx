@@ -703,3 +703,51 @@ test("a Block gone by an undo elsewhere closes its panel after one read of it", 
   await act(async () => {});
   expect(reads).toBe(1);
 });
+
+const blockPanel = () => within(screen.getAllByRole("dialog").find((dialog) => dialog.dataset.slot !== "lead-popover") as HTMLElement);
+const remindSwitch = () => blockPanel().getByRole("switch", { name: words.remind });
+const leadWords = copy.common.lead;
+const leadCard = () => within(screen.getByRole("group", { name: words.remind }));
+const openLead = () => fireEvent.click(blockPanel().getByRole("button", { name: new RegExp(`^${words.remind}, `) }));
+const remindsSent = () => blockWrites().map((write) => write.body);
+
+test("Remind is off until switched on At Start; its card saves the time once on closing, and the switch takes it off", async () => {
+  await openBlock();
+  expect(remindSwitch().getAttribute("aria-checked")).toBe("false");
+  fireEvent.click(remindSwitch());
+  await waitFor(() => expect(remindsSent()).toEqual([{ remind: 0 }]));
+
+  openLead();
+  fireEvent.click(leadCard().getByRole("radio", { name: leadWords.units.hours }));
+  fireEvent.change(leadCard().getByRole("textbox", { name: leadWords.count }), { target: { value: "2" } });
+  fireEvent.click(leadCard().getByRole("button", { name: leadWords.more("hours") }));
+  expect(remindsSent()).toHaveLength(1);
+  openLead();
+  await waitFor(() => expect(remindsSent()).toEqual([{ remind: 0 }, { remind: 180 }]));
+
+  fireEvent.click(remindSwitch());
+  await waitFor(() => expect(remindsSent()).toEqual([{ remind: 0 }, { remind: 180 }, { remind: null }]));
+});
+
+test("Remind switched off while its card holds a change writes only the off", async () => {
+  setup([testRecord(80, { ...outreach.values, remind: 15 })]);
+  await openBlock();
+  openLead();
+  fireEvent.click(leadCard().getByRole("button", { name: leadWords.more("minutes") }));
+  fireEvent.click(remindSwitch());
+  await waitFor(() => expect(remindsSent()).toEqual([{ remind: null }]));
+  expect(screen.queryByRole("group", { name: words.remind })).toBeNull();
+});
+
+test("a new Block takes its Remind along", async () => {
+  await openAddress("/calendar?view=day&day=2026-12-09");
+  fireEvent.click(await screen.findByRole("button", { name: newBlock }));
+  const named = await screen.findByRole("dialog", { name: newBlock });
+  fireEvent.click(remindSwitch());
+  openLead();
+  fireEvent.click(leadCard().getByRole("radio", { name: leadWords.units.minutes }));
+  const name = within(named).getByRole("textbox", { name: words.name });
+  fireEvent.change(name, { target: { value: "Deep Work" } });
+  fireEvent.blur(name);
+  await waitFor(() => expect(remindsSent()[0]).toMatchObject({ name: "Deep Work", remind: 15 }));
+});

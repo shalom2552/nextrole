@@ -1,12 +1,14 @@
 import { type BlockTimes, blockType, clockMinutes, copy, type EntityRecord, type FieldDefinition, minutesInDay, type RelatedRecord, readDate, wallClock, wallInstant } from "@nextrole/shared";
 import { Trash2Icon } from "lucide-react";
-import { type ReactNode, type Ref, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, type Ref, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { leaveBox } from "@/lib/focus-lost";
 import { DateBox } from "../components/DateBox";
 import { ErrorText } from "../components/ErrorText";
 import { IconButton } from "../components/IconButton";
 import { InlineField } from "../components/InlineField";
+import { LeadField } from "../components/LeadField";
 import { isComposing, LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 import { RecordProperty } from "../components/RecordLayout";
@@ -15,7 +17,8 @@ import { EntityInlineField, type SaveField } from "../entities/EntityInlineField
 import { usePicks } from "../entities/fields/controls";
 import { newLabel } from "../entities/paths";
 import { useToday } from "../hooks/use-today";
-import { nameField } from "./block-fields";
+import { showErrorToast } from "../undo/undo";
+import { nameField, notesField } from "./block-fields";
 import { type Span, spanOf, spanTimes } from "./layout";
 
 const words = copy.records.blocks;
@@ -133,6 +136,57 @@ export function PanelProperty({ field, value, recordId, copyPart, related, onRel
         onSave={onSave}
       />
     </RecordProperty>
+  );
+}
+
+export function useShownSave<Value>(shown: boolean, onSave: (value: Value) => Promise<string | null>, failed: (name: string) => string) {
+  const latest = useRef(onSave);
+  useLayoutEffect(() => {
+    if (shown) latest.current = onSave;
+  });
+  return useCallback(
+    (value: Value, name: string) =>
+      latest.current(value).then(
+        (refused) => {
+          if (refused) showErrorToast(new Error(refused), failed(name));
+        },
+        (error: unknown) => showErrorToast(error, failed(name)),
+      ),
+    [failed],
+  );
+}
+
+export function RemindProperty({ value, instant, onSave }: { value: number | null; instant: boolean; onSave: (value: number | null) => Promise<void> }) {
+  const id = useId();
+  const switchId = `${id}-switch`;
+  const offSwitch = useRef<HTMLButtonElement>(null);
+  return (
+    <LeadField
+      id={id}
+      name={inputName(blockType.slug, "remind")}
+      label={words.remind}
+      value={value ?? 0}
+      layout="property"
+      labels={switchId}
+      off={value === null}
+      instant={instant}
+      offSwitch={offSwitch}
+      beside={<Switch ref={offSwitch} id={switchId} checked={value !== null} className="ms-auto" onCheckedChange={(on) => void onSave(on ? 0 : null)} />}
+      onSave={onSave}
+    />
+  );
+}
+
+export function NotesSection({ instant, ...props }: Omit<PanelPropertyProps, "field"> & { instant: boolean }) {
+  const titleId = useId();
+  const id = useId();
+  return (
+    <section aria-labelledby={titleId} className="flex flex-col gap-label">
+      <h3 id={titleId} className="text-field-label text-faint">
+        {notesField.label}
+      </h3>
+      <EntityInlineField type={blockType} id={id} field={notesField} placeholder={notesField.placeholder} saveOn={instant ? "change" : undefined} {...props} />
+    </section>
   );
 }
 

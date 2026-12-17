@@ -1,21 +1,20 @@
 import { type BlockTimes, blockType, copy, type EntityRecord, type RelatedRecord, type Reminder, type RoutineStatus } from "@nextrole/shared";
 import { ArrowUpRightIcon } from "lucide-react";
-import { type Ref, useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import { type Ref, useCallback, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { LoadingQuery } from "../api/query-client";
 import { IconButton } from "../components/IconButton";
 import { Loaded, LoadingBlock } from "../components/LoadError";
 import { inputName } from "../components/native-input";
 import type { DialogDraft, DialogHandle } from "../components/ResponsiveDialog";
-import { EntityInlineField, type SaveField } from "../entities/EntityInlineField";
+import type { SaveField } from "../entities/EntityInlineField";
 import { RepeatFields } from "../entities/fields/RepeatFields";
 import { useBelow } from "../hooks/use-below";
 import { useLast } from "../hooks/use-last";
 import { plannerPath, routineBlockIn } from "../planner/paths";
-import { showErrorToast } from "../undo/undo";
 import type { BlockValues } from "./block-draft";
-import { colorField, linksField, notesField } from "./block-fields";
-import { NameField, PanelFrame, PanelProperty, panelFieldsLook, WhenFields } from "./panel-parts";
+import { colorField, linksField } from "./block-fields";
+import { NameField, NotesSection, PanelFrame, PanelProperty, panelFieldsLook, RemindProperty, useShownSave, WhenFields } from "./panel-parts";
 
 export interface PanelBlock extends BlockValues {
   id: string | null;
@@ -77,20 +76,9 @@ export function BlockPanel({ ref, block, fieldsKey, fresh, draft, edits, load, o
   const lastEdits = useLast(block ? (edits ?? false) : null);
   const shownEdits = block ? edits : lastEdits ? { ...lastEdits, dirty: false, invalid: false } : null;
 
-  const shownRule = useRef(props.onRule);
-  useLayoutEffect(() => {
-    if (block) shownRule.current = props.onRule;
-  });
-  const saveRule = useCallback(
-    (rule: Reminder, name: string) =>
-      shownRule.current(rule).then(
-        (refused) => {
-          if (refused) showErrorToast(new Error(refused), words.repeatError(name));
-        },
-        (error: unknown) => showErrorToast(error, words.repeatError(name)),
-      ),
-    [],
-  );
+  const saveRule = useShownSave(block !== null, props.onRule, words.repeatError);
+  const { onValue } = props;
+  const saveRemind = useShownSave<number | null>(block !== null, (value) => onValue("remind", value), words.remindError);
 
   return (
     <PanelFrame
@@ -109,7 +97,15 @@ export function BlockPanel({ ref, block, fieldsKey, fresh, draft, edits, load, o
       {(shown, key) => (
         <Loaded query={load} title={copy.common.loadError(blockType.labels.title.one)} loading={<LoadingBlock size="card" />}>
           {() => (
-            <PanelFields key={`${key}:${shownFresh}`} block={{ ...shown, related: { ...shown.related, ...picked } }} instant={shownEdits !== null} {...props} onRule={saveRule} onRelated={onRelated} />
+            <PanelFields
+              key={`${key}:${shownFresh}`}
+              block={{ ...shown, related: { ...shown.related, ...picked } }}
+              instant={shownEdits !== null}
+              {...props}
+              onRule={saveRule}
+              onRemind={saveRemind}
+              onRelated={onRelated}
+            />
           )}
         </Loaded>
       )}
@@ -134,12 +130,11 @@ type FieldsProps = Pick<BlockPanelProps, "timeZone" | "nameError" | "timesError"
   block: PanelBlock;
   instant: boolean;
   onRule: (rule: Reminder, name: string) => Promise<void>;
+  onRemind: (remind: number | null, name: string) => Promise<void>;
   onRelated: (record: RelatedRecord) => void;
 };
 
-function PanelFields({ block, instant, timeZone, nameError, timesError, onName, onCommitName, onValue, onTimes, onRule, onRelated }: FieldsProps) {
-  const notesId = useId();
-  const notesBoxId = useId();
+function PanelFields({ block, instant, timeZone, nameError, timesError, onName, onCommitName, onValue, onTimes, onRule, onRemind, onRelated }: FieldsProps) {
   const saved = block.id !== null;
   const held = { recordId: block.id ?? undefined, copyPart: block.routine && block.key };
   const save: SaveField = (field, value) => onValue(field.key as PanelKey, value);
@@ -152,24 +147,11 @@ function PanelFields({ block, instant, timeZone, nameError, timesError, onName, 
       <WhenFields times={block.times} timeZone={timeZone} instant={instant} error={timesError} onSave={onTimes} />
       <div data-slot="record-properties" className="flex flex-col">
         {block.rule && !block.routine && <RepeatField rule={block.rule} instant={instant || !saved} onSave={(rule) => onRule(rule, block.name)} />}
+        {!block.routine && <RemindProperty value={block.remind} instant={instant || !saved} onSave={(remind) => onRemind(remind, block.name)} />}
         {property(colorField)}
         {property(linksField)}
       </div>
-      <section aria-labelledby={notesId} className="flex flex-col gap-label">
-        <h3 id={notesId} className="text-field-label text-faint">
-          {notesField.label}
-        </h3>
-        <EntityInlineField
-          type={blockType}
-          id={notesBoxId}
-          {...held}
-          field={notesField}
-          value={block.notes}
-          placeholder={notesField.placeholder}
-          saveOn={saved && !instant ? undefined : "change"}
-          onSave={save}
-        />
-      </section>
+      <NotesSection {...held} value={block.notes} instant={instant || !saved} onSave={save} />
     </div>
   );
 }

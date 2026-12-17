@@ -1,7 +1,6 @@
 import { copy } from "../copy/index.js";
 import { notificationToggleKeys, notificationToggles } from "../notifications/registry.js";
 import { goalSettings } from "../goals/goals.js";
-import { leadMax } from "../lead.js";
 import { colorSwitchLists, type OptionListColorKey, optionListColorKey } from "../option-lists/registry.js";
 import { type FieldsResult, failFields, isRecord } from "../parse.js";
 import { type SettingDefinitions, type SettingsOf, type SettingsPatchOf, defineSettings } from "./define.js";
@@ -81,12 +80,9 @@ const generalSettings = defineSettings({
 const notificationTimes = defineSettings({
   digestTime: { kind: "time", label: notifications.digestTime.label, default: "08:30" },
   reminderLead: {
-    kind: "integer",
+    kind: "lead",
     label: notifications.reminderLead.label,
     description: notifications.reminderLead.description,
-    unit: copy.app.settings.minutes,
-    min: 0,
-    max: leadMax,
     default: 60,
   },
 });

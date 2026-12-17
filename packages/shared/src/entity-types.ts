@@ -114,6 +114,8 @@ export interface SeriesFields<Key extends string = string> {
   skipped: Key;
   routine: Key;
   remind: Key;
+  notes: Key;
+  notesCleared: Key;
   whole: readonly Key[];
 }
 

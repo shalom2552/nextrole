@@ -20,6 +20,8 @@ const wentWrong = "Something went wrong.";
 const tookTooLong = "The server took too long.";
 const serverDown = "The server isn’t responding.";
 
+const leadForms = { minutes: { one: "minute", many: "minutes" }, hours: { one: "hour", many: "hours" }, days: dayForms };
+
 const newNamed = (thing: string, typed: string) => `New ${thing} ${quote(typed)}`;
 const offline = "You’re offline.";
 
@@ -53,6 +55,17 @@ export const common = {
   separator: " · ",
   listSeparator: ", ",
   days: dayForms,
+  lead: {
+    atStart: "At Start",
+    units: { minutes: "Minutes", hours: "Hours", days: "Days" },
+    atStartHint: "Notifies you when it starts.",
+    count: "Time Before",
+    unitBefore: (n: number, unit: keyof typeof leadForms) => `${plural(n, leadForms[unit])} before`,
+    before: (n: number, unit: keyof typeof leadForms) => `${count(n, leadForms[unit])} before`,
+    fewer: (unit: keyof typeof leadForms) => `Fewer ${capitalized(leadForms[unit].many)}`,
+    more: (unit: keyof typeof leadForms) => `More ${capitalized(leadForms[unit].many)}`,
+    named: (label: string, lead: string) => `${label}, ${lead}`,
+  },
   when: { today: "Today", yesterday: "Yesterday", tomorrow: "Tomorrow" },
   near: { today: "today", yesterday: "yesterday", tomorrow: "tomorrow" },
   noMatches: "No results",

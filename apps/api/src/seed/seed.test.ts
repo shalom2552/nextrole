@@ -314,6 +314,12 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(parts.every((part) => part.notes === null && part.links.length === 0)).toBe(true);
   expect((await testApp.app.inject({ url: routineQuery(zone) })).json<RoutineBlock[]>().length).toBeGreaterThanOrEqual(6);
   expect(series.some((values) => values.routine && values.start.until !== undefined)).toBe(true);
+  expect(
+    series
+      .filter((values) => values.routine && JSON.stringify(values.notes).includes('"mention"'))
+      .map((values) => values.start.until === undefined)
+      .toSorted(),
+  ).toEqual([false, true]);
   expect(series.some((values) => !values.routine && values.series === null)).toBe(true);
   expect(parts.some((part) => part.skipped && byId.get(part.series ?? "")?.routine)).toBe(true);
   expect(week.items.some((item) => item.routine)).toBe(true);

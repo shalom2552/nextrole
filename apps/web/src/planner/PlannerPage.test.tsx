@@ -13,7 +13,8 @@ import {
   settingDefaults,
   settingDefinitions,
 } from "@nextrole/shared";
-import { act, createEvent, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, createEvent, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { Editor } from "@tiptap/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { browserTimeZone } from "../api/client";
 import { api, openAddress, resetPage, serve, toastOf, watchUndo } from "../entities/entity-pages-fixtures";
@@ -26,7 +27,7 @@ import { fakeRoutineApi } from "./fake-api";
 const zone = browserTimeZone();
 const routineOf = (n: number, values: RoutineValues): EntityRecord =>
   testRecord(n, { ...emptyEntityValues(blockType), name: values.name, color: values.color, ...routineStart(values, "2026-12-14", zone), routine: true });
-const outreach = routineOf(90, { name: "Outreach", color: null, start: "09:00", end: "10:00", days: [1, 3], remind: null });
+const outreach = routineOf(90, { name: "Outreach", color: null, start: "09:00", end: "10:00", days: [1, 3], remind: null, notes: null });
 const routineWrites = () => api.writes.filter((write) => write.url.startsWith("/api/routine"));
 const pieces = (title = "Outreach") => screen.getAllByRole("button", { name: new RegExp(`^${title}, `), hidden: true }).filter((piece) => !piece.closest("[inert]"));
 const pieceOn = (day: string, title = "Outreach") => within(screen.getByRole("group", { name: day, hidden: true })).getByRole("button", { name: new RegExp(`^${title}, `), hidden: true });
@@ -119,7 +120,7 @@ test("+ on a day opens a new Block on that weekday after its last Block, and a n
 
   await waitFor(() =>
     expect(routineWrites()).toEqual([
-      { method: "POST", url: "/api/routine", body: { values: { name: "Reading", color: null, start: "10:00", end: "11:00", days: [3, 5], remind: null }, timeZone: zone } },
+      { method: "POST", url: "/api/routine", body: { values: { name: "Reading", color: null, start: "10:00", end: "11:00", days: [3, 5], remind: null, notes: null }, timeZone: zone } },
     ]),
   );
   await waitFor(() => expect(pieces("Reading")).toHaveLength(2));
@@ -145,7 +146,7 @@ test("a drag onto a day the Block already has keeps it on its own day and takes 
 });
 
 test("a weekday in the panel adds or removes that day in one write, and the last chosen day stays", async () => {
-  const single = routineOf(91, { name: "Review", color: null, start: "16:00", end: "17:00", days: [5], remind: null });
+  const single = routineOf(91, { name: "Review", color: null, start: "16:00", end: "17:00", days: [5], remind: null, notes: null });
   setup([outreach, single]);
   await openPlanner(`/planner?block=${outreach.id}`);
   await screen.findByRole("dialog", { name: "Outreach" });
@@ -235,7 +236,7 @@ test("a Planner change shows on the Calendar when it opens again, with no frame 
     ...emptyEntityValues(blockType),
     name: "Outreach",
     color: null,
-    ...routineStart({ name: "Outreach", color: null, start: "09:00", end: "10:00", days: [3], remind: null }, "2026-12-09", zone),
+    ...routineStart({ name: "Outreach", color: null, start: "09:00", end: "10:00", days: [3], remind: null, notes: null }, "2026-12-09", zone),
     routine: true,
   });
   setup([today]);
@@ -506,11 +507,33 @@ test("on a phone a tap on a Block opens its sheet and Back closes it; the day's 
 });
 
 test("on a phone a Block opened by its address shows on one of its own weekdays", async () => {
-  const review = routineOf(91, { name: "Review", color: null, start: "16:00", end: "17:00", days: [5], remind: null });
+  const review = routineOf(91, { name: "Review", color: null, start: "16:00", end: "17:00", days: [5], remind: null, notes: null });
   setup([outreach, review]);
   await onPhone(async () => {
     await openAddress(`/planner?block=${review.id}`);
     expect(await screen.findByRole("dialog", { name: "Review" })).toBeDefined();
     await waitFor(() => expect(shownColumns()).toEqual(["Friday"]));
   });
+});
+
+test("a note and Remind set in the panel save to the Routine Block, and the Calendar shows the note on its day", async () => {
+  await openPlanner();
+  fireEvent.click(pieceOn("Wednesday"));
+  await screen.findByRole("dialog", { name: "Outreach" });
+  const notesBox = () => within(panel()).getByRole("textbox", { name: copy.terms.notes.title }) as HTMLElement & { editor: Editor };
+  const box = notesBox();
+  act(() => {
+    box.focus();
+    box.editor.commands.insertContent("Warm intros first");
+  });
+  fireEvent.blur(box);
+  const notes = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Warm intros first" }] }] };
+  await waitFor(() => expect(routineWrites().map((write) => write.body)).toEqual([{ values: { notes }, timeZone: zone }]));
+  fireEvent.click(within(panel()).getByRole("switch", { name: copy.records.blocks.remind }));
+  await waitFor(() => expect(routineWrites()[1]?.body).toEqual({ values: { remind: 0 }, timeZone: zone }));
+
+  cleanup();
+  await openAddress(`/calendar?block=${outreach.id}&on=2026-12-16`);
+  await screen.findByRole("dialog", { name: "Outreach" });
+  await waitFor(() => expect(notesBox().textContent).toBe("Warm intros first"));
 });

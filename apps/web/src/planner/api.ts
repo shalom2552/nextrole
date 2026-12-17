@@ -1,9 +1,22 @@
-import { type ChangeKind, copy, type RoutineBlock, type RoutineEdits, type RoutineValues, routineBlockPath, routineDeletePath, routinePath, routineQuery, type Written } from "@nextrole/shared";
+import {
+  blockType,
+  type ChangeKind,
+  copy,
+  type RoutineBlock,
+  type RoutineEdits,
+  type RoutineValues,
+  routineBlockPath,
+  routineDeletePath,
+  routinePath,
+  routineQuery,
+  type Written,
+} from "@nextrole/shared";
 import { type QueryClient, type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { apiRequest, browserTimeZone } from "../api/client";
-import { datedRoot, entitiesKey, searchKey, todayRoot } from "../api/keys";
+import { datedRoot, entitiesKey, notificationsKey, searchKey, todayRoot } from "../api/keys";
 import { answered, enqueue, gateOf, hold, lineOf, markStale } from "../calendar/write-lines";
+import { recordKey } from "../entities/api";
 import { focusMainColumnIfLost } from "../components/page-scroller";
 import { useUndoableMutation } from "../undo/undo";
 
@@ -19,10 +32,17 @@ const valuesOf = ({ id: _, ...values }: RoutineBlock): Values => values;
 
 const routineDays: readonly QueryKey[] = [datedRoot, todayRoot];
 
-const staleAfter = (edits: RoutineEdits): readonly QueryKey[] => (edits.name === undefined ? routineDays : [...routineDays, searchKey]);
+const bellOf = (block: RoutineBlock, edits: RoutineEdits = {}): readonly QueryKey[] => (block.remind !== null || edits.remind !== undefined ? [notificationsKey] : []);
 
-function forgetDays(queryClient: QueryClient) {
-  for (const queryKey of routineDays) queryClient.removeQueries({ queryKey, type: "inactive" });
+const staleAfter = (block: RoutineBlock, edits: RoutineEdits): readonly QueryKey[] => [
+  ...routineDays,
+  ...bellOf(block, edits),
+  recordKey(blockType, block.id),
+  ...(edits.name === undefined ? [] : [searchKey]),
+];
+
+function forgetDays(queryClient: QueryClient, id?: string) {
+  for (const queryKey of id === undefined ? routineDays : [...routineDays, recordKey(blockType, id)]) queryClient.removeQueries({ queryKey, type: "inactive" });
 }
 
 const said = (kind: ChangeKind) => ({ kind, thing: copy.terms.routineBlock });
@@ -43,7 +63,7 @@ function putBlock(queryClient: QueryClient, timeZone: string, id: string, values
 }
 
 function cacheAnswer(queryClient: QueryClient, timeZone: string, block: RoutineBlock, write: number) {
-  forgetDays(queryClient);
+  forgetDays(queryClient, block.id);
   const values = valuesOf(block);
   answered(queryClient, lineKey(block.id), write, values, () => putBlock(queryClient, timeZone, block.id, values));
 }
@@ -78,7 +98,7 @@ export function useRoutineWrites(): RoutineWrites {
     mutationFn: ({ id }: { id: string; name: string }) => apiRequest<Written<null>>(routineDeletePath(id, timeZone), { method: "DELETE" }),
     said: said("deleted"),
     errorToast: ({ name }) => copy.records.delete.error(name),
-    cache: forgetDays,
+    cache: (client, _, { id }) => forgetDays(client, id),
     onSuccess: focusMainColumnIfLost,
     refetch: [],
   });
@@ -91,7 +111,7 @@ export function useRoutineWrites(): RoutineWrites {
         const release = hold(queryClient);
         try {
           const { data } = await post(values);
-          markStale(gate, [...routineDays, searchKey]);
+          markStale(gate, [...routineDays, ...bellOf(data), searchKey]);
           return data;
         } finally {
           release();
@@ -101,13 +121,13 @@ export function useRoutineWrites(): RoutineWrites {
         const line = lineOfBlock(block);
         if (line.deleted) return;
         line.shown = { ...line.shown, ...edits };
-        await enqueue(queryClient, line, staleAfter(edits), (write) => patch({ id: block.id, values: edits, write, kind }));
+        await enqueue(queryClient, line, staleAfter(block, edits), (write) => patch({ id: block.id, values: edits, write, kind }));
       },
       remove: (block) => {
         const line = lineOfBlock(block);
         if (line.deleted) return;
         line.deleted = true;
-        enqueue(queryClient, line, [...routineDays, searchKey], () => erase({ id: block.id, name: line.shown.name })).catch(() => {});
+        enqueue(queryClient, line, [...routineDays, ...bellOf(block), searchKey], () => erase({ id: block.id, name: line.shown.name })).catch(() => {});
       },
       pause: () => hold(queryClient),
     };

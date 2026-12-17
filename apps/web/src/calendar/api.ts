@@ -30,7 +30,7 @@ import {
 import { type QueryClient, type QueryKey, queryOptions, type UseQueryResult, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { apiRequest, browserTimeZone } from "../api/client";
-import { datedRoot, entitiesKey, openTasksRoot, searchKey, todayRoot } from "../api/keys";
+import { datedRoot, entitiesKey, notificationsKey, openTasksRoot, searchKey, todayRoot } from "../api/keys";
 import { keptTicks, type Ticked } from "../api/record-copies";
 import { focusMainColumnIfLost } from "../components/page-scroller";
 import { cacheRecord, recordKey } from "../entities/api";
@@ -257,6 +257,8 @@ function detach(queryClient: QueryClient, line: Line<EntityValues>, piece: Dated
   becomes(queryClient, line, id, (shown) => putItems(queryClient, (item) => isBlockItem(item) && (pieceKey(item) === key || item.id === id), shown && { id, values: shown }));
 }
 
+const mayRemind = (queryClient: QueryClient, id: string) => queryClient.getQueryData<EntityRecord>(recordKey(blockType, id))?.values[seriesKeys.remind] !== null;
+
 interface PieceWrite {
   piece: DatedItem;
   scope: OccurrenceScope;
@@ -336,7 +338,11 @@ export function useBlockWrites(): BlockWrites {
       const line = blockLine(queryClient, id, base);
       if (line.deleted) return;
       line.shown = { ...line.shown, ...values };
-      await enqueue(queryClient, line, [datedRoot], (write) => patch({ id: line.record ?? id, values, write, kind }));
+      const stale: QueryKey[] = [datedRoot];
+      await enqueue(queryClient, line, stale, async (write) => {
+        const { data } = await patch({ id: line.record ?? id, values, write, kind });
+        if (values[seriesKeys.remind] !== undefined || data.values[seriesKeys.remind] != null) stale.push(notificationsKey);
+      });
     };
     return {
       create: async (values) => {
@@ -383,7 +389,11 @@ export function useBlockWrites(): BlockWrites {
         if (values === null) line.deleted = true;
         else line.shown = { ...line.shown, ...values };
         let written: EntityRecord | null = null;
-        const stale: QueryKey[] = [values === null ? entitiesKey : datedRoot, ...(whole ? [recordKey(blockType, piece.series ?? piece.id)] : [])];
+        const stale: QueryKey[] = [
+          values === null ? entitiesKey : datedRoot,
+          ...(mayRemind(queryClient, piece.series ?? piece.id) ? [notificationsKey] : []),
+          ...(whole ? [recordKey(blockType, piece.series ?? piece.id)] : []),
+        ];
         await enqueue(queryClient, line, stale, async (write) => {
           const { record } = line;
           if (record !== null) {
@@ -391,6 +401,7 @@ export function useBlockWrites(): BlockWrites {
             return;
           }
           written = (values === null ? await eraseDay({ piece, scope }) : await patchDay({ piece, scope, values, whole, write, kind })).data;
+          if (written?.values[seriesKeys.remind] != null) stale.push(notificationsKey);
           if (written && isDetachedDay(piece, written)) detach(queryClient, line, piece, written.id);
         });
         return written;

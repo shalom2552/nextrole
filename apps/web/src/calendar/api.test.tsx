@@ -49,7 +49,7 @@ beforeEach(() => {
       if (url.pathname === "/api/settings") return json(settingDefaults);
       calls.push({ method, url: url.pathname, ...(body === undefined ? {} : { body }) });
       if (url.pathname === "/api/dated") return json({ items: itemsOn(url.searchParams.get("from") ?? "", url.searchParams.get("to") ?? ""), more: {} });
-      if (method === "GET") return json({});
+      if (method === "GET") return json({ values: {} });
       const id = url.pathname.split("/").at(-1) ?? "";
       const was = server.get(id) ?? { start: "", end: "" };
       const times = { start: body?.start?.at ?? was.start, end: body?.end ?? was.end };

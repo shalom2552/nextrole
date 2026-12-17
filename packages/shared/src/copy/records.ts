@@ -233,6 +233,7 @@ export const records = {
     moveError: (name: string) => `Couldn’t move ${quote(name)}.`,
     timeError: (name: string) => `Couldn’t change the time of ${quote(name)}.`,
     repeatError: (name: string) => `Couldn’t change the repeat of ${quote(name)}.`,
+    remindError: (name: string) => `Couldn’t change Remind of ${quote(name)}.`,
   },
 
   waiting: {

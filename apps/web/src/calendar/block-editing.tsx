@@ -178,7 +178,9 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
   const fixedAddress = selected === null ? null : addressFixed(opened, { on, placed: onPlaced, today, timeZone, weekStart });
   const saved = useMemo<SavedBlock | null>(() => {
     const ruleTimes = opened && piece?.occurrence ? occurrenceTimes(opened, piece.occurrence, timeZone) : null;
-    return block?.rule && !block.routine && ruleTimes ? { name: block.name, color: block.color, times: block.times, rule: block.rule, ruleTimes, links: block.links, notes: block.notes } : null;
+    return block?.rule && !block.routine && ruleTimes
+      ? { name: block.name, color: block.color, times: block.times, rule: block.rule, ruleTimes, links: block.links, notes: block.notes, remind: block.remind }
+      : null;
   }, [opened, piece, block, timeZone]);
   const [fromRoutine, setFromRoutine] = useState<ReadonlySet<string>>(new Set());
   const [drafted, setDrafted] = useState<Drafted>({ key: null, movesTo: null, edits: {}, fresh: 0 });

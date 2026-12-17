@@ -66,6 +66,7 @@ function routineChanged(was: RoutineValues, now: RoutineValues): string {
   const only = (...keys: readonly string[]) => differs.every((key) => keys.includes(key));
   if (only("name")) return changes.renamed(was.name, now.name);
   if (only("color")) return changes.changed(words.color, was.name);
+  if (only("notes")) return changes.changed(copy.terms.notes.title, was.name);
   if (only("remind")) return changes.changed(words.remind, was.name);
   if (only("days") && was.days.length !== now.days.length) return changes.changed(words.days, was.name);
   if (only("start", "end", "days") && routineLength(was) === routineLength(now)) return changes.moved(thing, was.name);

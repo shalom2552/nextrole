@@ -2,14 +2,15 @@ import { describe, expect, test } from "vitest";
 import { changeLabel } from "../change-labels.js";
 import { copy } from "../copy/index.js";
 import { blockType } from "../entities/blocks.js";
+import type { EntityValues } from "../fields/entity-values.js";
 import { datesBetween } from "../fields/repeat.js";
 import { type Reminder, reminderOf } from "../fields/reminder.js";
 import { leadMax } from "../lead.js";
 import { isOccurrenceRefusal, occurrenceWrite } from "./occurrences.js";
-import { hasRoutineOwn, parseRoutineCreate, parseRoutinePatch, type RoutineValues, routineEnd, routineOf, routinePartSync, routineStart, routineWrite } from "./routine.js";
+import { hasRoutineOwn, parseRoutineCreate, parseRoutinePatch, type RoutineValues, routineDayNotes, routineEnd, routineOf, routinePartSync, routineStart, routineWrite } from "./routine.js";
 
 const weekdays = [1, 2, 3, 4, 5];
-const outreach: RoutineValues = { name: "Outreach", color: null, start: "09:00", end: "10:00", days: weekdays, remind: null };
+const outreach: RoutineValues = { name: "Outreach", color: null, start: "09:00", end: "10:00", days: weekdays, remind: null, notes: null };
 
 const stored = (id: string, at: string, end: string, days = weekdays, extra: Record<string, unknown> = {}) => ({
   id,
@@ -112,6 +113,7 @@ test("a Planner change is labeled by what it changed", () => {
   expect(label({ start: "10:00", end: "11:00" })).toBe("Routine block “Outreach” moved");
   expect(label({ end: "11:00" })).toBe("Time of “Outreach” changed");
   expect(label({ remind: 15 })).toBe("Remind of “Outreach” changed");
+  expect(label({ notes: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Call Dana" }] }] } })).toBe("Notes of “Outreach” changed");
   expect(label({ name: "Calls", end: "11:00" })).toBe("Routine block “Outreach” edited");
 });
 
@@ -127,7 +129,7 @@ describe("parsing", () => {
   const labels = copy.records.blocks;
 
   test("a new Routine Block needs a name, start, end and at least one day; days come back sorted once each", () => {
-    expect(parseRoutineCreate({ name: "Outreach", color: null, start: "09:00", end: "10:00", days: [5, 1, 1], remind: null })).toEqual({ ok: true, value: { ...outreach, days: [1, 5] } });
+    expect(parseRoutineCreate({ name: "Outreach", color: null, start: "09:00", end: "10:00", days: [5, 1, 1], remind: null, notes: null })).toEqual({ ok: true, value: { ...outreach, days: [1, 5] } });
     const missing = parseRoutineCreate({});
     expect(missing.ok).toBe(false);
     if (!missing.ok) expect(Object.keys(missing.errors).toSorted()).toEqual(["days", "end", "name", "start"]);
@@ -144,7 +146,7 @@ describe("parsing", () => {
     expect(refused({ days: [] })).toBe(words.noDaysError(copy.records.blocks.days));
     expect(refused({ start: "09:00", end: "09:00" })).toBe(words.lengthError);
     expect(refused({ remind: -1 })).toBe(copy.fields.value.between(labels.remind, 0, leadMax));
-    expect(refused({ notes: null })).toBe(copy.fields.errors.unknownField("notes"));
+    expect(refused({ links: [] })).toBe(copy.fields.errors.unknownField("links"));
     expect(refused("x")).toBe(copy.fields.errors.recordMustBeObject);
     expect(parseRoutinePatch({ end: "11:30" })).toEqual({ ok: true, value: { end: "11:30" } });
   });
@@ -185,9 +187,32 @@ describe("a Calendar change to one day of a Routine Block", () => {
 
   test("clearing the last note or link drops the day's own part", () => {
     const part = { id: "p", values: { ...since.values, notes, links: [], series: "r", seriesDay: "2026-12-16", skipped: false, routine: true } };
-    expect(occurrenceWrite(blockType, occurrence("2026-12-16", part), "day", { notes: null })).toEqual({ kind: "clear", values: { notes: null } });
+    expect(occurrenceWrite(blockType, occurrence("2026-12-16", part), "day", { notes: null })).toEqual({ kind: "clear", values: { notes: null, notesCleared: false } });
     expect(occurrenceWrite(blockType, occurrence("2026-12-16", { ...part, values: { ...part.values, links } }), "day", { notes: null })).toMatchObject({ kind: "part" });
     expect(occurrenceWrite(blockType, occurrence("2026-12-16"), "day", { notes: null })).toEqual({ kind: "none" });
+  });
+
+  test("with a note in the Planner: an emptied day is kept as emptied, links alone copy no note, and the Planner's text typed back is no own note", () => {
+    const shared = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Every week" }] }] };
+    const noted = { ...since, values: { ...since.values, notes: shared } };
+    const write = (edits: EntityValues, part: Record<string, unknown> | null = null) =>
+      occurrenceWrite(blockType, { ...occurrence("2026-12-16", part && { id: "p", values: part }), series: noted }, "day", edits);
+    const partOf = (edits: EntityValues, part: Record<string, unknown> | null = null) => {
+      const planned = write(edits, part);
+      if (isOccurrenceRefusal(planned) || planned.kind !== "part") throw new Error(`planned ${JSON.stringify(planned)}`);
+      return planned.values;
+    };
+    const emptied = partOf({ notes: null });
+    expect(emptied).toMatchObject({ notes: null, notesCleared: true });
+    expect(routineDayNotes(emptied, noted.values)).toBeNull();
+    const linked = partOf({ links });
+    expect(linked).toMatchObject({ notes: null, notesCleared: false, links });
+    expect(routineDayNotes(linked, noted.values)).toEqual(shared);
+    expect(write({ notes: shared })).toEqual({ kind: "none" });
+    expect(write({ notes: shared }, emptied)).toMatchObject({ kind: "clear" });
+    expect(partOf({ notes: shared }, partOf({ notes }, linked))).toMatchObject({ notes: null, notesCleared: false, links });
+    expect(write({ name: "Calls" }, emptied)).toMatchObject({ kind: "detach", own: { notes: null, notesCleared: false } });
+    expect(write({ name: "Calls" })).toMatchObject({ kind: "detach", own: { notes: shared }, skip: { notes: null, notesCleared: false } });
   });
 
   test("with name, color or time edits, detaches into a one-time Block carrying existing notes and links and clearing them on the skipped row", () => {

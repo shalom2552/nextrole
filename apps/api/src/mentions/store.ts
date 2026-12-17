@@ -1,4 +1,4 @@
-import { type MentionedBy, recordIdentity, isArchived } from "@nextrole/shared";
+import { type MentionedBy, recordIdentity, isArchived, routineStatus } from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import type { Relations } from "../entities/relations.js";
 import type { EntityStore } from "../entities/store.js";
@@ -26,7 +26,7 @@ export function createMentionStore(entities: readonly EntityStore[], relations: 
       for (const store of entities) {
         const { type } = store;
         const ids = [...new Set(rows.filter((row) => row.type === type.slug).map((row) => row.id))];
-        const records = await store.getMany(db, ids, []);
+        const records = (await store.getMany(db, ids, [])).filter((record) => routineStatus(record.values) !== "ended");
         const subtitleOf = await subtitles.of(db, store.type, records);
         for (const record of records) {
           found.push({ type: type.slug, id: record.id, title: recordIdentity(type, record).title, subtitle: subtitleOf.get(record.id) ?? null, via: viaOf(record.id), archived: isArchived(record) });

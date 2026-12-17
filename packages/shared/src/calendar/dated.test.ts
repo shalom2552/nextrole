@@ -249,7 +249,16 @@ describe("a series and its parts", () => {
       .toSorted();
 
   test("reads the type's series fields", () => {
-    expect(blocks.series).toEqual({ link: "series", day: "seriesDay", skipped: "skipped", routine: "routine", remind: "remind", whole: ["notes", "links", "remind"] });
+    expect(blocks.series).toEqual({
+      link: "series",
+      day: "seriesDay",
+      skipped: "skipped",
+      routine: "routine",
+      remind: "remind",
+      notes: "notes",
+      notesCleared: "notesCleared",
+      whole: ["notes", "links", "remind"],
+    });
     expect(blocks.reads.map((field) => field.key)).toEqual(["start", "end", "color", "series", "seriesDay", "skipped", "routine"]);
     expect(datedFieldsOf(plain(noteType)).series).toBeUndefined();
   });

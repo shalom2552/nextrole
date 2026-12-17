@@ -23,17 +23,17 @@ export interface NewBlockDraft<Block extends DraftBlock = NewBlock> {
 
 export type NewBlockDrafts<Block extends DraftBlock = NewBlock> = ReadonlyMap<string, NewBlockDraft<Block>>;
 
-const valueKeys = ["color", "links", "notes"] as const;
+const valueKeys = ["color", "links", "notes", "remind"] as const;
 
 export const draftOf = <Block extends DraftBlock>(block: Block): NewBlockDraft<Block> => ({ block, sent: null, created: null, error: null });
 
-export const startDraft = (times: BlockTimes): NewBlockDraft => draftOf({ key: newId(), ...times, name: "", color: null, links: [], notes: null, rule: null });
+export const startDraft = (times: BlockTimes): NewBlockDraft => draftOf({ key: newId(), ...times, name: "", color: null, links: [], notes: null, remind: null, rule: null });
 
 export const ruleOf = (block: NewBlock): Reminder => ({ ...(block.rule ?? reminderOf({ at: block.start, timed: true }, "never")), at: block.start });
 
 const repeats = (block: NewBlock) => block.rule !== null && block.rule.repeat !== "never";
 
-export const holdsInput = (block: NewBlock) => block.name.trim() !== "" || block.links.length > 0 || block.notes !== null || repeats(block);
+export const holdsInput = (block: NewBlock) => block.name.trim() !== "" || block.links.length > 0 || block.notes !== null || block.remind !== null || repeats(block);
 
 const filled = (value: unknown) => value !== null && !(Array.isArray(value) && value.length === 0);
 

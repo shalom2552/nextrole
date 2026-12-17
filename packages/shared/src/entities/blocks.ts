@@ -63,6 +63,6 @@ export const blockType = defineEntityType({
   searchable: ["name"],
   recordPage: { facts: ["start", "end", "color"], hidden: ["remind", "series", "seriesDay", "skipped", "routine", "notesCleared"] },
   capabilities: { taggable: false, linkable: false, inNav: false, savedViews: false },
-  series: { link: "series", day: "seriesDay", skipped: "skipped", routine: "routine", remind: "remind", whole: ["notes", "links", "remind"] },
+  series: { link: "series", day: "seriesDay", skipped: "skipped", routine: "routine", remind: "remind", notes: "notes", notesCleared: "notesCleared", whole: ["notes", "links", "remind"] },
   editLabel,
 });

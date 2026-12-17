@@ -1,4 +1,17 @@
-import { type BlockTimes, copy, type DatedItem, type RoutineBlock, type RoutineEdits, type RoutineValues, routineEdits, routineTimes, type WeekStart, weekdayOf, zonedWall } from "@nextrole/shared";
+import {
+  type BlockTimes,
+  copy,
+  type DatedItem,
+  type RichTextDoc,
+  type RoutineBlock,
+  type RoutineEdits,
+  type RoutineValues,
+  routineEdits,
+  routineTimes,
+  type WeekStart,
+  weekdayOf,
+  zonedWall,
+} from "@nextrole/shared";
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { blockButton, useBlockRoute, useGoneClose, useRevealed, withoutBlock } from "../calendar/block-route";
 import { type CalendarEdits, inSight, itemAfter } from "../calendar/Calendar";
@@ -14,6 +27,8 @@ import { type RoutineKey, RoutinePanel, type RoutinePanelBlock } from "./Routine
 interface RoutineDraft extends DraftBlock {
   color: string | null;
   days: number[];
+  remind: number | null;
+  notes: RichTextDoc | null;
 }
 
 interface RoutineEditingOptions {
@@ -48,7 +63,7 @@ const noDays: readonly string[] = [];
 export function useRoutineEditing({ routine, days, today, timeZone, weekStart, hours, snap }: RoutineEditingOptions): RoutineEditing {
   const writes = useRoutineWrites();
   const valuesOf = useCallback(
-    ({ name, color, start, end, days: weekdays }: RoutineDraft): RoutineValues => ({ name, color, ...clocksOf({ start, end }, timeZone), days: weekdays, remind: null }),
+    ({ name, color, start, end, days: weekdays, remind, notes }: RoutineDraft): RoutineValues => ({ name, color, ...clocksOf({ start, end }, timeZone), days: weekdays, remind, notes }),
     [timeZone],
   );
   const route = useBlockRoute<RoutineDraft>({
@@ -66,17 +81,17 @@ export function useRoutineEditing({ routine, days, today, timeZone, weekStart, h
   const items = useMemo(() => routineItems(blocks, days, timeZone), [blocks, days, timeZone]);
 
   const shown = useMemo<RoutinePanelBlock | null>(() => {
-    if (selected) return block && { id: block.id, key: block.id, name: block.name, color: block.color, days: block.days, times: routineTimes(block, firstDayOf(block.days, days) ?? today, timeZone) };
+    if (selected) return block && { ...block, key: block.id, times: routineTimes(block, firstDayOf(block.days, days) ?? today, timeZone) };
     if (!draft) return null;
-    const { key, name, color, days: weekdays, start, end } = draft.block;
-    return { id: null, key, name, color, days: weekdays, times: { start, end } };
+    const { start, end, ...held } = draft.block;
+    return { id: null, ...held, times: { start, end } };
   }, [selected, block, draft, days, today, timeZone]);
   const draftDay = draft && zonedWall(draft.block.start, timeZone).day;
   const openDays = useMemo(() => (selected ? items.filter((item) => item.id === selected).map((item) => item.day) : draftDay ? [draftDay] : noDays), [selected, items, draftDay]);
 
   const onOpen = useCallback((opened: DatedItem) => leavePanel(() => show((current) => ({ ...withoutBlock(current), block: opened.id }))), [leavePanel, show]);
   const onDraft = useCallback(
-    (times: BlockTimes) => startNew(draftOf({ key: newId(), name: "", color: null, ...times, days: [weekdayOf(zonedWall(times.start, timeZone).day)] })),
+    (times: BlockTimes) => startNew(draftOf({ key: newId(), name: "", color: null, remind: null, notes: null, ...times, days: [weekdayOf(zonedWall(times.start, timeZone).day)] })),
     [startNew, timeZone],
   );
   const onPlace = useCallback(
@@ -114,8 +129,7 @@ export function useRoutineEditing({ routine, days, today, timeZone, weekStart, h
 
   async function saveValue(key: RoutineKey, value: unknown): Promise<string | null> {
     if (key === "name" && (typeof value !== "string" || value.trim() === "")) return copy.fields.value.required(words.name);
-    const text = typeof value === "string" ? value : null;
-    const edits = key === "name" ? { name: text ?? "" } : { color: text };
+    const edits: Pick<RoutineEdits, RoutineKey> = { [key]: value };
     const to = editing();
     if (to) await save(edits, to);
     else route.editNew(edits);
@@ -167,7 +181,7 @@ export function useRoutineEditing({ routine, days, today, timeZone, weekStart, h
         ref={route.panel}
         block={shown}
         fieldsKey={shown ? (route.draftKeyOf(shown.id) ?? shown.key) : undefined}
-        draft={route.panelDraft((held) => held.name.trim() !== "")}
+        draft={route.panelDraft((held) => held.name.trim() !== "" || held.remind !== null || held.notes !== null)}
         timeZone={timeZone}
         weekStart={weekStart}
         nameError={draft?.error ?? null}

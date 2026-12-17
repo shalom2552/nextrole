@@ -11,6 +11,7 @@ const saved = {
   ruleTimes: { start: "2026-12-10T09:00:00.000Z", end: "2026-12-10T10:00:00.000Z" },
   links: [],
   notes: null,
+  remind: null,
 };
 const later = { start: "2026-12-10T14:00:00.000Z", end: "2026-12-10T15:30:00.000Z" };
 
@@ -25,6 +26,14 @@ test("a change to the repeat rule never offers This Block: a lone day cannot rep
   expect(scopesFor("2026-12-10", "2026-12-09", { rule })).toEqual(["after", "all"]);
   expect(scopesFor("2026-12-08", "2026-12-09", { rule })).toEqual(["all"]);
   expect(scopesFor("2026-12-10", "2026-12-09", { name: "Calls" })).toEqual(["day", "after", "all"]);
+});
+
+test("Remind is a whole-series edit: it asks no scope, and turning it off counts as a change", () => {
+  expect(pendingEdits(saved, { remind: 0 })).toEqual({ remind: 0 });
+  expect(pendingEdits(saved, { remind: null })).toEqual({});
+  expect(pendingEdits({ ...saved, remind: 15 }, { remind: null })).toEqual({ remind: null });
+  expect(hasScopedEdits({ remind: 15 })).toBe(false);
+  expect(wholeEdits({ remind: 15, name: "Calls" })).toEqual({ remind: 15 });
 });
 
 test("a draft keeps only what differs from the saved Block: a name typed back, the same color or the same times are no change", () => {

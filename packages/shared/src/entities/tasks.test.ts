@@ -91,10 +91,10 @@ describe("which records are done", () => {
   });
 });
 
-test("a Task's Links are a field of its own type, which a fresh install does not add as a starter", () => {
+test("a Task's Links are a field of its own type, and Priority is its one starter field", () => {
   expect(taskType.fields.filter((field) => field.kind === "recordLinks").map(({ key, label }) => ({ key, label }))).toEqual([{ key: "links", label: records.fields.links }]);
   expect(taskType.fields.some((field) => field.kind === "relation")).toBe(false);
-  expect(starterFields.tasks).toEqual([]);
+  expect(starterFields.tasks.map((field) => field.key)).toEqual(["priority"]);
 });
 
 test("Tasks sit beside Notes in the nav", () => {

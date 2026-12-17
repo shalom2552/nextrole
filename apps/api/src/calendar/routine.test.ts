@@ -11,6 +11,7 @@ import {
   occurrencePath,
   reminderOf,
   routineBlockPath,
+  routineDayNotes,
   routineDeletePath,
   routinePath,
   routineQuery,
@@ -27,7 +28,7 @@ const today = "2026-12-16";
 const words = copy.server.routine;
 const at = (day: string, time: string) => `${day}T${time}:00.000Z`;
 const weekdays = [1, 2, 3, 4, 5];
-const outreach: RoutineValues = { name: "Outreach", color: null, start: "09:00", end: "10:00", days: weekdays, remind: null };
+const outreach: RoutineValues = { name: "Outreach", color: null, start: "09:00", end: "10:00", days: weekdays, remind: null, notes: null };
 
 beforeAll(async () => {
   testApp = await createTestApp({ now: () => new Date(at(today, "12:00")) });
@@ -377,6 +378,77 @@ describe("a Calendar change to a Routine day", () => {
       await undo(cleared?.id as string);
       expect(await rows()).toEqual(before);
     });
+  });
+});
+
+describe("the note of a Routine Block", () => {
+  const text = (value: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: value }] }] });
+  const valuesOf = async (id: string) => (await request("GET", `/api/entities/blocks/${id}`)).json<EntityRecord>().values;
+
+  async function shownOn(day: string) {
+    const { items } = (await request("GET", datedQuery({ from: day, to: day, timeZone: "UTC", weekStart: "monday" }))).json<DatedAnswer>();
+    const item = items.find((each) => each.type === "blocks" && each.routine);
+    const own = await valuesOf(item?.id as string);
+    return routineDayNotes(own, item?.series ? await valuesOf(item.series) : own);
+  }
+
+  test("set in the Planner it shows on every day from today, past days keep the old one, and a day's own or emptied note stays; one Undo restores the exact rows", async () => {
+    const block = await since();
+    await written(await change(block.id, { notes: text("First") }));
+    expect(await shownOn("2026-12-15")).toBeNull();
+    for (const day of [today, "2026-12-17", "2026-12-18", "2026-12-21"]) expect(await shownOn(day)).toEqual(text("First"));
+
+    await written(await changeDay(block.id, "2026-12-17", "day", { notes: text("Own") }));
+    await written(await changeDay(block.id, "2026-12-18", "day", { notes: null }));
+    const before = await rows();
+    const { data, change: made } = await written<RoutineBlock>(await change(block.id, { notes: text("Second") }));
+    expect(data.notes).toEqual(text("Second"));
+    expect((await listed())[0]?.notes).toEqual(text("Second"));
+    expect(made?.label).toBe("Notes of “Outreach” changed");
+    expect(await shownOn(today)).toEqual(text("Second"));
+    expect(await shownOn("2026-12-17")).toEqual(text("Own"));
+    expect(await shownOn("2026-12-18")).toBeNull();
+    expect(await shownOn("2026-12-21")).toEqual(text("Second"));
+
+    await undo(made?.id as string);
+    expect(await rows()).toEqual(before);
+  });
+
+  test("past days keep it through a later change, with their own notes too", async () => {
+    const block = await since("2026-11-02", weekdays);
+    await written(await request("PATCH", `/api/entities/blocks/${block.id}`, { notes: text("Old") }));
+    await written(await changeDay(block.id, "2026-12-14", "day", { notes: text("Monday") }));
+    await written(await change(block.id, { notes: text("New") }));
+    expect(await shownOn("2026-12-14")).toEqual(text("Monday"));
+    expect(await shownOn("2026-12-15")).toEqual(text("Old"));
+    expect(await shownOn(today)).toEqual(text("New"));
+    const { change: same } = await written<RoutineBlock>(await change(block.id, { notes: text("New") }));
+    expect(same).toBeNull();
+  });
+
+  test("a mention in it lists once however often the Planner changes, with the person's current name", async () => {
+    const block = await since();
+    const dana = (await written<EntityRecord>(await request("POST", "/api/entities/contacts", { name: "Dana Levi" }))).data;
+    const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "mention", attrs: { type: "contacts", id: dana.id, label: "Dana Levi" } }] }] };
+    await written(await request("PATCH", `/api/entities/blocks/${block.id}`, { notes: doc }));
+    await written(await change(block.id, { name: "Calls", start: "08:00" }));
+    const amit = (await written<EntityRecord>(await request("POST", "/api/entities/contacts", { name: "Amit Bar" }))).data;
+    await written(await changeDay(block.id, "2026-12-17", "day", { links: [{ type: "contacts", id: amit.id }] }));
+    const mentionedBy = (await request("GET", `/api/mentions?to=${dana.id}`)).json<{ id: string }[]>();
+    expect(mentionedBy.map((row) => row.id)).toEqual([block.id]);
+
+    await written(await request("PATCH", `/api/entities/contacts/${dana.id}`, { name: "Dana Cohen" }));
+    expect(JSON.stringify((await listed())[0]?.notes)).toContain("Dana Cohen");
+  });
+
+  test("goes along with a linked day that leaves the Routine, and an emptied day alone leaves nothing behind", async () => {
+    const block = await add({ ...outreach, notes: text("Shared") });
+    const dana = (await written<EntityRecord>(await request("POST", "/api/entities/contacts", { name: "Dana Levi" }))).data;
+    const linked = (await written<EntityRecord>(await changeDay(block.id, "2026-12-17", "day", { links: [{ type: "contacts", id: dana.id }] }))).data;
+    await written(await changeDay(block.id, "2026-12-18", "day", { notes: null }));
+    await written(await end(block.id));
+    expect(await rows()).toHaveLength(1);
+    expect(await valuesOf(linked.id)).toMatchObject({ series: null, routine: false, notes: text("Shared"), notesCleared: false });
   });
 });
 
