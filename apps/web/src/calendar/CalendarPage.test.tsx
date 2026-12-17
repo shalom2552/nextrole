@@ -1074,6 +1074,11 @@ test("the panel shows the week's Goals that are on, with a link to them in the P
     expect(within(panel()).getByRole("link", { name: copy.goals.open }).getAttribute("href")).toBe("/planner?show=goals");
     expect(
       within(panel())
+        .getByRole("link", { name: copy.dashboard.kinds.tasks.open(taskType.labels.title.many) })
+        .getAttribute("href"),
+    ).toBe("/tasks");
+    expect(
+      within(panel())
         .getByRole("button", { name: copy.goals.fewer("Gym") })
         .getAttribute("aria-disabled"),
     ).toBe("true");

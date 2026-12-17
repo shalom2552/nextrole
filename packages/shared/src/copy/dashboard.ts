@@ -85,6 +85,7 @@ export const dashboard = {
     },
     quiet: {
       title: quietApplications,
+      ...opens,
       description: `${capitalized(application.sentence.many)} gone ${quiet.sentence}, longest first.`,
       since: since(quiet.sentence),
       empty: { title: `No ${quietApplications}`, description: `${capitalized(application.sentence.many)} that go ${quiet.sentence} show here.` },

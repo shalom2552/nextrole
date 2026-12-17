@@ -848,7 +848,7 @@ const StackedRow = memo(function StackedRow<Row>({
               {fact?.cell(row, true)}
             </div>
           )}
-          {(second || day) && (
+          {second && (
             <div data-slot="stacked-fact" className={cn("text-caption text-muted-foreground", stackedLine)}>
               {second}
             </div>
@@ -895,7 +895,8 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
       column?.id === groupedBy ? undefined : column,
     );
     const shown = new Set([subtitle, fact, fact2].map((column) => column?.id));
-    return { primary, subtitle, fact, fact2, day: days?.find((day) => !shown.has(day.id)) };
+    const day = days?.find((one) => !shown.has(one.id));
+    return { primary, subtitle, fact, fact2: day ? undefined : fact2, day };
   }, [columns, primary, groupedBy, days]);
   const openRow = useOpenRow(rowLink);
   const picking = selection?.picking;

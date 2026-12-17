@@ -212,7 +212,7 @@ function AddEntryView({ applicationId }: { applicationId: string }) {
       note={refusal && <ErrorText>{refusal}</ErrorText>}
       footer={
         <>
-          <Button type="button" variant="outline" onClick={view.close}>
+          <Button type="button" variant="ghost" onClick={view.close}>
             {copy.common.cancel}
           </Button>
           <Button type="submit" form={formId} disabled={add.isPending}>

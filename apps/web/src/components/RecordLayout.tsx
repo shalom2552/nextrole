@@ -76,11 +76,11 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
     <div className="flex min-w-0 flex-col gap-cards">
       <div ref={header} data-slot="record-header" className="grid min-w-0 grid-cols-[var(--spacing-tile)_minmax(0,1fr)_auto] grid-rows-[auto_1fr] items-start gap-x-tile-gap gap-y-label">
         {initials !== undefined ? (
-          <span aria-hidden className="row-span-2 flex size-tile items-center justify-center rounded-full bg-primary-tint text-page-title text-primary-ink">
+          <span aria-hidden className="flex size-tile md:row-span-2 items-center justify-center rounded-full bg-primary-tint text-page-title text-primary-ink">
             {initials}
           </span>
         ) : (
-          <span aria-hidden className="row-span-2 flex size-tile items-center justify-center rounded-tile border bg-surface-2 text-muted-foreground">
+          <span aria-hidden className="flex size-tile md:row-span-2 items-center justify-center rounded-tile border bg-surface-2 text-muted-foreground">
             <Icon className="size-tile-icon" />
           </span>
         )}
@@ -89,7 +89,7 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
         </div>
         {!switches && actions}
         {facts && (
-          <div data-slot="record-facts" className="col-start-2 col-end-4 row-start-2 flex flex-wrap items-start gap-x-fact-gap gap-y-fact-row-gap max-md:items-center">
+          <div data-slot="record-facts" className="col-start-1 col-end-4 row-start-2 flex flex-wrap md:col-start-2 items-start gap-x-fact-gap gap-y-fact-row-gap max-md:items-center">
             {facts}
           </div>
         )}
@@ -229,7 +229,7 @@ export function RecordProperty({ label, htmlFor, wide = false, stacked = false, 
       )}
     >
       <label htmlFor={htmlFor} className="flex min-w-0 py-property-label-y text-field-label text-faint">
-        <span className="min-w-0 wrap-break-word">{label}</span>
+        <span className="min-w-0 truncate">{label}</span>
       </label>
       <div className="flex min-h-property min-w-0 flex-col justify-center">{children}</div>
     </div>

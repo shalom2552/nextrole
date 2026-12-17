@@ -418,6 +418,7 @@
   --container-calendar-plan-short: 5.125rem;
   --container-calendar-item-clock: 7rem;
   --container-calendar-item-mark: 3rem;
+  --container-task-linked: 3rem;
   --container-dashboard-panel: 54rem;
   --spacing-goal-count: 6ch;
   --spacing-record-main: 56rem;
@@ -674,7 +675,7 @@
     --text-field-label: var(--text-step-phone-label);
     --text-help: var(--text-step-phone-label);
     --text-crumb: var(--text-step-4);
-    --spacing-property-label: 6.25rem;
+    --spacing-property-label: 7.5rem;
     --spacing-repeat-label: 3rem;
     --spacing-well: 0.75rem;
     --spacing-option-name-min: 4.5rem;
@@ -1367,9 +1368,12 @@
     display: none;
   }
 }
-[data-slot="date-input"][data-worded] > input {
+[data-slot="date-input"][data-worded]:not(:has(> input:focus)) > input {
   color: transparent;
   transition-property: none;
+}
+[data-slot="date-input"]:has(> input:focus) > [data-slot="date-words"] {
+  visibility: hidden;
 }
 [data-setting-control][data-grow] [data-slot="date-input"] > input {
   flex: 1 1 0;
@@ -1951,9 +1955,11 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
     --line-box: var(--spacing-button-hit);
   }
 }
-[data-slot="record-name"] :is([data-slot="line-input"]:not(:focus), [data-slot="option-picker-trigger"]) {
-  overflow: hidden;
-  max-height: calc(var(--spacing-record-name) + 2 * var(--spacing-picker-item-y));
+@variant md {
+  [data-slot="record-name"] :is([data-slot="line-input"]:not(:focus), [data-slot="option-picker-trigger"]) {
+    overflow: hidden;
+    max-height: calc(var(--spacing-record-name) + 2 * var(--spacing-picker-item-y));
+  }
 }
 [data-slot="record-name"][data-cut] :is([data-slot="line-input"]:not(:focus), [data-slot="option-picker-trigger"]) {
   --name-last: calc(1lh + var(--spacing-picker-item-y));
@@ -2137,10 +2143,10 @@ html {
     }
     &:nth-child(2) {
       margin-inline-start: 0;
+      border-end-start-radius: var(--radius-item);
     }
     &:nth-child(4) {
-      margin-inline-start: 0;
-      border-radius: 0 0 var(--radius-item) var(--radius-item);
+      border-start-end-radius: 0;
     }
     &:nth-child(n + 2) {
       margin-top: calc(-1 * var(--spacing-hairline));

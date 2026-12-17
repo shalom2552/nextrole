@@ -116,7 +116,7 @@ export function BlockPanel({ ref, block, fieldsKey, fresh, draft, edits, load, o
 function DraftBar({ edits }: { edits: PanelEdits }) {
   return (
     <>
-      <Button variant="outline" disabled={!edits.dirty && !edits.invalid} onClick={edits.onCancel}>
+      <Button variant="ghost" disabled={!edits.dirty && !edits.invalid} onClick={edits.onCancel}>
         {copy.common.cancel}
       </Button>
       <Button disabled={!edits.dirty || edits.invalid} onClick={edits.onSave}>

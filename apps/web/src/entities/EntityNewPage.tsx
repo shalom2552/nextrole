@@ -146,7 +146,7 @@ function NewRecordForm({ type, icon, caption, newRow }: Omit<NewPageProps, "type
 
   const buttons = (
     <>
-      <Button variant="outline" onClick={() => (canGoBack ? router.history.back() : navigate({ to: listPath(type), replace: true }))}>
+      <Button variant="ghost" onClick={() => (canGoBack ? router.history.back() : navigate({ to: listPath(type), replace: true }))}>
         {copy.common.cancel}
       </Button>
       <Button disabled={create.isPending} onClick={() => void save()}>

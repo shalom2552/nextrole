@@ -81,7 +81,7 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
     <DialogViewBody
       footer={
         <>
-          <Button type="button" variant="outline" onClick={view.close}>
+          <Button type="button" variant="ghost" onClick={view.close}>
             {copy.common.cancel}
           </Button>
           <Button type="submit" form={formId} disabled={create.isPending}>
