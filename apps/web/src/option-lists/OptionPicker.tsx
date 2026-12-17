@@ -1,6 +1,6 @@
 import { copy, list as listOf, type Option, type OptionListDefinition, optionGroups } from "@nextrole/shared";
 import { SlidersHorizontalIcon } from "lucide-react";
-import { type ReactElement, useRef, useState } from "react";
+import { type ReactElement, type RefObject, useRef, useState } from "react";
 import { CommandGroup } from "@/components/ui/command";
 import { showErrorToast } from "../undo/undo";
 import { inputName } from "../components/native-input";
@@ -90,7 +90,10 @@ export function OptionPicker(props: OptionPickerProps) {
       </>
     ) : undefined;
 
-  const menu = (inSheet: boolean) => <PickerMenu {...props} options={options} list={list} touch={touch} close={() => setOpen(false)} onEdit={inSheet ? undefined : openEditor} />;
+  const latest = useRef(props);
+  latest.current = props;
+  const menu = (inSheet: boolean, close: () => void) =>
+    inSheet && stack ? <PushedMenu latest={latest} close={close} /> : <PickerMenu {...props} options={options} list={list} touch={touch} close={close} onEdit={inSheet ? undefined : openEditor} />;
   const view = listEditView(definition);
 
   function openEditor() {
@@ -124,7 +127,7 @@ export function OptionPicker(props: OptionPickerProps) {
 
   return (
     <>
-      <PickerSurface open={open} onOpenChange={setOpen} title={label} trigger={trigger} slot="option-picker" afterClose={afterPickerClose}>
+      <PickerSurface open={open} onOpenChange={setOpen} title={label} trigger={trigger} slot="option-picker" dialogView="list" afterClose={afterPickerClose}>
         {menu}
       </PickerSurface>
       {!stack && !sheet && (
@@ -136,9 +139,21 @@ export function OptionPicker(props: OptionPickerProps) {
   );
 }
 
-export function OptionPickerMenu(props: SinglePickerProps & { touch: boolean }) {
+export function OptionPickerMenu(props: OptionPickerProps & { touch: boolean; close?: () => void }) {
   const list = useOptionList(props.definition);
   return <PickerMenu {...props} options={list.data ?? []} list={list} />;
+}
+
+function PushedMenu({ latest, close }: { latest: RefObject<OptionPickerProps>; close: () => void }) {
+  const [props] = useState(latest.current);
+  const [values, setValues] = useState(props.multiple ? props.value : []);
+  if (!props.multiple) return <OptionPickerMenu {...props} touch close={close} />;
+
+  function change(next: string[]) {
+    setValues(next);
+    if (latest.current.multiple) latest.current.onChange(next);
+  }
+  return <OptionPickerMenu {...props} value={values} onChange={change} touch />;
 }
 
 type PickerMenuProps = OptionPickerProps & {
