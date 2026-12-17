@@ -93,7 +93,9 @@ export function createSearchStore(entities: readonly EntityPart[], { lists }: Li
     async search(db, { term, types, limit, offset }) {
       const selects = rankedIds(term, types, term ? await readDefinitions(db) : []);
       if (selects.length === 0) return [];
-      const { rows } = await db.execute<{ type: string; id: string }>(sql`${sql.join(selects, sql` union all `)} order by archived, rank, sort, position, id limit ${limit} offset ${offset}`);
+      const { rows } = await db.execute<{ type: string; id: string; rank: number }>(
+        sql`${sql.join(selects, sql` union all `)} order by archived, rank, sort, position, id limit ${limit} offset ${offset}`,
+      );
       const records = new Map<string, EntityRecord>();
       for (const slug of new Set(rows.map((row) => row.type))) {
         const found = bySlug.get(slug);
@@ -103,7 +105,7 @@ export function createSearchStore(entities: readonly EntityPart[], { lists }: Li
       }
       return rows.flatMap((row) => {
         const record = records.get(row.id);
-        return record ? [{ type: row.type, record }] : [];
+        return record ? [{ type: row.type, record, named: row.rank < nameRanks.otherField }] : [];
       });
     },
   };

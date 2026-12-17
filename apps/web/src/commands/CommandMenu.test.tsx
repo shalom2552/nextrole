@@ -1,9 +1,25 @@
-import { blockType, blockValues, contactType, copy, dayOf, emptyEntityValues, formatClockRange, formatDay, noteType, reminderOf, settingDefinitions, zonedWall } from "@nextrole/shared";
+import {
+  blockType,
+  blockValues,
+  contactType,
+  copy,
+  type RecordHit,
+  type SavedView,
+  dayOf,
+  emptyEntityValues,
+  formatClockRange,
+  formatDay,
+  noteType,
+  reminderOf,
+  settingDefinitions,
+  zonedWall,
+} from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { acme, backend, openAddress, resetPage, setupApplications } from "../entities/entity-pages-fixtures";
 import { testRecord } from "../entities/fake-api";
-import { commandGroups } from "./commands";
+import { testView } from "../views/fake-api";
+import { searchPrefixes } from "./commands";
 
 const lena = testRecord(5, { ...emptyEntityValues(contactType), name: "Lena Hartmann" });
 const mara = testRecord(6, { ...emptyEntityValues(contactType), name: "Mara Acosta" });
@@ -28,6 +44,8 @@ let settings: Record<string, unknown>;
 let sent: string[];
 let writes: string[];
 let failSearch: boolean;
+let views: SavedView[];
+let textHits: Record<string, RecordHit[]>;
 
 beforeEach(() => {
   setupApplications([backend], {
@@ -42,11 +60,16 @@ beforeEach(() => {
   sent = [];
   writes = [];
   failSearch = false;
+  views = [];
+  textHits = {};
   const entities = globalThis.fetch;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     sent.push(url);
     if (init?.method && init.method !== "GET") writes.push(url);
     if (failSearch && url.startsWith("/api/search?")) return Response.json({ message: copy.common.unexpectedError }, { status: 500 });
+    if (url.startsWith("/api/views?entityType=")) return Response.json(views.filter((view) => url.endsWith(`=${view.entityType}`)));
+    const extra = url.startsWith("/api/search?") ? textHits[new URLSearchParams(url.split("?")[1]).get("q") ?? ""] : undefined;
+    if (extra) return Response.json([...(await (await entities(url, init)).json()), ...extra]);
     if (url === "/api/changes/undo-latest") return Response.json({ undone: { id: "change-1", label: "Renamed “Lena” to “Lena Hartmann”" } });
     if (url !== "/api/settings") return entities(url, init);
     if (init?.method === "PATCH") Object.assign(settings, JSON.parse(String(init.body)));
@@ -71,7 +94,7 @@ async function openContacts() {
   await pageTitle(contactsTitle);
 }
 
-test("Ctrl+K opens Search or Create from a text box, Ctrl+K closes it, and focus goes back to the box", async () => {
+test("Ctrl+K opens Search or Create from a text box, Ctrl+K again keeps it open, Escape closes it, and focus goes back to the box", async () => {
   await openAddress(`/contacts/${lena.id}`);
   await pageTitle("Lena Hartmann");
   const box = screen.getByRole("textbox", { name: copy.records.fields.name });
@@ -87,6 +110,10 @@ test("Ctrl+K opens Search or Create from a text box, Ctrl+K closes it, and focus
   expect(path()).toBe(`/contacts/${lena.id}`);
 
   pressMenuKey(search);
+  await settle();
+  expect(screen.getByRole("dialog", { name: words.title })).toBeDefined();
+
+  press("Escape", {}, search);
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(box));
 });
@@ -734,7 +761,8 @@ test("set: dark finds the row that sets the theme to Dark, and each theme value 
 test("each example Help shows for a prefix highlights the row Help says it finds", async () => {
   await openContacts();
   const { dialog, search } = await typeInMenu("");
-  for (const { example } of commandGroups) {
+  for (const { example } of searchPrefixes) {
+    if (!example) continue;
     fireEvent.change(search, { target: { value: example.typed } });
     await waitFor(() => expect(highlighted(dialog)).toBe(example.finds));
   }
@@ -762,4 +790,72 @@ test("the hint line names the prefixes, on desktop and on a phone", async () => 
   pressMenuKey();
   dialog = await menu();
   expect(prefixes()).toEqual([words.prefixes.new, words.prefixes.goTo, words.prefixes.actions]);
+});
+
+test("Ctrl+J moves the highlight down and Ctrl+K moves it up, and the menu stays open", async () => {
+  await openContacts();
+  const { dialog, search } = await typeInMenu("set: theme");
+  await waitFor(() => expect(highlighted(dialog)).toBe(words.switchTheme));
+
+  press("j", { ctrlKey: true }, search);
+  press("j", { ctrlKey: true }, search);
+  expect(highlighted(dialog)).toBe(words.setTheme(copy.app.settings.theme.light));
+  press("k", { ctrlKey: true }, search);
+  await settle();
+  expect(highlighted(dialog)).toBe(words.setTheme(copy.app.settings.theme.dark));
+  expect(screen.getByRole("dialog", { name: words.title })).toBeDefined();
+});
+
+test("an option list is found by name and opens its edit page", async () => {
+  await openContacts();
+  const { dialog, search } = await typeInMenu("list: stag");
+  await waitFor(() => expect(groupRows(dialog, words.groups.lists).map((row) => labelOf(row))).toEqual([copy.terms.stage.title.many]));
+  expect(within(dialog).queryByRole("group", { name: words.groups.goTo })).toBeNull();
+
+  press("Enter", {}, search);
+  await waitFor(() => expect(path()).toBe("/fields/stages"));
+});
+
+test("a saved view is found by its name, or with view: by its name and its type, and opens its list on that view", async () => {
+  const hiring = testView(1, { name: "Hiring Managers" });
+  views = [hiring];
+  await openAddress("/organizations");
+  await pageTitle(copy.terms.organization.title.many);
+  const { dialog, search } = await typeInMenu("hiring");
+  await waitFor(() => expect(rowNames(groupRows(dialog, words.groups.views))).toEqual(["Hiring Managers"]));
+
+  fireEvent.change(search, { target: { value: "contacts hiring" } });
+  await settle();
+  expect(within(dialog).queryByRole("group", { name: words.groups.views })).toBeNull();
+
+  fireEvent.change(search, { target: { value: "view: contacts hiring" } });
+  await waitFor(() => expect(rowNames(groupRows(dialog, words.groups.views))).toEqual(["Hiring Managers"]));
+  fireEvent.click(groupRows(dialog, words.groups.views)[0] as HTMLElement);
+  await waitFor(() => expect(`${path()}${window.location.search}`).toBe(`/contacts?view=${hiring.id}`));
+});
+
+test("typing a type's name offers Only that type, which narrows the search to it", async () => {
+  await openContacts();
+  const { dialog, search } = await typeInMenu("notes");
+  const only = words.only(copy.terms.note.title.many);
+  await waitFor(() => expect(groupRows(dialog, words.groups.only).map((row) => labelOf(row))).toEqual([only]));
+
+  fireEvent.click(groupRows(dialog, words.groups.only)[0] as HTMLElement);
+  await waitFor(() => expect(search).toHaveProperty("value", `${words.typePrefixes.notes} `));
+  await waitFor(() => expect(rowNames(groupRows(dialog, records))).toEqual(["Applied Labs", "Tracking pace"]));
+  expect(within(dialog).queryByRole("group", { name: words.groups.goTo })).toBeNull();
+  expect(screen.getByRole("dialog", { name: words.title })).toBeDefined();
+});
+
+test("records whose name matches come first, then pages and commands, then records that match only in their text", async () => {
+  textHits = { dash: [{ type: "notes", record: testRecord(12, { ...emptyEntityValues(noteType), title: "Weekly review" }), named: false }] };
+  await openContacts();
+  const { dialog } = await typeInMenu("dash");
+  await waitFor(() => expect(rowNames(groupRows(dialog, words.groups.inText))).toEqual(["Weekly review"]));
+
+  const groups = within(dialog).getAllByRole("group");
+  const inText = within(dialog).getByRole("group", { name: words.groups.inText });
+  expect(groups.indexOf(within(dialog).getByRole("group", { name: words.groups.goTo }))).toBeLessThan(groups.indexOf(inText));
+  expect(groups.at(-1)).toBe(inText);
+  expect(highlighted(dialog)).toBe(copy.common.goTo(copy.app.nav.dashboard));
 });

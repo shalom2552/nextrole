@@ -44,6 +44,7 @@ async function create(slug: string, values: object): Promise<EntityRecord> {
 interface Hit {
   type: string;
   record: EntityRecord;
+  named: boolean;
 }
 
 async function search(query: string): Promise<Hit[]> {
@@ -63,8 +64,8 @@ test("a hit carries the type and the same record the list endpoint returns", asy
   const orgs = (await request("GET", "/api/entities/organizations")).json();
   const people = (await request("GET", "/api/entities/contacts")).json();
   expect(hits).toEqual([
-    { type: "organizations", record: orgs[0] },
-    { type: "contacts", record: people[0] },
+    { type: "organizations", record: orgs[0], named: true },
+    { type: "contacts", record: people[0], named: true },
   ]);
 });
 
@@ -116,7 +117,9 @@ test("ranks exact title, then title prefix, then a word in the title, then title
   await create("contacts", { name: "rust" });
   await create("organizations", { name: "Rusty Belt" });
 
-  expect(titles(await search("?q=rust"))).toEqual(["contacts:rust", "contacts:Rustacean", "organizations:Rusty Belt", "contacts:Vintage Rust", "organizations:Trust Co", "organizations:Mozilla"]);
+  const hits = await search("?q=rust");
+  expect(titles(hits)).toEqual(["contacts:rust", "contacts:Rustacean", "organizations:Rusty Belt", "contacts:Vintage Rust", "organizations:Trust Co", "organizations:Mozilla"]);
+  expect(hits.map((hit) => hit.named)).toEqual([true, true, true, true, true, false]);
 });
 
 test("a term with regex characters like c++ or (a matches only itself, ranked as the shared examples say", async () => {

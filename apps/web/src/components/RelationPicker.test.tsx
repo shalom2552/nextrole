@@ -173,7 +173,7 @@ test("Enter picks the highlighted record and closes the picker", async () => {
 
   fireEvent.keyDown(screen.getByPlaceholderText(copy.common.components.relationPicker.searchOrCreate), { key: "Enter" });
 
-  expect(onPick).toHaveBeenCalledWith({ type: "organizations", record: acme });
+  expect(onPick).toHaveBeenCalledWith({ type: "organizations", record: acme, named: true });
   expect(screen.queryByRole("listbox")).toBeNull();
 });
 
@@ -188,7 +188,7 @@ test("arrow keys move the highlight", async () => {
   fireEvent.keyDown(input, { key: "ArrowUp" });
   fireEvent.keyDown(input, { key: "Enter" });
 
-  expect(onPick).toHaveBeenCalledWith({ type: "organizations", record: globex });
+  expect(onPick).toHaveBeenCalledWith({ type: "organizations", record: globex, named: true });
 });
 
 function searchAnswers(answer: () => Promise<Response>) {

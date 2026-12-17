@@ -28,6 +28,7 @@ export interface EntityRecord {
 export interface RecordHit {
   type: string;
   record: EntityRecord;
+  named: boolean;
 }
 
 export function withImplied(type: EntityType, values: EntityValues): EntityValues {

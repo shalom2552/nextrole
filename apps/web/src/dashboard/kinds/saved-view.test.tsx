@@ -280,6 +280,25 @@ test("a view search that matches nothing still offers a way to save a view in ev
   );
 });
 
+test("each word typed in the view search matches the view's name or its type", async () => {
+  await openDashboard([placed(1, { view: recruiters.id })], { cuts: { [recruiters.id]: cutOf(recruiters) }, views: [recruiters, byKind, pipeline] });
+
+  fireEvent.click(await screen.findByRole("button", { name: kinds.settings(recruiters.name) }));
+  const menu = await screen.findByRole("dialog", { name: kinds.settings(recruiters.name) });
+  fireEvent.click(await within(menu).findByRole("option", { name: `${words.options.view}${recruiters.name}` }));
+  const picker = await screen.findByRole("dialog", { name: words.choose });
+  await within(picker).findByRole("option", { name: recruiters.name });
+  fireEvent.change(within(picker).getByLabelText(words.search), { target: { value: "contacts rec" } });
+
+  await waitFor(() =>
+    expect(
+      within(picker)
+        .getAllByRole("option")
+        .map((row) => row.textContent),
+    ).toEqual([recruiters.name]),
+  );
+});
+
 const [recruiterKind, friendKind, mentorKind] = [testId(40), testId(41), testId(42)];
 const dan = contact(4, "Dan Moss");
 const boardCut = cutOf(board, {

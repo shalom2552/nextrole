@@ -7,8 +7,8 @@ import { createQueryClient } from "../api/query-client";
 import { testRecord } from "../entities/fake-api";
 import { useRecordSearch } from "./api";
 
-const acme: RecordHit = { type: "organizations", record: testRecord(1, { name: "Acme" }) };
-const globex: RecordHit = { type: "organizations", record: testRecord(2, { name: "Globex" }) };
+const acme: RecordHit = { type: "organizations", record: testRecord(1, { name: "Acme" }), named: true };
+const globex: RecordHit = { type: "organizations", record: testRecord(2, { name: "Globex" }), named: true };
 
 let pending: Map<string, (response: Response) => void>;
 

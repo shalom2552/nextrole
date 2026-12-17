@@ -60,9 +60,10 @@ export function pickerRow(touch: boolean): string {
   return cn(pickerItem(touch), "flex w-full items-center text-start text-body outline-none hover:bg-muted focus-visible:bg-muted");
 }
 
-export function matchesName(_value: string, search: string, keywords?: string[]): number {
-  const term = search.trim().toLowerCase();
-  return keywords?.some((keyword) => keyword.toLowerCase().includes(term)) ? 1 : 0;
+export function matchesName(_value: string, search: string, keywords: readonly string[] = []): number {
+  const lower = keywords.map((keyword) => keyword.toLowerCase());
+  const words = search.trim().toLowerCase().split(/\s+/);
+  return words.every((word) => lower.some((keyword) => keyword.includes(word))) ? 1 : 0;
 }
 
 interface SearchBoxState {

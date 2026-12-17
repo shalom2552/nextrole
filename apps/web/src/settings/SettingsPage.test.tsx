@@ -1,6 +1,19 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { contactType, copy, emptyProfile, goalSettings, interactionType, notificationKinds, optionListColorSettings, settingDefinitions, settingsPairErrors, type Settings } from "@nextrole/shared";
+import {
+  contactType,
+  copy,
+  emptyProfile,
+  goalSettings,
+  interactionType,
+  noteType,
+  notificationKinds,
+  organizationType,
+  optionListColorSettings,
+  settingDefinitions,
+  settingsPairErrors,
+  type Settings,
+} from "@nextrole/shared";
 import { App } from "../App";
 import { dashboardPath } from "../dashboard/api";
 import { defaultRead } from "../dashboard/fake-api";
@@ -465,6 +478,10 @@ test("each prefix on Help shows its key, one example and what that example finds
     expect(keysOf(row)).toBe(prefix);
     expect(row.textContent).toContain(`${example} ${help.finds(found)}`);
   }
+  expect(keysOf(rowIn(search, lists.lists))).toBe(prefixes.lists);
+  expect(keysOf(rowIn(search, lists.views))).toBe(prefixes.views);
+  expect(keysOf(rowIn(search, words.only(noteType.labels.title.many)))).toBe(words.typePrefixes.notes);
+  expect(keysOf(rowIn(search, words.only(organizationType.labels.title.many)))).toBe(words.typePrefixes.organizations);
 });
 
 test("Settings, Help lists each shortcut with its keys", async () => {
@@ -479,6 +496,8 @@ test("Settings, Help lists each shortcut with its keys", async () => {
   expect(shortcut(shortcuts, words.searchList)).toBe("/");
   expect(shortcut(shortcuts, words.sidebar)).toBe("Ctrl B");
   expect(shortcut(shortcuts, words.saveText)).toBe("Ctrl Enter");
+  expect(shortcut(shortcuts, words.moveDown)).toBe("Ctrl J");
+  expect(shortcut(shortcuts, words.moveUp)).toBe("Ctrl K");
   expect(within(shortcuts).queryByRole("group", { name: words.openNotifications })).toBeNull();
 });
 
@@ -490,6 +509,7 @@ test("on a Mac the shortcut keys read ⌘", async () => {
     expect(shortcut(shortcuts, copy.app.commands.title)).toBe("⌘K");
     expect(shortcut(shortcuts, copy.common.redo)).toBe("⇧⌘Z");
     expect(shortcut(shortcuts, copy.app.commands.saveText)).toBe("⌘Enter");
+    expect(shortcut(shortcuts, copy.app.commands.moveUp)).toBe("⌃K");
   } finally {
     Reflect.deleteProperty(navigator, "platform");
   }

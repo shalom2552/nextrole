@@ -178,13 +178,13 @@ function PickerMenu(props: PickerMenuProps) {
   const groups = optionGroups(definition, options);
   const hexOf = useOptionHex(definition);
 
-  const optionItem = (option: Option) => {
+  const optionItem = (option: Option, group?: string) => {
     const hex = hexOf(option.color);
     return (
       <PickerChoiceItem
         key={option.id}
         value={option.id}
-        keywords={[option.name]}
+        keywords={group === undefined ? [option.name] : [option.name, group]}
         checked={selected.includes(option.id)}
         box={props.multiple}
         lead={hex ? <ColorDot hex={hex} className="size-option-dot" /> : undefined}
@@ -234,10 +234,10 @@ function PickerMenu(props: PickerMenuProps) {
               .filter((group) => group.options.length > 0)
               .map((group) => (
                 <CommandGroup key={group.value} heading={group.label} className={pickerGroup}>
-                  {group.options.map(optionItem)}
+                  {group.options.map((option) => optionItem(option, group.label))}
                 </CommandGroup>
               ))
-          : options.map(optionItem)}
+          : options.map((option) => optionItem(option))}
         {canCreate && <PickerCreateItem label={text.create(typed)} touch={touch} disabled={addOption.isPending} onSelect={create} />}
       </PickerList>
       {!pickOnly && <PickerFooterAction label={text.editList} icon={SlidersHorizontalIcon} touch={touch} onSelect={edit} />}

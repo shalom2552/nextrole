@@ -1028,5 +1028,5 @@ function search(world: RecordsAndLists, params: URLSearchParams): Response {
   const found = hits.sort((a, b) => a.rank - b.rank || a.title.localeCompare(b.title));
   const offset = Number(params.get("offset") ?? 0);
   const limit = Number(params.get("limit") ?? 20);
-  return Response.json(found.slice(offset, offset + limit).map(({ type, record }) => ({ type, record })));
+  return Response.json(found.slice(offset, offset + limit).map(({ type, record }) => ({ type, record, named: true })));
 }

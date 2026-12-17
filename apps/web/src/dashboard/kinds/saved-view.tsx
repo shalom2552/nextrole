@@ -34,7 +34,6 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { allLoaded, isGone, type LoadingQuery, settledQuery } from "../../api/query-client";
-import { pipelinePath } from "../../applications/paths";
 import { DataTable } from "../../components/DataTable";
 import { GroupBand } from "../../components/GroupBand";
 import { SkeletonLines } from "../../components/SkeletonLines";
@@ -57,6 +56,7 @@ import { useListOptions } from "../../lists/use-list-data";
 import { viewTypeIcons } from "../../lists/ViewTypeSwitch";
 import { useListDefinitionOf, useOptionLists } from "../../option-lists/api";
 import { useOptionColors } from "../../option-lists/colors";
+import { type ViewOf, viewOpening } from "../../views/opening";
 import { useEverySavedView, useViewCut, useViewCutTicksForgotten } from "../../views/api";
 import { defineWidgetKind, type WidgetBodyProps, type WidgetChoiceGroup, type WidgetOptionValues, type WidgetPickOption } from "../kind";
 import { showOption } from "../show";
@@ -73,18 +73,11 @@ interface ViewOptions extends Record<string, unknown> {
   show: number;
 }
 
-const builtInPaths: Readonly<Record<string, string>> = { pipeline: pipelinePath };
-
 const isBoard = (view: SavedView) => viewState(view).viewType === "kanban";
 
 const viewIcon = (view: SavedView) => viewTypeIcons[viewState(view).viewType];
 
-interface Found {
-  view: SavedView;
-  type: EntityType;
-}
-
-function useSavedView(id: string | null): Found | null | undefined {
+function useSavedView(id: string | null): ViewOf | null | undefined {
   const every = useEverySavedView();
   return useMemo(() => {
     if (id === null) return null;
@@ -114,18 +107,11 @@ function useViewChoices(): LoadingQuery<WidgetChoiceGroup<string | null>[]> {
   return { ...every, data };
 }
 
-function opening({ view, type }: Found) {
-  if (view.key === allViewKey) return { to: listPath(type), place: type.labels.title.many };
-  const path = view.key === null ? undefined : builtInPaths[view.key];
-  if (path) return { to: path, place: view.name };
-  return { to: listPath(type), search: { view: view.id }, place: type.labels.title.many };
-}
-
 function OpenView({ title, options: { view, show } }: WidgetBodyProps<ViewOptions>) {
   const found = useSavedView(view);
   const cut = useViewCut(view, show);
   if (!found || isGone(cut.error)) return null;
-  const { to, search, place } = opening(found);
+  const { to, search, place } = viewOpening(found);
   return <OpenButton title={title} words={words} to={to} search={search} where={place} />;
 }
 
@@ -375,7 +361,7 @@ function CutBoard({ type, resolved, fields, board: { field, cards, own }, cut, a
   const name = useCallback((record: EntityRecord) => entityTitle(resolved, record), [resolved]);
   const allHidden = <WidgetEmpty title={copy.lists.board.allHidden(list ? list.title : field.label)} description={copy.lists.board.allHiddenBody} />;
   const note = columns.hidden > 0 ? words.hiddenColumns(columns.hidden) : undefined;
-  const open = useMemo(() => opening({ view: cut.view, type }), [cut.view, type]);
+  const open = useMemo(() => viewOpening({ view: cut.view, type }), [cut.view, type]);
   const cutBoard = useMemo<KanbanCut>(
     () => ({ more: words.columnMore, open, turns, footer: (nav) => <WidgetMore shown={shown} total={cut.matched} note={note} end={nav} /> }),
     [open, shown, cut.matched, note],

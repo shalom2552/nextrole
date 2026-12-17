@@ -7,6 +7,8 @@ export const menuChord: Chord = { key: "k", mod: true };
 export const menuKeys = {
   up: { key: "arrowup" },
   down: { key: "arrowdown" },
+  ctrlUp: { key: "k", ctrl: true },
+  ctrlDown: { key: "j", ctrl: true },
   run: { key: "enter" },
   close: { key: "escape" },
 } as const satisfies Record<string, Chord>;

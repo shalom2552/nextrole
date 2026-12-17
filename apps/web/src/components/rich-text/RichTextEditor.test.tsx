@@ -209,6 +209,19 @@ test("arrow keys keep the highlighted mention row in view", async () => {
   await waitFor(() => expect(seen.at(-1)).toBe(`Ada${contactType.labels.title.one}`));
 });
 
+test("Ctrl+J and Ctrl+K move the mention highlight down and up", async () => {
+  renderMentionable();
+  const textbox = await typeInNotes("Met @a");
+  await screen.findByRole("option", { name: /Ada/ });
+  const selected = () => screen.getAllByRole("option").findIndex((row) => row.getAttribute("aria-selected") === "true");
+  await waitFor(() => expect(selected()).toBe(0));
+
+  fireEvent.keyDown(textbox, { key: "j", ctrlKey: true });
+  await waitFor(() => expect(selected()).toBe(1));
+  fireEvent.keyDown(textbox, { key: "k", ctrlKey: true });
+  await waitFor(() => expect(selected()).toBe(0));
+});
+
 test("once the name typed changes, Enter picks none of the records found for the old name", async () => {
   const { onChange } = renderMentionable();
 

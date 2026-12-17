@@ -15,6 +15,8 @@ import { PickerError } from "../picker/PickerMenu";
 import { usePickerHighlight } from "../picker/picker-highlight";
 import { pageGutter } from "../page-gutter";
 import { scrollerOf } from "../page-scroller";
+import { matchesChord } from "@/lib/chord";
+import { menuKeys } from "../../commands/keys";
 
 interface MentionListHandle {
   onKeyDown: (event: KeyboardEvent) => boolean;
@@ -51,8 +53,8 @@ function MentionList({ query, exclude, command, onClose, ref }: MentionListProps
       if (hits.length === 0) return false;
       const index = values.indexOf(highlighted);
       const hit = hits.find((one) => hitValue(one) === highlighted);
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        const step = event.key === "ArrowDown" ? 1 : -1;
+      const step = event.key === "ArrowDown" || matchesChord(event, menuKeys.ctrlDown) ? 1 : event.key === "ArrowUp" || matchesChord(event, menuKeys.ctrlUp) ? -1 : 0;
+      if (step !== 0) {
         const next = values[(index + step + values.length) % values.length];
         if (next === undefined) return true;
         setActive(next);

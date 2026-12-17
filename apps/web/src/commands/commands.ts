@@ -1,12 +1,12 @@
-import { contactType, copy, type EntityParts, type EntityType, entityTypes, namedByText, noteType, type Settings, settingDefinitions } from "@nextrole/shared";
-import { BellIcon, CornerDownLeftIcon, type LucideIcon, PanelLeftIcon, PencilIcon, Redo2Icon, SearchIcon, SunMoonIcon, Undo2Icon, XIcon } from "lucide-react";
+import { contactType, copy, type EntityParts, type EntityType, entityTypes, namedByText, noteType, searchTypes, type Settings, settingDefinitions, stagesList } from "@nextrole/shared";
+import { ArrowDownIcon, ArrowUpIcon, BellIcon, CornerDownLeftIcon, type LucideIcon, PanelLeftIcon, PencilIcon, Redo2Icon, SearchIcon, SunMoonIcon, Undo2Icon, XIcon } from "lucide-react";
 import { type PrefillFrom, type WebEntityPart, webEntityParts } from "../entities/parts";
 import { newLabel, newPath } from "../entities/paths";
 import { reminderIcon } from "../notifications/look";
 import { landingPath, type Nav, navItems } from "../shell/nav";
 import { themeIcons } from "../theme";
 import type { Chord } from "@/lib/chord";
-import { menuChord, ownChords, singleKey } from "./keys";
+import { menuChord, menuKeys, ownChords, singleKey } from "./keys";
 
 const words = copy.app.commands;
 
@@ -30,10 +30,31 @@ export const commandGroups = [
 
 export type CommandGroup = (typeof commandGroups)[number]["id"];
 
-export function readPrefix(typed: string): { group?: CommandGroup; term: string } {
+export type SearchScope = { kind: "commands"; group: CommandGroup } | { kind: "records"; type: EntityType } | { kind: "lists" } | { kind: "views" };
+
+interface SearchPrefix {
+  prefix: string;
+  label: string;
+  scope: SearchScope;
+  example?: { typed: string; finds: string };
+}
+
+export const typePrefixes = searchTypes.flatMap((type) => {
+  const prefix = words.typePrefixes[type.slug];
+  return prefix === undefined ? [] : [{ prefix, type }];
+});
+
+export const searchPrefixes: readonly SearchPrefix[] = [
+  ...commandGroups.map(({ id, prefix, lists, example }): SearchPrefix => ({ prefix, label: lists, scope: { kind: "commands", group: id }, example })),
+  { prefix: words.prefixes.lists, label: words.lists.lists, scope: { kind: "lists" }, example: { typed: words.examples.lists, finds: stagesList.title } },
+  { prefix: words.prefixes.views, label: words.lists.views, scope: { kind: "views" } },
+  ...typePrefixes.map(({ prefix, type }): SearchPrefix => ({ prefix, label: words.only(type.labels.title.many), scope: { kind: "records", type } })),
+];
+
+export function readPrefix(typed: string): { scope?: SearchScope; term: string } {
   const lower = typed.trimStart().toLowerCase();
-  const found = commandGroups.find(({ prefix }) => lower.startsWith(prefix));
-  return found ? { group: found.id, term: typed.trimStart().slice(found.prefix.length).trim() } : { term: typed.trim() };
+  const found = searchPrefixes.find(({ prefix }) => lower.startsWith(prefix));
+  return found ? { scope: found.scope, term: typed.trimStart().slice(found.prefix.length).trim() } : { term: typed.trim() };
 }
 
 export interface CommandContext {
@@ -114,6 +135,8 @@ const actionCommands: readonly Command[] = [
   { id: "undo", group: "actions", label: copy.common.undo, icon: Undo2Icon, chord: ownChords.undo, heard: "own", run: { act: (context) => context.undo() } },
   { id: "redo", group: "actions", label: copy.common.redo, icon: Redo2Icon, chord: ownChords.redo, heard: "own", run: { act: (context) => context.redo() } },
   { id: "editDashboard", group: "actions", label: copy.dashboard.edit.editDashboard, icon: PencilIcon, run: { act: (context) => context.editDashboard() } },
+  { id: "moveDown", group: "actions", label: words.moveDown, icon: ArrowDownIcon, chord: menuKeys.ctrlDown, listed: "keys" },
+  { id: "moveUp", group: "actions", label: words.moveUp, icon: ArrowUpIcon, chord: menuKeys.ctrlUp, listed: "keys" },
   { id: "searchList", group: "actions", label: words.searchList, icon: SearchIcon, chord: ownChords.searchList, listed: "keys" },
   { id: "sidebar", group: "actions", label: words.sidebar, icon: PanelLeftIcon, chord: ownChords.sidebar, listed: "keys" },
   { id: "saveText", group: "actions", label: words.saveText, icon: CornerDownLeftIcon, chord: ownChords.saveText, listed: "keys" },
