@@ -93,11 +93,14 @@ Blocks and the Routine, Tasks and Goals on one editable Calendar (Day, Week, Mon
 - [x] #77 Planner: the week's Routine
 - [x] #112 Focus on Applications (not planned)
 - [x] #32 Block notes
+- [ ] #120 Task Status: one editable list, in step with the tick
 - [ ] #108 Calendar Month view
+- [ ] #121 Notifications on the phone and in the browser
 - [ ] #48 Calendar view type
 - [ ] #80 Busy times from another calendar
 - [ ] #118 Note page as a document, with markdown in and out
 - [ ] #119 Lighter screens: measure drawing speed, then fix what is slow
+- [ ] #122 Edit records from the table
 - [x] #106 Settings: Calendar (in #29)
 - [x] #38 Mobile quick capture: tick a Block or Task (in #109)
 - [x] #36 Targets auto-counted from activity (in #35)
@@ -153,6 +156,7 @@ Know what works: weekly output, pipeline conversion, response rates.
 Touch gestures on the phone, a first run that guides an empty workspace, and a public demo.
 
 - [ ] #84 Touch drag and long-press menus
+- [ ] #125 Several saved Dashboards
 - [ ] #85 Onboarding and empty states
 - [ ] #86 Fill a new Application from a job URL
 - [ ] #103 Help page and an API reference for agents
@@ -163,3 +167,5 @@ Touch gestures on the phone, a first run that guides an empty workspace, and a p
 - [ ] #104 Language setting, Hebrew and right-to-left layout
 - [ ] #102 Lists answered by the server, for very many records (optional)
 - [ ] #113 Clean up before release: remove what only development needed
+- [ ] #123 Backups and restore in Settings
+- [ ] #124 Updates that keep the data
