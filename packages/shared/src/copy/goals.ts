@@ -6,6 +6,7 @@ const { goal } = terms;
 
 export const goals = {
   title: goal.title.many,
+  thisWeek: `${goal.title.many} This Week`,
   description: "Weekly numbers to aim for.",
   byYou: `Custom ${goal.title.many}`,
   byYouDescription: `${goal.title.many} you count yourself.`,

@@ -30,7 +30,7 @@ export const dayValues = (day: string): EntityValues => ({ [taskDayField.key]: r
 
 const overdueOn = (item: DatedItem, today: string) => item.allDay === true && item.ahead !== true && item.done !== true && item.day < today;
 
-const tickableOf = (task: DatedItem) => ({ id: task.id, title: task.title, done: task.done === true, due: task.rule ?? null });
+export const tickableOf = (task: DatedItem) => ({ id: task.id, title: task.title, done: task.done === true, due: task.rule ?? null });
 
 const aheadLead = <RepeatIcon aria-hidden className="size-row-lead text-muted-foreground" />;
 
@@ -230,13 +230,14 @@ interface DayTasksSurfaceProps {
   title: string;
   tasks: readonly DatedItem[];
   others: readonly DayGroup[];
+  onGrid: boolean;
   adds: boolean;
   today: string;
   timeZone: string;
   onOpenChange: (open: boolean) => void;
 }
 
-export function DayTasksSurface({ opened, title, tasks, others, adds, today, timeZone, onOpenChange }: DayTasksSurfaceProps) {
+export function DayTasksSurface({ opened, title, tasks, others, onGrid, adds, today, timeZone, onOpenChange }: DayTasksSurfaceProps) {
   const rows = (
     <>
       {adds && (
@@ -244,7 +245,7 @@ export function DayTasksSurface({ opened, title, tasks, others, adds, today, tim
           values={dayValues(opened.day)}
           inCard
           ruled={false}
-          empty={tasks.length === 0 && others.length === 0 ? <p className={cn(pickerNote, "px-card")}>{copy.lists.empty.none(taskType.labels.title.many)}</p> : undefined}
+          empty={tasks.length === 0 && others.length === 0 && !onGrid ? <p className={cn(pickerNote, "px-card")}>{copy.lists.empty.none(taskType.labels.title.many)}</p> : undefined}
         />
       )}
       <DayTaskRows tasks={tasks} today={today} timeZone={timeZone} />

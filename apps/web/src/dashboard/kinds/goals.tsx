@@ -8,7 +8,7 @@ import { browserTimeZone } from "../../api/client";
 import { Loaded } from "../../components/LoadError";
 import { SegmentedControl, segmentedFill } from "../../components/SegmentedControl";
 import { useGoalWeek } from "../../goals/api";
-import { GoalBar, GoalCountLine, type GoalLine, goalLines, type HandCount, shownCount, useHandCount } from "../../goals/goal-lines";
+import { GoalRows, goalLines, useHandCount } from "../../goals/goal-lines";
 import { useToday } from "../../hooks/use-today";
 import { plannerGoals, plannerPath } from "../../planner/paths";
 import { useSettings, useWeekStart } from "../../settings/api";
@@ -25,15 +25,6 @@ const weeks = [
   { value: "this", label: words.thisWeek },
   { value: "last", label: words.lastWeek },
 ] as const;
-
-function GoalRow({ line, counting }: { line: GoalLine; counting: HandCount | undefined }) {
-  return (
-    <li data-slot="goal-row" className="flex flex-col gap-label border-b px-card py-linked-row-y last:border-b-0">
-      <GoalCountLine line={line} counting={counting} lead={<span className="min-w-0 flex-1 truncate text-body">{line.name}</span>} />
-      <GoalBar count={shownCount(line, counting)} number={line.number} />
-    </li>
-  );
-}
 
 function GoalsBody() {
   const [week, setWeek] = useState<Week>("this");
@@ -62,13 +53,7 @@ function GoalsBody() {
                 </Button>
               </WidgetEmpty>
             );
-          return (
-            <ul className="flex flex-col">
-              {lines.map((line) => (
-                <GoalRow key={line.key} line={line} counting={line.hand && week === "this" && !answer.isPlaceholderData ? counting : undefined} />
-              ))}
-            </ul>
-          );
+          return <GoalRows lines={lines} counting={week === "this" && !answer.isPlaceholderData ? counting : undefined} bar />;
         }}
       </Loaded>
     </div>

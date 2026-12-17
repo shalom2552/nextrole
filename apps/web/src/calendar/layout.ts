@@ -50,7 +50,7 @@ const timeOf = (iso: string | null) => (iso === null ? Number.NaN : Date.parse(i
 
 function piecesOf(item: DatedItem, days: readonly string[], timeZone: string, shortest: number): Piece[] {
   const at = timeOf(item.at);
-  if (item.at === null || item.allDay || Number.isNaN(at)) return [];
+  if (item.at === null || Number.isNaN(at)) return [];
   const start = zonedWall(item.at, timeZone);
   const end = timeOf(item.end);
   const last = item.end !== null && end > at ? zonedWall(item.end, timeZone) : null;
@@ -139,22 +139,17 @@ function allDayOrder(timeZone: string): (a: DatedItem, b: DatedItem) => number {
   return (a, b) => toDo(a, b) || byName(a, b);
 }
 
-const inStrip = (item: DatedItem) => item.at === null || item.allDay === true;
-
 export interface HeadDay {
   chips: DatedItem[];
   tasks: DatedItem[];
 }
 
-export function headDays(items: readonly DatedItem[], days: readonly string[], timeZone: string, overBlocks = false): ReadonlyMap<string, HeadDay> {
+function byDayOf(items: readonly DatedItem[], days: readonly string[], timeZone: string): ReadonlyMap<string, HeadDay> {
   const byDay = new Map<string, HeadDay>(days.map((day) => [day, { chips: [], tasks: [] }]));
   for (const item of items) {
-    const day = inStrip(item) ? byDay.get(item.day) : undefined;
+    const day = byDay.get(item.day);
     (item.type === taskType.slug ? day?.tasks : day?.chips)?.push(item);
   }
-  if (overBlocks)
-    for (const [day, placed] of placeTimed(items, days, timeZone, shortestMinutes))
-      for (const { item, pin } of placed) if (pin) (item.type === taskType.slug ? byDay.get(day)?.tasks : byDay.get(day)?.chips)?.push(item);
   const order = allDayOrder(timeZone);
   for (const { chips, tasks } of byDay.values()) {
     chips.sort(order);
@@ -162,6 +157,26 @@ export function headDays(items: readonly DatedItem[], days: readonly string[], t
   }
   return byDay;
 }
+
+export function headDays(items: readonly DatedItem[], days: readonly string[], timeZone: string, overBlocks = false): ReadonlyMap<string, HeadDay> {
+  const pinned = new Set(overBlocks ? [...placeTimed(items, days, timeZone, shortestMinutes).values()].flatMap((placed) => placed.flatMap(({ item, pin }) => (pin ? [item] : []))) : []);
+  return byDayOf(
+    items.filter((item) => item.at === null || pinned.has(item)),
+    days,
+    timeZone,
+  );
+}
+
+export const dayTasks = (items: readonly DatedItem[], days: readonly string[], timeZone: string): ReadonlyMap<string, readonly DatedItem[]> =>
+  new Map(
+    [
+      ...byDayOf(
+        items.filter((item) => item.type === taskType.slug),
+        days,
+        timeZone,
+      ),
+    ].map(([day, { tasks }]) => [day, tasks]),
+  );
 
 export const snapTo = (minutes: number, step: number) => Math.round(minutes / step) * step;
 

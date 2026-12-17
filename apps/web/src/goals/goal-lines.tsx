@@ -1,6 +1,6 @@
 import { copy, goalActivities, goalNumberKey, goalOnKey, type GoalWeek, type Settings, type WeekAsked } from "@nextrole/shared";
 import { MinusIcon, PlusIcon } from "lucide-react";
-import { type ComponentProps, type ReactNode, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { IconButton, softDisabled } from "../components/IconButton";
 import { type GoalPress, useGoalPress } from "./api";
@@ -56,9 +56,9 @@ export function useHandCount(asked: WeekAsked): HandCount {
   };
 }
 
-export function GoalCount({ count, number, className }: { count: number; number: number; className?: string }) {
+function GoalCount({ count, number }: { count: number; number: number }) {
   return (
-    <span className={cn("relative shrink-0 text-body tabular-nums", className)}>
+    <span className="relative col-span-2 grid grid-cols-subgrid text-body tabular-nums">
       <span className="sr-only">{words.of(count, number)}</span>
       <span aria-hidden className="text-end text-row-title">
         {count}
@@ -70,7 +70,7 @@ export function GoalCount({ count, number, className }: { count: number; number:
   );
 }
 
-export function GoalBar({ count, number }: { count: number; number: number }) {
+function GoalBar({ count, number }: { count: number; number: number }) {
   const share = Math.min(1, count / number);
   return (
     <div aria-hidden className="h-goal-bar overflow-hidden rounded-full bg-muted">
@@ -79,23 +79,60 @@ export function GoalBar({ count, number }: { count: number; number: number }) {
   );
 }
 
-type HandButtonProps = Pick<ComponentProps<typeof IconButton>, "size"> & { line: GoalLine; more: boolean; counting: HandCount };
+type HandButtonProps = { line: GoalLine; more: boolean; counting: HandCount };
 
-export function HandButton({ line, more, counting, size }: HandButtonProps) {
+function HandButton({ line, more, counting }: HandButtonProps) {
   const label = more ? words.more(line.name) : words.fewer(line.name);
   const none = !more && counting.shown(line) === 0;
-  return <IconButton label={label} icon={more ? PlusIcon : MinusIcon} size={size} aria-disabled={none || undefined} className={softDisabled} onClick={() => !none && counting.press(line, more)} />;
+  return <IconButton label={label} icon={more ? PlusIcon : MinusIcon} aria-disabled={none || undefined} className={softDisabled} onClick={() => !none && counting.press(line, more)} />;
 }
 
-export const shownCount = (line: GoalLine, counting: HandCount | undefined) => (counting ? counting.shown(line) : line.count);
+const shownCount = (line: GoalLine, counting: HandCount | undefined) => (counting ? counting.shown(line) : line.count);
 
-export function GoalCountLine({ line, counting, lead }: { line: GoalLine; counting: HandCount | undefined; lead: ReactNode }) {
+export function GoalRows({ lines, counting, bar = false, className }: { lines: readonly GoalLine[]; counting: HandCount | undefined; bar?: boolean; className?: string }) {
   return (
-    <div className="flex min-h-control items-center gap-x-icon-label">
-      {lead}
-      {counting && <HandButton line={line} more={false} counting={counting} size="icon" />}
-      <GoalCount count={shownCount(line, counting)} number={line.number} className="min-w-goal-count text-end" />
-      {counting && <HandButton line={line} more counting={counting} size="icon" />}
-    </div>
+    <ul className={cn("grid grid-cols-[minmax(0,1fr)_auto_auto_auto]", className)}>
+      {lines.map((line) => (
+        <GoalRow key={line.key} line={line} counting={line.hand ? counting : undefined} bar={bar} />
+      ))}
+    </ul>
+  );
+}
+
+function GoalRow({ line, counting, bar }: { line: GoalLine; counting: HandCount | undefined; bar: boolean }) {
+  const count = shownCount(line, counting);
+  return (
+    <li data-slot="goal-row" className={cn("col-span-full grid min-h-compact-row grid-cols-subgrid items-center border-b px-card last:border-b-0", bar && "gap-y-label py-linked-row-y")}>
+      <span className={cn("flex min-w-0 items-center pe-inline", !counting && "col-span-2")}>
+        {!bar && (
+          <span className="flex w-avatar shrink-0 justify-center">
+            <GoalRing count={count} number={line.number} />
+          </span>
+        )}
+        <span className={cn("truncate text-body", !bar && "ps-linked-row")}>{line.name}</span>
+      </span>
+      {counting && (
+        <span className="flex pe-inline">
+          <HandButton line={line} more={false} counting={counting} />
+          <HandButton line={line} more counting={counting} />
+        </span>
+      )}
+      <GoalCount count={count} number={line.number} />
+      {bar && (
+        <span className="col-span-full">
+          <GoalBar count={count} number={line.number} />
+        </span>
+      )}
+    </li>
+  );
+}
+
+function GoalRing({ count, number }: { count: number; number: number }) {
+  const share = Math.min(1, count / number);
+  return (
+    <svg aria-hidden viewBox="0 0 16 16" className="size-control-icon -rotate-90">
+      <circle cx="8" cy="8" r="6.5" fill="none" strokeWidth="3" className="stroke-muted" />
+      {share > 0 && <circle cx="8" cy="8" r="6.5" fill="none" strokeWidth="3" strokeLinecap="round" pathLength="1" strokeDasharray={`${share} 1`} className="stroke-primary" />}
+    </svg>
   );
 }

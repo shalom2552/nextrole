@@ -48,7 +48,7 @@ import { Calendar, type CalendarHead, dayName, type HeadLook, itemLabel, nounsOf
 import { CalendarList, listWeeksAtStart } from "./CalendarList";
 import { CalendarPanel } from "./CalendarPanel";
 import { type DayGroup, DayTasksSurface, type OpenDay } from "./DayTasks";
-import { headDays } from "./layout";
+import { dayTasks, headDays } from "./layout";
 import { useSearchOn } from "./block-route";
 import { calendarPath } from "./paths";
 import { ShowMenu } from "./ShowMenu";
@@ -194,7 +194,8 @@ function CalendarDays({ settings }: { settings: Settings }) {
       const inGroup = chips.filter((item) => datedGroupOf(item, kinds.groups)?.key === group.key);
       return inGroup.length > 0 ? [{ key: group.key, label: group.label, items: inGroup }] : [];
     });
-    return { tasks, others };
+    const onGrid = (dayTasks(items, [openDay.day], timeZone).get(openDay.day)?.length ?? 0) > tasks.length;
+    return { tasks, others, onGrid };
   }, [openDay, items, timeZone, kinds.groups]);
   const frame = useRef<HTMLDivElement>(null);
   const pager = usePager(frame, start, goStep, pagerOptions);
@@ -230,7 +231,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const panelRead = useMemo(
     () =>
       answered && {
-        tasks: new Map([...headDays(items, days, timeZone)].map(([on, { tasks }]) => [on, tasks])),
+        tasks: dayTasks(items, days, timeZone),
         blocks: answered.filter((each) => isBlockItem(each) && days.includes(each.day)).length,
       },
     [answered, items, days, timeZone],
@@ -278,7 +279,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
       </div>
       {plannerButton}
       {!phone && <ViewSwitch view={view} onChange={pickView} />}
-      <ShowMenu {...showProps} view={phone ? { view, onChange: pickView } : undefined} />
+      <ShowMenu {...showProps} view={phone ? { view, onChange: pickView } : undefined} goals={phone ? { day: today, timeZone, weekStart } : undefined} />
     </>
   );
 
@@ -359,6 +360,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
           title={dayName(openDay.day, today)}
           tasks={sheet.tasks}
           others={sheet.others}
+          onGrid={sheet.onGrid}
           adds={tasksShown}
           today={today}
           timeZone={timeZone}

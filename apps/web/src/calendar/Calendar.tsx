@@ -14,12 +14,13 @@ import {
   isBlockItem,
   minutesInDay,
   type ResolvedEntityType,
+  taskType,
   weekdayOf,
   zonedWall,
 } from "@nextrole/shared";
 import { type ComponentProps, type CSSProperties, type KeyboardEvent, memo, type MouseEvent, type ReactNode, type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CalendarRangeIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
+import { CalendarRangeIcon, ChevronRightIcon, PlusIcon, RepeatIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { grip } from "../components/drag-start";
 import { IconButton } from "../components/IconButton";
@@ -28,7 +29,8 @@ import { useMinuteClock } from "../hooks/use-minute-clock";
 import { usePaletteHex } from "../option-lists/colors";
 import { colorStyle } from "../option-lists/OptionBadge";
 import { type GridDragOptions, type GridDragParts, useGridDrag } from "./grid-drag";
-import { DayCount, HeadTasks, useDayCounts } from "./DayTasks";
+import { TaskTick, useShownDone } from "../tasks/TaskTick";
+import { DayCount, HeadTasks, tickableOf, useDayCounts } from "./DayTasks";
 import { chipLanes, chipsFit, clickSpan, type HeadDay, headDays, minutesAt, pieceKey, type Placed, placeTimed, shortestMinutes as shortest, spanTimes } from "./layout";
 
 export interface WeekItems {
@@ -124,7 +126,7 @@ export const itemLabel = (item: DatedItem, noun: string, timeZone: string) =>
     item.title,
     noun,
     itemWhen(item, timeZone),
-    item.routine ? copy.calendar.routineMark : item.occurrence !== undefined || item.rule !== undefined ? copy.calendar.repeatsMark : undefined,
+    item.routine ? copy.calendar.routineMark : item.occurrence !== undefined || item.rule !== undefined || item.ahead ? copy.calendar.repeatsMark : undefined,
   );
 
 export function nounsOf(types: readonly ResolvedEntityType[]): (item: DatedItem) => string {
@@ -894,6 +896,7 @@ interface TimedItemProps {
 function TimedItem({ item, place, chosen, past, parts }: TimedItemProps) {
   const button = useRef<HTMLButtonElement>(null);
   const ends = isBlockItem(item) && place.ends;
+  const task = item.type === taskType.slug && item.end === null;
   return (
     <>
       <ItemButton
@@ -911,7 +914,11 @@ function TimedItem({ item, place, chosen, past, parts }: TimedItemProps) {
         className={cn("absolute flex flex-col py-calendar-item-y", item.end === null ? "flex-row items-center gap-calendar-chip border-0 text-calendar-chip" : "text-calendar-title")}
       >
         {item.end === null ? (
-          <ChipText item={item} />
+          task ? (
+            <TaskChipText item={item} />
+          ) : (
+            <ChipText item={item} />
+          )
         ) : (
           <>
             <span className="flex w-full min-w-0 items-center gap-inline">
@@ -922,6 +929,17 @@ function TimedItem({ item, place, chosen, past, parts }: TimedItemProps) {
           </>
         )}
       </ItemButton>
+      {task && !item.ahead && (
+        <span
+          data-slot="calendar-tick"
+          data-pinned={place.pin ? "" : undefined}
+          data-past={past ? "" : undefined}
+          style={placeStyle(place)}
+          className="pointer-events-none absolute flex items-center border border-transparent py-calendar-item-y data-past:not-data-pinned:opacity-past"
+        >
+          <TaskTick task={tickableOf(item)} />
+        </span>
+      )}
       {ends && chosen && (
         <BlockHandle
           item={item}
@@ -1006,6 +1024,16 @@ function ChipText({ item }: { item: DatedItem }) {
     <>
       {Icon && <Icon aria-hidden className="size-icon shrink-0 text-muted-foreground max-md:hidden" />}
       <span className={cn("min-w-0 truncate", item.done && "text-faint line-through")}>{item.title}</span>
+    </>
+  );
+}
+
+function TaskChipText({ item }: { item: DatedItem }) {
+  const { done } = useShownDone(tickableOf(item));
+  return (
+    <>
+      {item.ahead ? <RepeatIcon aria-hidden className="size-icon shrink-0 text-muted-foreground max-md:hidden" /> : <span aria-hidden data-slot="tick-space" className="size-control-icon shrink-0" />}
+      <span className={cn("min-w-0 truncate", done && !item.ahead && "text-faint line-through")}>{item.title}</span>
     </>
   );
 }

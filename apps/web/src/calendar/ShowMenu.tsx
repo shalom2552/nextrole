@@ -1,9 +1,11 @@
-import { copy, type DatedGroup } from "@nextrole/shared";
-import { EyeIcon } from "lucide-react";
+import { copy, type DatedGroup, type WeekAsked } from "@nextrole/shared";
+import { ChevronRightIcon, EyeIcon, TargetIcon } from "lucide-react";
 import { useState } from "react";
 import { Cue, IconButton } from "../components/IconButton";
-import { MenuRule } from "../components/picker/PickerMenu";
+import { MenuRowIcon, MenuRule, menuRow } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
+import { DialogViewBody, useDialogStack } from "../components/ResponsiveDialog";
+import { GoalsThisWeek } from "../goals/WeekGoals";
 import { CheckSection, CheckSections } from "../lists/ColumnsSection";
 import { type ViewChoice, ViewSwitch } from "./ViewSwitch";
 
@@ -13,9 +15,10 @@ interface ShowMenuProps {
   onToggle: (key: string) => void;
   onShowAll: () => void;
   view?: ViewChoice | undefined;
+  goals?: WeekAsked | undefined;
 }
 
-export function ShowMenu({ groups, hidden, onToggle, onShowAll, view }: ShowMenuProps) {
+export function ShowMenu({ groups, hidden, onToggle, onShowAll, view, goals }: ShowMenuProps) {
   const [open, setOpen] = useState(false);
   const off = groups.filter((group) => hidden.has(group.key)).length;
   const trigger = (
@@ -41,6 +44,7 @@ export function ShowMenu({ groups, hidden, onToggle, onShowAll, view }: ShowMenu
               <MenuRule />
             </>
           )}
+          {goals && <GoalsRow touch={touch} asked={goals} />}
           <CheckSections touch={touch}>
             <CheckSection
               title={copy.calendar.onCalendar}
@@ -53,5 +57,30 @@ export function ShowMenu({ groups, hidden, onToggle, onShowAll, view }: ShowMenu
         </>
       )}
     </PickerSurface>
+  );
+}
+
+function GoalsRow({ touch, asked }: { touch: boolean; asked: WeekAsked }) {
+  const stack = useDialogStack();
+  if (!stack) return null;
+  const title = copy.goals.thisWeek;
+  const open = () =>
+    stack.push({
+      title,
+      content: (
+        <DialogViewBody>
+          <GoalsThisWeek asked={asked} />
+        </DialogViewBody>
+      ),
+    });
+  return (
+    <>
+      <button type="button" data-slot="picker-action" onClick={open} className={menuRow(touch)}>
+        <MenuRowIcon icon={TargetIcon} />
+        <span className="min-w-0 flex-1 truncate text-start">{title}</span>
+        <ChevronRightIcon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />
+      </button>
+      <MenuRule />
+    </>
   );
 }

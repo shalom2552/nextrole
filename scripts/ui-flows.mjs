@@ -133,7 +133,7 @@ function weekdayState(h) {
 }
 
 function goalCountState(h, { tag }) {
-  const row = [...document.querySelectorAll("[data-slot=docked-panel] [data-slot=goal-line]")].find((each) => h.visible(each) && each.textContent.includes(tag));
+  const row = [...document.querySelectorAll("[data-slot=docked-panel] [data-slot=goal-row]")].find((each) => h.visible(each) && each.textContent.includes(tag));
   return row?.querySelector(".sr-only")?.textContent ?? null;
 }
 

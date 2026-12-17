@@ -1,15 +1,19 @@
 import { copy, type WeekAsked } from "@nextrole/shared";
-import { ArrowUpRightIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ArrowUpRightIcon, CalendarRangeIcon } from "lucide-react";
 import { useId } from "react";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { bothLoaded } from "../api/query-client";
+import { CardState } from "../components/EmptyState";
 import { IconButton } from "../components/IconButton";
-import { LoadError } from "../components/LoadError";
+import { Loaded, LoadError, LoadingBlock } from "../components/LoadError";
 import { plannerGoals, plannerPath } from "../planner/paths";
 import { useSettings } from "../settings/api";
 import { useGoalWeek } from "./api";
-import { GoalCount, type GoalLine, goalLines, HandButton, type HandCount, useHandCount } from "./goal-lines";
+import { GoalRows, goalLines, useHandCount } from "./goal-lines";
 
 const words = copy.goals;
+const box = "overflow-hidden rounded-card border";
 
 export function WeekGoals({ asked, counts }: { asked: WeekAsked; counts: boolean }) {
   const titleId = useId();
@@ -30,41 +34,35 @@ export function WeekGoals({ asked, counts }: { asked: WeekAsked; counts: boolean
       {lines.length === 0 ? (
         <LoadError inline title={words.loadError} error={week.error} onRetry={() => void week.refetch()} className="px-card" />
       ) : (
-        <ul className="mx-card grid grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] overflow-hidden rounded-card border">
-          {lines.map((line) => (
-            <GoalRow key={line.key} line={line} counting={line.hand && live ? counting : undefined} />
-          ))}
-        </ul>
+        <GoalRows lines={lines} counting={live ? counting : undefined} className={`mx-card ${box}`} />
       )}
     </section>
   );
 }
 
-function GoalRow({ line, counting }: { line: GoalLine; counting: HandCount | undefined }) {
-  const count = counting ? counting.shown(line) : line.count;
+export function GoalsThisWeek({ asked }: { asked: WeekAsked }) {
+  const settings = useSettings();
+  const week = useGoalWeek(asked);
+  const counting = useHandCount(asked);
+  const empty = copy.dashboard.kinds.goals.empty;
   return (
-    <li data-slot="goal-line" className="col-span-full grid min-h-compact-row grid-cols-subgrid items-center border-b ps-card pe-card last:border-b-0">
-      <span className="flex w-avatar justify-center">
-        <GoalRing count={count} number={line.number} />
-      </span>
-      <span className={cn("truncate ps-linked-row pe-inline text-body", !counting && "col-span-2")}>{line.name}</span>
-      {counting && (
-        <span className="flex pe-inline">
-          <HandButton line={line} more={false} counting={counting} />
-          <HandButton line={line} more counting={counting} />
-        </span>
-      )}
-      <GoalCount count={count} number={line.number} className="col-span-2 grid grid-cols-subgrid" />
-    </li>
-  );
-}
-
-function GoalRing({ count, number }: { count: number; number: number }) {
-  const share = Math.min(1, count / number);
-  return (
-    <svg aria-hidden viewBox="0 0 16 16" className="size-control-icon -rotate-90">
-      <circle cx="8" cy="8" r="6.5" fill="none" strokeWidth="3" className="stroke-muted" />
-      {share > 0 && <circle cx="8" cy="8" r="6.5" fill="none" strokeWidth="3" strokeLinecap="round" pathLength="1" strokeDasharray={`${share} 1`} className="stroke-primary" />}
-    </svg>
+    <Loaded query={bothLoaded(settings, week)} title={words.loadError} loading={<LoadingBlock size="card" />}>
+      {([values, shown]) => {
+        const lines = goalLines(values, shown);
+        if (lines.length > 0) return <GoalRows lines={lines} counting={week.isPlaceholderData ? undefined : counting} className={box} />;
+        return (
+          <div className={box}>
+            <CardState title={empty.title} description={empty.description}>
+              <Button asChild variant="outline">
+                <Link to={plannerPath} search={plannerGoals}>
+                  <CalendarRangeIcon />
+                  {copy.dashboard.kinds.goals.planner}
+                </Link>
+              </Button>
+            </CardState>
+          </div>
+        );
+      }}
+    </Loaded>
   );
 }

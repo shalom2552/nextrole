@@ -1,6 +1,24 @@
 import { type DatedItem, daysAfter } from "@nextrole/shared";
 import { expect, test } from "vitest";
-import { chipLanes, chipsFit, clickSpan, dayAt, grabOf, minutesAt, moveTimes, headDays, nextHourSpan, type Placed, placeTimed, rangeSpan, resizeTimes, snapTo, spanOf, spanTimes } from "./layout";
+import {
+  chipLanes,
+  chipsFit,
+  clickSpan,
+  dayAt,
+  dayTasks,
+  grabOf,
+  minutesAt,
+  moveTimes,
+  headDays,
+  nextHourSpan,
+  type Placed,
+  placeTimed,
+  rangeSpan,
+  resizeTimes,
+  snapTo,
+  spanOf,
+  spanTimes,
+} from "./layout";
 
 const shortest = 30;
 
@@ -384,7 +402,7 @@ test("the head lists each shown day's all-day items A to Z, Tasks apart from the
   expect(head.get("2026-12-13")).toEqual({ chips: [], tasks: [] });
 });
 
-test("a Task sits in the head with or without a time, never in the hour grid, in the To Do order with done ones last", () => {
+test("a Task with a time sits in the hour grid at its time as a one-line item; the head keeps the Tasks with no time, in the To Do order with done ones last", () => {
   const days = daysFrom("2026-12-07");
   const items = [
     task("Done", "2026-12-09", null, { done: true }),
@@ -396,9 +414,18 @@ test("a Task sits in the head with or without a time, never in the hour grid, in
   ];
   const head = headDays(items, days, "UTC").get("2026-12-09");
 
-  expect(head?.tasks.map((item) => item.title)).toEqual(["Untimed", "Morning", "Evening", "Done"]);
+  expect(head?.tasks.map((item) => item.title)).toEqual(["Untimed", "Done"]);
   expect(head?.chips.map((item) => item.title)).toEqual(["Deadline"]);
-  expect(shape(placeTimed(items, days, "UTC", shortest).get("2026-12-09"))).toEqual([["Call", 600, 630, 0, 1, false]]);
+  expect(shape(placeTimed(items, days, "UTC", shortest).get("2026-12-09"))).toEqual([
+    ["Morning", 480, 510, 0, 1, false],
+    ["Call", 600, 630, 0, 1, false],
+    ["Evening", 1080, 1110, 0, 1, false],
+  ]);
+  expect(
+    dayTasks(items, days, "UTC")
+      .get("2026-12-09")
+      ?.map((item) => item.title),
+  ).toEqual(["Untimed", "Morning", "Evening", "Done"]);
 });
 
 test("minutes snap to the nearest step of 5, 10, 15 or 30", () => {
