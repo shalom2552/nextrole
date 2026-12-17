@@ -1,4 +1,19 @@
-import { copy, changeLabel, defaultListState, type EntityType, entityTypeOf, type FieldErrors, parseViewDraft, parseViewPatch, type SavedView, viewGone, viewNameTaken } from "@nextrole/shared";
+import {
+  copy,
+  changeLabel,
+  defaultListState,
+  type EntityType,
+  entityTypeOf,
+  type FieldErrors,
+  inViewOrder,
+  parseViewDraft,
+  parseViewOrder,
+  parseViewPatch,
+  type SavedView,
+  viewGone,
+  viewNameTaken,
+  viewOrderPath,
+} from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { testId } from "../option-lists/fake-api";
 
@@ -33,6 +48,20 @@ export function fakeViewsApi(views: SavedView[], fallback: Fetch): FakeViewsApi 
   const invalid = ({ message, errors }: { message: string; errors: FieldErrors }) => Response.json({ message, errors }, { status: 400 });
 
   api.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === viewOrderPath) {
+      const parsed = parseViewOrder(JSON.parse(String(init?.body)));
+      if (!parsed.ok) return invalid(parsed);
+      const { entityType, ids } = parsed.value;
+      const ordered = api.views.filter((view) => view.entityType === entityType && inViewOrder(view));
+      if (ids.length !== ordered.length || !ordered.every((view) => ids.includes(view.id))) return Response.json({ message: copy.lists.views.orderStale }, { status: 409 });
+      const sorted = ordered.toSorted((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+      api.views = [...api.views.filter((view) => !ordered.includes(view)), ...sorted];
+      const { labels } = entityTypeOf(entityType) as EntityType;
+      return Response.json({
+        data: api.views.filter((view) => view.entityType === entityType),
+        change: change(changeLabel.changedWhole({ text: copy.changes.typeViews(labels), user: false }, "reordered")),
+      });
+    }
     const match = url.match(/^\/api\/views(?:\/([^/?]+))?(?:\?entityType=(.+))?$/);
     if (!match) return fallback(url, init);
     const [, id, entityType] = match;

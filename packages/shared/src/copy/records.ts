@@ -227,6 +227,8 @@ export const records = {
     seriesDay: "Series Day",
     skipped: "Skipped",
     routine: terms.routine.title,
+    remind: "Remind",
+    notesCleared: `${terms.notes.title} Cleared`,
     days: "Days",
     moveError: (name: string) => `Couldn’t move ${quote(name)}.`,
     timeError: (name: string) => `Couldn’t change the time of ${quote(name)}.`,

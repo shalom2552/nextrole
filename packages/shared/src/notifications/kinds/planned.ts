@@ -3,6 +3,7 @@ import { copy, formatTime } from "../../copy/index.js";
 import { localDay } from "../../lists/filters.js";
 import { readDate } from "../../read-date.js";
 import type { KindSettings } from "../../settings/settings.js";
+import { minuteMs } from "../../zone.js";
 import { defineNotificationKind, type NotificationDraft, opensRecord } from "../kind.js";
 
 export interface PlannedFacts {
@@ -15,7 +16,11 @@ const words = copy.app.notifications.planned;
 
 export const plannedAsksForMs = 7 * dayMs;
 
-export const plannedLeadMs = (settings: Pick<KindSettings, "reminderLead">) => Number(settings.reminderLead) * 60_000;
+export const plannedLeadMs = (settings: Pick<KindSettings, "reminderLead">) => settings.reminderLead * minuteMs;
+
+export const dayUnlessToday = (at: string, today: string) => (localDay(at) === today ? undefined : readDate(at, today, { near: copy.common.near }));
+
+export const startsWords = (at: string, today: string) => words.startsAt(formatTime(at), dayUnlessToday(at, today));
 
 export const plannedKind = defineNotificationKind({
   slug: "planned",
@@ -36,7 +41,7 @@ export const plannedKind = defineNotificationKind({
       if (now.getTime() < passes) {
         const showing = enters <= now.getTime();
         if (showing) drafts.push({ key: `planned:${id}`, cause: occurredAt, at: new Date(enters).toISOString(), record, facts: { name, startsAt: occurredAt, passed: false } });
-        changesAt(showing ? passes : enters);
+        changesAt(showing ? passes : Math.min(enters, passes));
       } else if (now.getTime() < ends && Date.parse(updatedAt) < passes) {
         drafts.push({ key: `planned:${id}`, cause: new Date(passes).toISOString(), at: occurredAt, record, facts: { name, startsAt: occurredAt, passed: true } });
         changesAt(ends);
@@ -54,7 +59,7 @@ export const plannedKind = defineNotificationKind({
         kind: words.kind,
         dismissed: words.markedHappened(facts.name),
       };
-    return { title: facts.name, detail: localDay(facts.startsAt) === today ? words.startsAt(time) : words.startsTomorrow(time), kind: words.kind, dismissed: copy.app.notifications.dismissed };
+    return { title: facts.name, detail: startsWords(facts.startsAt, today), kind: words.kind, dismissed: copy.app.notifications.dismissed };
   },
   opens: opensRecord,
 });

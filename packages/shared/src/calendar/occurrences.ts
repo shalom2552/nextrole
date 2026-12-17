@@ -193,7 +193,7 @@ export function occurrenceWrite(
   }
   if (scope === "day") {
     if (!kept && sent?.repeat !== "never") return refused(400, words.repeatError);
-    const shown = part ? part.values : occurrence;
+    const shown = part ? { ...part.values, [keys.remind]: series.values[keys.remind] } : occurrence;
     const whole = !routine && edits && type.fields.find((field) => keys.whole.includes(field.key) && Object.hasOwn(edits, field.key));
     if (whole) return refused(400, words.wholeError(whole.label));
     const base = splitWhole(shape, shown).scoped;
@@ -202,9 +202,12 @@ export function occurrenceWrite(
     if (routine && edits !== null) {
       const editKeys = Object.keys(edits);
       if (editKeys.length > 0 && editKeys.every((key) => keys.whole.includes(key))) {
+        const remind = type.fields.find((field) => field.key === keys.remind && Object.hasOwn(edits, field.key));
+        if (remind) return refused(400, words.wholeError(remind.label));
         if (!editKeys.some((key) => !same(edits[key], shown[key]))) return { kind: "none" };
-        if (part && !holdsWhole(keys, { ...shown, ...edits })) return { kind: "clear", values: edits };
-        return { kind: "part", values: { ...shown, ...edits, ...timesOf(shape, base, planned, {}), ...partOf(shape, series.id, day, false, true) } };
+        const own = { ...shown, ...edits, [keys.remind]: null };
+        if (part && !holdsWhole(keys, own)) return { kind: "clear", values: edits };
+        return { kind: "part", values: { ...own, ...timesOf(shape, base, planned, {}), ...partOf(shape, series.id, day, false, true) } };
       }
       return detached(shape, shown, edits, sent, { ...base, ...cleared, ...timesOf(shape, base, planned, {}), ...partOf(shape, series.id, day, true) });
     }

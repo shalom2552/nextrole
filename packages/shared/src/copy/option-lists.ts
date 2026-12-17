@@ -200,7 +200,9 @@ export const optionLists = {
       why: "A salary is an amount per one of these. Sorting and filtering compare yearly amounts.",
       year: "Per Year",
       month: "Per Month",
-      sentence: { year: "per year", month: "per month" },
+      week: "Per Week",
+      hour: "Per Hour",
+      sentence: { year: "per year", month: "per month", week: "per week", hour: "per hour" },
     },
   },
 

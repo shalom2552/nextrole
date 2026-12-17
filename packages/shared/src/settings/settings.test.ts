@@ -138,7 +138,7 @@ test("a time setting with an invalid default is rejected when defined", () => {
 });
 
 test("each Notification kind brings its own on/off setting, on by default", () => {
-  expect(notificationKinds.map((kind) => kind.slug).sort()).toEqual(["digest", "followUpDue", "planned", "quiet", "reminderDue"]);
+  expect(notificationKinds.map((kind) => kind.slug).sort()).toEqual(["blockStart", "digest", "followUpDue", "planned", "quiet", "reminderDue"]);
   for (const kind of notificationKinds) {
     const definition = settingDefinitions[kind.setting.key];
     expect(definition).toMatchObject({ kind: "boolean", label: kind.setting.label, description: kind.setting.description, default: true });
@@ -147,13 +147,13 @@ test("each Notification kind brings its own on/off setting, on by default", () =
 
 test("the digest goes at 08:30 and a planned interaction reminds 1 hour before unless changed", () => {
   expect(settingDefinitions.digestTime.default).toBe("08:30");
-  expect(settingDefinitions.reminderLead.default).toBe("60");
-  expect(settingDefinitions.reminderLead.options.map((option) => option.value)).toEqual(["15", "30", "60", "1440"]);
-  expect(parseSettingsPatch(settingDefinitions, { digestTime: "07:05", reminderLead: "1440" })).toEqual({
+  expect(settingDefinitions.reminderLead.default).toBe(60);
+  expect(parseSettingsPatch(settingDefinitions, { digestTime: "07:05", reminderLead: 1440 })).toEqual({
     ok: true,
-    value: { digestTime: "07:05", reminderLead: "1440" },
+    value: { digestTime: "07:05", reminderLead: 1440 },
   });
-  expect(parseSettingsPatch(settingDefinitions, { reminderLead: "45" })).toMatchObject({ ok: false, errors: { reminderLead: expect.any(String) } });
+  for (const reminderLead of [0, 45]) expect(parseSettingsPatch(settingDefinitions, { reminderLead })).toMatchObject({ ok: true });
+  for (const reminderLead of [-1, 2.5, "45"]) expect(parseSettingsPatch(settingDefinitions, { reminderLead })).toMatchObject({ ok: false, errors: { reminderLead: expect.any(String) } });
 });
 
 test("each palette list outside its own section has a Color setting, off by default; Colors and Stages have none", () => {

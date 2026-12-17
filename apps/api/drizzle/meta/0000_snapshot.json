@@ -1,5 +1,5 @@
 {
-  "id": "7ebe6ecc-4e8c-454b-a094-d921b948e027",
+  "id": "419119b3-af66-45bc-a878-725ac2fe6df4",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -417,6 +417,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "remind": {
+          "name": "remind",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
         "series_id": {
           "name": "series_id",
           "type": "uuid",
@@ -438,6 +444,13 @@
         },
         "routine": {
           "name": "routine",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "notes_cleared": {
+          "name": "notes_cleared",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -3741,6 +3754,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "state": {
           "name": "state",
           "type": "jsonb",
@@ -3942,6 +3962,13 @@
           "notNull": true,
           "default": true
         },
+        "notify_block_start": {
+          "name": "notify_block_start",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
         "digest_time": {
           "name": "digest_time",
           "type": "text",
@@ -3951,10 +3978,10 @@
         },
         "reminder_lead": {
           "name": "reminder_lead",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
-          "default": "'60'"
+          "default": 60
         },
         "calendar_view": {
           "name": "calendar_view",
@@ -4019,6 +4046,20 @@
           "notNull": true,
           "default": 20
         },
+        "tasks_done_goal_on": {
+          "name": "tasks_done_goal_on",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "tasks_done_goal": {
+          "name": "tasks_done_goal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 10
+        },
         "calls_held_goal_on": {
           "name": "calls_held_goal_on",
           "type": "boolean",
@@ -4047,12 +4088,19 @@
           "notNull": true,
           "default": 5
         },
-        "notify_reply": {
-          "name": "notify_reply",
+        "organizations_added_goal_on": {
+          "name": "organizations_added_goal_on",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
-          "default": true
+          "default": false
+        },
+        "organizations_added_goal": {
+          "name": "organizations_added_goal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 5
         }
       },
       "indexes": {
@@ -4186,6 +4234,83 @@
           "value": "\"stages\".\"category\" IN ('open', 'active', 'won', 'lost')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.task_ticks": {
+      "name": "task_ticks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "task_id": {
+          "name": "task_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "task_ticks_task_id": {
+          "name": "task_ticks_task_id",
+          "columns": [
+            {
+              "expression": "task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "task_ticks_created_at": {
+          "name": "task_ticks_created_at",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.tasks": {

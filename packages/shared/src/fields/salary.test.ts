@@ -36,12 +36,12 @@ test("the amount has a sane top, so a slip of the keyboard is caught at the fiel
 
 test("a period is told apart from anything else", () => {
   expect(isSalaryPeriod("month")).toBe(true);
-  expect(isSalaryPeriod("week")).toBe(false);
+  expect(isSalaryPeriod("day")).toBe(false);
   expect(isSalaryPeriod(undefined)).toBe(false);
 });
 
 test("the period is one of the fixed salary periods", () => {
-  expect(parseSalary("Salary", { amount: 1, period: "week" })).toEqual({
+  expect(parseSalary("Salary", { amount: 1, period: "day" })).toEqual({
     ok: false,
     message: copy.fields.salary.period(
       "Salary",
@@ -53,12 +53,14 @@ test("the period is one of the fixed salary periods", () => {
   });
 });
 
-test("the yearly value counts a month twelve times", () => {
+test("the yearly value counts a month 12 times, a week 52 and an hour 2,080", () => {
   expect(yearlySalary({ amount: 90000, period: "year" })).toBe(90000);
   expect(yearlySalary({ amount: 7500, period: "month" })).toBe(90000);
+  expect(yearlySalary({ amount: 2000, period: "week" })).toBe(104000);
+  expect(yearlySalary({ amount: 50, period: "hour" })).toBe(104000);
   expect(yearlySalary(null)).toBeNull();
   expect(yearlySalary({ amount: "1", period: "month" })).toBeNull();
-  expect(yearlySalary({ amount: 1, period: "week" })).toBeNull();
+  expect(yearlySalary({ amount: 1, period: "day" })).toBeNull();
 });
 
 test("a salary reads with its period in running text", () => {

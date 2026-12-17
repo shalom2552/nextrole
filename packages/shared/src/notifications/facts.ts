@@ -1,3 +1,4 @@
+import type { BlockAlert } from "../calendar/block-alerts.js";
 import type { FollowUp } from "../fields/follow-up.js";
 import type { Reminder } from "../fields/reminder.js";
 import type { WaitingState } from "../fixed-lists.js";
@@ -55,6 +56,7 @@ export interface NotificationFacts {
   waiting: WaitingList;
   planned: readonly PlannedInteraction[];
   reminders: readonly OpenReminder[];
+  blocks: readonly BlockAlert[];
 }
 
 export function waitingNotices(inputs: readonly WaitingInput[]): WaitingNotices {

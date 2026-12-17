@@ -54,20 +54,20 @@ export function routineRoutes(db: Db, registrations: readonly EntityRegistration
   const { keys, start } = seriesShapeOf(blockType);
   const column = (key: string) => table[key] as PgColumn;
   const [link, day, skipped, routine, until] = [column(keys.link), column(keys.day), column(keys.skipped), column(keys.routine), column(reminderKeys(start).until)];
-  const read = blockType.fields.filter((field) => ["name", "color", start.key, "end"].includes(field.key));
+  const read = blockType.fields.filter((field) => ["name", "color", start.key, "end", keys.remind].includes(field.key));
   const columns = Object.fromEntries([["id", table.id], ...read.flatMap((field) => columnKeys(field).map((key) => [key, column(key)]))]);
 
   const idOf = (row: { id: unknown }) => row.id as string;
 
-  async function detachOwned(tx: JournalTx, ids: readonly string[]): Promise<ReadonlySet<string>> {
+  async function detachOwned(tx: JournalTx, ids: readonly string[], remind: number | null): Promise<ReadonlySet<string>> {
     const records = ids.length > 0 ? await store.getMany(tx, ids, []) : [];
     const owned = records.filter((record) => hasRoutineOwn(record.values)).map(idOf);
-    if (owned.length > 0) await store.updateMany(tx, owned, detachedPart);
+    if (owned.length > 0) await store.updateMany(tx, owned, detachedPart(remind));
     return new Set(owned);
   }
 
-  async function dropParts(tx: JournalTx, ids: readonly string[]) {
-    const kept = await detachOwned(tx, ids);
+  async function dropParts(tx: JournalTx, ids: readonly string[], remind: number | null) {
+    const kept = await detachOwned(tx, ids, remind);
     const dropped = ids.filter((id) => !kept.has(id));
     if (dropped.length > 0) await store.remove(tx, dropped);
   }
@@ -87,7 +87,7 @@ export function routineRoutes(db: Db, registrations: readonly EntityRegistration
       else if (synced !== null) updates.push({ id: idOf(row), values: synced });
     }
     await updatePartRows(tx, store, table, blockType, updates);
-    await dropParts(tx, dropped);
+    await dropParts(tx, dropped, now.remind);
   }
 
   async function lockedRoutine(tx: JournalTx, id: string): Promise<EntityRecord> {
@@ -122,7 +122,7 @@ export function routineRoutes(db: Db, registrations: readonly EntityRegistration
       const values = accepted(parseRoutineCreate(body.values));
       const { timeZone, today } = zoneAndToday(body.timeZone);
       return journal.record(changeLabel.added(thing, values.name), async (tx) =>
-        routineOf(await store.create(tx, { name: values.name, color: values.color, ...routineStart(values, today, timeZone), [keys.routine]: true }), timeZone),
+        routineOf(await store.create(tx, { name: values.name, color: values.color, [keys.remind]: values.remind, ...routineStart(values, today, timeZone), [keys.routine]: true }), timeZone),
       );
     });
 
@@ -160,13 +160,14 @@ export function routineRoutes(db: Db, registrations: readonly EntityRegistration
         async (tx) => {
           const found = await lockedRoutine(tx, request.params.id);
           const ending = routineEnd(found, today, timeZone);
+          const { name, remind } = routineOf(found, timeZone);
           if (ending.kind === "delete") {
             const liveParts = await tx
               .select({ id: table.id })
               .from(table)
               .where(and(eq(link, found.id), eq(skipped, false)))
               .orderBy(asc(table.id));
-            await detachOwned(tx, liveParts.map(idOf));
+            await detachOwned(tx, liveParts.map(idOf), remind);
             await store.remove(tx, [found.id]);
           } else {
             await store.update(tx, found.id, { [start.key]: ending.start });
@@ -175,9 +176,9 @@ export function routineRoutes(db: Db, registrations: readonly EntityRegistration
               .from(table)
               .where(and(eq(link, found.id), gte(day, today)))
               .orderBy(asc(table.id));
-            await dropParts(tx, later.map(idOf));
+            await dropParts(tx, later.map(idOf), remind);
           }
-          return changeLabel.deleted(thing, routineOf(found, timeZone).name);
+          return changeLabel.deleted(thing, name);
         },
       );
       return { data: null, change };

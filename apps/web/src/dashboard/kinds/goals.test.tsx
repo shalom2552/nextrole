@@ -1,4 +1,4 @@
-import { copy, dayOf, daysAfter, goalOnKey, goalWeekPath, type HandGoal, type Widget } from "@nextrole/shared";
+import { copy, dayOf, daysAfter, goalActivities, goalOnKey, goalWeekPath, type HandGoal, type Widget } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -53,8 +53,13 @@ const weekAsks = () => api.fetch.mock.calls.map(([url]) => String(url)).filter((
 
 test("This Week lists each Goal that is on, counted ones first, with its count of its number; Goals that are off are left out", async () => {
   const box = await renderGoals([gym, read], {}, 4);
-  await waitFor(() => expect(rows(box)).toHaveLength(3));
-  expect(rows(box)).toEqual([`${copy.goals.applied} ${copy.goals.of(4, 10)}`, `${copy.goals.messagesSent} ${copy.goals.of(0, 20)}`, `Gym ${copy.goals.of(0, 3)}`]);
+  await waitFor(() => expect(rows(box)).toHaveLength(4));
+  expect(rows(box)).toEqual([
+    `${copy.goals.applied} ${copy.goals.of(4, 10)}`,
+    `${copy.goals.messagesSent} ${copy.goals.of(0, 20)}`,
+    `${copy.goals.tasksDone} ${copy.goals.of(0, 10)}`,
+    `Gym ${copy.goals.of(0, 3)}`,
+  ]);
   expect(within(box).getByText(copy.goals.of(0, 3))).toBeDefined();
   expect(weekAsks().at(-1)).toContain(`day=${today}`);
 });
@@ -92,7 +97,7 @@ test("Last Week asks for the week before and has no plus or minus", async () => 
 });
 
 test("with no Goal on, the Widget says so and leads to the Planner's Goals, as its open button does", async () => {
-  const box = await renderGoals([read], { [goalOnKey("applied")]: false, [goalOnKey("messagesSent")]: false });
+  const box = await renderGoals([read], Object.fromEntries(goalActivities.map(({ key }) => [goalOnKey(key), false])));
   expect(await within(box).findByText(words.empty.title)).toBeDefined();
   expect(within(box).getByRole("link", { name: words.planner }).getAttribute("href")).toBe("/planner?show=goals");
   expect(

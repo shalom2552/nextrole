@@ -1,7 +1,8 @@
-import { applicationType, interactionType } from "@nextrole/shared";
+import { applicationType, interactionType, taskType } from "@nextrole/shared";
 import Fastify, { type FastifyServerOptions } from "fastify";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { archiveRoutes } from "./archive/routes.js";
+import { blockAlertLoader } from "./calendar/block-alerts.js";
 import { datedRoutes } from "./calendar/dated.js";
 import { occurrenceRoutes } from "./calendar/occurrences.js";
 import { routineRoutes } from "./calendar/routine.js";
@@ -29,6 +30,7 @@ import { lockOrder } from "./db/lock-order.js";
 import { createReferences } from "./db/references.js";
 import { dependentRoutes } from "./entities/dependent-routes.js";
 import { linkedTaskRoutes, openTaskRoutes } from "./tasks/routes.js";
+import { taskTicksOnWrite } from "./tasks/ticks.js";
 import { applicationStageHistory, entityRegistrations } from "./entities/parts.js";
 import { entityRoutes } from "./entities/routes.js";
 import { createRelations } from "./entities/relations.js";
@@ -129,6 +131,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
       now,
       settings: settings.read,
       ...(registration.type.slug === applicationType.slug && { afterWrite: stageHistory.afterWrite }),
+      ...(registration.type.slug === taskType.slug && { beforeWrite: taskTicksOnWrite(parts.entities, now) }),
     });
     return { registration, store };
   });
@@ -165,7 +168,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(todayRoutes(database.db, { registrations: parts.entities, stores: entities, links: relations.links }));
   app.register(occurrenceRoutes(database.db, parts.entities, entities, journal, now));
   app.register(routineRoutes(database.db, parts.entities, entities, journal, now));
-  const facts = notificationFacts({ entities: parts.entities, waiting, reminders, settings: settings.read });
+  const facts = notificationFacts({ entities: parts.entities, waiting, reminders, blocks: blockAlertLoader(parts.entities), settings: settings.read });
   app.register(notificationRoutes(database.db, createNotificationStore(facts, now)));
   app.register(dataRoutes(createDataStore(database.db, { tables: parts.tables, entities: parts.entities, stores: entities, links, lockRank, now })));
 

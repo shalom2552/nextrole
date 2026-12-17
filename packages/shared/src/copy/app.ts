@@ -4,7 +4,7 @@ import { article, capitalized, count, formatDays, formatOverdue, list, plural, q
 import { lists } from "./lists.js";
 import { terms } from "./terms.js";
 
-const { color, followUp, interaction, location, note, pipeline, profile, quiet, reminder, role, stage, task } = terms;
+const { block, color, followUp, interaction, location, note, pipeline, profile, quiet, reminder, role, stage, task } = terms;
 
 const notifications = terms.notification.sentence;
 
@@ -27,6 +27,8 @@ const dayStarts = "Day Starts";
 const dayEnds = "Day Ends";
 
 const noUndo = "This can’t be undone. To keep a copy, download an export first.";
+
+const onDay = (day: string | undefined) => (day === undefined ? "" : `${day} `);
 
 const records = (n: number) => count(n, terms.record.sentence);
 
@@ -248,14 +250,11 @@ export const app = {
       },
       quiet: { label: `Went ${quiet.title}`, description: `When an ${terms.application.sentence.one} has had nothing new in ${quietAfter} days.` },
       planned: { label: `Planned ${interaction.title.many}`, description: `Before each planned ${interaction.sentence.one} starts.` },
+      blockStart: { label: block.title.many, description: `When a ${block.sentence.one}’s Remind time arrives.` },
       digestTime: { label: digestTime },
       reminderLead: {
         label: "Remind Me Before",
         description: `How long before a planned ${interaction.sentence.one} starts.`,
-        minutes15: "15 Min",
-        minutes30: "30 Min",
-        hour1: "1 Hour",
-        day1: "1 Day",
       },
     },
   },
@@ -305,12 +304,15 @@ export const app = {
       kind: quiet.title,
     },
     planned: {
-      startsAt: (time: string) => `Starts at ${time}`,
-      startsTomorrow: (time: string) => `Starts tomorrow at ${time}`,
+      startsAt: (time: string, day?: string) => `Starts ${onDay(day)}at ${time}`,
       happened: (name: string) => `Did the ${name} Happen?`,
       plannedFor: (day: string, time: string) => `Planned for ${day} at ${time}`,
       kind: "Planned",
       markedHappened: (name: string) => `${capitalized(interaction.sentence.one)} ${quote(name)} marked as happened`,
+    },
+    blockStart: {
+      startedAt: (time: string, day?: string) => `Started ${onDay(day)}at ${time}`,
+      kind: block.title.one,
     },
     digest: {
       title: "Today’s Digest",
@@ -320,6 +322,7 @@ export const app = {
         quiet: (n: number) => `${n} ${quiet.sentence}`,
         planned: (n: number) => `${n} planned`,
         plannedPassed: (n: number) => `${n} to confirm`,
+        blockStart: (n: number) => count(n, block.sentence),
       },
       kind: "Digest",
     },

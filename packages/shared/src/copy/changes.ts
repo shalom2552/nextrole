@@ -36,6 +36,7 @@ export const changes = {
   linkChanged: (what: Noun, from: string, to: string) => `${capitalized(what.sentence.one)} of ${quote(from)} at ${quote(to)} changed`,
   followUpWith: (names: readonly string[], rest: number, how: keyof typeof followUpHows) =>
     `${capitalized(terms.followUp.sentence.one)} with ${list([...names.map(quote), ...(rest > 0 ? [count(rest, others)] : [])], "and")} ${followUpHows[how]}`,
+  typeViews: (type: Noun) => `${capitalized(type.sentence.one)} ${terms.view.sentence.many}`,
   typeFields: (type: Noun) => `${capitalized(type.sentence.one)} ${terms.field.sentence.many}`,
 
   settingValue: { on: "on", off: "off", none: "none" },

@@ -14,12 +14,14 @@ import {
   type InteractionKind,
   interactionType,
   isCalendarDay,
+  organizationType,
   parseHandGoalCreate,
   parseHandGoalPatch,
   wallInstant,
   weekOf,
 } from "@nextrole/shared";
 import { and, count, eq, gte, inArray, lt, type SQL, sql } from "drizzle-orm";
+import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import { type EntityRegistration, registrationOf } from "../entities/registration.js";
@@ -29,6 +31,7 @@ import type { Journal } from "../journal/journal.js";
 import { queryOf, timeZoneOf, weekStartIn } from "../query.js";
 import { stageHistories } from "../stage-history/applied.js";
 import type { stageHistoryTable } from "../stage-history/table.js";
+import { taskTicks } from "../tasks/table.js";
 import { goalNameViolations, type HandGoalStore } from "./store.js";
 
 interface WeekQuery {
@@ -64,6 +67,7 @@ function weekAsked(query: WeekQuery) {
 const goalWords = copy.goals;
 
 export function goalRoutes(db: Db, { registrations, history, goals, journal, now }: GoalParts) {
+  const organizations = registrationOf(registrations, organizationType.slug).table;
   const interactions = registrationOf(registrations, interactionType.slug).table;
   const contacts = registrationOf(registrations, contactType.slug).table;
   const { occurredAt, kind, direction } = interactionColumns({ table: interactions });
@@ -73,16 +77,21 @@ export function goalRoutes(db: Db, { registrations, history, goals, journal, now
 
   const tally = (where: SQL | undefined) => sql<number>`(${db.select({ n: count() }).from(interactions).where(where)})`.mapWith(Number);
 
+  const createdIn = (table: PgTable & { createdAt: PgColumn }, start: Date, end: Date) =>
+    sql<number>`(${db
+      .select({ n: count() })
+      .from(table)
+      .where(and(gte(table.createdAt, start), lt(table.createdAt, end)))})`.mapWith(Number);
+
   async function activityCounts(start: Date, end: Date, at: Date) {
     const inWeek = and(gte(occurredAt, start), lt(occurredAt, end), happened(occurredAt, at));
     const [row] = await db
       .select({
         messagesSent: tally(and(inWeek, isKind("message"), isDirection("outgoing"))),
         callsHeld: tally(and(inWeek, isKind("call", "meeting"))),
-        peopleAdded: sql<number>`(${db
-          .select({ n: count() })
-          .from(contacts)
-          .where(and(gte(contacts.createdAt, start), lt(contacts.createdAt, end)))})`.mapWith(Number),
+        tasksDone: createdIn(taskTicks, start, end),
+        peopleAdded: createdIn(contacts, start, end),
+        organizationsAdded: createdIn(organizations, start, end),
       })
       .from(sql`(SELECT 1) AS one`);
     if (!row) throw new Error("the goal counts answered no row");

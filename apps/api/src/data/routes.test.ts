@@ -186,7 +186,7 @@ test("an import of an export naming things since removed loads, and the pages dr
   const app = await seeded();
   await answer(app, "POST", "/api/views", { entityType: "applications", name: "Old Waiting", state: {} });
   const file = await exported(app);
-  const settingsRows = file.tables.settings?.map((row) => ({ ...row, notify_reply: false }));
+  const settingsRows = file.tables.settings?.map((row) => ({ ...row, notify_reply: false, reminder_lead: "30" }));
   const waitingOnMe = { id: crypto.randomUUID(), kind: "waitingOnMe", options: { show: 5 }, width: 1, home: "main", stack: 0 };
   const layout = { ...defaultDashboard, widgets: [...defaultDashboard.widgets, waitingOnMe] };
 
@@ -227,6 +227,7 @@ test("an import of an export naming things since removed loads, and the pages dr
     cardFields: ["applied", "waiting"],
   });
   expect(await answer(app, "GET", "/api/settings")).not.toHaveProperty("notifyReply");
+  expect(await answer(app, "GET", "/api/settings")).toMatchObject({ reminderLead: 30 });
   expect(await answer(app, "GET", "/api/dashboard")).toEqual(layout);
 });
 
@@ -327,6 +328,7 @@ test("delete all records keeps lists, fields, views, settings, profile and start
     "tasks",
     "mentions",
     "record_links",
+    "task_ticks",
     "application_stage_history",
     "contact_organization_links",
     "contact_application_links",

@@ -107,6 +107,8 @@ interface CustomValues {
 
 export type AfterWrite = (tx: JournalTx, records: readonly EntityRecord[], values: EntityValues, mode: EntityWriteMode) => Promise<void>;
 
+export type BeforeWrite = (tx: JournalTx, ids: readonly string[], values: EntityValues) => Promise<((records: readonly EntityRecord[]) => Promise<void>) | undefined>;
+
 interface StoreContext extends ListsContext {
   references: References;
   relations: Relations;
@@ -115,6 +117,7 @@ interface StoreContext extends ListsContext {
   now: () => Date;
   settings: (db: JournalReader) => Promise<Settings>;
   afterWrite?: AfterWrite;
+  beforeWrite?: BeforeWrite;
 }
 
 interface SideTable extends LinkSide {
@@ -122,7 +125,7 @@ interface SideTable extends LinkSide {
   options?: ReturnType<typeof builtInOptions>;
 }
 
-export function createEntityStore(registration: EntityRegistration, { lists, references, relations, dependents, sweeps, now, settings, afterWrite }: StoreContext): EntityStore {
+export function createEntityStore(registration: EntityRegistration, { lists, references, relations, dependents, sweeps, now, settings, afterWrite, beforeWrite }: StoreContext): EntityStore {
   const { type, table, optionLinks } = registration;
   const columnFields = type.fields.filter(hasColumn);
   const linkFields = type.fields.filter((field): field is FieldOfKind<"multiOption"> => field.kind === "multiOption");
@@ -434,6 +437,7 @@ export function createEntityStore(registration: EntityRegistration, { lists, ref
   async function updateMany(tx: JournalTx, ids: readonly string[], values: EntityValues): Promise<EntityRecord[]> {
     const custom = await holdBeforeRow(tx, values);
     const sorted = [...new Set(ids)].toSorted(compareKeys);
+    const follow = await beforeWrite?.(tx, sorted, values);
     const written = new Set(
       await refusingViolations(violations, () => updateChangedMany(tx, table, sorted, { ...columnValues(values), ...(custom && { custom: merged(custom.set, custom.cleared) }) })),
     );
@@ -455,6 +459,7 @@ export function createEntityStore(registration: EntityRegistration, { lists, ref
     refuseBackwards(records, values);
     await writeMentions(tx, records, values);
     await afterWrite?.(tx, records, values, "update");
+    await follow?.(records);
     await readComputed(tx, records);
     return records;
   }
@@ -462,6 +467,7 @@ export function createEntityStore(registration: EntityRegistration, { lists, ref
   async function insert(tx: JournalTx, given: EntityValues): Promise<EntityRecord> {
     const values = await withInitial(tx, given);
     const custom = await holdBeforeRow(tx, values);
+    const follow = await beforeWrite?.(tx, [], values);
     const written = { ...columnValues(values), ...(custom && { custom: custom.set }) };
     const [row] = (await refusingViolations(violations, () =>
       tx
@@ -475,6 +481,7 @@ export function createEntityStore(registration: EntityRegistration, { lists, ref
     refuseBackwards(records, values);
     await writeMentions(tx, records, values);
     await afterWrite?.(tx, records, values, "create");
+    await follow?.(records);
     await readComputed(tx, records);
     return records[0] as EntityRecord;
   }

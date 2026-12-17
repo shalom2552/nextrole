@@ -47,7 +47,10 @@ const noDays: readonly string[] = [];
 
 export function useRoutineEditing({ routine, days, today, timeZone, weekStart, hours, snap }: RoutineEditingOptions): RoutineEditing {
   const writes = useRoutineWrites();
-  const valuesOf = useCallback(({ name, color, start, end, days: weekdays }: RoutineDraft): RoutineValues => ({ name, color, ...clocksOf({ start, end }, timeZone), days: weekdays }), [timeZone]);
+  const valuesOf = useCallback(
+    ({ name, color, start, end, days: weekdays }: RoutineDraft): RoutineValues => ({ name, color, ...clocksOf({ start, end }, timeZone), days: weekdays, remind: null }),
+    [timeZone],
+  );
   const route = useBlockRoute<RoutineDraft>({
     to: plannerPath,
     create: async (named) => ({ id: (await writes.create(valuesOf(named))).id }),

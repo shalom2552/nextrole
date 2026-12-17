@@ -42,10 +42,12 @@ CREATE TABLE "blocks" (
 	"color_id" uuid,
 	"notes" jsonb,
 	"notes_text" text,
+	"remind" double precision,
 	"series_id" uuid,
 	"series_day" date,
 	"skipped" boolean DEFAULT false NOT NULL,
 	"routine" boolean DEFAULT false NOT NULL,
+	"notes_cleared" boolean DEFAULT false NOT NULL,
 	CONSTRAINT "blocks_start_date" CHECK (CASE WHEN "blocks"."start_at" IS NULL THEN "blocks"."start_timed" IS NULL AND "blocks"."start_repeat" IS NULL AND "blocks"."start_anchor" IS NULL AND cardinality("blocks"."start_days") = 0 ELSE "blocks"."start_timed" IS NOT NULL AND "blocks"."start_repeat" IS NOT NULL END),
 	CONSTRAINT "blocks_start_repeat_known" CHECK ("blocks"."start_repeat" IN ('never', 'daily', 'weekly', 'monthly')),
 	CONSTRAINT "blocks_start_days_known" CHECK ("blocks"."start_days" <@ '{0,1,2,3,4,5,6}'::smallint[] AND ("blocks"."start_repeat" = 'weekly' OR cardinality("blocks"."start_days") = 0)),
@@ -386,6 +388,7 @@ CREATE TABLE "saved_views" (
 	"entity_type" text NOT NULL,
 	"key" text,
 	"name" text NOT NULL,
+	"position" integer DEFAULT 0 NOT NULL,
 	"state" jsonb NOT NULL,
 	CONSTRAINT "saved_views_entity_type_known" CHECK ("saved_views"."entity_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks', 'tasks'))
 );
@@ -410,8 +413,9 @@ CREATE TABLE "settings" (
 	"notify_reminder_due" boolean DEFAULT true NOT NULL,
 	"notify_quiet" boolean DEFAULT true NOT NULL,
 	"notify_planned" boolean DEFAULT true NOT NULL,
+	"notify_block_start" boolean DEFAULT true NOT NULL,
 	"digest_time" text DEFAULT '08:30' NOT NULL,
-	"reminder_lead" text DEFAULT '60' NOT NULL,
+	"reminder_lead" integer DEFAULT 60 NOT NULL,
 	"calendar_view" text DEFAULT 'week' NOT NULL,
 	"week_start" text DEFAULT 'monday' NOT NULL,
 	"calendar_from" text DEFAULT '08:00' NOT NULL,
@@ -421,11 +425,14 @@ CREATE TABLE "settings" (
 	"applied_goal" integer DEFAULT 10 NOT NULL,
 	"messages_sent_goal_on" boolean DEFAULT true NOT NULL,
 	"messages_sent_goal" integer DEFAULT 20 NOT NULL,
+	"tasks_done_goal_on" boolean DEFAULT true NOT NULL,
+	"tasks_done_goal" integer DEFAULT 10 NOT NULL,
 	"calls_held_goal_on" boolean DEFAULT false NOT NULL,
 	"calls_held_goal" integer DEFAULT 3 NOT NULL,
 	"people_added_goal_on" boolean DEFAULT false NOT NULL,
 	"people_added_goal" integer DEFAULT 5 NOT NULL,
-	"notify_reply" boolean DEFAULT true NOT NULL
+	"organizations_added_goal_on" boolean DEFAULT false NOT NULL,
+	"organizations_added_goal" integer DEFAULT 5 NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "stages" (
@@ -437,6 +444,13 @@ CREATE TABLE "stages" (
 	"category" text DEFAULT 'active' NOT NULL,
 	"color_id" uuid NOT NULL,
 	CONSTRAINT "stages_category_known" CHECK ("stages"."category" IN ('open', 'active', 'won', 'lost'))
+);
+--> statement-breakpoint
+CREATE TABLE "task_ticks" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"task_id" uuid NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "tasks" (
@@ -585,6 +599,8 @@ CREATE UNIQUE INDEX "saved_views_key_unique" ON "saved_views" USING btree ("enti
 CREATE UNIQUE INDEX "settings_single_row" ON "settings" USING btree ((true));--> statement-breakpoint
 CREATE UNIQUE INDEX "stages_name_unique" ON "stages" USING btree (lower("name"));--> statement-breakpoint
 CREATE INDEX "stages_color_id" ON "stages" USING btree ("color_id");--> statement-breakpoint
+CREATE INDEX "task_ticks_task_id" ON "task_ticks" USING btree ("task_id","created_at");--> statement-breakpoint
+CREATE INDEX "task_ticks_created_at" ON "task_ticks" USING btree ("created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "user_list_options_name_unique" ON "user_list_options" USING btree ("list_id",lower("name"));--> statement-breakpoint
 CREATE INDEX "user_list_options_color_id" ON "user_list_options" USING btree ("color_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "user_lists_title_unique" ON "user_lists" USING btree (lower("title"));

@@ -1,6 +1,7 @@
 import { clockSkewMs, type EntitySlug, happenedBy, interactionType, type NotificationFacts, plannedAsksForMs, plannedLeadMs, type Settings } from "@nextrole/shared";
 import { and, gt, lt, lte, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
+import type { LoadBlockAlerts } from "../calendar/block-alerts.js";
 import { type EntityRegistration, registrationOf } from "../entities/registration.js";
 import { interactionColumns } from "../interactions/happened.js";
 import type { LoadWaiting } from "../interactions/waiting-list.js";
@@ -12,6 +13,7 @@ interface FactsSources {
   entities: readonly EntityRegistration[];
   waiting: LoadWaiting;
   reminders: LoadReminders;
+  blocks: LoadBlockAlerts;
   settings: (db: JournalReader) => Promise<Settings>;
 }
 
@@ -22,7 +24,7 @@ export function dueOrNext(table: PgTable, column: PgColumn, where: SQL | undefin
 
 export type LoadFacts = (db: JournalReader, now: Date) => Promise<{ facts: NotificationFacts; settings: Settings }>;
 
-export function notificationFacts({ entities, waiting, reminders, settings }: FactsSources): LoadFacts {
+export function notificationFacts({ entities, waiting, reminders, blocks, settings }: FactsSources): LoadFacts {
   const interactions = registrationOf(entities, interactionType.slug as EntitySlug).table;
   const { occurredAt } = interactionColumns({ table: interactions });
   const liveInteractions = live(interactions);
@@ -63,6 +65,6 @@ export function notificationFacts({ entities, waiting, reminders, settings }: Fa
   return async (db, now) => {
     const current = await settings(db);
     const open = await reminders(db, now);
-    return { facts: { ...(await plannedAndWaiting(db, now, current)), reminders: open }, settings: current };
+    return { facts: { ...(await plannedAndWaiting(db, now, current)), reminders: open, blocks: await blocks(db, now) }, settings: current };
   };
 }

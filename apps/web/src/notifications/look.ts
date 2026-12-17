@@ -9,6 +9,7 @@ const kindIcons: Record<NotificationKindSlug, LucideIcon> = {
   reminderDue: reminderIcon,
   quiet: AlarmClockIcon,
   planned: CalendarClockIcon,
+  blockStart: CalendarClockIcon,
 };
 
 export const notificationIcon = (notification: Notification): LucideIcon => (notification.kind === "planned" && notification.facts.passed ? CalendarCheckIcon : kindIcons[notification.kind]);

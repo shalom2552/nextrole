@@ -338,7 +338,7 @@ test("Notifications comes after General and Calendar and holds a switch per Noti
   expect(switches.map((control) => control.getAttribute("aria-checked"))).toEqual(notificationKinds.map(() => "true"));
   expect(within(region).getByRole("switch", { name: copy.app.settings.notifications.reminderDue.label })).toBeDefined();
   expect(within(region).getByLabelText(copy.app.settings.notifications.digestTime.label)).toBeDefined();
-  expect(within(region).getByRole("radiogroup", { name: copy.app.settings.notifications.reminderLead.label })).toBeDefined();
+  expect(within(region).getByRole("textbox", { name: copy.app.settings.notifications.reminderLead.label })).toBeDefined();
 });
 
 test("each Notification switch saves its own setting at once", async () => {
@@ -350,7 +350,7 @@ test("each Notification switch saves its own setting at once", async () => {
   }
 });
 
-test("Digest Time saves when the box is left, and Remind Me Before saves on choosing", async () => {
+test("Digest Time saves when the box is left, and Remind Me Before takes any number of minutes", async () => {
   const region = await openNotifications();
 
   const time = (await within(region).findByLabelText(copy.app.settings.notifications.digestTime.label)) as HTMLInputElement;
@@ -361,8 +361,11 @@ test("Digest Time saves when the box is left, and Remind Me Before saves on choo
   fireEvent.blur(time);
   await waitFor(() => expect(api.patches).toEqual([{ digestTime: "07:15" }]));
 
-  fireEvent.click(within(region).getByRole("radio", { name: copy.app.settings.notifications.reminderLead.day1 }));
-  await waitFor(() => expect(api.patches).toContainEqual({ reminderLead: "1440" }));
+  const lead = within(region).getByRole("textbox", { name: copy.app.settings.notifications.reminderLead.label });
+  lead.focus();
+  fireEvent.change(lead, { target: { value: "45" } });
+  fireEvent.keyDown(lead, { key: "Enter" });
+  await waitFor(() => expect(api.patches).toContainEqual({ reminderLead: 45 }));
 });
 
 const calendar = copy.app.settings.calendar;

@@ -28,6 +28,7 @@ const facts = (subjects: WaitingSubject[], extra: Partial<NotificationFacts["wai
   waiting: { subjects, messages: { [message]: "Message from Mia Schröder" }, next: null, ...extra },
   planned: [],
   reminders: [],
+  blocks: [],
 });
 
 const derive = (given: NotificationFacts, settings?: Partial<Settings>) => deriveNotifications(given, context(settings));

@@ -1042,7 +1042,14 @@ test("the panel shows the week's Goals that are on, with a link to them in the P
   await onWide(async () => {
     await openCalendar("/calendar?view=week");
     const panel = () => dayPanel(copy.calendar.weekOf("Dec 7"));
-    await waitFor(() => expect(goalLines(panel())).toEqual([`${copy.goals.applied} ${copy.goals.of(4, 10)}`, `${copy.goals.messagesSent} ${copy.goals.of(0, 20)}`, `Gym ${copy.goals.of(0, 3)}`]));
+    await waitFor(() =>
+      expect(goalLines(panel())).toEqual([
+        `${copy.goals.applied} ${copy.goals.of(4, 10)}`,
+        `${copy.goals.messagesSent} ${copy.goals.of(0, 20)}`,
+        `${copy.goals.tasksDone} ${copy.goals.of(0, 10)}`,
+        `Gym ${copy.goals.of(0, 3)}`,
+      ]),
+    );
     expect(within(panel()).queryByRole("button", { name: copy.goals.more(copy.goals.applied) })).toBeNull();
     expect(within(panel()).getByRole("link", { name: copy.goals.open }).getAttribute("href")).toBe("/planner?show=goals");
     expect(
@@ -1065,6 +1072,7 @@ test("the panel shows the week's Goals that are on, with a link to them in the P
   setup();
   settings.appliedGoalOn = false;
   settings.messagesSentGoalOn = false;
+  settings.tasksDoneGoalOn = false;
   await openCalendar("/calendar?view=day");
   await waitFor(() => expect(within(dayPanel("Wednesday, Dec 9")).getByText(copy.calendar.blockCount(1))).toBeDefined());
   await act(async () => {});

@@ -54,12 +54,16 @@ const storedDay = (reminder: Reminder, timeZone: string): [string, string] => (r
 
 const instantOf = (reminder: Reminder, day: string, clock: string, timeZone: string) => zonedInstant(day, reminder.timed ? clock : "00:00", timeZone);
 
+export function* occurrencesFrom(reminder: Reminder, from: string, timeZone: string, weekStart: WeekStart): Generator<{ day: string; at: string }> {
+  const [first, clock] = storedDay(reminder, timeZone);
+  for (const day of daysFrom(reminder, first, from, weekStart)) yield { day, at: instantOf(reminder, day, clock, timeZone) };
+}
+
 export function datesBetween(reminder: Reminder, from: string, to: string, timeZone: string, weekStart: WeekStart): string[] {
-  const [day, clock] = storedDay(reminder, timeZone);
   const dates: string[] = [];
-  for (const next of daysFrom(reminder, day, from, weekStart)) {
-    if (next > to) break;
-    dates.push(instantOf(reminder, next, clock, timeZone));
+  for (const { day, at } of occurrencesFrom(reminder, from, timeZone, weekStart)) {
+    if (day > to) break;
+    dates.push(at);
   }
   return dates;
 }

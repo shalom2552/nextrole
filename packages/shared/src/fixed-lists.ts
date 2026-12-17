@@ -58,6 +58,8 @@ export const salaryPeriods = defineFixedList({
   values: [
     { value: "year", label: fixed.salaryPeriods.year },
     { value: "month", label: fixed.salaryPeriods.month },
+    { value: "week", label: fixed.salaryPeriods.week },
+    { value: "hour", label: fixed.salaryPeriods.hour },
   ],
 });
 

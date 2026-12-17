@@ -1,4 +1,18 @@
-import { changeLabel, copy, type EntityType, entityTypeOf, isSameSetting, isUuid, parseViewDraft, parseViewPatch, type SavedView, type SavedViewPatch, viewGone } from "@nextrole/shared";
+import {
+  changeLabel,
+  copy,
+  type EntityType,
+  entityTypeOf,
+  isSameSetting,
+  isUuid,
+  parseViewDraft,
+  parseViewOrder,
+  parseViewPatch,
+  type SavedView,
+  type SavedViewPatch,
+  viewGone,
+  viewOrderPath,
+} from "@nextrole/shared";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import { Refusal, refusingViolations, accepted } from "../errors.js";
@@ -37,6 +51,12 @@ export function viewRoutes(db: Db, store: ViewStore, journal: Journal) {
     app.post("/api/views", async (request) => {
       const draft = accepted(parseViewDraft(request.body));
       return refusing(() => journal.record(changeLabel.added(copy.terms.view, draft.name), (tx) => store.create(tx, draft)));
+    });
+
+    app.put(viewOrderPath, async (request) => {
+      const { entityType, ids } = accepted(parseViewOrder(request.body));
+      const { labels } = entityTypeOf(entityType) as EntityType;
+      return journal.record(changeLabel.changedWhole({ text: copy.changes.typeViews(labels), user: false }, "reordered"), (tx) => store.reorder(tx, entityType, ids));
     });
 
     app.patch<{ Params: IdParams }>("/api/views/:id", async (request) => {

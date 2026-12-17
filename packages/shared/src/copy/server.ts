@@ -91,7 +91,7 @@ export const server = {
     deletedError: "That day was deleted.",
     repeatError: `The repeat can’t change on one ${terms.block.sentence.one} alone.`,
     pastError: "A past day can change only on its own.",
-    wholeError: (label: string) => `${label} belong to every day of a repeating ${terms.block.sentence.one}, not one day alone.`,
+    wholeError: (label: string) => `${label} can change only on every day of a repeating ${terms.block.sentence.one}, not on one day alone.`,
     wholeOnlyError: (label: string) => `${label} can’t be sent as a series-wide change on one day.`,
     routineError: `Change ${terms.routineBlock.sentence.many} in the ${terms.planner.sentence}.`,
   },

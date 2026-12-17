@@ -4,8 +4,8 @@ import { addStart, placedEdits, routineItems, weeklyHours } from "./routine-item
 
 const zone = "Asia/Jerusalem";
 const week = ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"];
-const outreach: RoutineBlock = { id: "r1", name: "Outreach", color: null, start: "09:00", end: "10:00", days: [1, 3] };
-const late: RoutineBlock = { id: "r2", name: "Reading", color: null, start: "23:00", end: "00:30", days: [5] };
+const outreach: RoutineBlock = { id: "r1", name: "Outreach", color: null, start: "09:00", end: "10:00", days: [1, 3], remind: null };
+const late: RoutineBlock = { id: "r2", name: "Reading", color: null, start: "23:00", end: "00:30", days: [5], remind: null };
 const at = (day: string, clock: string) => wallInstant(day, Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3)), zone);
 
 test("a Routine Block is drawn on each of its weekdays in the week, at its clock, and one over midnight ends the next day", () => {

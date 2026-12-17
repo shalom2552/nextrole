@@ -18,6 +18,7 @@ import type { LinkStore } from "../links/store.js";
 import { mentions } from "../mentions/table.js";
 import { notificationStates } from "../notifications/table.js";
 import { recordLinks } from "../record-links/table.js";
+import { taskTicks } from "../tasks/table.js";
 import { writeBuiltInViews } from "../views/built-in.js";
 import { readableRecords } from "./records.js";
 
@@ -99,6 +100,7 @@ export function createDataStore(db: JournalDb, { tables, entities, stores, links
     ),
     mentions,
     recordLinks,
+    taskTicks,
   ]);
   const inLockOrder = parentsFirst.toSorted((a, b) => lockRank(nameOf(a), true) - lockRank(nameOf(b), true));
   const lockAll = sql`LOCK TABLE ${sql.join(

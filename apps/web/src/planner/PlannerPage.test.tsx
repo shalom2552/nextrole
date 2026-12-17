@@ -26,7 +26,7 @@ import { fakeRoutineApi } from "./fake-api";
 const zone = browserTimeZone();
 const routineOf = (n: number, values: RoutineValues): EntityRecord =>
   testRecord(n, { ...emptyEntityValues(blockType), name: values.name, color: values.color, ...routineStart(values, "2026-12-14", zone), routine: true });
-const outreach = routineOf(90, { name: "Outreach", color: null, start: "09:00", end: "10:00", days: [1, 3] });
+const outreach = routineOf(90, { name: "Outreach", color: null, start: "09:00", end: "10:00", days: [1, 3], remind: null });
 const routineWrites = () => api.writes.filter((write) => write.url.startsWith("/api/routine"));
 const pieces = (title = "Outreach") => screen.getAllByRole("button", { name: new RegExp(`^${title}, `), hidden: true }).filter((piece) => !piece.closest("[inert]"));
 const pieceOn = (day: string, title = "Outreach") => within(screen.getByRole("group", { name: day, hidden: true })).getByRole("button", { name: new RegExp(`^${title}, `), hidden: true });
@@ -118,7 +118,9 @@ test("+ on a day opens a new Block on that weekday after its last Block, and a n
   fireEvent.blur(name);
 
   await waitFor(() =>
-    expect(routineWrites()).toEqual([{ method: "POST", url: "/api/routine", body: { values: { name: "Reading", color: null, start: "10:00", end: "11:00", days: [3, 5] }, timeZone: zone } }]),
+    expect(routineWrites()).toEqual([
+      { method: "POST", url: "/api/routine", body: { values: { name: "Reading", color: null, start: "10:00", end: "11:00", days: [3, 5], remind: null }, timeZone: zone } },
+    ]),
   );
   await waitFor(() => expect(pieces("Reading")).toHaveLength(2));
 });
@@ -143,7 +145,7 @@ test("a drag onto a day the Block already has keeps it on its own day and takes 
 });
 
 test("a weekday in the panel adds or removes that day in one write, and the last chosen day stays", async () => {
-  const single = routineOf(91, { name: "Review", color: null, start: "16:00", end: "17:00", days: [5] });
+  const single = routineOf(91, { name: "Review", color: null, start: "16:00", end: "17:00", days: [5], remind: null });
   setup([outreach, single]);
   await openPlanner(`/planner?block=${outreach.id}`);
   await screen.findByRole("dialog", { name: "Outreach" });
@@ -233,7 +235,7 @@ test("a Planner change shows on the Calendar when it opens again, with no frame 
     ...emptyEntityValues(blockType),
     name: "Outreach",
     color: null,
-    ...routineStart({ name: "Outreach", color: null, start: "09:00", end: "10:00", days: [3] }, "2026-12-09", zone),
+    ...routineStart({ name: "Outreach", color: null, start: "09:00", end: "10:00", days: [3], remind: null }, "2026-12-09", zone),
     routine: true,
   });
   setup([today]);
@@ -504,7 +506,7 @@ test("on a phone a tap on a Block opens its sheet and Back closes it; the day's 
 });
 
 test("on a phone a Block opened by its address shows on one of its own weekdays", async () => {
-  const review = routineOf(91, { name: "Review", color: null, start: "16:00", end: "17:00", days: [5] });
+  const review = routineOf(91, { name: "Review", color: null, start: "16:00", end: "17:00", days: [5], remind: null });
   setup([outreach, review]);
   await onPhone(async () => {
     await openAddress(`/planner?block=${review.id}`);

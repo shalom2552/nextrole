@@ -27,7 +27,7 @@ beforeEach(async () => {
   await installBuiltInViews(testApp.database.db);
 });
 
-const inject = (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object) => testApp.app.inject({ method, url, payload });
+const inject = (method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, payload?: object) => testApp.app.inject({ method, url, payload });
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -237,10 +237,10 @@ const pipelineView = async () => {
 test("a fresh database has two Applications views, the Pipeline, a kanban by Stage, and All", () => {
   const stamps = { id: expect.any(String), createdAt: expect.any(String), updatedAt: expect.any(String) };
   expect(freshApplicationViews).toEqual([
-    { ...stamps, entityType: "applications", key: "pipeline", name: copy.terms.pipeline.title, state: { ...defaultListState(applicationType), viewType: "kanban", group: "stage" } },
     { ...stamps, entityType: "applications", key: "all", name: copy.lists.views.all, state: defaultListState(applicationType) },
+    { ...stamps, entityType: "applications", key: "pipeline", name: copy.terms.pipeline.title, state: { ...defaultListState(applicationType), viewType: "kanban", group: "stage" } },
   ]);
-  expect(pipeline?.state).toEqual((freshApplicationViews as { state: unknown }[])[0]?.state);
+  expect(pipeline?.state).toEqual((freshApplicationViews as { state: unknown }[])[1]?.state);
 });
 
 test("every record type with view tabs has its All view, and Notes has none", async () => {
@@ -355,4 +355,44 @@ test("undoing a delete of a user view named like the Pipeline puts it back", asy
   const deleted = await inject("DELETE", `/api/views/${mine.id}`);
   expect((await inject("POST", `/api/changes/${deleted.json().change.id}/undo`, {})).statusCode).toBe(200);
   expect(await list(applicationType.slug)).toContainEqual(mine);
+});
+
+const order = (ids: string[], entityType: string = applicationType.slug) => inject("PUT", "/api/views/order", { entityType, ids });
+
+const named = (views: { name: string; key: string | null }[]) => views.filter((view) => view.key !== "pipeline").map((view) => view.name);
+
+test("views take the order given, All included, in one Undo, and a new one goes last", async () => {
+  await create("One");
+  await create("Two");
+  const before = await listAll();
+  const [all, one, two] = before;
+  expect(named(before)).toEqual([all.name, "One", "Two"]);
+  expect(all.key).toBe("all");
+
+  const moved = await order([two.id, all.id, one.id], organizationType.slug);
+  expect(moved.statusCode, moved.body).toBe(200);
+  expect(named(moved.json().data)).toEqual(["Two", all.name, "One"]);
+  expect(moved.json().change.label).toBe("Organization views reordered");
+  expect(await listAll()).toEqual(moved.json().data);
+  expect((await order([two.id, all.id, one.id], organizationType.slug)).json().change).toBeNull();
+
+  const three = (await create("Three")).json();
+  expect(named(await listAll())).toEqual(["Two", all.name, "One", "Three"]);
+  await inject("POST", `/api/changes/${three.change.id}/undo`, {});
+  expect((await inject("POST", `/api/changes/${moved.json().change.id}/undo`, {})).statusCode).toBe(200);
+  expect(await listAll()).toEqual(before);
+});
+
+test("an order must name every tab once and nothing else; the Pipeline is no tab", async () => {
+  const mine = (await create("Mine", applicationType.slug, defaultListState(applicationType))).json().data;
+  const all = (await listAll(applicationType.slug)).find((view: { key: string | null }) => view.key === "all");
+  const pipeline = await pipelineView();
+  expect((await order([mine.id, all.id])).statusCode).toBe(200);
+  for (const ids of [[mine.id], [mine.id, mine.id], [mine.id, all.id, pipeline.id], [mine.id, uuid(9)]]) {
+    const refused = await order(ids);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().message).toBe(copy.lists.views.orderStale);
+  }
+  expect((await order(["nope"])).json().errors).toEqual({ ids: copy.lists.views.orderError });
+  expect((await order([], "nope")).statusCode).toBe(400);
 });

@@ -4,6 +4,7 @@ import { optionLists } from "../copy/option-lists.js";
 import { records } from "../copy/records.js";
 import { terms } from "../copy/terms.js";
 import { defineEntityType } from "../entity-types.js";
+import { leadMax } from "../lead.js";
 import { type Reminder, readReminder, reminderOf } from "../fields/reminder.js";
 
 const words = records.blocks;
@@ -52,14 +53,16 @@ export const blockType = defineEntityType({
     { key: "color", label: words.color, kind: "singleOption", list: "palette", placeholder: optionLists.colors.none },
     { key: "links", label: records.fields.links, kind: "recordLinks" },
     { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },
+    { key: "remind", label: words.remind, kind: "number", whole: true, min: 0, max: leadMax },
     { key: "series", label: words.series, kind: "relation", target: "blocks", several: false, cascade: true, internal: true },
     { key: "seriesDay", label: words.seriesDay, kind: "date", internal: true },
     { key: "skipped", label: words.skipped, kind: "checkbox", internal: true },
     { key: "routine", label: words.routine, kind: "checkbox", internal: true },
+    { key: "notesCleared", label: words.notesCleared, kind: "checkbox", internal: true },
   ],
   searchable: ["name"],
-  recordPage: { facts: ["start", "end", "color"], hidden: ["series", "seriesDay", "skipped", "routine"] },
+  recordPage: { facts: ["start", "end", "color"], hidden: ["remind", "series", "seriesDay", "skipped", "routine", "notesCleared"] },
   capabilities: { taggable: false, linkable: false, inNav: false, savedViews: false },
-  series: { link: "series", day: "seriesDay", skipped: "skipped", routine: "routine", whole: ["notes", "links"] },
+  series: { link: "series", day: "seriesDay", skipped: "skipped", routine: "routine", remind: "remind", whole: ["notes", "links", "remind"] },
   editLabel,
 });

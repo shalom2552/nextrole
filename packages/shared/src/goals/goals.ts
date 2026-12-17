@@ -9,8 +9,10 @@ const goals = copy.goals;
 export const goalActivities = [
   { key: "applied", label: goals.applied, on: true, number: 10 },
   { key: "messagesSent", label: goals.messagesSent, on: true, number: 20 },
+  { key: "tasksDone", label: goals.tasksDone, on: true, number: 10 },
   { key: "callsHeld", label: goals.callsHeld, on: false, number: 3 },
   { key: "peopleAdded", label: goals.peopleAdded, on: false, number: 5 },
+  { key: "organizationsAdded", label: goals.organizationsAdded, on: false, number: 5 },
 ] as const;
 
 export type GoalKey = (typeof goalActivities)[number]["key"];

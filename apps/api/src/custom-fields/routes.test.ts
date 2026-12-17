@@ -230,7 +230,7 @@ test("a salary field stores an amount and period in custom, and converts to and 
   const { id } = created.json().data;
   expect((await customOf(id)).custom).toEqual({ [pay.id]: { amount: 7000, period: "month" } });
   expect((await inject("GET", `/api/entities/organizations/${id}`)).json().values[pay.id]).toEqual({ amount: 7000, period: "month" });
-  expect((await inject("PATCH", `/api/entities/organizations/${id}`, { [pay.id]: { amount: 7000, period: "week" } })).statusCode).toBe(400);
+  expect((await inject("PATCH", `/api/entities/organizations/${id}`, { [pay.id]: { amount: 7000, period: "day" } })).statusCode).toBe(400);
 
   const preview = await inject("POST", `/api/custom-fields/${pay.id}/preview`, { kind: "number" });
   expect(preview.json().lost).toEqual([{ id, title: "Acme", value: copy.optionLists.fixed.salaryPeriods.month.toLowerCase() }]);

@@ -2,7 +2,7 @@ import type { Written } from "../changes.js";
 import { copy, formatTime } from "../copy/index.js";
 import { readDate } from "../read-date.js";
 import type { NotificationFacts } from "./facts.js";
-import type { DeriveContext, NotificationDraft, NotificationKind, NotificationWords, Tallied, WordsContext } from "./kind.js";
+import type { DeriveContext, NotificationDraft, NotificationKind, NotificationTarget, NotificationWords, Tallied, WordsContext } from "./kind.js";
 import { type NotificationKindSlug, notificationKinds } from "./registry.js";
 
 type DerivedBy<Kind> = Kind extends NotificationKind<infer Slug, string, infer Facts> ? NotificationDraft<Facts> & { kind: Slug } : never;
@@ -90,7 +90,7 @@ export function notificationWords(notification: DerivedNotification, context: Wo
   return kindOf(notification.kind)?.words(notification, context) ?? null;
 }
 
-export function notificationOpens(notification: DerivedNotification): { to: string } | null {
+export function notificationOpens(notification: DerivedNotification): NotificationTarget | null {
   return kindOf(notification.kind)?.opens(notification) ?? null;
 }
 

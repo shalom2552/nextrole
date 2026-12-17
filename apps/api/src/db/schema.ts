@@ -1,6 +1,6 @@
 import { settingDefinitions } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
-import { boolean, pgTable, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, uniqueIndex } from "drizzle-orm/pg-core";
 import { apiEntityParts } from "../entities/parts.js";
 import { profileLink } from "../profile/table.js";
 import { settingColumns } from "../settings/columns.js";
@@ -18,12 +18,11 @@ export { notificationStates } from "../notifications/table.js";
 export { palette } from "../option-lists/palette.js";
 export { profile } from "../profile/table.js";
 export { recordLinks } from "../record-links/table.js";
+export { taskTicks } from "../tasks/table.js";
 export { userListOptions, userLists } from "../option-lists/user-tables.js";
 export { savedViews } from "../views/table.js";
 
-export const settings = pgTable("settings", { ...baseColumns(), ...settingColumns(settingDefinitions), notifyReply: boolean("notify_reply").notNull().default(true) }, () => [
-  uniqueIndex("settings_single_row").on(sql`(true)`),
-]);
+export const settings = pgTable("settings", { ...baseColumns(), ...settingColumns(settingDefinitions) }, () => [uniqueIndex("settings_single_row").on(sql`(true)`)]);
 
 export const organizations = apiEntityParts.organizations.table;
 

@@ -2,6 +2,9 @@ import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
+  allViewKey,
+  type GoalWeek,
+  goalWeekQuery,
   goalActivities,
   goalOnKey,
   type HandGoal,
@@ -12,6 +15,7 @@ import {
   datedQuery,
   dayMs,
   defaultDashboard,
+  inViewOrder,
   isEmptyValue,
   type Dashboard,
   type ListState,
@@ -92,7 +96,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(daysAgo.some((days) => days < 7)).toBe(true);
   expect(daysAgo.some((days) => days > 7)).toBe(true);
   expect(daysAgo.every((days) => days >= 0 && days <= 60)).toBe(true);
-  const views = (await testApp.app.inject({ url: "/api/views?entityType=applications" })).json<{ name: string; state: { filters?: { field: string }[] } }[]>();
+  const views = (await testApp.app.inject({ url: "/api/views?entityType=applications" })).json<{ name: string; key: string | null; state: { filters?: { field: string }[] } }[]>();
   expect(views.find((view) => view.name === "Applied in the Past 7 Days")?.state.filters?.[0]?.field).toBe("applied");
 
   const list = (await testApp.app.inject({ url: "/api/entities/interactions" })).json<
@@ -108,6 +112,9 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(values.some((value) => value.contacts.length + value.applications.length + value.organizations.length > 1)).toBe(true);
   expect(values.some((value) => value.applications.length > 0)).toBe(true);
   expect(values.some((value) => value.organizations.length > 0)).toBe(true);
+  const tabs = views.filter(inViewOrder);
+  expect(tabs[0]?.key).toBe(allViewKey);
+  expect(tabs[1]?.name).toBe("Open Pipeline");
   const interactionViews = (await testApp.app.inject({ url: "/api/views?entityType=interactions" })).json<{ name: string; state: unknown }[]>();
   expect(interactionViews.find((view) => view.name === "About an Application, by Contact")?.state).toMatchObject({
     filters: [{ field: "applications", type: "options", ids: [], empty: true, not: true }],
@@ -183,7 +190,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   const zone = "UTC";
   const { notifications } = (await testApp.app.inject({ url: `/api/notifications?timeZone=${zone}` })).json<{ notifications: { kind: string; record: { type: string; id: string } | null }[] }>();
   const kinds = new Set(notifications.map((notification) => notification.kind));
-  for (const kind of ["followUpDue", "reminderDue", "quiet", "planned"]) expect(kinds.has(kind), kind).toBe(true);
+  for (const kind of ["followUpDue", "reminderDue", "quiet", "planned", "blockStart"]) expect(kinds.has(kind), kind).toBe(true);
   type Reminded = {
     values: { body: unknown; reminder: { at: string; timed: boolean; repeat: string; days: number[]; every?: number; until?: string } | null; state: string; pinned: boolean; color: string | null };
   };
@@ -229,6 +236,9 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(openTasks.some((values) => values.day?.timed === true && Date.parse(values.day.at) < Date.now() - 2 * 60 * 60_000)).toBe(true);
   expect(openTasks.some((values) => values.day !== null && Date.parse(values.day.at) > Date.now() + 5 * dayMs)).toBe(true);
   expect(ownTasks.filter((values) => values.state === "done").length).toBeGreaterThan(1);
+  const { counts } = (await testApp.app.inject({ url: goalWeekQuery({ day: today, timeZone: "UTC", weekStart: "monday" }) })).json<GoalWeek>();
+  expect(counts.tasksDone).toBeGreaterThan(1);
+  expect(counts.organizationsAdded).toBeGreaterThan(1);
   expect(openTasks.some((values) => values.day?.repeat === "daily" && values.day.every === 3)).toBe(true);
   const repeatingTasks = openTasks.filter((values) => values.day && values.day.repeat !== "never");
   const daysOff = (days: number) => new Date(Date.now() + days * dayMs).toISOString().slice(0, 10);
@@ -273,6 +283,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
       seriesDay: string | null;
       skipped: boolean;
       routine: boolean;
+      remind: number | null;
       links: RecordRef[];
       notes: unknown;
     };
@@ -287,6 +298,10 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(series.some((values) => values.start.repeat === "daily" && values.end.slice(0, 10) > values.start.at.slice(0, 10))).toBe(true);
   expect(series.some((values) => values.start.until !== undefined && values.start.until <= day(-3))).toBe(true);
   expect(series.some((values) => values.start.repeat === "weekly" && values.start.every === 2)).toBe(true);
+  const reminded = allBlocks.filter((values) => values.remind !== null);
+  expect(reminded.some((values) => values.routine)).toBe(true);
+  expect(reminded.some((values) => !values.routine && values.start.repeat !== "never")).toBe(true);
+  expect(reminded.some((values) => values.start.repeat === "never")).toBe(true);
   const split = series.filter((values) => values.name === "Morning Reading");
   expect(split.map((values) => values.start.until ?? values.start.at.slice(0, 10)).toSorted()).toEqual([day(-1), day(0)]);
   const parts = allBlocks.filter((values) => values.series !== null);

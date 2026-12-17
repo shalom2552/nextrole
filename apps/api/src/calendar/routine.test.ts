@@ -27,7 +27,7 @@ const today = "2026-12-16";
 const words = copy.server.routine;
 const at = (day: string, time: string) => `${day}T${time}:00.000Z`;
 const weekdays = [1, 2, 3, 4, 5];
-const outreach: RoutineValues = { name: "Outreach", color: null, start: "09:00", end: "10:00", days: weekdays };
+const outreach: RoutineValues = { name: "Outreach", color: null, start: "09:00", end: "10:00", days: weekdays, remind: null };
 
 beforeAll(async () => {
   testApp = await createTestApp({ now: () => new Date(at(today, "12:00")) });

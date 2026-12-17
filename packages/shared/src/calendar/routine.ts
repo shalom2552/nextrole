@@ -16,6 +16,7 @@ export interface RoutineValues {
   start: string;
   end: string;
   days: number[];
+  remind: number | null;
 }
 
 export interface RoutineBlock extends RoutineValues {
@@ -45,18 +46,23 @@ type Timed = {
 type Written = Timed & {
   name: string;
   color: string | null;
+  remind: number | null;
 };
 
-export type RoutineWrite = { kind: "none" } | { kind: "refused"; message: string } | { kind: "update"; live: Written } | { kind: "split"; ended: Written & { routine: true }; live: Written };
+export type RoutineWrite =
+  | { kind: "none" }
+  | { kind: "refused"; message: string }
+  | { kind: "update"; live: Written | Pick<Written, "remind"> }
+  | { kind: "split"; ended: Omit<Written, "remind"> & { routine: true }; live: Written };
 
 export type RoutineEnd = { kind: "delete" } | { kind: "end"; start: Reminder };
 
 const words = copy.server.routine;
 const labels = copy.records.blocks;
 const clockPattern = /^([01]\d|2[0-3]):[0-5]\d$/;
-const nameAndColor = blockType.fields.filter((field) => field.key === "name" || field.key === "color");
+const plainFields = blockType.fields.filter((field) => ["name", "color", "remind"].includes(field.key));
 const { keys, start: startField } = seriesShapeOf(blockType);
-const routineKeys = ["name", "color", "start", "end", "days"] as const;
+const routineKeys = ["name", "color", "start", "end", "days", "remind"] as const;
 
 export type RoutineStatus = "live" | "ended";
 
@@ -70,7 +76,7 @@ export const isDetachedDay = (day: Pick<DatedItem, "id" | "series" | "occurrence
 
 export const hasRoutineOwn = (values: Stored["values"]) => holdsWhole(keys, values);
 
-export const detachedPart: EntityValues = { [keys.link]: null, [keys.day]: null, [keys.skipped]: false, [keys.routine]: false };
+export const detachedPart = (remind: number | null): EntityValues => ({ [keys.link]: null, [keys.day]: null, [keys.skipped]: false, [keys.routine]: false, [keys.remind]: remind });
 
 export function routinePartSync(was: Pick<RoutineValues, "name" | "color" | "start" | "end">, now: RoutineValues, day: string, timeZone: string): "detach" | EntityValues | null {
   if (!now.days.includes(weekdayOf(day))) return "detach";
@@ -106,7 +112,7 @@ function ruleOf(record: Stored): Reminder {
 
 export function routineOf(record: Stored, timeZone: string): RoutineBlock {
   const rule = ruleOf(record);
-  const { name, color, end } = record.values;
+  const { name, color, end, remind } = record.values;
   const from = zonedWall(rule.at, timeZone).minutes;
   const length = Math.round((Date.parse(String(end)) - Date.parse(rule.at)) / minuteMs);
   return {
@@ -116,6 +122,7 @@ export function routineOf(record: Stored, timeZone: string): RoutineBlock {
     start: wallClock(from),
     end: wallClock((((from + length) % minutesInDay) + minutesInDay) % minutesInDay),
     days: daysOf(rule.days),
+    remind: typeof remind === "number" ? remind : null,
   };
 }
 
@@ -135,7 +142,8 @@ export function routineWrite(live: Stored, edits: RoutineEdits, today: string, t
   const merged = { ...current, ...changed };
   if (merged.start === merged.end) return { kind: "refused", message: words.lengthError };
   if (!changed) return { kind: "none" };
-  const next = { name: merged.name, color: merged.color, ...routineStart(merged, today, timeZone) };
+  if (Object.keys(changed).every((key) => key === "remind")) return { kind: "update", live: { remind: merged.remind } };
+  const next = { name: merged.name, color: merged.color, remind: merged.remind, ...routineStart(merged, today, timeZone) };
   if (!hasPast(live, today, timeZone)) return { kind: "update", live: next };
   const ended = { name: current.name, color: current.color, start: endedRule(ruleOf(live), today), end: String(live.values.end), routine: true as const };
   return { kind: "split", ended, live: next };
@@ -148,9 +156,9 @@ export function routineEnd(live: Stored, today: string, timeZone: string): Routi
 function parseRoutine(input: unknown, mode: "create" | "update"): FieldsResult<RoutineEdits> {
   if (!isRecord(input)) return { ok: false, message: copy.fields.errors.recordMustBeObject, errors: {} };
   const { start, end, days, ...rest } = input;
-  const parsed = parseFields(nameAndColor, rest, mode, (field) => isRequiredField(blockType, field));
+  const parsed = parseFields(plainFields, rest, mode, (field) => isRequiredField(blockType, field));
   const errors: Record<string, string> = { ...parsed.errors };
-  const value: RoutineEdits = { ...(parsed.value as Pick<RoutineValues, "name" | "color">) };
+  const value: RoutineEdits = { ...(parsed.value as Pick<RoutineValues, "name" | "color" | "remind">) };
   for (const [key, sent, label] of [
     ["start", start, labels.start],
     ["end", end, labels.end],

@@ -122,6 +122,7 @@ import {
   resolveEntityType,
   type TodayCut,
   todayCut,
+  blockAlertsOf,
   blockType,
   todayPath,
   openTasksCut,
@@ -604,6 +605,7 @@ function notificationFactsIn(world: RecordsAndLists, now: Date): NotificationFac
           : [],
       ),
     ),
+    blocks: blockAlertsOf((world.records[blockType.slug] ?? []).filter((record) => !isArchived(record))),
   };
 }
 

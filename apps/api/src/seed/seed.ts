@@ -5,6 +5,7 @@ import {
   type HandGoal,
   handGoalPath,
   handGoalsPath,
+  allViewKey,
   applicationAppliedField,
   blockValues,
   copy,
@@ -16,13 +17,16 @@ import {
   defaultDashboard,
   type EntitySlug,
   type FollowUp,
+  inViewOrder,
   lastDateOf,
   monthDay,
   occurrenceDeletePath,
   occurrencePath,
   routineBlockPath,
   type SalaryPeriod,
+  type SavedView,
   settingDefaults,
+  viewOrderPath,
   type WaitingState,
   waitingField,
   waitingStates,
@@ -162,12 +166,12 @@ const applications: [
   [0, "Software Development", "Interviewing", 21, "New York", hybrid, [165000, "year"], referral, 1],
   [1, "Software Development", "Offer", 38, "Toronto", remote, [210000, "year"], linkedIn],
   [1, "Platform Engineering", "Applied", 3, "Toronto", onsite, null, direct],
-  [2, "Data Engineering", "Interviewing", 16, "Amsterdam", hybrid, [6800, "month"], agency],
+  [2, "Data Engineering", "Interviewing", 16, "Amsterdam", hybrid, [1600, "week"], agency],
   [4, "Platform Engineering", "Rejected", 30, "Berlin", onsite, [7200, "month"], linkedIn],
   [5, "Software Development", "Wishlist", null, "Remote", remote, null, referral, 4],
   [6, "Embedded Development", "Applied", 5, "New York", onsite, [150000, "year"], academy],
   [7, "Software Development", "Accepted", 40, "Remote", remote, [175000, "year"], meetup],
-  [11, "AI Integration", "Interviewing", 18, "New York", hybrid, [14000, "month"], referral, 2],
+  [11, "AI Integration", "Interviewing", 18, "New York", hybrid, [80, "hour"], referral, 2],
   [11, null, "Wishlist", null, null, null, null],
   [12, "Software Development", "Rejected", 26, "Toronto", hybrid, null, linkedIn],
   [13, "Platform Engineering", "Rejected", 33, "Berlin", remote, [95000, "year"], direct],
@@ -617,8 +621,8 @@ async function main() {
   let monthsBack = 0;
   while (lastDateOf(thisYear, thisMonth - 1 - monthsBack) !== 31 || thirtyFirst(monthsBack) > today) monthsBack++;
   const routineFrom = daysAfter(monday, -21);
-  const routineBlocks: [name: string, from: string, to: string, days: number[], color: string | null][] = [
-    ["Outreach", "09:00", "10:00", [1, 2, 3, 4, 5], blockColors.outreach],
+  const routineBlocks: [name: string, from: string, to: string, days: number[], color: string | null, remind?: number][] = [
+    ["Outreach", "09:00", "10:00", [1, 2, 3, 4, 5], blockColors.outreach, 15],
     ["Applications", "10:00", "12:00", [1, 2, 3, 4, 5], null],
     ["Interview Prep", "13:00", "14:00", [1, 2, 3, 4, 5], blockColors.prep],
     ["Follow-Ups", "16:00", "17:00", [1, 2, 3, 4], blockColors.followUps],
@@ -626,14 +630,15 @@ async function main() {
     ["Side Project", "10:00", "11:30", [6], null],
   ];
   const routine: Record<string, Record_> = {};
-  for (const [name, from, to, days, color] of routineBlocks) {
+  for (const [name, from, to, days, color, remind = null] of routineBlocks) {
     const first = daysAfter(routineFrom, ((((days[0] as number) - weekdayOf(routineFrom)) % 7) + 7) % 7);
-    routine[name] = await addBlock({ name, ...repeating(first, from, to, "weekly", days), color, routine: true });
+    routine[name] = await addBlock({ name, ...repeating(first, from, to, "weekly", days), color, remind, routine: true });
   }
   const outreach = await addBlock({
     name: "Job Board Scan",
     ...repeating(daysAfter(monday, -21), "08:00", "08:45", "weekly", [1, 2, 3, 4, 5]),
     color: null,
+    remind: 0,
     links: [{ type: "notes", id: ownNoteIds[1] }],
     notes: note(paragraph(text("New postings first, then the careers pages on the shortlist."))),
   });
@@ -648,6 +653,7 @@ async function main() {
     ],
     notes: note(paragraph(text("Questions for "), mention("contacts", contactIds[0] as string, contacts[0]?.[0] as string), text(": team size, on-call, the platform roadmap."))),
   });
+  await addBlock({ name: "Portfolio Walkthrough", ...blockValues(blockTimes(daysFromNow(1), "17:30", "18:00")), remind: 2 * 1440 });
   await addBlock({ name: "Monthly Review", ...repeating(thirtyFirst(monthsBack), "17:00", "18:00", "monthly") });
   await addBlock({ name: "Late Reading", ...repeating(daysAfter(monday, -7), "23:00", "00:30", "daily") });
   await addBlock({ name: "Networking Calls", ...repeating(daysAfter(monday, -21), "14:00", "15:00", "weekly", [2, 4], daysAfter(monday, -3)), color: blockColors.prep });
@@ -780,6 +786,10 @@ async function main() {
   ];
   const viewIds = new Map<string, string>();
   for (const [entityType, name, state] of views) viewIds.set(name, (await written<Record_>("POST", "/api/views", { entityType, name, state })).id);
+
+  const tabPlace = ({ key, name }: SavedView) => (key === allViewKey ? 0 : name === "Open Pipeline" ? 1 : 2);
+  const tabs = (await call<SavedView[]>("GET", "/api/views?entityType=applications")).filter(inViewOrder).toSorted((a, b) => tabPlace(a) - tabPlace(b));
+  await call("PUT", viewOrderPath, { entityType: "applications", ids: tabs.map(({ id }) => id) });
 
   const archived: [type: string, id: string][] = [
     ["applications", applicationIds[applications.findIndex(([, , stage]) => stage === "Rejected")] as string],

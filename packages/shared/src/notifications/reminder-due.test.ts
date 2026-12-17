@@ -13,7 +13,7 @@ const later = "0192f0a0-0000-7000-8000-000000000303";
 
 const now = "2026-11-23T12:00:00.000Z";
 
-const facts = (reminders: OpenReminder[]): NotificationFacts => ({ waiting: { subjects: [], messages: {}, next: null }, planned: [], reminders });
+const facts = (reminders: OpenReminder[]): NotificationFacts => ({ waiting: { subjects: [], messages: {}, next: null }, planned: [], reminders, blocks: [] });
 
 const reminder = (id: string, at: string, timed = true, title = "Update CV"): OpenReminder => ({ type: "notes", id, title, at, timed, repeat: "never", days: [], anchor: null });
 

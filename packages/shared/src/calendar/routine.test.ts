@@ -4,11 +4,12 @@ import { copy } from "../copy/index.js";
 import { blockType } from "../entities/blocks.js";
 import { datesBetween } from "../fields/repeat.js";
 import { type Reminder, reminderOf } from "../fields/reminder.js";
+import { leadMax } from "../lead.js";
 import { isOccurrenceRefusal, occurrenceWrite } from "./occurrences.js";
 import { hasRoutineOwn, parseRoutineCreate, parseRoutinePatch, type RoutineValues, routineEnd, routineOf, routinePartSync, routineStart, routineWrite } from "./routine.js";
 
 const weekdays = [1, 2, 3, 4, 5];
-const outreach: RoutineValues = { name: "Outreach", color: null, start: "09:00", end: "10:00", days: weekdays };
+const outreach: RoutineValues = { name: "Outreach", color: null, start: "09:00", end: "10:00", days: weekdays, remind: null };
 
 const stored = (id: string, at: string, end: string, days = weekdays, extra: Record<string, unknown> = {}) => ({
   id,
@@ -21,6 +22,7 @@ const stored = (id: string, at: string, end: string, days = weekdays, extra: Rec
     series: null,
     seriesDay: null,
     skipped: false,
+    remind: null,
     notes: null,
     links: [],
     ...extra,
@@ -68,7 +70,7 @@ describe("routineWrite", () => {
     const fresh = stored("r", "2026-12-15T09:00:00.000Z", "2026-12-15T10:00:00.000Z");
     expect(routineWrite(fresh, { name: "Reach Out", start: "08:00" }, "2026-12-15", "UTC")).toEqual({
       kind: "update",
-      live: { name: "Reach Out", color: null, start: reminderOf({ at: "2026-12-15T08:00:00.000Z", timed: true }, "weekly", { days: weekdays }), end: "2026-12-15T10:00:00.000Z" },
+      live: { name: "Reach Out", color: null, remind: null, start: reminderOf({ at: "2026-12-15T08:00:00.000Z", timed: true }, "weekly", { days: weekdays }), end: "2026-12-15T10:00:00.000Z" },
     });
   });
 
@@ -82,8 +84,19 @@ describe("routineWrite", () => {
         end: "2026-11-02T10:00:00.000Z",
         routine: true,
       },
-      live: { name: "Outreach", color: null, start: reminderOf({ at: "2026-12-15T09:00:00.000Z", timed: true }, "weekly", { days: [2, 4] }), end: "2026-12-15T10:00:00.000Z" },
+      live: { name: "Outreach", color: null, remind: null, start: reminderOf({ at: "2026-12-15T09:00:00.000Z", timed: true }, "weekly", { days: [2, 4] }), end: "2026-12-15T10:00:00.000Z" },
     });
+  });
+
+  test("Remind alone changes in place, past days or not, and an ended copy takes none", () => {
+    const reminded = stored("r", "2026-11-02T09:00:00.000Z", "2026-11-02T10:00:00.000Z", weekdays, { remind: 15 });
+    expect(routineWrite(since, { remind: 15 }, "2026-12-15", "UTC")).toEqual({ kind: "update", live: { remind: 15 } });
+    expect(routineWrite(reminded, { remind: null }, "2026-12-15", "UTC")).toEqual({ kind: "update", live: { remind: null } });
+    expect(routineWrite(reminded, { remind: 15 }, "2026-12-15", "UTC")).toEqual({ kind: "none" });
+    const split = routineWrite(reminded, { days: [2] }, "2026-12-15", "UTC");
+    if (split.kind !== "split") throw new Error(`planned ${JSON.stringify(split)}`);
+    expect(split.live.remind).toBe(15);
+    expect(split.ended).not.toHaveProperty("remind");
   });
 
   test("an end at the start is refused", () => {
@@ -98,6 +111,7 @@ test("a Planner change is labeled by what it changed", () => {
   expect(label({ days: [2, 3, 4, 5, 6] })).toBe("Routine block “Outreach” moved");
   expect(label({ start: "10:00", end: "11:00" })).toBe("Routine block “Outreach” moved");
   expect(label({ end: "11:00" })).toBe("Time of “Outreach” changed");
+  expect(label({ remind: 15 })).toBe("Remind of “Outreach” changed");
   expect(label({ name: "Calls", end: "11:00" })).toBe("Routine block “Outreach” edited");
 });
 
@@ -113,7 +127,7 @@ describe("parsing", () => {
   const labels = copy.records.blocks;
 
   test("a new Routine Block needs a name, start, end and at least one day; days come back sorted once each", () => {
-    expect(parseRoutineCreate({ name: "Outreach", color: null, start: "09:00", end: "10:00", days: [5, 1, 1] })).toEqual({ ok: true, value: { ...outreach, days: [1, 5] } });
+    expect(parseRoutineCreate({ name: "Outreach", color: null, start: "09:00", end: "10:00", days: [5, 1, 1], remind: null })).toEqual({ ok: true, value: { ...outreach, days: [1, 5] } });
     const missing = parseRoutineCreate({});
     expect(missing.ok).toBe(false);
     if (!missing.ok) expect(Object.keys(missing.errors).toSorted()).toEqual(["days", "end", "name", "start"]);
@@ -129,6 +143,7 @@ describe("parsing", () => {
     expect(refused({ days: [7] })).toBe(words.daysError(labels.days));
     expect(refused({ days: [] })).toBe(words.noDaysError(copy.records.blocks.days));
     expect(refused({ start: "09:00", end: "09:00" })).toBe(words.lengthError);
+    expect(refused({ remind: -1 })).toBe(copy.fields.value.between(labels.remind, 0, leadMax));
     expect(refused({ notes: null })).toBe(copy.fields.errors.unknownField("notes"));
     expect(refused("x")).toBe(copy.fields.errors.recordMustBeObject);
     expect(parseRoutinePatch({ end: "11:30" })).toEqual({ ok: true, value: { end: "11:30" } });
@@ -205,6 +220,13 @@ describe("a Calendar change to one day of a Routine Block", () => {
       skipped: false,
       routine: false,
     });
+  });
+
+  test("Remind belongs to every day: refused for one day, kept by a day that leaves the Routine, never stored on a linked day", () => {
+    const reminded = { ...occurrence("2026-12-16"), series: { ...since, values: { ...since.values, remind: 15 } } };
+    expect(occurrenceWrite(blockType, reminded, "day", { remind: 30 })).toEqual({ status: 400, message: copy.server.occurrences.wholeError(copy.records.blocks.remind) });
+    expect(occurrenceWrite(blockType, reminded, "day", { notes })).toMatchObject({ kind: "part", values: { remind: null } });
+    expect(occurrenceWrite(blockType, reminded, "day", { name: "Calls" })).toMatchObject({ kind: "detach", own: { remind: 15 }, skip: { remind: null } });
   });
 
   test("with edits that change nothing, writes nothing", () => {

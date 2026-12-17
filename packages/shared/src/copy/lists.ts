@@ -111,7 +111,7 @@ export const lists = {
     atMost: (n: string) => `at most ${n}`,
     atLeast: (n: string) => `at least ${n}`,
     range: (low: string, high: string) => `${low} to ${high}`,
-    salaryHint: "Compared per year, so a monthly salary counts 12 times.",
+    salaryHint: "Compared per year: a month counts 12 times, a week 52, an hour 2,080.",
   },
 
   views: {
@@ -137,6 +137,8 @@ export const lists = {
     saveError: `Couldn’t save the ${view.sentence.one}.`,
     saveNamedError: (name: string) => `Couldn’t save ${quote(name)}.`,
     deleteError: `Couldn’t delete the ${view.sentence.one}.`,
+    orderError: `The ${view.sentence.one} order must be a list of ${view.sentence.one} IDs.`,
+    orderStale: `${view.title.many} were changed. ${common.reload}`,
     gone: `This ${view.sentence.one} doesn’t exist. ${common.reload}`,
     mustBeObject: `${article(view.sentence.one, { start: true })} ${view.sentence.one} must be a set of named values.`,
     unknownSetting: (name: string) => `Unknown ${view.sentence.one} setting ${quote(name)}.`,

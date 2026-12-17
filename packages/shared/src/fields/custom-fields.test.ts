@@ -212,5 +212,5 @@ test("a salary field has no settings and resolves to the salary kind, parsed as 
     ok: true,
     value: { [pay.id]: { amount: 165000, period: "year" } },
   });
-  expect(parseEntityValues(resolved, { [pay.id]: { amount: 1, period: "week" } }, "update")).toMatchObject({ ok: false });
+  expect(parseEntityValues(resolved, { [pay.id]: { amount: 1, period: "day" } }, "update")).toMatchObject({ ok: false });
 });

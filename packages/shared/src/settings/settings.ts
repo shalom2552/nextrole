@@ -1,6 +1,7 @@
 import { copy } from "../copy/index.js";
 import { notificationToggleKeys, notificationToggles } from "../notifications/registry.js";
 import { goalSettings } from "../goals/goals.js";
+import { leadMax } from "../lead.js";
 import { colorSwitchLists, type OptionListColorKey, optionListColorKey } from "../option-lists/registry.js";
 import { type FieldsResult, failFields, isRecord } from "../parse.js";
 import { type SettingDefinitions, type SettingsOf, type SettingsPatchOf, defineSettings } from "./define.js";
@@ -80,16 +81,13 @@ const generalSettings = defineSettings({
 const notificationTimes = defineSettings({
   digestTime: { kind: "time", label: notifications.digestTime.label, default: "08:30" },
   reminderLead: {
-    kind: "select",
+    kind: "integer",
     label: notifications.reminderLead.label,
     description: notifications.reminderLead.description,
-    options: [
-      { value: "15", label: notifications.reminderLead.minutes15 },
-      { value: "30", label: notifications.reminderLead.minutes30 },
-      { value: "60", label: notifications.reminderLead.hour1 },
-      { value: "1440", label: notifications.reminderLead.day1 },
-    ],
-    default: "60",
+    unit: copy.app.settings.minutes,
+    min: 0,
+    max: leadMax,
+    default: 60,
   },
 });
 
@@ -135,7 +133,7 @@ export const optionListColorSettings = Object.fromEntries(
   colorSwitchLists.map((list) => [optionListColorKey(list.slug), { kind: "boolean", label: copy.app.settings.listColor(list.title), default: false }]),
 ) as { [K in OptionListColorKey]: BooleanSetting };
 
-export type KindSettings = SettingsOf<typeof generalSettings & typeof notificationTimes>;
+export type KindSettings = SettingsOf<typeof generalSettings & typeof notificationTimes & typeof calendarSettings>;
 
 export const settingDefinitions = defineSettings({ ...generalSettings, ...optionListColorSettings, ...notificationToggles, ...notificationTimes, ...calendarSettings, ...goalSettings });
 

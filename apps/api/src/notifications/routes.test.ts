@@ -1,7 +1,20 @@
-import { copy, dayMs, type EntityRecord, isDoneReminder, type Notification, type NotificationList, type NotificationMarked } from "@nextrole/shared";
+import {
+  blockValues,
+  copy,
+  dayMs,
+  type EntityRecord,
+  isDoneReminder,
+  type Notification,
+  type NotificationList,
+  type NotificationMarked,
+  occurrencePath,
+  reminderOf,
+  routineBlockPath,
+  routinePath,
+} from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { changes, contacts, interactions, notes, notificationStates, organizations, settings, tasks } from "../db/schema.js";
+import { blocks, changes, contacts, interactions, notes, notificationStates, organizations, settings, tasks } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { countStatements, createTestApp, type TestApp } from "../test-app.js";
 
@@ -28,6 +41,7 @@ beforeEach(async () => {
     await tx.delete(contacts);
     await tx.delete(notes);
     await tx.delete(tasks);
+    await tx.delete(blocks);
     await tx.delete(settings);
     await tx.delete(notificationStates);
     await tx.insert(settings).values({ notifyDigest: false });
@@ -479,10 +493,10 @@ test("an Interaction logged after its time never asks whether it happened", asyn
 test("a shorter Remind Me Before holds a planned Interaction back, and moving a dismissed one brings it back", async () => {
   const planned = await call(await contact("Lena Hartmann"), iso(23, 14));
   clock = at(iso(23, 13), 30 * minute);
-  expect((await request("PATCH", "/api/settings", { reminderLead: "15" })).statusCode).toBe(200);
+  expect((await request("PATCH", "/api/settings", { reminderLead: 15 })).statusCode).toBe(200);
   expect(await list()).toMatchObject({ notifications: [], next: at(iso(23, 14), -15 * minute).toISOString() });
 
-  expect((await request("PATCH", "/api/settings", { reminderLead: "60" })).statusCode).toBe(200);
+  expect((await request("PATCH", "/api/settings", { reminderLead: 60 })).statusCode).toBe(200);
   await post([await only()], { dismissed: true });
   expect(await listed()).toEqual([]);
 
@@ -650,4 +664,55 @@ test("marked names only what a call changed, so Undo of Mark All Read makes the 
       .map(({ key }) => key)
       .toSorted(),
   ).toEqual(unreadKeys.toSorted());
+});
+
+const reminded = (from: string, to: string, repeat: "never" | "daily" = "never") => blockValues({ start: from, end: to }, reminderOf({ at: from, timed: true }, repeat));
+
+const blockStarts = async () => (await listed()).filter((found) => found.kind === "blockStart");
+
+test("a Block with Remind rings before it starts; its read mark holds until its next day", async () => {
+  await create("blocks", { name: "Quiet", ...reminded(iso(23, 13), iso(23, 14)) });
+  const series = await create("blocks", { name: "Outreach", remind: 90, ...reminded(iso(20, 13), iso(20, 14), "daily") });
+  const found = await only();
+  expect(found).toMatchObject({
+    kind: "blockStart",
+    at: "2026-11-23T11:30:00.000Z",
+    record: { type: "blocks", id: series.id },
+    facts: { name: "Outreach", started: false, on: "2026-11-23" },
+    read: false,
+  });
+
+  expect((await request("POST", "/api/notifications/state", { timeZone: zone, items: [{ key: found.key, cause: found.cause }], read: true })).statusCode).toBe(200);
+  expect((await only()).read).toBe(true);
+  clock = new Date("2026-11-24T11:30:00.000Z");
+  expect(await only()).toMatchObject({ cause: iso(24, 13), read: false });
+});
+
+test("Remind is set once for every day of a repeating Block; a changed day follows it at its own time and a deleted day stays quiet", async () => {
+  const series = await create("blocks", { name: "Outreach", ...reminded(iso(20, 13), iso(20, 14), "daily") });
+  const day = (date: string) => occurrencePath("blocks", series.id, date);
+  expect((await request("PATCH", day("2026-11-23"), { scope: "day", values: { remind: 60 }, timeZone: zone })).json().message).toBe(copy.server.occurrences.wholeError(copy.records.blocks.remind));
+  expect((await request("PATCH", day("2026-11-23"), { scope: "day", values: reminded(iso(23, 17), iso(23, 18)), whole: { remind: 60 }, timeZone: zone })).statusCode).toBe(200);
+  expect((await request("DELETE", `${day("2026-11-24")}?scope=day&timeZone=UTC&weekStart=monday`)).statusCode).toBe(200);
+
+  clock = new Date(iso(23, 13));
+  expect(await blockStarts()).toEqual([]);
+  clock = new Date(iso(23, 16));
+  expect(await blockStarts()).toMatchObject([{ cause: iso(23, 17), facts: { on: "2026-11-23" } }]);
+  clock = new Date(iso(24, 13));
+  expect(await blockStarts()).toEqual([]);
+  clock = new Date(iso(25, 12));
+  expect(await blockStarts()).toMatchObject([{ cause: iso(25, 13) }]);
+});
+
+test("a Routine Block rings too, set with one Planner change that leaves its past days in place", async () => {
+  const values = { name: "Outreach", color: null, start: "14:00", end: "15:00", days: [1, 2, 3, 4, 5] };
+  const made = await request("POST", routinePath, { values, timeZone: zone });
+  const { id, remind } = made.json().data;
+  expect(remind).toBeNull();
+  expect(await blockStarts()).toEqual([]);
+
+  const changed = await request("PATCH", routineBlockPath(id), { values: { remind: 60 }, timeZone: zone });
+  expect(changed.json()).toMatchObject({ data: { id, remind: 60 }, change: { label: "Remind of “Outreach” changed" } });
+  expect(await blockStarts()).toMatchObject([{ cause: iso(23, 13), facts: { name: "Outreach" } }]);
 });

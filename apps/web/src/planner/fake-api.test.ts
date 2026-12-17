@@ -21,8 +21,8 @@ const words = copy.server.routine;
 const routineRecord = (n: number, values: RoutineValues, more: EntityRecord["values"] = {}): EntityRecord =>
   testRecord(n, { ...emptyEntityValues(blockType), name: values.name, color: values.color, ...routineStart(values, "2026-12-14", zone), routine: true, ...more });
 
-const outreach = routineRecord(90, { name: "Outreach", color: null, start: "09:00", end: "10:00", days: [1] });
-const oldOutreach: RoutineValues = { name: "Old Outreach", color: null, start: "09:00", end: "10:00", days: [1] };
+const outreach = routineRecord(90, { name: "Outreach", color: null, start: "09:00", end: "10:00", days: [1], remind: null });
+const oldOutreach: RoutineValues = { name: "Old Outreach", color: null, start: "09:00", end: "10:00", days: [1], remind: null };
 const ended = routineRecord(91, oldOutreach, { start: { ...routineStart(oldOutreach, "2026-12-14", zone).start, until: "2026-12-01" } });
 
 function serve(records: EntityRecord[]) {
@@ -61,7 +61,7 @@ test("a request with no time zone is refused, and bad values are refused before 
 });
 
 test("Routine Blocks at the same time with the same name come back in id order", async () => {
-  const twin = routineRecord(80, { name: "Outreach", color: null, start: "09:00", end: "10:00", days: [2] });
+  const twin = routineRecord(80, { name: "Outreach", color: null, start: "09:00", end: "10:00", days: [2], remind: null });
   const fetch = serve([outreach, twin]);
   const listed = (await (await send(fetch, routineQuery(zone), "GET")).json()) as RoutineBlock[];
 

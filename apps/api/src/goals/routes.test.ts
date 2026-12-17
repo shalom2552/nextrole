@@ -1,7 +1,7 @@
-import { type GoalWeek, goalTicksPath, goalUntickQuery, goalWeekPath, goalWeekQuery, type HandGoal, handGoalPath, handGoalsPath, type Option, type WeekStart } from "@nextrole/shared";
+import { type GoalWeek, goalTicksPath, goalUntickQuery, goalWeekPath, goalWeekQuery, type HandGoal, handGoalPath, handGoalsPath, type Option, reminderOf, type WeekStart } from "@nextrole/shared";
 import { inArray } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { contacts, goals, interactions, organizations, tasks } from "../db/schema.js";
+import { contacts, goals, interactions, organizations, tasks, taskTicks } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { countStatements, createTestApp, optionNamed, type TestApp } from "../test-app.js";
 
@@ -29,6 +29,7 @@ beforeEach(async () => {
     await tx.delete(contacts);
     await tx.delete(goals);
     await tx.delete(tasks);
+    await tx.delete(taskTicks);
   });
   organization = (await request("POST", "/api/entities/organizations", { name: "Acme" })).json().data.id;
 });
@@ -115,9 +116,69 @@ test("counts each activity from the week's start up to now", async () => {
   expect(await counts()).toEqual({
     from: "2026-12-14",
     to: "2026-12-20",
-    counts: { applied: 2, messagesSent: 2, callsHeld: 3, peopleAdded: 1 },
+    counts: { applied: 2, messagesSent: 2, tasksDone: 0, callsHeld: 3, peopleAdded: 1, organizationsAdded: 1 },
     hand: [],
   });
+});
+
+const done = async () => (await counts()).counts.tasksDone;
+
+async function written(method: "POST" | "PATCH" | "DELETE", url: string, payload?: object): Promise<{ id: string; change: string }> {
+  const response = await request(method, url, payload);
+  expect(response.statusCode, response.body).toBe(200);
+  const { data, change } = response.json();
+  return { id: data.id, change: change.id };
+}
+
+const undo = async (change: string) => expect((await request("POST", `/api/changes/${change}/undo`, {})).statusCode).toBe(200);
+
+test("a ticked Task counts until it is unticked or the tick is undone", async () => {
+  const { id } = await written("POST", "/api/entities/tasks", { title: "Update CV" });
+  expect(await done()).toBe(0);
+
+  const tick = await written("PATCH", `/api/entities/tasks/${id}`, { state: "done" });
+  expect(await done()).toBe(1);
+  await undo(tick.change);
+  expect(await done()).toBe(0);
+
+  await written("PATCH", `/api/entities/tasks/${id}`, { state: "done" });
+  const untick = await written("PATCH", `/api/entities/tasks/${id}`, { state: "open" });
+  expect(await done()).toBe(0);
+  await undo(untick.change);
+  expect(await done()).toBe(1);
+
+  await written("POST", "/api/entities/tasks", { title: "Already Sent", state: "done" });
+  expect(await done()).toBe(2);
+});
+
+test("a done Task counts on the day it was ticked, and stays counted once archived or deleted", async () => {
+  const { id } = await written("POST", "/api/entities/tasks", { title: "Update CV" });
+  clock = new Date("2026-12-13T12:00:00.000Z");
+  await written("PATCH", `/api/entities/tasks/${id}`, { state: "done" });
+  clock = now;
+  expect(await done()).toBe(0);
+  expect((await counts("2026-12-13")).counts.tasksDone).toBe(1);
+
+  expect((await request("POST", `/api/entities/tasks/${id}/archive`)).statusCode).toBe(200);
+  expect((await counts("2026-12-13")).counts.tasksDone).toBe(1);
+  await written("DELETE", `/api/entities/tasks/${id}`);
+  expect((await counts("2026-12-13")).counts.tasksDone).toBe(1);
+});
+
+test("a repeating Task counts each time it is ticked, and several ticked together count one each", async () => {
+  const on = (day: string) => reminderOf({ at: `${day}T00:00:00.000Z`, timed: false }, "daily");
+  const { id } = await written("POST", "/api/entities/tasks", { title: "Check Boards", day: on("2026-12-14") });
+  await written("PATCH", `/api/entities/tasks/${id}`, { state: "open", day: on("2026-12-15") });
+  await written("PATCH", `/api/entities/tasks/${id}`, { state: "open", day: on("2026-12-16") });
+  expect(await done()).toBe(2);
+  await written("PATCH", `/api/entities/tasks/${id}`, { day: on("2026-12-18") });
+  expect(await done()).toBe(2);
+  await written("PATCH", `/api/entities/tasks/${id}`, { state: "open", day: on("2026-12-17") });
+  expect(await done()).toBe(1);
+
+  const ids = [(await written("POST", "/api/entities/tasks", { title: "One" })).id, (await written("POST", "/api/entities/tasks", { title: "Two" })).id];
+  expect((await request("PATCH", "/api/entities/tasks", { ids, values: { state: "done" } })).statusCode).toBe(200);
+  expect(await done()).toBe(3);
 });
 
 test("the week follows the asked week start and time zone", async () => {
@@ -171,8 +232,6 @@ test("a missing or wrong day, time zone or week start is refused", async () => {
     expect((await request("GET", url)).statusCode, url).toBe(400);
   }
 });
-
-const undo = (changeId: string) => request("POST", `/api/changes/${changeId}/undo`);
 
 async function addGoal(name: string): Promise<HandGoal> {
   const response = await request("POST", handGoalsPath, { name });

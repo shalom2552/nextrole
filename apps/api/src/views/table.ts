@@ -1,6 +1,6 @@
 import { entityTypes } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
-import { jsonb, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
+import { integer, jsonb, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 import { baseColumns, oneOf } from "../db/columns.js";
 
 export const viewNameUnique = "saved_views_name_unique";
@@ -12,6 +12,7 @@ export const savedViews = pgTable(
     entityType: text("entity_type").notNull(),
     key: text("key"),
     name: text("name").notNull(),
+    position: integer("position").notNull().default(0),
     state: jsonb("state").$type<unknown>().notNull(),
   },
   (table) => [
