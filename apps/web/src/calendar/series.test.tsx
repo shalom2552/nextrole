@@ -638,6 +638,7 @@ test("Weekly on days that leave out a one-off Block's day moves the Block to the
   const well = screen.getByRole("group", { name: copy.records.notes.repeat });
   fireEvent.click(within(well).getByRole("button", { name: formatWeekdayOf(1, "long") }));
   fireEvent.click(within(well).getByRole("button", { name: formatWeekdayOf(4, "long") }));
+  const repeat = repeatRow();
   foldRepeat();
 
   const moved = { start: at("2026-12-14", 13), end: at("2026-12-14", 14) };
@@ -645,6 +646,8 @@ test("Weekly on days that leave out a one-off Block's day moves the Block to the
     expect(blockWrites()).toEqual([{ method: "PATCH", url: `/api/entities/blocks/${single.id}`, body: blockValues(moved, reminderOf({ at: moved.start, timed: true }, "weekly", { days: [1] })) }]),
   );
   await waitFor(() => expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({ block: single.id, on: "2026-12-14", day: "2026-12-14" }));
+  await waitFor(() => expect(noBar()).not.toBeNull());
+  expect(repeat.isConnected).toBe(true);
 });
 
 test("a Repeat change leaves This Block out of the question; This and Following Blocks stops the series from that day on", async () => {

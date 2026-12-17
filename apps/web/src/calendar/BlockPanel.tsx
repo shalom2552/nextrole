@@ -81,12 +81,16 @@ export function BlockPanel({ ref, block, fieldsKey, fresh, draft, edits, load, o
   useLayoutEffect(() => {
     if (block) shownRule.current = props.onRule;
   });
-  const saveRule = useCallback((rule: Reminder, name: string) => {
-    shownRule.current(rule).then(
-      (refused) => refused && showErrorToast(new Error(refused), words.repeatError(name)),
-      (error: unknown) => showErrorToast(error, words.repeatError(name)),
-    );
-  }, []);
+  const saveRule = useCallback(
+    (rule: Reminder, name: string) =>
+      shownRule.current(rule).then(
+        (refused) => {
+          if (refused) showErrorToast(new Error(refused), words.repeatError(name));
+        },
+        (error: unknown) => showErrorToast(error, words.repeatError(name)),
+      ),
+    [],
+  );
 
   return (
     <PanelFrame
@@ -129,7 +133,7 @@ function DraftBar({ edits }: { edits: PanelEdits }) {
 type FieldsProps = Pick<BlockPanelProps, "timeZone" | "nameError" | "timesError" | "onName" | "onCommitName" | "onValue" | "onTimes"> & {
   block: PanelBlock;
   instant: boolean;
-  onRule: (rule: Reminder, name: string) => void;
+  onRule: (rule: Reminder, name: string) => Promise<void>;
   onRelated: (record: RelatedRecord) => void;
 };
 
@@ -170,7 +174,7 @@ function PanelFields({ block, instant, timeZone, nameError, timesError, onName, 
   );
 }
 
-function RepeatField({ rule, instant, onSave }: { rule: Reminder; instant: boolean; onSave: (rule: Reminder) => void }) {
+function RepeatField({ rule, instant, onSave }: { rule: Reminder; instant: boolean; onSave: (rule: Reminder) => Promise<void> }) {
   const id = useId();
   return <RepeatFields id={id} name={inputName(blockType.slug, "repeat")} reminder={rule} property instant={instant} onSave={onSave} />;
 }

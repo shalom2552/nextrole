@@ -111,7 +111,8 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
   const ids = { well: `${id}-well`, every: `${id}-every`, unit: `${id}-unit`, ends: `${id}-ends`, times: `${id}-times`, timesUnit: `${id}-times-unit` };
 
   const pending = useRef<Reminder | null>(null);
-  pending.current = draft && !instant && !sameAsSaved(shown, reminder) ? shown : null;
+  const sent = useRef<Draft | null>(null);
+  pending.current = draft && draft !== sent.current && !instant && !sameAsSaved(shown, reminder) ? shown : null;
   const openedRule = useRef<Reminder | null>(null);
   const save = useRef(onSave);
   save.current = onSave;
@@ -120,8 +121,17 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
     const next = pending.current;
     pending.current = null;
     openedRule.current = null;
-    setDraft(null);
-    if (next) save.current(next);
+    if (next) void send(next);
+    else if (draft !== sent.current) setDraft(null);
+  }
+
+  async function send(next: Reminder) {
+    sent.current = draft;
+    try {
+      await save.current(next);
+    } finally {
+      setDraft((now) => (now === draft ? null : now));
+    }
   }
 
   function revert() {

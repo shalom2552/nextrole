@@ -144,7 +144,9 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
   const part = useQuery({ ...recordQuery(blockType, partId ?? ""), enabled: partId !== null });
   const ownPart = partId !== null ? part.data : undefined;
   const onPlaced = on === null || selectedKey === null ? null : placedOn(queryClient, dated.data, !dated.isFetching, on, selectedKey);
-  const shut = on !== null && (dated.data === undefined || onPlaced === "away" || onPlaced === "gone");
+  const [followed, setFollowed] = useState<ReadonlyMap<string, string>>(new Map());
+  const moving = selectedKey !== null && followed.has(selectedKey);
+  const shut = on !== null && (onPlaced === "gone" || (!moving && (dated.data === undefined || onPlaced === "away")));
   const series = unlessGone({ ...record, data: opened });
   const load = selected === null || shut ? settledQuery(null) : partId === null ? series : bothLoaded(series, unlessGone(part));
   const partGone = partId !== null && isGone(part.error);
@@ -178,7 +180,6 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
     const ruleTimes = opened && piece?.occurrence ? occurrenceTimes(opened, piece.occurrence, timeZone) : null;
     return block?.rule && !block.routine && ruleTimes ? { name: block.name, color: block.color, times: block.times, rule: block.rule, ruleTimes, links: block.links, notes: block.notes } : null;
   }, [opened, piece, block, timeZone]);
-  const [followed, setFollowed] = useState<ReadonlyMap<string, string>>(new Map());
   const [fromRoutine, setFromRoutine] = useState<ReadonlySet<string>>(new Set());
   const [drafted, setDrafted] = useState<Drafted>({ key: null, movesTo: null, edits: {}, fresh: 0 });
   const draftKey = saved ? (block?.key ?? null) : null;

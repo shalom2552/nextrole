@@ -151,7 +151,7 @@ test("Select All on a long archive picks the first rows up to the bulk limit", a
   await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
 });
 
-test("on a phone no row rests with a box; Select All picks every row, a tap toggles a row, and a swipe to another tab clears the selection and closes the bulk bar", async () => {
+test("on a phone no row rests with a box; Select Organizations starts with none picked, Select All in the bulk bar picks every row, a tap toggles a row, and a swipe to another tab clears the selection and closes the bulk bar", async () => {
   vi.stubGlobal("innerWidth", 400);
   setupApplications([backend], {
     organizations: [
@@ -162,7 +162,11 @@ test("on a phone no row rests with a box; Select All picks every row, a tap togg
   await openAddress("/archive/organizations");
   await screen.findByRole("button", { name: words.restoreRow("Acme") });
   expect(screen.queryByRole("checkbox")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: copy.lists.bulk.selectAll }));
+  const start = screen.getByRole("button", { name: copy.lists.bulk.select(copy.terms.organization.title.many) });
+  fireEvent.click(start);
+  expect(start.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("checkbox", { name: copy.common.components.selectRow("Acme") }).getAttribute("aria-checked")).toBe("false");
+  fireEvent.click(within(await screen.findByRole("toolbar", { name: copy.lists.bulk.selected(0) })).getByRole("checkbox", { name: copy.lists.bulk.selectAll }));
   expect(screen.getByRole("checkbox", { name: copy.common.components.selectRow("Acme") }).getAttribute("aria-checked")).toBe("true");
   expect(screen.getByRole("checkbox", { name: copy.common.components.selectRow("Bootcamp") }).getAttribute("aria-checked")).toBe("true");
   expect(await screen.findByRole("toolbar", { name: copy.lists.bulk.selected(2) })).toBeDefined();

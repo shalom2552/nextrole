@@ -110,7 +110,7 @@ Notifications and the Dashboard are on [decisions-dashboard](decisions-dashboard
 ## D88 Notes are a record type with a Notes page; a Reminder is a Note with a date
 - Why: the user asked for a Notes page of cards, where a Note with a date, time and repeat is a Reminder (2026-11-29). (user)
 - The Notes page is its own list screen, the `list` web part, against D32's "no pages per entity": routes, record and New pages, undo and custom fields stay generic, and its search runs the D35 function.
-- Repeat is D109; Done moves it to the next date. (user)
+- Done moves a repeating Reminder to its next date. (user)
 - Rejected: a separate Reminders type on the generic list, because it gives no Notes page, and moving to Notes later rewrites the type, page and seed.
 - Rejected: one thing where a Follow-Up is a Reminder on a record, because the user kept them two things and Follow-Ups unchanged. (user)
 - Rejected: a cards view type on every list with the segments as built-in views, because it is bigger and the list toolkit is heavier than one page of cards needs.
@@ -125,10 +125,3 @@ Notifications and the Dashboard are on [decisions-dashboard](decisions-dashboard
 - Why: one undo step holding every row needs an index on the journal and a slow whole-database write; a confirm that suggests an export first is as safe and leaves the journal alone. Older steps would point at rows that are gone. (user)
 - Rejected: an automatic export download before each wipe, because Download is on the same tab. (user)
 - The export is one JSON file: every journaled table's rows, which import reads, and a readable copy per record type. Rejected: CSV in a zip, because it needs a dependency and import cannot read it back whole.
-
-## D109 One Repeat for Notes, Tasks and Blocks: every N days, N weeks on chosen weekdays, or N months, with an optional end day
-- Why: one rule (`fields/repeat.ts`), one wording (`repeatWords`, `repeatLabel`) and one control (`RepeatFields`), so the three never drift. (user)
-- "After N times" is stored as the end day of the Nth date (`dayOfTimes`) and reopens as On Date: no count column. (user)
-- No yearly and no "nth weekday of the month". (user)
-- Every N weeks counts weeks from the Settings week start, which the web sends as `weekStart` on each request (default Monday).
-- Rejected: reading Settings in the routes, because it adds a statement per request; storing the week start on the rule, because it is a table change.

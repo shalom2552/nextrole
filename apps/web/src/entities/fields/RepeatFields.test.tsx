@@ -427,3 +427,31 @@ test("on a phone inside a sheet opening and closing Repeat releases the tall hei
     vi.stubGlobal("ResizeObserver", OriginalResizeObserver);
   }
 });
+
+test("the row keeps the new words while the save is on its way, sends it once, and shows the saved rule again if it fails", async () => {
+  let answer = () => {};
+  const onSave = vi.fn(
+    () =>
+      new Promise<void>((done) => {
+        answer = done;
+      }),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } } });
+  client.setQueryData(["settings"], { ...settingDefaults, weekStart: "monday" });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <TooltipProvider>
+        <RepeatFields id="block-repeat" name="block-repeat" reminder={readReminder(once) as Reminder} property onSave={onSave} />
+      </TooltipProvider>
+    </QueryClientProvider>,
+  );
+  fold();
+  fireEvent.click(unit(repeats.weekly));
+  fold();
+  expect(row().textContent).toBe(repeats.weekly);
+
+  await act(async () => answer());
+  expect(row().textContent).toBe(repeats.never);
+  view.unmount();
+  expect(onSave).toHaveBeenCalledTimes(1);
+});

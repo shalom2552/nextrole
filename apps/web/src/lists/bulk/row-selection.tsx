@@ -185,6 +185,21 @@ export function SelectAllButton({ selection, disabled = false }: { selection: Pi
   );
 }
 
+export function StartSelectingButton({ selection, label, disabled = false }: { selection: Pick<Selection, "active" | "start" | "clear">; label: string; disabled?: boolean }) {
+  return (
+    <IconButton
+      data-select="all"
+      label={label}
+      icon={SquareCheckIcon}
+      variant="outline"
+      size="icon"
+      aria-pressed={selection.active}
+      disabled={disabled}
+      onClick={selection.active ? selection.clear : selection.start}
+    />
+  );
+}
+
 export function RowBox<Row>({ picking, row, id, checked }: { picking: RowPicking<Row>; row: Row; id: string; checked: boolean }) {
   return <SelectBox kind="row" label={copy.common.components.selectRow(picking.name(row))} checked={checked} onToggle={() => picking.toggle(id)} />;
 }

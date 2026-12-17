@@ -26,7 +26,7 @@ import { LinkedRecordRow } from "../links/LinkedRecordRow";
 import { BulkBar } from "../lists/bulk/BulkBar";
 import { restoreAction } from "../lists/bulk/ArchiveAction";
 import { deleteAction } from "../lists/bulk/DeleteAction";
-import { RowBox, type RowPicking, type RowSelection, SelectAllButton, usePickedRecords, useRowSelection } from "../lists/bulk/row-selection";
+import { RowBox, type RowPicking, type RowSelection, SelectAllButton, StartSelectingButton, usePickedRecords, useRowSelection } from "../lists/bulk/row-selection";
 import { optionSourceOf } from "../lists/entity-columns";
 import { useTypeOptions } from "../lists/use-list-data";
 import { useListDefinitionOf } from "../option-lists/api";
@@ -51,19 +51,24 @@ export function ArchivePage({ type }: { type: EntityType }) {
 }
 
 interface TabStripProps {
+  type: EntityType;
   segmented: ReactNode;
   phone: boolean;
   selection: RowSelection<EntityRecord>;
   disabled: boolean;
 }
 
-function TabStrip({ segmented, phone, selection, disabled }: TabStripProps) {
+function TabStrip({ type, segmented, phone, selection, disabled }: TabStripProps) {
   return (
     <div className={cn("flex flex-col gap-list-toolbar-rows px-edge py-list-toolbar-y", phone && "sticky top-bar-clear z-10 bg-background")}>
       <ActionRow data-fill-row="">
         {segmented}
         <div className="flex shrink-0">
-          <SelectAllButton selection={selection} disabled={disabled} />
+          {phone ? (
+            <StartSelectingButton selection={selection} label={copy.lists.bulk.select(type.labels.title.many)} disabled={disabled} />
+          ) : (
+            <SelectAllButton selection={selection} disabled={disabled} />
+          )}
         </div>
       </ActionRow>
     </div>
@@ -182,7 +187,7 @@ function ArchivedTab({ type, tabs }: { type: EntityType; tabs: readonly PageNavI
         beside="bottom-0 flex flex-col"
         ready={ready}
         className="flex flex-1 flex-col"
-        strip={(segmented, phone) => <TabStrip segmented={segmented} phone={phone} selection={selection} disabled={!ready || records.length === 0} />}
+        strip={(segmented, phone) => <TabStrip type={type} segmented={segmented} phone={phone} selection={selection} disabled={!ready || records.length === 0} />}
       >
         <ArchivedRows type={type} archived={archived} restore={restore} />
       </TabPages>
