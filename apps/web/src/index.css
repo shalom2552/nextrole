@@ -2544,47 +2544,47 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
 }
 
 :root {
-  --background: #eeeef2;
-  --foreground: #1c2024;
+  --background: #ffffff;
+  --foreground: #1f2328;
   --card: #ffffff;
-  --card-foreground: #1c2024;
+  --card-foreground: #1f2328;
   --popover: #ffffff;
-  --popover-foreground: #1c2024;
+  --popover-foreground: #1f2328;
   --primary: var(--primary-light, oklch(0.205 0 0));
-  --secondary: #f0f0f3;
-  --secondary-foreground: #1c2024;
-  --muted: rgba(0, 0, 51, 0.06);
-  --muted-foreground: #50545c;
-  --accent: rgba(0, 0, 51, 0.06);
-  --accent-foreground: #1c2024;
-  --destructive: #ad2626;
+  --secondary: #f6f8fa;
+  --secondary-foreground: #1f2328;
+  --muted: rgba(129, 139, 152, 0.12);
+  --muted-foreground: #59636e;
+  --accent: rgba(129, 139, 152, 0.15);
+  --accent-foreground: #1f2328;
+  --destructive: #d1242f;
   --overdue: #98443a;
   --now-line: #d93025;
   --success: #2f9461;
   --warning: oklch(0.64 0.15 65);
-  --border: #cdced6;
-  --input: #b9bbc6;
-  --faint: #555961;
+  --border: #d1d9e0;
+  --input: #d1d9e0;
+  --faint: #626a74;
   --card-tint: 16%;
   --card-tint-light-min: 0.95;
   --card-tint-light-max: 1;
   --card-tint-edge: 30%;
   --card-icon-tint: 70%;
-  --surface-2: #f0f0f3;
+  --surface-2: #f6f8fa;
   --destructive-tint: rgba(207, 52, 52, 0.08);
-  --rule-strong: #b9bbc6;
-  --control-edge: #80838d;
-  --row-hover: rgba(0, 0, 85, 0.035);
+  --rule-strong: #b7c0ca;
+  --control-edge: #818b98;
+  --row-hover: rgba(129, 139, 152, 0.08);
   --segment-thumb: #ffffff;
   --segment-thumb-shadow: 0 1px 2px rgba(15, 20, 35, 0.1), 0 0 0 1px rgba(15, 20, 35, 0.06);
-  --panel-tint: rgba(0, 0, 51, 0.04);
-  --card-shadow: none;
+  --panel-tint: rgba(129, 139, 152, 0.08);
+  --card-shadow: 0 1px 1px rgba(31, 35, 40, 0.04), 0 1px 2px rgba(31, 35, 40, 0.03);
   --scrolled-under-shadow: 0 2px 4px rgba(15, 20, 35, 0.06);
   --kanban-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-  --field-fill: #f0f0f3;
+  --field-fill: #ffffff;
   --field-disabled: rgba(15, 20, 35, 0.065);
   --field-invalid: var(--destructive);
-  --field-invalid-ring: rgba(173, 38, 38, 0.2);
+  --field-invalid-ring: rgba(209, 36, 47, 0.2);
   --switch-knob: #ffffff;
   --switch-knob-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
   --dot-ring: rgba(15, 20, 35, 0.16);
@@ -2596,20 +2596,20 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   --destructive-fill: var(--destructive);
   --on-destructive: #ffffff;
   --radius: 0.4375rem;
-  --sidebar: #d5d5dd;
-  --sidebar-foreground: #4a4e56;
-  --sidebar-accent: rgba(0, 0, 51, 0.08);
-  --sidebar-accent-foreground: #1c2024;
-  --sidebar-border: #b9bbc6;
+  --sidebar: #f6f8fa;
+  --sidebar-foreground: #59636e;
+  --sidebar-accent: rgba(129, 139, 152, 0.18);
+  --sidebar-accent-foreground: #1f2328;
+  --sidebar-border: #d1d9e0;
   --sidebar-ring: var(--ring);
 }
 
 :root {
   --primary-foreground: oklch(from var(--primary) calc(0.205 + 0.78 * clamp(0, (0.578 - l) * 1000, 1)) 0 0);
   --primary-hover: oklch(from var(--primary) calc(l + 0.06 - 0.12 * clamp(0, (l - 0.5) * 1000, 1)) c h);
-  --primary-ink: oklch(from var(--primary) min(l, 0.455) c h);
+  --primary-ink: oklch(from var(--primary) min(l, 0.5) c h);
   --primary-tint: oklch(from var(--primary-ink) l c h / 0.11);
-  --ring: oklch(from var(--primary-ink) max(calc(l + (1 - l) * 0.15), 0.55) c h);
+  --ring: oklch(from var(--primary-ink) max(calc(l + (1 - l) * 0.2), 0.56) c h);
   --focus-field: 0 0 0 calc(var(--spacing-focus-outline) - var(--spacing-hairline)) var(--ring);
 }
 
