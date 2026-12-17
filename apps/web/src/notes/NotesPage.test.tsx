@@ -212,6 +212,34 @@ test("on a phone the segments sit above the search row, where other lists keep t
   }
 });
 
+const touch = { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, clientY: 300 };
+
+function swipe(on: Element, from: number, to: number, dy = 0) {
+  fireEvent.pointerDown(on, { ...touch, clientX: from });
+  fireEvent.pointerMove(window, { ...touch, clientX: (from + to) / 2, clientY: touch.clientY + dy / 2 });
+  fireEvent.pointerUp(window, { ...touch, clientX: to, clientY: touch.clientY + dy });
+}
+
+const shownSegment = () => new URLSearchParams(window.location.search).get("show");
+
+test("on a phone a sideways swipe on the cards moves to the next or previous segment, and an upward drag does not", async () => {
+  vi.stubGlobal("innerWidth", 390);
+  await openNotes();
+
+  swipe(cardOf("Ideas"), 300, 150);
+  await waitFor(() => expect(shownSegment()).toBe("notes"));
+  swipe(cardOf("Ideas"), 300, 150);
+  await waitFor(() => expect(shownSegment()).toBe("reminders"));
+  await waitFor(() => expect(screen.getByRole("radio", { name: words.segments.reminders }).getAttribute("aria-checked")).toBe("true"));
+
+  swipe(cardOf("Update CV"), 200, 190, -200);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  expect(shownSegment()).toBe("reminders");
+
+  swipe(cardOf("Update CV"), 150, 300);
+  await waitFor(() => expect(shownSegment()).toBe("notes"));
+});
+
 test("with no Notes, All says so and offers New Note", async () => {
   setup([]);
   await openAddress("/notes");

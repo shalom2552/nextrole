@@ -1,6 +1,7 @@
 import { copy, type EntityType, type RecordHit, optionLists, searchTypeOf, searchTypes, viewState, viewTitle, wordsRank } from "@nextrole/shared";
 import { ListIcon, type LucideIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { isComposingKey, layerOpen } from "@/lib/key-target";
 import { useSharedValue } from "@/lib/shared-value";
@@ -38,7 +39,7 @@ import { useBelow } from "../hooks/use-below";
 import { useScrollEdges } from "../components/scroll-edges";
 import { useRecordSearch } from "../search/api";
 import { HitRow, hitValue } from "../search/HitRow";
-import { type Command, type CommandGroup as Group, type CommandRun, commandGroups, readPrefix, type SearchScope, searchPrefixes, typePrefixes } from "./commands";
+import { type Command, type CommandGroup as Group, type CommandRun, commandGroups, readPrefix, type SearchScope, searchPrefixes, togglePrefix, typePrefixes } from "./commands";
 import { useCommands } from "./context";
 import { ariaKeys, matchesChord, onMac } from "@/lib/chord";
 import { menuChord, menuKeys } from "./keys";
@@ -120,9 +121,7 @@ export function CommandMenu() {
   return (
     <ResponsiveDialog open={open} onOpenChange={menuOpen.set} title={words.title} bare backToField focusFirstOnPhone afterClose={afterClose}>
       <div className="flex min-h-0 flex-1 flex-col md:h-command-menu md:flex-initial">
-        <SheetBody slot="command-menu" footer={<Hints touch={touch} />}>
-          <CommandRows touch={touch} onChoose={choose} />
-        </SheetBody>
+        <CommandBody touch={touch} onChoose={choose} />
       </div>
     </ResponsiveDialog>
   );
@@ -181,9 +180,34 @@ function FoundItem({ row, touch, onChoose }: { row: FoundRow; touch: boolean; on
   );
 }
 
-function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (run: CommandRun) => void }) {
-  const commands = useCommands();
+function CommandBody({ touch, onChoose }: { touch: boolean; onChoose: (run: CommandRun) => void }) {
   const [search, setSearch] = useState("");
+  const box = useRef<HTMLTextAreaElement>(null);
+
+  function choosePrefix(prefix: string) {
+    const next = togglePrefix(search, prefix);
+    flushSync(() => setSearch(next));
+    box.current?.focus();
+    box.current?.setSelectionRange(next.length, next.length);
+  }
+
+  return (
+    <SheetBody slot="command-menu" footer={<Hints touch={touch} active={readPrefix(search).prefix} onPrefix={choosePrefix} />}>
+      <CommandRows touch={touch} search={search} setSearch={setSearch} box={box} onChoose={onChoose} />
+    </SheetBody>
+  );
+}
+
+interface CommandRowsProps {
+  touch: boolean;
+  search: string;
+  setSearch: (search: string) => void;
+  box: RefObject<HTMLTextAreaElement | null>;
+  onChoose: (run: CommandRun) => void;
+}
+
+function CommandRows({ touch, search, setSearch, box, onChoose }: CommandRowsProps) {
+  const commands = useCommands();
   const { scope, term: typed } = readPrefix(search);
   const typeScope = scope?.kind === "records" ? scope.type : undefined;
   const searching = typeScope !== undefined || (scope === undefined && typed !== "");
@@ -229,7 +253,7 @@ function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (run: Comm
   return (
     <PickerCommand label={words.title} shouldFilter={false} value={highlighted} onValueChange={setActive}>
       <div data-slot="command-search" className="relative flex shrink-0 flex-col">
-        <PickerSearch value={search} onValueChange={setSearch} name={inputName("commands", "search")} label={words.title} placeholder={words.placeholder} />
+        <PickerSearch ref={box} value={search} onValueChange={setSearch} name={inputName("commands", "search")} label={words.title} placeholder={words.placeholder} />
         {!touch && (
           <span className="pointer-events-none absolute -top-menu-pad end-picker-item-x bottom-menu-pad flex items-center">
             <Kbd aria-hidden chord={menuKeys.close} />
@@ -294,7 +318,7 @@ function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (run: Comm
   );
 }
 
-function PhonePrefixes() {
+function PhonePrefixes({ active, onPrefix }: { active?: string; onPrefix: (prefix: string) => void }) {
   const row = useRef<HTMLDivElement>(null);
   const { more, measure } = useScrollEdges(row);
   return (
@@ -305,18 +329,28 @@ function PhonePrefixes() {
       onScroll={measure}
       className="edge-fade flex min-w-0 gap-keys overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none]"
     >
-      {searchPrefixes.map(({ prefix }) => (
-        <Kbd key={prefix} typed={prefix} className="shrink-0" />
+      {searchPrefixes.map(({ prefix, label }) => (
+        <button
+          key={prefix}
+          type="button"
+          aria-label={label}
+          aria-pressed={prefix === active}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => onPrefix(prefix)}
+          className="group shrink-0 rounded-key"
+        >
+          <Kbd typed={prefix} className="group-aria-pressed:border-primary group-aria-pressed:bg-primary group-aria-pressed:text-primary-foreground" />
+        </button>
       ))}
     </div>
   );
 }
 
-function Hints({ touch }: { touch: boolean }) {
+function Hints({ touch, active, onPrefix }: { touch: boolean; active?: string; onPrefix: (prefix: string) => void }) {
   if (touch) {
     return (
       <div className="flex min-w-0 items-center text-menu-note text-muted-foreground">
-        <PhonePrefixes />
+        <PhonePrefixes active={active} onPrefix={onPrefix} />
       </div>
     );
   }

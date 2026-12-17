@@ -1,8 +1,8 @@
-import { copy, type EntityRecord, entityTitle, noteType, readNoteColor } from "@nextrole/shared";
+import { copy, type EntityRecord, entityTitle, type ListState, noteType, readNoteColor } from "@nextrole/shared";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useVirtualizer, useWindowVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
 import { type LucideIcon, StickyNoteIcon } from "lucide-react";
-import { type FocusEvent, type ReactNode, type RefObject, useDeferredValue, useId, useMemo, useRef, useState } from "react";
+import { type FocusEvent, type RefObject, useDeferredValue, useId, useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { loadFailure, settledQuery } from "../api/query-client";
@@ -15,6 +15,8 @@ import { Page } from "../components/Page";
 import { RecordSectionEmpty } from "../components/RecordLayout";
 import type { RowWrite } from "../components/RowActions";
 import { SegmentedControl } from "../components/SegmentedControl";
+import { placeBeside, SlidePanel } from "../components/TabPages";
+import { useSlides } from "../components/tab-slide";
 import { useArchiveEntity, useDeleteEntity } from "../entities/api";
 import { newLabel, newPath } from "../entities/paths";
 import { useBelow } from "../hooks/use-below";
@@ -29,7 +31,7 @@ import { GroupName } from "../components/GroupBand";
 import { FoldButton } from "../components/FoldButton";
 import { usePaletteHex } from "../option-lists/colors";
 import { type CardActions, NoteCard } from "./NoteCard";
-import { groupNotes, type NoteGroup, type NoteGroups, type NoteSegment, notePreview, readSegment, segmentParam, useShownNotes } from "./note-cards";
+import { groupNotes, type ListedNotes, type NoteGroup, type NoteGroups, type NoteSegment, noteSegments, notePreview, readSegment, segmentParam, useShownNotes } from "./note-cards";
 import { useMarkDone } from "../entities/use-mark-done";
 import { useMarkNotDone } from "./use-mark-done";
 import { useNoteColoring } from "./note-color";
@@ -46,6 +48,10 @@ const emptyLooks: Record<NoteSegment, { icon: LucideIcon; title: string; descrip
   reminders: { icon: reminderIcon, ...words.empty.reminders },
 };
 
+const segmentOptions = noteSegments.map((value) => ({ value, label: words.segments[value] }));
+
+const newSearchOf = (segment: NoteSegment, today: string) => (segment === "reminders" ? { reminder: today } : undefined);
+
 export function NotesPage() {
   const { data: loaded, ...query } = useListData(noteType);
   const list = useListState(useListUrl(noteType, noViews.data), loaded, noViews);
@@ -59,40 +65,46 @@ export function NotesPage() {
   const data = list.data;
   const searchBox = useRef<HTMLTextAreaElement>(null);
   const region = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const shown = useShownNotes(data, state, today, segment);
   const coloring = useNoteColoring();
   const [foldOpen, setFoldOpen] = useState(false);
   const actions = useCardActions(shown ?? noNotes, region, coloring.choose);
-  const newNote = { to: newPath(noteType), search: segment === "reminders" ? { reminder: today } : undefined };
+  const newNote = { to: newPath(noteType), search: newSearchOf(segment, today) };
   const create = data?.records.length === 0 ? undefined : { label: newLabel(noteType), ...newNote };
 
-  const choose = (next: NoteSegment) => void navigate({ to: ".", search: (previous: Record<string, unknown>) => ({ ...previous, [segmentParam]: next === "all" ? undefined : next }), replace: true });
+  const go = (index: number) => {
+    const next = noteSegments[index];
+    return next && navigate({ to: ".", search: (previous: Record<string, unknown>) => ({ ...previous, [segmentParam]: next === "all" ? undefined : next }), replace: true });
+  };
 
   const clearSearch = () => {
     list.change({ search: "" });
     if (!phone) searchBox.current?.focus();
   };
 
-  const segments = (
-    <SegmentedControl<NoteSegment>
-      label={words.show}
-      options={[
-        { value: "all", label: words.segments.all },
-        { value: "notes", label: words.segments.notes },
-        { value: "reminders", label: words.segments.reminders },
-      ]}
-      value={segment}
-      onChange={choose}
-    />
-  );
-
   const failure = loadFailure({ ...query, data });
-  const searched = state.search.trim() !== "";
-  let body: ReactNode;
-  if (failure) body = <LoadError title={copy.common.loadError(labels.title.many)} error={failure} onRetry={() => void query.refetch()} />;
-  else if (!shown || !data) body = <CardsLoading />;
-  else if (shown.length > 0) body = <NoteCards notes={shown} segment={segment} today={today} now={now} actions={actions} fold={{ open: foldOpen, toggle: () => setFoldOpen((open) => !open) }} />;
-  else body = <ListEmpty type={noteType} hiding={searched ? "search" : null} onClear={clearSearch} newSearch={newNote.search} none={emptyLooks[segment]} />;
+  const shared: BodyShared = {
+    failure,
+    retry: () => void query.refetch(),
+    loaded: data !== undefined,
+    searched: state.search.trim() !== "",
+    clearSearch,
+    today,
+    now,
+    actions,
+    fold: { open: foldOpen, toggle: () => setFoldOpen((open) => !open) },
+  };
+  const slideItems = noteSegments.map((each) => ({ content: () => <BesideNotes segment={each} data={data} state={state} shared={shared} /> }));
+  const slides = useSlides(panel, noteSegments.indexOf(segment), slideItems, go, phone, shown !== undefined && data !== undefined);
+
+  const choose = (next: NoteSegment) => {
+    if (!phone) return void go(noteSegments.indexOf(next));
+    placeBeside(panel.current);
+    slides.pick(noteSegments.indexOf(next));
+  };
+
+  const segments = <SegmentedControl<NoteSegment> label={words.show} options={segmentOptions} value={phone ? (noteSegments[slides.shown] ?? segment) : segment} onChange={choose} />;
 
   return (
     <Page title={labels.title.many} layout="collection">
@@ -106,11 +118,37 @@ export function NotesPage() {
             tools={phone ? undefined : segments}
           />
         </div>
-        {body}
+        <SlidePanel panel={panel} phone={phone} slides={slides} items={slideItems} beside="bottom-0 flex flex-col" className="flex flex-col md:flex-1">
+          <NotesBody notes={shown} segment={segment} shared={shared} />
+        </SlidePanel>
       </div>
       {coloring.picker}
     </Page>
   );
+}
+
+interface BodyShared {
+  failure: ReturnType<typeof loadFailure>;
+  retry: () => void;
+  loaded: boolean;
+  searched: boolean;
+  clearSearch: () => void;
+  today: string;
+  now: Date;
+  actions: CardActions;
+  fold: Fold;
+}
+
+function NotesBody({ notes, segment, shared }: { notes: readonly EntityRecord[] | undefined; segment: NoteSegment; shared: BodyShared }) {
+  const { failure, today } = shared;
+  if (failure) return <LoadError title={copy.common.loadError(labels.title.many)} error={failure} onRetry={shared.retry} />;
+  if (!notes || !shared.loaded) return <CardsLoading />;
+  if (notes.length > 0) return <NoteCards notes={notes} segment={segment} today={today} now={shared.now} actions={shared.actions} fold={shared.fold} />;
+  return <ListEmpty type={noteType} hiding={shared.searched ? "search" : null} onClear={shared.clearSearch} newSearch={newSearchOf(segment, today)} none={emptyLooks[segment]} />;
+}
+
+function BesideNotes({ segment, data, state, shared }: { segment: NoteSegment; data: ListedNotes | undefined; state: ListState; shared: BodyShared }) {
+  return <NotesBody notes={useShownNotes(data, state, shared.today, segment)} segment={segment} shared={shared} />;
 }
 
 function CardsLoading() {

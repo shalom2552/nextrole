@@ -3,7 +3,7 @@ import { RocketIcon } from "lucide-react";
 import { expect, test } from "vitest";
 import { entityNavItems } from "../entities/parts";
 import { appNav } from "../router";
-import { appCommands, type Command, commandsFor } from "./commands";
+import { appCommands, type Command, commandsFor, togglePrefix } from "./commands";
 import { chordParts } from "@/lib/chord";
 
 const goTo = copy.common.goTo;
@@ -84,4 +84,12 @@ test("New Interaction fills in the Contact, Application or Organization it start
   expect(run.from?.({ type: "applications", id: "a1" })).toEqual({ applications: "a1" });
   expect(run.from?.({ type: "organizations", id: "o1" })).toEqual({ organizations: "o1" });
   expect(run.from?.({ type: "notes", id: "n1" })).toBeUndefined();
+});
+
+test("a prefix goes in front of the text, swaps the one there, keeping the rest, and comes off when it is already there", () => {
+  const { goTo, actions } = copy.app.commands.prefixes;
+  expect(togglePrefix("hal", goTo)).toBe(`${goTo} hal`);
+  expect(togglePrefix("", goTo)).toBe(`${goTo} `);
+  expect(togglePrefix(`${actions}theme dark`, goTo)).toBe(`${goTo} theme dark`);
+  expect(togglePrefix(`  ${goTo.toUpperCase()} hal`, goTo)).toBe("hal");
 });

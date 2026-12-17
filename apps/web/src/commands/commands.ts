@@ -51,10 +51,22 @@ export const searchPrefixes: readonly SearchPrefix[] = [
   ...typePrefixes.map(({ prefix, type }): SearchPrefix => ({ prefix, label: words.only(type.labels.title.many), scope: { kind: "records", type } })),
 ];
 
-export function readPrefix(typed: string): { scope?: SearchScope; term: string } {
+function prefixOf(typed: string) {
   const lower = typed.trimStart().toLowerCase();
-  const found = searchPrefixes.find(({ prefix }) => lower.startsWith(prefix));
-  return found ? { scope: found.scope, term: typed.trimStart().slice(found.prefix.length).trim() } : { term: typed.trim() };
+  return searchPrefixes.find(({ prefix }) => lower.startsWith(prefix));
+}
+
+const afterPrefix = (typed: string, prefix: string) => typed.trimStart().slice(prefix.length).trimStart();
+
+export function readPrefix(typed: string): { prefix?: string; scope?: SearchScope; term: string } {
+  const found = prefixOf(typed);
+  return found ? { prefix: found.prefix, scope: found.scope, term: afterPrefix(typed, found.prefix).trimEnd() } : { term: typed.trim() };
+}
+
+export function togglePrefix(typed: string, prefix: string): string {
+  const found = prefixOf(typed)?.prefix;
+  const rest = found ? afterPrefix(typed, found) : typed.trimStart();
+  return found === prefix ? rest : `${prefix} ${rest}`;
 }
 
 export interface CommandContext {

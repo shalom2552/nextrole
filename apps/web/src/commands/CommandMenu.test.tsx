@@ -793,6 +793,39 @@ test("the hint line names the command prefixes on desktop, and every prefix on a
   expect(prefixes()).toEqual(expect.arrayContaining([words.prefixes.lists, words.prefixes.views, words.typePrefixes.notes, words.typePrefixes.organizations]));
 });
 
+test("on a phone a prefix chip puts its prefix in front of the text, swaps another, and comes off on a second tap, keeping focus in the box", async () => {
+  vi.stubGlobal("innerWidth", 400);
+  await openContacts();
+  const { dialog, search } = await typeInMenu("hal");
+  const box = search as HTMLTextAreaElement;
+  const chip = (prefix: string) => within(dialog).getByRole("button", { name: searchPrefixes.find((each) => each.prefix === prefix)?.label });
+  const tap = (prefix: string) => {
+    expect(fireEvent.mouseDown(chip(prefix))).toBe(false);
+    fireEvent.click(chip(prefix));
+  };
+  const pressed = () =>
+    within(dialog)
+      .queryAllByRole("button", { pressed: true })
+      .map((button) => button.textContent);
+  const org = words.typePrefixes.organizations ?? "";
+  act(() => box.focus());
+
+  tap(words.prefixes.goTo);
+  expect(box.value).toBe(`${words.prefixes.goTo} hal`);
+  expect(pressed()).toEqual([words.prefixes.goTo]);
+  expect(document.activeElement).toBe(box);
+  expect(box.selectionStart).toBe(box.value.length);
+
+  tap(org);
+  expect(box.value).toBe(`${org} hal`);
+  expect(pressed()).toEqual([org]);
+
+  tap(org);
+  expect(box.value).toBe("hal");
+  expect(pressed()).toEqual([]);
+  expect(document.activeElement).toBe(box);
+});
+
 test("Ctrl+J moves the highlight down and Ctrl+K moves it up, and the menu stays open", async () => {
   await openContacts();
   const { dialog, search } = await typeInMenu("set: theme");

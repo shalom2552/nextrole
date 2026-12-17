@@ -29,7 +29,7 @@ import { useMemo } from "react";
 import { dueTone, type WhenTone } from "../components/when-tone";
 import { dayTimeText } from "../entities/fields/cells";
 
-const noteSegments = ["all", "notes", "reminders"] as const;
+export const noteSegments = ["all", "notes", "reminders"] as const;
 
 export type NoteSegment = (typeof noteSegments)[number];
 
@@ -69,7 +69,7 @@ export function segmentNotes(records: readonly EntityRecord[], segment: NoteSegm
   return segment === "notes" ? split.notes.toSorted(pinnedNewest) : split.reminders;
 }
 
-interface ListedNotes {
+export interface ListedNotes {
   records: readonly EntityRecord[];
   fields: readonly ListField[];
   context: ListContext;

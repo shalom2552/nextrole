@@ -1,13 +1,13 @@
-import { type ComponentProps, memo, type ReactNode, useRef } from "react";
+import { type ComponentProps, memo, type ReactNode, type RefObject, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
 import { scrollerOf } from "./page-scroller";
 import type { PageNavItem } from "./PageNav";
 import { SegmentedNav } from "./SegmentedNav";
 import type { Step } from "./swipe";
-import { useTabSlide } from "./tab-slide";
+import { type Slide, type Slides, useTabSlide } from "./tab-slide";
 
-function placeBeside(panel: HTMLElement | null) {
+export function placeBeside(panel: HTMLElement | null) {
   if (!panel) return;
   const top = `${scrollerOf(panel).scrollTop}px`;
   for (const pane of panel.querySelectorAll<HTMLElement>("[data-beside]")) pane.style.top = top;
@@ -29,6 +29,33 @@ const BesidePage = memo(function BesidePage({ step, className, content }: { step
   );
 });
 
+interface SlidePanelProps extends Omit<ComponentProps<"div">, "ref"> {
+  panel: RefObject<HTMLDivElement | null>;
+  phone: boolean;
+  slides: Slides;
+  items: readonly Slide[];
+  beside: string;
+}
+
+export function SlidePanel({ panel, phone, slides, items, beside, className, children, ...panelProps }: SlidePanelProps) {
+  const previous = slides.previous === undefined ? undefined : items[slides.previous]?.content;
+  const next = slides.next === undefined ? undefined : items[slides.next]?.content;
+  return (
+    <div
+      ref={panel}
+      {...panelProps}
+      onPointerDown={phone ? () => placeBeside(panel.current) : undefined}
+      className={cn("relative", className, phone && "touch-pan-y touch-pinch-zoom overflow-x-clip")}
+    >
+      <div data-pager={phone ? "" : undefined} className="flex flex-1 flex-col">
+        {children}
+        {previous && <BesidePage key={slides.previous} step={-1} className={beside} content={previous} />}
+        {next && <BesidePage key={slides.next} step={1} className={beside} content={next} />}
+      </div>
+    </div>
+  );
+}
+
 interface TabPagesProps extends Omit<ComponentProps<"div">, "ref"> {
   label: string;
   items: readonly PageNavItem[];
@@ -37,12 +64,10 @@ interface TabPagesProps extends Omit<ComponentProps<"div">, "ref"> {
   ready?: boolean;
 }
 
-export function TabPages({ label, items, strip, beside, ready, className, children, ...panelProps }: TabPagesProps) {
+export function TabPages({ label, items, strip, beside, ready, children, ...panelProps }: TabPagesProps) {
   const phone = useBelow("md");
   const panel = useRef<HTMLDivElement>(null);
   const tabs = useTabSlide(panel, items, phone, ready);
-  const previous = tabs.previous === undefined ? undefined : items[tabs.previous]?.content;
-  const next = tabs.next === undefined ? undefined : items[tabs.next]?.content;
   const segmented = phone ? (
     <SegmentedNav
       label={label}
@@ -59,18 +84,9 @@ export function TabPages({ label, items, strip, beside, ready, className, childr
   return (
     <>
       {strip(segmented, phone)}
-      <div
-        ref={panel}
-        {...panelProps}
-        onPointerDown={phone ? () => placeBeside(panel.current) : undefined}
-        className={cn("relative", className, phone && "touch-pan-y touch-pinch-zoom overflow-x-clip")}
-      >
-        <div data-pager={phone ? "" : undefined} className="flex flex-1 flex-col">
-          {children}
-          {previous && <BesidePage key={tabs.previous} step={-1} className={beside} content={previous} />}
-          {next && <BesidePage key={tabs.next} step={1} className={beside} content={next} />}
-        </div>
-      </div>
+      <SlidePanel panel={panel} phone={phone} slides={tabs} items={items} beside={beside} {...panelProps}>
+        {children}
+      </SlidePanel>
     </>
   );
 }
