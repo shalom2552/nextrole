@@ -84,7 +84,15 @@ type HandButtonProps = { line: GoalLine; more: boolean; counting: HandCount };
 function HandButton({ line, more, counting }: HandButtonProps) {
   const label = more ? words.more(line.name) : words.fewer(line.name);
   const none = !more && counting.shown(line) === 0;
-  return <IconButton label={label} icon={more ? PlusIcon : MinusIcon} aria-disabled={none || undefined} className={softDisabled} onClick={() => !none && counting.press(line, more)} />;
+  return (
+    <IconButton
+      label={label}
+      icon={more ? PlusIcon : MinusIcon}
+      aria-disabled={none || undefined}
+      className={cn(softDisabled, "pointer-coarse:size-button-hit")}
+      onClick={() => !none && counting.press(line, more)}
+    />
+  );
 }
 
 const shownCount = (line: GoalLine, counting: HandCount | undefined) => (counting ? counting.shown(line) : line.count);
@@ -102,7 +110,10 @@ export function GoalRows({ lines, counting, bar = false, className }: { lines: r
 function GoalRow({ line, counting, bar }: { line: GoalLine; counting: HandCount | undefined; bar: boolean }) {
   const count = shownCount(line, counting);
   return (
-    <li data-slot="goal-row" className={cn("col-span-full grid min-h-compact-row grid-cols-subgrid items-center border-b px-card last:border-b-0", bar && "gap-y-label py-linked-row-y")}>
+    <li
+      data-slot="goal-row"
+      className={cn("col-span-full grid min-h-compact-row grid-cols-subgrid pointer-coarse:min-h-button-hit items-center border-b px-card last:border-b-0", bar && "gap-y-label py-linked-row-y")}
+    >
       <span className={cn("flex min-w-0 items-center pe-inline", !counting && "col-span-2")}>
         {!bar && (
           <span className="flex w-avatar shrink-0 justify-center">

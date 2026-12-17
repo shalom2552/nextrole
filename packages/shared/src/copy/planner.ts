@@ -12,7 +12,7 @@ export const planner = {
   show: "Show",
   routine: terms.routine.title,
   weekdays: "Weekdays",
-  week: "Week",
+  week: "Setup",
   onTheseDays: "On These Days",
   loadError: common.loadError(terms.routineBlock.title.many),
 };
