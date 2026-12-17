@@ -9,7 +9,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../api/query-client";
 import { testId } from "../option-lists/fake-api";
 import { UndoProvider } from "../undo/undo";
-import { type FakeDashboardApi, fakeDashboardApi } from "./fake-api";
+import { type FakeDashboardApi, fakeDashboardApi, soleCard } from "./fake-api";
 import { defineWidgetKind, type WidgetKind } from "./kind";
 import { type ShownWidget, shownWidgets } from "./kinds";
 import { WidgetFrame } from "./WidgetFrame";
@@ -67,7 +67,7 @@ function renderFrame(kind: WidgetKind, options: Record<string, unknown> = {}, pr
   api = fakeDashboardApi({ ...defaultDashboard, widgets: [widget] });
   vi.stubGlobal("fetch", api.fetch);
   const shown = shownWidgets([widget], [kind])[0] as ShownWidget;
-  const component = () => <WidgetFrame shown={shown} editControls={props.editControls} />;
+  const component = () => <WidgetFrame menu={soleCard} shown={shown} editControls={props.editControls} />;
   const router = createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() });
   render(
     <QueryClientProvider client={createQueryClient()}>
@@ -99,14 +99,13 @@ test("the frame is a region named by the kind's title, with its icon and body", 
   expect(within(region).getByRole("link", { name: "Inside Link" })).toBeDefined();
 });
 
-test("a kind with no options has no gear, and one with options always shows it", async () => {
+test("a kind with no options still has a gear, holding Remove Widget and no Width on a one-column card", async () => {
   renderFrame(plain);
-  await screen.findByRole("region", { name: plain.words.title });
-  expect(screen.queryByRole("button")).toBeNull();
+  const menu = await openMenu(plain.words.title);
 
-  cleanup();
-  renderFrame(sample);
-  expect(await gear(sample.words.title)).toBeDefined();
+  expect(within(menu).getByRole("button", { name: copy.dashboard.edit.removeWidget })).toBeDefined();
+  expect(within(menu).queryByRole("group", { name: copy.dashboard.edit.width })).toBeNull();
+  expect(within(menu).queryByRole("option", { name: copy.dashboard.edit.hideEmpty })).toBeNull();
 });
 
 test("the gear lists each option under its label, with the current choice checked", async () => {
@@ -203,7 +202,6 @@ test("an option the body edits stays out of the gear, and the body saves it as o
   const widget = renderFrame(noted, { line: "first" });
 
   expect(await screen.findByText(`${widget.id} ${noted.words.title} holds first`)).toBeDefined();
-  expect(screen.queryByRole("button", { name: copy.dashboard.settings(noted.words.title) })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Keep Line" }));
 
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", body: { options: { id: widget.id, options: { line: "kept" } } } }]));

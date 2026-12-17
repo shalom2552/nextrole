@@ -25,7 +25,7 @@ import { answerEmpty } from "../../notifications/fake-api";
 import { reminderIcon } from "../../notifications/look";
 import { testId } from "../../option-lists/fake-api";
 import { UndoProvider } from "../../undo/undo";
-import { drawWidgetsWide } from "../fake-api";
+import { drawWidgetsWide, soleCard } from "../fake-api";
 import { widgetKinds } from "../kinds";
 import { WidgetFrame } from "../WidgetFrame";
 import reminders from "./reminders";
@@ -71,7 +71,7 @@ function renderWidgets(records: EntityRecord[], widgets: Widget[], answer?: Answ
   const component = () => (
     <>
       {widgets.map((one) => (
-        <WidgetFrame key={one.id} shown={{ widget: one, kind: reminders, title: words.title }} />
+        <WidgetFrame menu={soleCard} key={one.id} shown={{ widget: one, kind: reminders, title: words.title }} />
       ))}
     </>
   );

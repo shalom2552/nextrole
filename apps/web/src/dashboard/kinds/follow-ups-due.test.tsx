@@ -24,7 +24,7 @@ import { waitingPath } from "../../interactions/api";
 import { answerEmpty, noWaiting } from "../../notifications/fake-api";
 import { testId } from "../../option-lists/fake-api";
 import { UndoProvider } from "../../undo/undo";
-import { drawWidgetsWide } from "../fake-api";
+import { drawWidgetsWide, soleCard } from "../fake-api";
 import { widgetKinds } from "../kinds";
 import { WidgetFrame } from "../WidgetFrame";
 import followUpsDue from "./follow-ups-due";
@@ -82,7 +82,7 @@ function renderWidgets(records: Record<string, EntityRecord[]>, widgets: Widget[
   const component = () => (
     <>
       {widgets.map((one) => (
-        <WidgetFrame key={one.id} shown={{ widget: one, kind: followUpsDue, title: followUpsDue.words.title }} />
+        <WidgetFrame menu={soleCard} key={one.id} shown={{ widget: one, kind: followUpsDue, title: followUpsDue.words.title }} />
       ))}
     </>
   );

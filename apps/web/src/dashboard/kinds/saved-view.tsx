@@ -147,7 +147,7 @@ interface ChooseProps {
 
 function Choose({ state, action, openMenu }: ChooseProps) {
   return (
-    <WidgetEmpty title={state.title} description={state.description}>
+    <WidgetEmpty title={state.title} description={state.description} setup>
       <Button variant="outline" onClick={() => openMenu("view")}>
         <ListFilterIcon />
         {action}
@@ -359,7 +359,7 @@ function CutBoard({ type, resolved, fields, board: { field, cards, own }, cut, a
   const shown = columns.columns.reduce((sum, column) => sum + (column.hidden ? 0 : column.rows.length), 0);
   const list = field.field?.kind === "singleOption" ? definitionOf(field.field.list) : undefined;
   const name = useCallback((record: EntityRecord) => entityTitle(resolved, record), [resolved]);
-  const allHidden = <WidgetEmpty title={copy.lists.board.allHidden(list ? list.title : field.label)} description={copy.lists.board.allHiddenBody} />;
+  const allHidden = <WidgetEmpty title={copy.lists.board.allHidden(list ? list.title : field.label)} description={copy.lists.board.allHiddenBody} setup />;
   const note = columns.hidden > 0 ? words.hiddenColumns(columns.hidden) : undefined;
   const open = useMemo(() => viewOpening({ view: cut.view, type }), [cut.view, type]);
   const cutBoard = useMemo<KanbanCut>(
@@ -410,6 +410,7 @@ export default defineWidgetKind<ViewOptions>({
   width: 2,
   several: true,
   rank: 4,
+  hidesWhenEmpty: true,
   options: {
     view: {
       label: words.options.view,

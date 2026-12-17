@@ -11,7 +11,7 @@ import { fakeEntitiesApi, testRecord } from "../../entities/fake-api";
 import { answerEmpty } from "../../notifications/fake-api";
 import { testId } from "../../option-lists/fake-api";
 import { UndoProvider } from "../../undo/undo";
-import { drawWidgetsWide } from "../fake-api";
+import { drawWidgetsWide, soleCard } from "../fake-api";
 import { widgetKinds } from "../kinds";
 import { WidgetFrame } from "../WidgetFrame";
 import tasks from "./tasks";
@@ -49,7 +49,7 @@ let place: (shown: boolean) => void = () => {};
 function Placed({ placed }: { placed: Widget }) {
   const [shown, setShown] = useState(true);
   place = setShown;
-  return shown ? <WidgetFrame shown={{ widget: placed, kind: tasks, title: words.title }} /> : null;
+  return shown ? <WidgetFrame menu={soleCard} shown={{ widget: placed, kind: tasks, title: words.title }} /> : null;
 }
 
 function renderTasks(records: EntityRecord[], options: Record<string, unknown> = {}) {

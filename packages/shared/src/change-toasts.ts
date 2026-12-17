@@ -26,6 +26,7 @@ export const undoToasts: Readonly<Record<ChangeKind, boolean>> = {
   restored: true,
   deleted: true,
   removed: true,
+  hidden: true,
 };
 
 export type Said =

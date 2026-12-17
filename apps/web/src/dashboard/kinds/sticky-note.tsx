@@ -195,7 +195,7 @@ function OpenNote({ title, options: { note } }: WidgetBodyProps<NoteOptions>) {
   return <OpenButton title={title} words={words} to={recordPath(noteType, query.data.id)} where={noteType.labels.title.many} />;
 }
 
-function NoteMenu({ title, options, save, touch, close, openOption }: WidgetMenuProps<NoteOptions>) {
+function NoteMenu({ title, options, save, touch, close, openOption, cardItems, cardFooter }: WidgetMenuProps<NoteOptions>) {
   const { note } = options;
   const shown = useShownNote(note);
   const record = shown?.data;
@@ -210,7 +210,9 @@ function NoteMenu({ title, options, save, touch, close, openOption }: WidgetMenu
             <SubViewItem id={noteRow} label={noteType.labels.title.one} value={chosen} touch={touch} onOpen={() => openOption("note")} />
             {record && <NoteColorItem record={record} touch={touch} onOpen={() => openView(colorView)} />}
             <PickGroup name={heightKey} option={heightOption} options={options} touch={touch} onPick={(_, value) => void save({ height: value as NoteHeight })} />
+            {cardItems}
           </PickerList>
+          {cardFooter}
         </PickerCommand>
       )}
     >

@@ -71,7 +71,6 @@ test("it shows a tile per Stage in the Stage list's order, empty Stages too, eac
   const shown = await tiles();
   expect(shown.map((tile) => tileText(tile)[0])).toEqual(stagesInOrder);
   expect(shown.map((tile) => tileText(tile)[1])).toEqual(["3", "1", "0", "0", "1"]);
-  expect(screen.queryByRole("button", { name: copy.dashboard.settings(words.title) })).toBeNull();
 });
 
 test("a tile says how many need you, Follow-Up Due or Quiet, only when some do, and keeps that line empty otherwise so every tile is one height", async () => {

@@ -58,6 +58,7 @@ export const changes = {
       restored: "restored",
       deleted: "deleted",
       removed: "removed",
+      hidden: "hidden",
     },
     one: (thing: Noun, verb: string) => `${capitalized(thing.sentence.one)} ${verb}`,
     all: (things: Noun, verb: string) => `${capitalized(things.sentence.many)} ${verb}`,

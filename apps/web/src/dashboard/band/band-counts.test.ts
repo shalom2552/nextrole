@@ -1,6 +1,6 @@
-import { copy, type OpenReminder, type Option, type RemindersCut } from "@nextrole/shared";
+import { copy, type DatedItem, type OpenReminder, type Option, type RemindersCut } from "@nextrole/shared";
 import { expect, test } from "vitest";
-import { activeCount, dueCount, firstName, greetingPart } from "./band-counts";
+import { activeCount, dueCount, firstName, greetingPart, nextToday } from "./band-counts";
 
 const words = copy.dashboard.band;
 
@@ -49,4 +49,20 @@ test("active applications leave out closed Stages", () => {
   const stage = (id: string, category: string): Option => ({ id, name: id, position: 0, color: "gray", extras: { category } });
   const stages = [stage("applied", "open"), stage("offer", "won"), stage("rejected", "lost")];
   expect(activeCount(stages, { applied: { applications: 4, needing: 0 }, offer: { applications: 1, needing: 0 }, rejected: { applications: 9, needing: 0 } })).toBe(4);
+});
+
+test("the next thing is the earliest timed item still ahead today; started, done, untimed and other days' items are skipped", () => {
+  const today = "2026-12-18";
+  const item = (id: string, at: string | null, more: Partial<DatedItem> = {}): DatedItem => ({ type: "blocks", id, title: id, field: "start", day: today, at, end: null, color: null, ...more });
+  const now = Date.parse(`${today}T12:00:00.000Z`);
+  const items = [
+    item("started", `${today}T11:00:00.000Z`),
+    item("untimed", null),
+    item("done", `${today}T12:30:00.000Z`, { type: "tasks", done: true }),
+    item("later", `${today}T16:00:00.000Z`),
+    item("next", `${today}T13:00:00.000Z`),
+    item("tomorrow", "2026-12-19T09:00:00.000Z", { day: "2026-12-19" }),
+  ];
+  expect(nextToday(items, today, now)?.item.id).toBe("next");
+  expect(nextToday(items.slice(0, 3), today, now)).toBeUndefined();
 });

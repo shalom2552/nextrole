@@ -783,6 +783,11 @@
   min-width: 0;
   overflow: visible;
 }
+[data-slot="dashboard-widget"][data-gone] > [data-slot="card"] {
+  border-style: dashed;
+  border-color: var(--input);
+  box-shadow: none;
+}
 @property --card-rows {
   syntax: "<integer>";
   inherits: false;

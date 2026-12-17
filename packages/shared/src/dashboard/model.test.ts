@@ -146,4 +146,10 @@ describe("one Widget's options", () => {
     expect(setWidgetOptions(dashboard, id(9), {})).toEqual({ ok: false, refusal: "gone", message: errors.gone });
     expect(setWidgetOptions(dashboard, view.id, { show: 7 })).toEqual({ ok: false, refusal: "invalid", message: copy.dashboard.kinds.savedView.errors.show });
   });
+
+  test("Hide When Empty is kept on every kind and must be on or off", () => {
+    expect(setWidgetOptions(dashboard, view.id, { hideEmpty: true })).toEqual({ ok: true, value: layout([widget(2), { ...view, options: { view: null, show: 5, hideEmpty: true } }]) });
+    expect(setWidgetOptions(dashboard, id(2), { hideEmpty: false })).toEqual({ ok: true, value: layout([{ ...widget(2), options: { hideEmpty: false } }, view]) });
+    expect(setWidgetOptions(dashboard, id(2), { hideEmpty: "yes" })).toEqual({ ok: false, refusal: "invalid", message: errors.hideEmpty });
+  });
 });

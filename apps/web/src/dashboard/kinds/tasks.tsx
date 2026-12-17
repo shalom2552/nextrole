@@ -51,6 +51,7 @@ export default defineWidgetKind({
   width: 1,
   several: false,
   rank: 2,
+  hidesWhenEmpty: true,
   options: { show: showOption(words.shown) },
   Action: OpenTasksPage,
   Body: function Tasks({ options: { show } }) {

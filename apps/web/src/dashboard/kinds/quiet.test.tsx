@@ -11,7 +11,7 @@ import { answerEmpty } from "../../notifications/fake-api";
 import { testId } from "../../option-lists/fake-api";
 import { useUpdateSettings } from "../../settings/api";
 import { UndoProvider } from "../../undo/undo";
-import { drawWidgetsWide } from "../fake-api";
+import { drawWidgetsWide, soleCard } from "../fake-api";
 import { widgetKinds } from "../kinds";
 import { WidgetFrame } from "../WidgetFrame";
 import quiet from "./quiet";
@@ -84,7 +84,7 @@ function renderWidgets(records: Record<string, EntityRecord[]>, widgets: Widget[
     <>
       <QuietAfter days={10} />
       {widgets.map((one) => (
-        <WidgetFrame key={one.id} shown={{ widget: one, kind: quiet, title: quiet.words.title }} />
+        <WidgetFrame menu={soleCard} key={one.id} shown={{ widget: one, kind: quiet, title: quiet.words.title }} />
       ))}
     </>
   );

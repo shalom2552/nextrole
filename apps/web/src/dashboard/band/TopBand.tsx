@@ -1,9 +1,13 @@
-import { type Band, copy, formatLocal, localDate, stagesList } from "@nextrole/shared";
+import { type Band, copy, formatClock, formatLocal, localDate, stagesList } from "@nextrole/shared";
+import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { browserTimeZone } from "../../api/client";
 import { useStageCounts } from "../../applications/stage-counts-api";
+import { useDated } from "../../calendar/api";
 import { useCommands } from "../../commands/context";
+import { useGoalWeek } from "../../goals/api";
 import { useRunCommand } from "../../commands/run";
 import { TileName, Tiles } from "../../components/Tiles";
 import { useMinuteClock } from "../../hooks/use-minute-clock";
@@ -12,7 +16,8 @@ import { useWaitingRows } from "../../interactions/api";
 import { useReminders } from "../../notes/api";
 import { useOptionList } from "../../option-lists/api";
 import { useProfile } from "../../profile/api";
-import { activeCount, dueCount, firstName, greetingPart } from "./band-counts";
+import { useWeekStart } from "../../settings/api";
+import { activeCount, dueCount, firstName, greetingPart, nextToday } from "./band-counts";
 
 const words = copy.dashboard.band;
 
@@ -47,14 +52,22 @@ function Greeting() {
   const today = useToday();
   const now = useMinuteClock();
   const name = firstName(useProfile().data?.fullName);
-  const counts = useDue();
   return (
     <div className="flex min-w-0 flex-col gap-label">
       <p className="text-body text-muted-foreground">{formatLocal(localDate(today), { weekday: "long", month: "long", day: "numeric" })}</p>
       <h2 className="truncate text-record-title">{words.greeting(greetingPart(now.getHours()), name)}</h2>
-      {counts !== null && <p className="min-h-lh text-body">{counts && (counts.due === "0" ? words.nothingDue : words.due(counts.due))}</p>}
+      <NextLine today={today} now={now.getTime()} />
     </div>
   );
+}
+
+function NextLine({ today, now }: { today: string; now: number }) {
+  const timeZone = browserTimeZone();
+  const weekStart = useWeekStart();
+  const range = useMemo(() => ({ from: today, to: today, timeZone, weekStart }), [today, timeZone, weekStart]);
+  const items = useDated(range).data?.items;
+  const next = items && nextToday(items, today, now);
+  return next ? <p className="truncate text-body">{words.next(formatClock(next.at, timeZone), next.item.title)}</p> : null;
 }
 
 function NewButtons({ count }: { count: Band["buttons"] }) {
@@ -73,8 +86,15 @@ function NewButtons({ count }: { count: Band["buttons"] }) {
   );
 }
 
+function useAppliedThisWeek() {
+  const day = useToday();
+  const week = useGoalWeek({ day, timeZone: browserTimeZone(), weekStart: useWeekStart() });
+  return week.data && !week.isPlaceholderData ? week.data.counts.applied : failed(week);
+}
+
 function Numbers() {
   const counts = useDue();
+  const applied = useAppliedThisWeek();
   const stageRead = useStageCounts();
   const stagesRead = useOptionList(stagesList);
   const stageCounts = stageRead.data;
@@ -83,6 +103,7 @@ function Numbers() {
   const tiles = [
     { key: "due", label: words.numbers.due, value: counts === null ? null : counts?.due },
     { key: "active", label: words.numbers.active, value: active },
+    { key: "applied", label: words.numbers.applied, value: applied },
     { key: "quiet", label: words.numbers.quiet, value: counts === null ? null : counts?.quiet },
   ];
   return (

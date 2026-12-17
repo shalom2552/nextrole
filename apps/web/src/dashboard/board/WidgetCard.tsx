@@ -1,19 +1,29 @@
-import { copy, type Widget, type Width, widthChoices } from "@nextrole/shared";
-import { Columns2Icon, Columns3Icon, SquareIcon, Trash2Icon } from "lucide-react";
-import { type CSSProperties, memo } from "react";
+import { copy, type Widget, type Width } from "@nextrole/shared";
+import { Trash2Icon } from "lucide-react";
+import { type CSSProperties, memo, useState } from "react";
 import { cn } from "@/lib/utils";
-import { ChoicePicker } from "../../components/ChoiceField";
 import { IconButton } from "../../components/IconButton";
 import type { Place } from "../drag/board-move";
-import type { WidgetKind } from "../kind";
+import { hidesWhenEmpty, type WidgetKind } from "../kind";
+import { EmptyReport } from "../WidgetEmpty";
 import { WidgetFrame } from "../WidgetFrame";
 import type { CardFocus } from "./card-focus";
 
-export interface CardEdit {
+export interface CardActs {
   setWidth: (id: string, width: Width) => void;
-  setOptions: (id: string, options: Readonly<Record<string, unknown>>) => void;
   remove: (id: string) => void;
+}
+
+export interface CardEdit extends CardActs {
+  setOptions: (id: string, options: Readonly<Record<string, unknown>>) => void;
   place: Place;
+}
+
+export interface CardMenu {
+  width: Width;
+  columns: number;
+  setWidth: (width: Width) => void;
+  remove: () => void;
 }
 
 interface WidgetCardProps {
@@ -22,7 +32,8 @@ interface WidgetCardProps {
   title: string;
   width: number;
   register: CardFocus["register"];
-  edit?: CardEdit;
+  acts: CardActs;
+  edit?: CardEdit | undefined;
   columns?: number;
   lifted?: boolean;
   held?: boolean;
@@ -32,15 +43,17 @@ export const slotLook = "rounded-card outline outline-dashed outline-rule-strong
 
 const words = copy.dashboard.edit;
 
-const widthIcons = { 1: SquareIcon, 2: Columns2Icon, 3: Columns3Icon };
-
-const widths = widthChoices.map((width) => {
-  const Icon = widthIcons[width];
-  return { value: String(width), label: words.widths[width], lead: <Icon className="size-icon opacity-menu-icon" /> };
-});
-
-export const WidgetCard = memo(function WidgetCard({ widget, kind, title, width, register, edit, columns = 1, lifted = false, held = false }: WidgetCardProps) {
+export const WidgetCard = memo(function WidgetCard({ widget, kind, title, width, register, acts, edit, columns = 1, lifted = false, held = false }: WidgetCardProps) {
   const shown = { widget, kind, title };
+  const [empty, setEmpty] = useState(false);
+  const gone = empty && hidesWhenEmpty(kind, widget.options);
+  const act = edit ?? acts;
+  const menu: CardMenu = {
+    width: Math.min(widget.width, columns) as Width,
+    columns,
+    setWidth: (next) => act.setWidth(widget.id, next),
+    remove: () => act.remove(widget.id),
+  };
   return (
     <div
       ref={(cell) => register(widget.id, cell)}
@@ -48,37 +61,21 @@ export const WidgetCard = memo(function WidgetCard({ widget, kind, title, width,
       data-widget-id={widget.id}
       data-lifted={lifted ? "" : undefined}
       data-drop-slot={held ? "" : undefined}
+      data-gone={gone ? "" : undefined}
+      hidden={gone && !edit}
       tabIndex={-1}
       style={{ "--card-width": width } as CSSProperties}
       className={cn("col-span-(--card-width) grid min-w-0 rounded-card data-lifted:shadow-lg", held && [slotLook, "*:invisible"])}
     >
-      <WidgetFrame
-        shown={shown}
-        editControls={edit && <EditControls widget={widget} title={title} edit={edit} columns={columns} />}
-        saveInDraft={edit && ((options) => edit.setOptions(widget.id, options))}
-      />
+      <EmptyReport.Provider value={setEmpty}>
+        <WidgetFrame
+          shown={shown}
+          menu={menu}
+          empty={empty}
+          editControls={edit && <IconButton label={words.named.remove(title)} tooltip={words.remove} icon={Trash2Icon} data-edit-control="remove" onClick={menu.remove} />}
+          saveInDraft={edit && ((options) => edit.setOptions(widget.id, options))}
+        />
+      </EmptyReport.Provider>
     </div>
   );
 });
-
-function EditControls({ widget, title, edit, columns }: { widget: Widget; title: string; edit: CardEdit; columns: number }) {
-  const width = Math.min(widget.width, columns) as Width;
-  const label = words.named.width(title);
-  return (
-    <>
-      {columns > 1 && (
-        <ChoicePicker
-          label={label}
-          value={String(width)}
-          choices={widths.slice(0, columns)}
-          align="end"
-          onPick={(next) => {
-            if (next !== null) edit.setWidth(widget.id, Number(next) as Width);
-          }}
-          trigger={() => <IconButton label={label} tooltip={words.width} icon={widthIcons[width]} />}
-        />
-      )}
-      <IconButton label={words.named.remove(title)} tooltip={words.remove} icon={Trash2Icon} data-edit-control="remove" onClick={() => edit.remove(widget.id)} />
-    </>
-  );
-}

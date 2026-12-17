@@ -4,6 +4,7 @@ import { type RefObject, useId, useRef, useState } from "react";
 import { DialogViewBody, ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
 import { SkeletonLines } from "../components/SkeletonLines";
 import { TitledCard } from "../components/TitledCard";
+import { Tag } from "../components/Tag";
 import type { Carry, Landing } from "./drag/use-board-drag";
 import { type AskedOption, askedOption, type WidgetKind } from "./kind";
 import { widgetKinds } from "./kinds";
@@ -161,11 +162,7 @@ function KindTile({ kind, taken, full, onAdd, onLeave, onLift }: KindTileProps) 
           <Icon className="size-icon" />
         </span>
         <span className="min-w-0 flex-1 truncate text-row-title">{kind.words.title}</span>
-        {taken && (
-          <span id={reasonId} className="inline-flex h-chip shrink-0 items-center rounded-chip bg-surface-2 px-chip-x text-chip text-muted-foreground">
-            {words.gallery.onDashboard}
-          </span>
-        )}
+        {taken && <Tag id={reasonId}>{words.gallery.onDashboard}</Tag>}
       </span>
       <span id={descriptionId} data-slot="gallery-kind-description" className="text-caption text-muted-foreground">
         {kind.words.description}

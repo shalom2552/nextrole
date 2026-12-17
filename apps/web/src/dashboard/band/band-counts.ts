@@ -1,4 +1,4 @@
-import { isClosedStage, type Option, type RemindersCut, type StageCounts, whenDay } from "@nextrole/shared";
+import { type DatedItem, isClosedStage, type Option, type RemindersCut, type StageCounts, whenDay } from "@nextrole/shared";
 
 export type GreetingPart = "morning" | "afternoon" | "evening";
 
@@ -19,4 +19,14 @@ export function dueCount({ reminders, total }: RemindersCut, today: string, foll
 
 export function activeCount(stages: readonly Option[], counts: StageCounts["counts"]): number {
   return stages.reduce((sum, stage) => (isClosedStage(stage) ? sum : sum + (counts[stage.id]?.applications ?? 0)), 0);
+}
+
+export function nextToday(items: readonly DatedItem[], today: string, now: number): { item: DatedItem; at: string } | undefined {
+  let next: { item: DatedItem; at: string } | undefined;
+  for (const item of items) {
+    const { at } = item;
+    if (item.day !== today || at === null || item.done || Date.parse(at) < now) continue;
+    if (next === undefined || Date.parse(at) < Date.parse(next.at)) next = { item, at };
+  }
+  return next;
 }

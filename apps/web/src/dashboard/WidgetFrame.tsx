@@ -1,17 +1,19 @@
-import { copy } from "@nextrole/shared";
+import { copy, hideEmptyKey, type Said } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { GripVerticalIcon } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { grip } from "../components/drag-start";
 import { InCard } from "../components/EmptyState";
+import { Tag } from "../components/Tag";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { TitledCard } from "../components/TitledCard";
 import { useOptionsSave } from "./api";
 import { LandedWidget } from "./landed";
-import { isPickOption, isQueryOption, isWindowOption, readOptions, savingChanges, type WidgetBodyProps, type WidgetOption, type WindowOption } from "./kind";
+import type { CardMenu } from "./board/WidgetCard";
+import { hidesWhenEmpty, isWindowOption, readOptions, savingChanges, type WidgetBodyProps, type WidgetOption, type WindowOption } from "./kind";
 import type { ShownWidget } from "./kinds";
-import { WidgetOptionsMenu } from "./WidgetOptionsMenu";
+import { type HideEmpty, WidgetOptionsMenu } from "./WidgetOptionsMenu";
 import { WidgetPicker, type WidgetPickerProps } from "./WidgetPicker";
 
 const noTint = () => undefined;
@@ -20,11 +22,15 @@ const noIcon = () => undefined;
 
 interface WidgetFrameProps {
   shown: ShownWidget;
+  menu: CardMenu;
+  empty?: boolean;
   editControls?: ReactNode;
   saveInDraft?: ((options: Readonly<Record<string, unknown>>) => void) | undefined;
 }
 
-export function WidgetFrame({ shown, editControls, saveInDraft }: WidgetFrameProps) {
+const hiddenSaid: Said = { kind: "hidden", thing: copy.terms.widget, note: copy.dashboard.edit.hiddenNote };
+
+export function WidgetFrame({ shown, menu: card, empty = false, editControls, saveInDraft }: WidgetFrameProps) {
   const { widget, kind, title } = shown;
   const options = readOptions(kind, widget.options);
   const useTint = kind.useTint ?? noTint;
@@ -32,21 +38,34 @@ export function WidgetFrame({ shown, editControls, saveInDraft }: WidgetFramePro
   const useIcon = kind.useIcon ?? noIcon;
   const icon = useIcon(options) ?? kind.icon;
   const send = useOptionsSave(widget.id);
-  const save = savingChanges(widget.options, options, saveInDraft ? async (values) => saveInDraft(values) : send);
+  const save = savingChanges(widget.options, options, saveInDraft ? async (values) => saveInDraft(values) : (values) => send(values));
   const [menu, setMenu] = useState(false);
   const [picking, setPicking] = useState<string | null>(null);
   const all: Readonly<Record<string, WidgetOption>> = kind.options;
-  const configurable = kind.Menu !== undefined || Object.values(all).some((option) => isPickOption(option) || isQueryOption(option));
   const openMenu = (start?: string) => {
     const option = start === undefined ? undefined : all[start];
     if (option && isWindowOption(option)) setPicking(start ?? null);
-    else setMenu(configurable);
+    else setMenu(true);
+  };
+  const hidden = hidesWhenEmpty(kind, widget.options);
+  const gone = empty && hidden;
+  const hideEmpty: HideEmpty | undefined = kind.hidesWhenEmpty && {
+    on: hidden,
+    set: (on) => {
+      const values = { [hideEmptyKey]: on };
+      if (saveInDraft) {
+        saveInDraft(values);
+        return;
+      }
+      if (on && empty) setMenu(false);
+      void send(values, on && empty ? hiddenSaid : undefined);
+    },
   };
   const parts: WidgetBodyProps = { widgetId: widget.id, title, options, save, openMenu };
   const { Body, Heading, Action } = kind;
   const body = useRef<HTMLDivElement>(null);
   const pick = useWindowPick(body, save, widget.options);
-  const gear = configurable && <WidgetOptionsMenu shown={shown} parts={parts} pick={pick} open={menu} onOpenChange={setMenu} />;
+  const gear = <WidgetOptionsMenu shown={shown} parts={parts} pick={pick} card={card} hideEmpty={hideEmpty} open={menu} onOpenChange={setMenu} />;
   const editing = editControls !== undefined;
   const actions = editing ? (
     <>
@@ -54,12 +73,10 @@ export function WidgetFrame({ shown, editControls, saveInDraft }: WidgetFramePro
       {editControls}
     </>
   ) : (
-    (Action || gear) && (
-      <>
-        {Action && <Action {...parts} />}
-        {gear}
-      </>
-    )
+    <>
+      {Action && <Action {...parts} />}
+      {gear}
+    </>
   );
   const pickers = Object.entries(all).flatMap(([key, option]) => (isWindowOption(option) ? [[key, option] as const] : []));
 
@@ -70,12 +87,11 @@ export function WidgetFrame({ shown, editControls, saveInDraft }: WidgetFramePro
         icon={editing ? <MoveGrip title={title} /> : icon}
         heading={Heading && !editing ? <Heading {...parts} /> : undefined}
         tint={tint}
+        hint={gone ? <Tag>{copy.dashboard.edit.hidden}</Tag> : undefined}
         control={
-          actions && (
-            <div data-slot="widget-header-actions" className="flex shrink-0 items-center">
-              {actions}
-            </div>
-          )
+          <div data-slot="widget-header-actions" className="flex shrink-0 items-center">
+            {actions}
+          </div>
         }
         flush
         fill

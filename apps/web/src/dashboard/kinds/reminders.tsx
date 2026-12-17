@@ -46,6 +46,7 @@ export default defineWidgetKind({
   width: 1,
   several: false,
   rank: 7,
+  hidesWhenEmpty: true,
   options: { show: showOption(words.shown) },
   Action: OpenReminders,
   Body: function Reminders({ options: { show } }) {

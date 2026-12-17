@@ -9,7 +9,7 @@ import { fakeGoalsApi } from "../../goals/fake-api";
 import { answerEmpty } from "../../notifications/fake-api";
 import { testId } from "../../option-lists/fake-api";
 import { UndoProvider } from "../../undo/undo";
-import { drawWidgetsWide } from "../fake-api";
+import { drawWidgetsWide, soleCard } from "../fake-api";
 import { WidgetFrame } from "../WidgetFrame";
 import goals from "./goals";
 
@@ -35,7 +35,10 @@ function renderGoals(handGoals: HandGoal[] = [gym, read], settings: Record<strin
   api.week.counts.applied = applied;
   vi.stubGlobal("fetch", api.fetch);
   const placed: Widget = { id: testId(1), kind: goals.slug, width: 1, home: "main", stack: 0, options: {} };
-  const router = createRouter({ routeTree: createRootRoute({ component: () => <WidgetFrame shown={{ widget: placed, kind: goals, title: words.title }} /> }), history: createMemoryHistory() });
+  const router = createRouter({
+    routeTree: createRootRoute({ component: () => <WidgetFrame menu={soleCard} shown={{ widget: placed, kind: goals, title: words.title }} /> }),
+    history: createMemoryHistory(),
+  });
   render(
     <QueryClientProvider client={createQueryClient()}>
       <UndoProvider>

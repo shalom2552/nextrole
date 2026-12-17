@@ -41,6 +41,7 @@ export default defineWidgetKind({
   width: 1,
   several: false,
   rank: 1,
+  hidesWhenEmpty: true,
   options: { show: showOption(words.shown) },
   Action: OpenDay,
   Body: function Today({ options: { show } }) {

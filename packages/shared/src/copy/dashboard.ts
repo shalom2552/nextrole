@@ -222,10 +222,9 @@ export const dashboard = {
   band: {
     label: "Summary",
     greeting: (part: string, name: string | undefined) => (name ? `Good ${part}, ${name}` : `Good ${part}`),
-    due: (n: string) => `${n} due`,
     noCount: "–",
-    nothingDue: "Nothing due",
-    numbers: { due: "Due", active: `Active ${application.title.many}`, quiet: quietApplications },
+    next: (time: string, title: string) => `Next at ${time}: ${title}`,
+    numbers: { due: "Due", active: `Active ${application.title.many}`, applied: "Applied", quiet: quietApplications },
   },
 
   empty: { title: `No ${widget.title.many}`, description: `${capitalized(widget.sentence.many)} you add show here.` },
@@ -244,8 +243,11 @@ export const dashboard = {
     width: "Width",
     widths: { 1: "One Column", 2: "Two Columns", 3: "Three Columns" },
     remove: "Remove",
+    removeWidget: `Remove ${widget.title.one}`,
+    hideEmpty: "Hide When Empty",
+    hidden: "Hidden",
+    hiddenNote: "It shows again when it has something.",
     named: {
-      width: (title: string) => `${title} Width`,
       remove: (title: string) => `Remove ${title}`,
       move: (title: string) => `Move ${title}`,
     },
@@ -310,6 +312,7 @@ export const dashboard = {
     oneChange: `Name one ${place.sentence} change.`,
     unknownChange: (name: string) => `Unknown ${place.sentence} change ${quote(name)}.`,
     options: `${widget.title.one} settings must be a set of named values.`,
+    hideEmpty: "Hide when empty must be on or off.",
     id: `Name the ${widget.sentence.one} by its ID.`,
     gone: `${gone} ${common.reload}`,
     full,

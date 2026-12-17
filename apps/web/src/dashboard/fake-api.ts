@@ -1,6 +1,7 @@
 import { changeLabel, copy, type Dashboard, parseDashboard, parseOptionsEdit, readDashboard, refusalStatus, sameDashboard, setWidgetOptions, widgetOptionsLabel, type Written } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { dashboardPath } from "./api";
+import type { CardMenu } from "./board/WidgetCard";
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -59,3 +60,5 @@ export function drawWidgetsWide(width = 600): () => void {
     root.removeProperty("font-size");
   };
 }
+
+export const soleCard: CardMenu = { width: 1, columns: 1, setWidth: vi.fn(), remove: vi.fn() };

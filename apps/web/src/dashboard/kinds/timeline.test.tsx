@@ -9,7 +9,7 @@ import { fakeEntitiesApi, testRecord } from "../../entities/fake-api";
 import { answerEmpty } from "../../notifications/fake-api";
 import { testId } from "../../option-lists/fake-api";
 import { UndoProvider } from "../../undo/undo";
-import { drawWidgetsWide } from "../fake-api";
+import { drawWidgetsWide, soleCard } from "../fake-api";
 import { isPickOption, readOptions } from "../kind";
 import { widgetKinds } from "../kinds";
 import { WidgetFrame } from "../WidgetFrame";
@@ -44,7 +44,7 @@ function renderTimeline(records: { tasks?: EntityRecord[]; blocks?: EntityRecord
   const api = fakeEntitiesApi({ records, fallback: answerEmpty, dashboard: { ...defaultDashboard, widgets: [widget] } });
   vi.stubGlobal("fetch", api.fetch);
   const router = createRouter({
-    routeTree: createRootRoute({ component: () => <WidgetFrame shown={{ widget, kind: timeline, title: words.title }} /> }),
+    routeTree: createRootRoute({ component: () => <WidgetFrame menu={soleCard} shown={{ widget, kind: timeline, title: words.title }} /> }),
     history: createMemoryHistory(),
   });
   render(

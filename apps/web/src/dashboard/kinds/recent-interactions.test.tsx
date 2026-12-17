@@ -12,7 +12,7 @@ import { recentInteractionsPath, useLogInteraction } from "../../interactions/ap
 import { answerEmpty } from "../../notifications/fake-api";
 import { testId, testPalette } from "../../option-lists/fake-api";
 import { UndoProvider } from "../../undo/undo";
-import { drawWidgetsWide } from "../fake-api";
+import { drawWidgetsWide, soleCard } from "../fake-api";
 import { widgetKinds } from "../kinds";
 import { WidgetFrame } from "../WidgetFrame";
 import recentInteractions from "./recent-interactions";
@@ -71,7 +71,7 @@ function renderWidgets(interactions: EntityRecord[], widgets: Widget[], { answer
     <>
       {withLog && <LogMessage />}
       {widgets.map((one) => (
-        <WidgetFrame key={one.id} shown={{ widget: one, kind: recentInteractions, title: recentInteractions.words.title }} />
+        <WidgetFrame menu={soleCard} key={one.id} shown={{ widget: one, kind: recentInteractions, title: recentInteractions.words.title }} />
       ))}
     </>
   );

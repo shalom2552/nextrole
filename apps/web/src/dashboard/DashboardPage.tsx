@@ -1,4 +1,19 @@
-import { addCard, copy, type Dashboard, drawnLayout, drawnOrder, removeCard, type SourceNames, setLayout, setWidgetOptions, setWidth, type Widget, widgetNamedBy } from "@nextrole/shared";
+import {
+  addCard,
+  changeToast,
+  copy,
+  type Dashboard,
+  drawnLayout,
+  drawnOrder,
+  removeCard,
+  type Said,
+  type SourceNames,
+  setLayout,
+  setWidgetOptions,
+  setWidth,
+  type Widget,
+  widgetNamedBy,
+} from "@nextrole/shared";
 import { useLocation } from "@tanstack/react-router";
 import { CheckIcon, LayoutDashboardIcon, PencilIcon, PlusIcon } from "lucide-react";
 import { type RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -18,11 +33,12 @@ import { tilesIn } from "../components/Tiles";
 import { useMainReaches } from "../hooks/use-main-reaches";
 import { useNoteTitles } from "../notes/api";
 import { useViewNames } from "../views/api";
-import { useDashboard } from "./api";
+import { showUndoToast } from "../undo/undo";
+import { useDashboard, useSaveDashboard } from "./api";
 import { TopBand } from "./band/TopBand";
 import { Board } from "./board/Board";
-import { type CardFocus, useCardFocus } from "./board/card-focus";
-import type { CardEdit } from "./board/WidgetCard";
+import { type CardAim, type CardFocus, useCardFocus } from "./board/card-focus";
+import type { CardActs, CardEdit } from "./board/WidgetCard";
 import type { Carry, Landing } from "./drag/use-board-drag";
 import { EditPanel, type LayoutChange } from "./edit/EditPanel";
 import { editRequest, takeArrival } from "./edit-mode";
@@ -31,6 +47,13 @@ import { useDashboardDraft } from "./use-dashboard-draft";
 import { WidgetGallery, type WidgetDraft } from "./WidgetGallery";
 
 const words = copy.dashboard;
+
+const removedSaid: Said = { kind: "removed", thing: copy.terms.widget };
+
+const resizedSaid: Said = { kind: "resized", thing: copy.terms.widget };
+
+const restored = (dashboard: Dashboard, widget: Widget, at: number): Dashboard =>
+  dashboard.widgets.some((each) => each.id === widget.id) ? dashboard : { ...dashboard, widgets: dashboard.widgets.toSpliced(at, 0, widget) };
 
 export function DashboardPage() {
   const query = useDashboard(withKnownWidgets);
@@ -71,10 +94,23 @@ export function DashboardPage() {
   }, [editing, placeBack]);
   useLeaveEdit(editing, done, carry);
   useFocusOnToggle(editing && !adding, editing, toggleId, entryId);
-  const drawn = useRef({ dashboard: draft.draft, fit });
+  const drawn = useRef({ dashboard: draft.draft, saved: query.data, fit });
   useLayoutEffect(() => {
-    drawn.current = { dashboard: draft.draft, fit };
+    drawn.current = { dashboard: draft.draft, saved: query.data, fit };
   });
+  const send = useSaveDashboard();
+  const sendLatest = useRef(send);
+  sendLatest.current = send;
+  const { nextOf, focusCard } = focus;
+  const focusAfter = useCallback(
+    (dashboard: Dashboard, id: string, control: CardAim["control"]) => {
+      const order = drawnOrder(drawnLayout(dashboard, drawn.current.fit)).map((card) => card.widget.id);
+      const next = nextOf(order, id);
+      if (next === undefined) document.getElementById(toggleId)?.focus({ preventScroll: true });
+      else focusCard({ id: next, control });
+    },
+    [nextOf, focusCard, toggleId],
+  );
   const cardEdit = useMemo<CardEdit>(
     () => ({
       setWidth: (id, width) => change((current) => setWidth(current, id, width)),
@@ -84,19 +120,36 @@ export function DashboardPage() {
           return set.ok ? set.value : current;
         }),
       remove: (id) => {
-        const { dashboard, fit } = drawn.current;
-        const order = dashboard ? drawnOrder(drawnLayout(dashboard, fit)).map((card) => card.widget.id) : [];
-        const next = focus.nextOf(order, id);
-        if (next === undefined) document.getElementById(toggleId)?.focus({ preventScroll: true });
-        else focus.focusCard({ id: next, control: "remove" });
+        const { dashboard } = drawn.current;
+        if (!dashboard) return;
+        const at = dashboard.widgets.findIndex((widget) => widget.id === id);
+        const widget = dashboard.widgets[at];
+        if (!widget) return;
+        focusAfter(dashboard, id, "remove");
         change((current) => removeCard(current, id));
+        showUndoToast(changeToast(removedSaid) ?? "", () => change((current) => restored(current, widget, at)), { outsideJournal: true });
       },
       place: (aim, to) => {
-        focus.focusCard(aim);
+        focusCard(aim);
         if (to) change(() => to);
       },
     }),
-    [change, focus, toggleId],
+    [change, focusAfter, focusCard],
+  );
+  const cardActs = useMemo<CardActs>(
+    () => ({
+      setWidth: (id, width) => {
+        const { saved } = drawn.current;
+        if (saved) void sendLatest.current(setWidth(saved, id, width), resizedSaid);
+      },
+      remove: (id) => {
+        const { saved } = drawn.current;
+        if (!saved) return;
+        focusAfter(saved, id, "options");
+        void sendLatest.current(removeCard(saved, id), removedSaid);
+      },
+    }),
+    [focusAfter],
   );
 
   const onLayout = (layout: LayoutChange) => change((current) => setLayout(current, layout));
@@ -138,6 +191,7 @@ export function DashboardPage() {
                   dashboard={shown}
                   fit={fit}
                   register={focus.register}
+                  acts={cardActs}
                   edit={editing ? cardEdit : undefined}
                   carry={carry}
                   onAdd={() => {
@@ -200,12 +254,13 @@ interface DashboardWidgetsProps {
   dashboard: Dashboard;
   fit: number;
   register: CardFocus["register"];
+  acts: CardActs;
   edit: CardEdit | undefined;
   carry: RefObject<Carry | null>;
   onAdd: () => void;
 }
 
-function DashboardWidgets({ dashboard, fit, register, edit, carry, onAdd }: DashboardWidgetsProps) {
+function DashboardWidgets({ dashboard, fit, register, acts, edit, carry, onAdd }: DashboardWidgetsProps) {
   const names = useSourceNames(dashboard.widgets);
   const shown = useMemo(() => new Map(shownWidgets(dashboard.widgets, widgetKinds, names).map((widget) => [widget.widget.id, widget])), [dashboard, names]);
   if (names === undefined) return dashboardLoading;
@@ -218,5 +273,5 @@ function DashboardWidgets({ dashboard, fit, register, edit, carry, onAdd }: Dash
         </Button>
       </EmptyState>
     );
-  return <Board dashboard={dashboard} shown={shown} fit={fit} register={register} edit={edit} carry={carry} />;
+  return <Board dashboard={dashboard} shown={shown} fit={fit} register={register} acts={acts} edit={edit} carry={carry} />;
 }

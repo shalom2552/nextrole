@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { type Carry, DragRoot, type Drop, useBoardDrag } from "../drag/use-board-drag";
 import { useMasonry } from "./use-masonry";
 import type { CardFocus } from "./card-focus";
-import { type CardEdit, slotLook, WidgetCard } from "./WidgetCard";
+import { type CardActs, type CardEdit, slotLook, WidgetCard } from "./WidgetCard";
 
 type Shown = ReadonlyMap<string, ShownWidget>;
 
@@ -14,13 +14,15 @@ interface BoardProps {
   shown: Shown;
   fit: number;
   register: CardFocus["register"];
-  edit?: CardEdit;
+  acts: CardActs;
+  edit?: CardEdit | undefined;
   carry?: Ref<Carry | null>;
 }
 
 interface Drawn {
   shown: Shown;
   register: CardFocus["register"];
+  acts: CardActs;
   edit: CardEdit | undefined;
   drop: Drop | null;
   lifted: string | null;
@@ -31,14 +33,14 @@ interface CardsProps extends Drawn {
   columns?: number;
 }
 
-export function Board({ dashboard, shown, fit, register, edit, carry }: BoardProps) {
+export function Board({ dashboard, shown, fit, register, acts, edit, carry }: BoardProps) {
   const saved = useMemo(() => drawnLayout(dashboard, fit), [dashboard, fit]);
   const drag = useBoardDrag({ dashboard, fit, layout: saved, titleOf: (id) => shown.get(id)?.title ?? "" }, edit?.place);
   const { drop } = drag;
   const layout = drop?.layout ?? saved;
   useImperativeHandle<Carry | null, Carry | null>(carry, () => (edit ? drag.carry : null), [edit, drag.carry]);
   const { lifted } = drag.keys;
-  const drawn = { shown, register, edit, drop, lifted };
+  const drawn = { shown, register, acts, edit, drop, lifted };
   return (
     <DragRoot drag={drag} movable={edit !== undefined} data-slot="dashboard-board" className="flex min-w-0 gap-card">
       {layout.phone ? (
@@ -63,7 +65,7 @@ export function Board({ dashboard, shown, fit, register, edit, carry }: BoardPro
   );
 }
 
-function Cards({ cards, shown, register, edit, lifted, drop, columns }: CardsProps) {
+function Cards({ cards, shown, register, acts, edit, lifted, drop, columns }: CardsProps) {
   return cards.map((card) => {
     const one = shown.get(card.widget.id);
     const held = drop?.held === card.widget.id;
@@ -76,6 +78,7 @@ function Cards({ cards, shown, register, edit, lifted, drop, columns }: CardsPro
         title={one.title}
         width={card.width}
         register={register}
+        acts={acts}
         edit={edit}
         columns={columns}
         lifted={lifted === card.widget.id}
