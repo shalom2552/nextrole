@@ -373,9 +373,9 @@ test("Height in the gear starts on Fit Text, and a pick is one edit that the Not
   await editor("Salary research");
   expect(box()).toBe("fit");
   const menu = await openGear("Salary research");
-  expect(within(menu).getByRole("option", { name: words.heights.fit, checked: true })).toBeDefined();
+  expect(within(menu).getByRole("radio", { name: words.heights.fit, checked: true })).toBeDefined();
 
-  fireEvent.click(within(menu).getByRole("option", { name: words.heights.large }));
+  fireEvent.click(within(menu).getByRole("radio", { name: words.heights.large }));
 
   await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { options: { id: testId(1), options: { height: "large" } } } }]));
   await waitFor(() => expect(box()).toBe("large"));

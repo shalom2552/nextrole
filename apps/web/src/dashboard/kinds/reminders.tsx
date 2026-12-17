@@ -47,7 +47,7 @@ export default defineWidgetKind({
   several: false,
   rank: 7,
   hidesWhenEmpty: true,
-  options: { show: showOption(words.shown) },
+  options: { show: showOption },
   Action: OpenReminders,
   Body: function Reminders({ options: { show } }) {
     const query = useReminders();

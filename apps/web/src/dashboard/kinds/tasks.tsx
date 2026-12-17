@@ -52,7 +52,7 @@ export default defineWidgetKind({
   several: false,
   rank: 2,
   hidesWhenEmpty: true,
-  options: { show: showOption(words.shown) },
+  options: { show: showOption },
   Action: OpenTasksPage,
   Body: function Tasks({ options: { show } }) {
     const query = useOpenTasks();

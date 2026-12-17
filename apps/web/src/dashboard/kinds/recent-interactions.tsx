@@ -25,7 +25,7 @@ export default defineWidgetKind({
   several: false,
   rank: 9,
   hidesWhenEmpty: true,
-  options: { show: showOption(words.shown) },
+  options: { show: showOption },
   Action: ({ title }) => <OpenButton title={title} words={words} to={listPath(interactionType)} where={interactionType.labels.title.many} />,
   Body: function RecentInteractions({ options: { show } }) {
     const recent = useRecentInteractions();

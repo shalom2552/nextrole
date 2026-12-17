@@ -24,8 +24,6 @@ const height = "Height";
 
 const heights = { fit: "Fit Text", small: "Small", large: "Large" } as const;
 
-const rows = { one: "Row", many: "Rows" };
-
 const countWords: Readonly<Record<number, string>> = { 1: "one", 2: "two", 3: "three" };
 
 const needYou = { one: "needs you", many: "need you" };
@@ -57,7 +55,6 @@ export const dashboard = {
     followUpsDue: {
       title: followUpsDue,
       description: `${capitalized(followUp.sentence.many)} due, most overdue first.`,
-      shown: (n: number) => count(n, followUp.title),
       empty: { title: `No ${followUpsDue}`, description: `${capitalized(followUp.sentence.many)} show here on their date.` },
       loadError: common.loadError(followUp.title.many),
       done: {
@@ -74,7 +71,6 @@ export const dashboard = {
     reminders: {
       title: reminder.title.many,
       description: `${capitalized(note.sentence.many)} with a date, most overdue first.`,
-      shown: (n: number) => count(n, reminder.title),
       empty: records.notes.empty.reminders,
       add: `New ${reminder.title.one}`,
       loadError: common.loadError(reminder.title.many),
@@ -90,7 +86,6 @@ export const dashboard = {
     quiet: {
       title: quietApplications,
       description: `${capitalized(application.sentence.many)} gone ${quiet.sentence}, longest first.`,
-      shown: (n: number) => count(n, application.title),
       since: since(quiet.sentence),
       empty: { title: `No ${quietApplications}`, description: `${capitalized(application.sentence.many)} that go ${quiet.sentence} show here.` },
       loadError: common.loadError(quietApplications),
@@ -109,7 +104,6 @@ export const dashboard = {
     recentInteractions: {
       title: `Recent ${interaction.title.many}`,
       description: `The latest ${interaction.sentence.many} that happened, newest first.`,
-      shown: (n: number) => count(n, interaction.title),
       empty: { title: lists.empty.none(interaction.title.many), description: `${capitalized(interaction.sentence.many)} you log show here.` },
       loadError: common.loadError(interaction.title.many),
       ...opens,
@@ -117,7 +111,6 @@ export const dashboard = {
     today: {
       title: common.when.today,
       description: `${capitalized(common.near.today)}’s ${block.sentence.many} in time order.`,
-      shown: (n: number) => count(n, block.title),
       empty: { title: `No ${block.title.many} ${common.when.today}` },
       openCalendar: `${common.open} ${app.nav.calendar}`,
       loadError: common.loadError(block.title.many),
@@ -134,7 +127,6 @@ export const dashboard = {
     tasks: {
       title: task.title.many,
       description: `Open ${task.sentence.many}, overdue first.`,
-      shown: (n: number) => count(n, task.title),
       empty: { title: `No Open ${task.title.many}`, description: `${capitalized(task.sentence.many)} you add show here until they’re done.` },
       loadError: common.loadError(task.title.many),
       ...opens,
@@ -180,8 +172,6 @@ export const dashboard = {
       title: `Saved ${view.title.one}`,
       description: `The first rows of a saved ${view.sentence.one}.`,
       options: { view: view.title.one, show },
-      shown: (n: number) => count(n, rows),
-      shownCards: (n: number) => count(n, { one: "Card", many: "Cards" }),
       choose: `Choose a ${view.title.one}`,
       chooseAnother: `Choose Another ${view.title.one}`,
       search: `Search ${view.title.many}`,
@@ -241,7 +231,6 @@ export const dashboard = {
     discarded: "Changes discarded",
     resetDone: "Layout reset",
     width: "Width",
-    widths: { 1: "One Column", 2: "Two Columns", 3: "Three Columns" },
     remove: "Remove",
     removeWidget: `Remove ${widget.title.one}`,
     hideEmpty: "Hide When Empty",

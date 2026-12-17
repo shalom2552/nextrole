@@ -42,7 +42,7 @@ export default defineWidgetKind({
   several: false,
   rank: 1,
   hidesWhenEmpty: true,
-  options: { show: showOption(words.shown) },
+  options: { show: showOption },
   Action: OpenDay,
   Body: function Today({ options: { show } }) {
     const today = useToday();

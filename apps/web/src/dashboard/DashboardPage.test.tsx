@@ -168,7 +168,7 @@ async function openGear(title: string) {
   return screen.findByRole("dialog", { name: copy.dashboard.settings(title) });
 }
 
-const widthGroup = (menu: HTMLElement) => within(menu).queryByRole("group", { name: edit.width });
+const widthGroup = (menu: HTMLElement) => within(menu).queryByRole("radiogroup", { name: edit.width });
 
 async function closeGear(title: string) {
   fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
@@ -178,8 +178,8 @@ async function closeGear(title: string) {
 async function pickWidth(title: string, choice: string) {
   const menu = await openGear(title);
   const group = widthGroup(menu) as HTMLElement;
-  fireEvent.click(within(group).getByRole("option", { name: choice }));
-  await waitFor(() => expect(within(group).getByRole("option", { name: choice }).getAttribute("aria-checked")).toBe("true"));
+  fireEvent.click(within(group).getByRole("radio", { name: choice }));
+  await waitFor(() => expect(within(group).getByRole("radio", { name: choice }).getAttribute("aria-checked")).toBe("true"));
   await closeGear(title);
   return choice;
 }
@@ -312,7 +312,7 @@ test("a Settings pick in Edit mode goes to the draft: nothing is sent, Discard d
   const api = await editing(holding([widget(1, "stickyNote", { note: null })]));
   const pickLarge = async () => {
     fireEvent.click(within(cellNamed(note.title)).getByRole("button", { name: words.settings(note.title) }));
-    fireEvent.click(await screen.findByRole("option", { name: note.heights.large }));
+    fireEvent.click(await screen.findByRole("radio", { name: note.heights.large }));
     await waitFor(() => expect(button(edit.discard)).toHaveProperty("disabled", false));
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: words.settings(note.title) })).toBeNull());
@@ -650,7 +650,7 @@ test("out of Edit mode Remove Widget in the gear takes the card out at once, sen
 test("out of Edit mode a Width pick in the gear sends the new width", async () => {
   const api = await viewing();
 
-  await pickWidth(quiet.title, edit.widths[2]);
+  await pickWidth(quiet.title, "2");
 
   await waitFor(() => expect(api.dashboard.writes).toHaveLength(1));
   const sent = api.dashboard.writes[0]?.body as Dashboard;
@@ -682,7 +682,7 @@ test("on a wide board each main card in Even rows offers Width, a side card does
 
   expect(widthGroup(await openGear(words.kinds.followUpsDue.title))).toBeNull();
   await closeGear(words.kinds.followUpsDue.title);
-  expect(await pickWidth(quiet.title, edit.widths[2])).toBe(edit.widths[2]);
+  expect(await pickWidth(quiet.title, "2")).toBe("2");
 
   fireEvent.click(button(edit.save));
 
@@ -698,7 +698,7 @@ test("a width change on one card leaves the body of an untouched card alone", as
   await editing({ ...three, widgets: [widget(1, "recentInteractions"), widget(2, "quiet"), { ...widget(3, "followUpsDue"), home: "right" }] });
   const before = body.mock.calls.length;
 
-  expect(await pickWidth(quiet.title, edit.widths[2])).toBe(edit.widths[2]);
+  expect(await pickWidth(quiet.title, "2")).toBe("2");
 
   expect(before).toBeGreaterThan(0);
   expect(body.mock.calls.length).toBe(before);

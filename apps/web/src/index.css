@@ -1492,6 +1492,13 @@
 [data-slot="kanban-column"][data-insert="after"]::before {
   inset-inline-end: calc(-0.5 * var(--spacing-kanban-gap) - var(--spacing-kanban-insert));
 }
+[data-slot="menu-rule"]:is(
+  :not(:is(:not(label[cmdk-label], [hidden], [data-slot="menu-rule"], [cmdk-list]:not(:has([cmdk-list-sizer] > :not([hidden])))) ~ *)),
+  :not(:has(~ :not(label[cmdk-label], [hidden], [data-slot="menu-rule"]))),
+  [data-slot="menu-rule"] + *
+) {
+  display: none;
+}
 :is([data-slot="dropdown-menu-item"], [data-slot="context-menu-item"])[data-variant="destructive"]:focus {
   background-color: var(--accent);
 }
@@ -2513,6 +2520,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-tint: var(--destructive-tint);
   --color-overdue: var(--overdue);
   --color-now-line: var(--now-line);
   --color-accent-foreground: var(--accent-foreground);

@@ -155,8 +155,8 @@ test("the gear offers Show 5, 10 and 20 Interactions and saves the pick", async 
 
   fireEvent.click(await screen.findByRole("button", { name: copy.dashboard.settings(words.title) }));
   const menu = await screen.findByRole("dialog", { name: copy.dashboard.settings(words.title) });
-  const show = within(within(menu).getByRole("group", { name: copy.dashboard.show })).getAllByRole("option");
-  expect(show.map((option) => option.textContent)).toEqual([5, 10, 20].map(words.shown));
+  const show = within(within(menu).getByRole("radiogroup", { name: copy.dashboard.show })).getAllByRole("radio");
+  expect(show.map((option) => option.textContent)).toEqual(["5", "10", "20"]);
   fireEvent.click(show[2] as HTMLElement);
 
   await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { options: { id: testId(1), options: { show: 20 } } } }]));

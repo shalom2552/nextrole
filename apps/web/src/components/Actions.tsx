@@ -118,9 +118,9 @@ export function MoreMenu({ actions, label = copy.common.moreActions, look = "out
     >
       {(touch) => (
         <MenuRows label={label}>
-          {actions.map((entry, index) => (
+          {actions.map((entry) => (
             <Fragment key={entry.label}>
-              {entry.separated && index > 0 && <MenuRule />}
+              {entry.separated && <MenuRule />}
               {isChoice(entry) ? (
                 <MenuChoiceGroup choice={entry} touch={touch} onChoose={(value) => choose(() => entry.onChoose(value), undefined)} />
               ) : (

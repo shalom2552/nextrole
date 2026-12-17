@@ -22,7 +22,6 @@ export interface WidgetPickOption<Value> {
   label: string;
   choices: readonly WidgetChoice<Value>[];
   default: NoInfer<Value>;
-  useWords?(options: WidgetOptionValues): ((value: unknown) => string) | undefined;
 }
 
 interface WidgetValueOption<Value> {

@@ -5,6 +5,7 @@ import { type ComponentProps, createContext, type KeyboardEvent, type ReactNode,
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { errorReason } from "../../api/client";
+import { SegmentedControl, segmentedFill } from "../SegmentedControl";
 import { useScrollEdges } from "../scroll-edges";
 import { pickerValues } from "./picker-highlight";
 
@@ -53,8 +54,30 @@ export function PickerCheckBox({ checked }: { checked: boolean }) {
   );
 }
 
-export const pickerGroup =
-  "p-0 [:is([cmdk-group]:not([hidden]),[cmdk-item])~&]:mt-group-gap **:[[cmdk-group-heading]]:px-picker-item-x **:[[cmdk-group-heading]]:pt-picker-item-y **:[[cmdk-group-heading]]:pb-0 **:[[cmdk-group-heading]]:text-menu-note **:[[cmdk-group-heading]]:text-faint";
+const groupGap = "[:is([cmdk-group]:not([hidden]),[cmdk-item],[data-slot=picker-segment])~&]:mt-group-gap [[data-slot=menu-rule]+&]:mt-0!";
+
+export const pickerGroup = cn(
+  "p-0 **:[[cmdk-group-heading]]:px-picker-item-x **:[[cmdk-group-heading]]:pt-picker-item-y **:[[cmdk-group-heading]]:pb-0 **:[[cmdk-group-heading]]:text-menu-note **:[[cmdk-group-heading]]:text-faint",
+  groupGap,
+);
+
+interface PickerSegmentProps<V extends string> {
+  label: string;
+  options: readonly { value: V; label: string }[];
+  value: V;
+  onChange: (value: V) => void;
+}
+
+export function PickerSegment<V extends string>({ label, options, value, onChange }: PickerSegmentProps<V>) {
+  return (
+    <div data-slot="picker-segment" className={cn("flex flex-col gap-menu-pad px-picker-item-x pb-menu-pad", groupGap)}>
+      <span aria-hidden className="pt-picker-item-y text-menu-note text-faint">
+        {label}
+      </span>
+      <SegmentedControl label={label} options={options} value={value} onChange={onChange} className={segmentedFill} />
+    </div>
+  );
+}
 
 export function pickerRow(touch: boolean): string {
   return cn(pickerItem(touch), "flex w-full items-center text-start text-body outline-none hover:bg-muted focus-visible:bg-muted");
@@ -317,7 +340,7 @@ interface PickerActionProps {
   icon: LucideIcon;
   touch: boolean;
   disabled?: boolean;
-  destructive?: boolean;
+  destructive?: boolean | "quiet";
   note?: string | undefined;
   className?: string;
   onSelect: (pressed: HTMLButtonElement) => unknown;
@@ -347,9 +370,15 @@ export function PickerAction({ label, icon, touch, disabled = false, destructive
         };
         ran.then(release, release);
       }}
-      className={cn(menuRow(touch), "aria-disabled:cursor-default aria-disabled:hover:bg-transparent", destructive && "text-destructive", className)}
+      className={cn(
+        menuRow(touch),
+        "aria-disabled:cursor-default aria-disabled:hover:bg-transparent",
+        destructive === true && "text-destructive",
+        destructive === "quiet" && "hover:bg-destructive-tint hover:text-destructive focus-visible:bg-destructive-tint focus-visible:text-destructive",
+        className,
+      )}
     >
-      <span className={cn("flex shrink-0", dim)}>
+      <span className={cn("flex shrink-0", dim, destructive === "quiet" && "text-destructive")}>
         <MenuRowIcon icon={icon} />
       </span>
       {note ? (

@@ -209,7 +209,7 @@ function NoteMenu({ title, options, save, touch, close, openOption, cardItems, c
           <PickerList label={copy.dashboard.settings(title)} touch={touch}>
             <SubViewItem id={noteRow} label={noteType.labels.title.one} value={chosen} touch={touch} onOpen={() => openOption("note")} />
             {record && <NoteColorItem record={record} touch={touch} onOpen={() => openView(colorView)} />}
-            <PickGroup name={heightKey} option={heightOption} options={options} touch={touch} onPick={(_, value) => void save({ height: value as NoteHeight })} />
+            <PickGroup name={heightKey} option={heightOption} options={options} onPick={(_, value) => void save({ height: value as NoteHeight })} />
             {cardItems}
           </PickerList>
           {cardFooter}

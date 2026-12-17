@@ -244,7 +244,7 @@ test("picking a Show limit in the gear saves it as the Widget's option", async (
 
   fireEvent.click(await screen.findByRole("button", { name: copy.dashboard.settings(words.title) }));
   const menu = await screen.findByRole("dialog", { name: copy.dashboard.settings(words.title) });
-  fireEvent.click(within(within(menu).getByRole("group", { name: copy.dashboard.show })).getByRole("option", { name: words.shown(10) }));
+  fireEvent.click(within(within(menu).getByRole("radiogroup", { name: copy.dashboard.show })).getByRole("radio", { name: "10" }));
 
   await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { options: { id: testId(1), options: { show: 10 } } } }]));
 });

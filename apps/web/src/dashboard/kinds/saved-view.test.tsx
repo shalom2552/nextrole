@@ -222,7 +222,7 @@ test("Show in the settings sends one options edit and reads that many rows", asy
   const api = await openDashboard([placed(1, { view: recruiters.id, show: 5 })], { cuts: { [recruiters.id]: cutOf(recruiters) } });
 
   fireEvent.click(await screen.findByRole("button", { name: kinds.settings(recruiters.name) }));
-  fireEvent.click(await screen.findByRole("option", { name: words.shown(10) }));
+  fireEvent.click(await screen.findByRole("radio", { name: "10" }));
 
   await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { options: { id: testId(1), options: { show: 10 } } } }]));
   await waitFor(() => expect(asked.some((url) => url.includes("show=10&"))).toBe(true));
@@ -236,7 +236,7 @@ test("the settings list View first, highlighted when they open, and picking the 
   const options = await within(menu).findAllByRole("option");
   expect(options[0]?.textContent).toBe(`${words.options.view}${recruiters.name}`);
   expect(options[0]?.getAttribute("aria-selected")).toBe("true");
-  fireEvent.click(within(menu).getByRole("option", { name: words.shown(5) }));
+  fireEvent.click(within(menu).getByRole("radio", { name: "5" }));
   await act(async () => {});
 
   expect(api.dashboard.writes).toEqual([]);
@@ -369,7 +369,7 @@ test("a card moved on the board by keys is saved with one write and shows in its
   expect(friend?.[1]).toEqual(expect.arrayContaining(["Ben Ito", "Cleo Ruiz"]));
 });
 
-test("a board's cards are compact: the title and the first of the view's card fields that has a value; Show counts cards; and N more opens the view", async () => {
+test("a board's cards are compact: the title and the first of the view's card fields that has a value, and N more opens the view", async () => {
   const carded = testView(7, { name: "Carded Board", state: { ...onBoard, hiddenColumns: [], cardFields: ["email", "phone"] } });
   const withPhone = { ...ada, values: { ...ada.values, phone: "555 0101" } };
   const withBoth = { ...ben, values: { ...ben.values, email: "ben@example.com", phone: "555 0102" } };
@@ -392,9 +392,6 @@ test("a board's cards are compact: the title and the first of the view's card fi
       .getByRole("link", { name: words.columnMore(2) })
       .getAttribute("href"),
   ).toBe(`${listPath(contactType)}?view=${carded.id}`);
-
-  fireEvent.click(screen.getByRole("button", { name: kinds.settings(carded.name) }));
-  expect(await screen.findByRole("option", { name: words.shownCards(10) })).toBeDefined();
 });
 
 test("a day band is worded in the browser from its key, as the list page words it", async () => {

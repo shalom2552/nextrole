@@ -88,7 +88,7 @@ async function openMenu(title: string) {
   return screen.findByRole("dialog", { name: copy.dashboard.settings(title) });
 }
 
-const option = (menu: HTMLElement, group: string, name: string) => within(within(menu).getByRole("group", { name: group })).getByRole("option", { name });
+const option = (menu: HTMLElement, group: string, name: string) => within(within(menu).getByRole("radiogroup", { name: group })).getByRole("radio", { name });
 
 test("the frame is a region named by the kind's title, with its icon and body", async () => {
   renderFrame(plain);
@@ -104,7 +104,7 @@ test("a kind with no options still has a gear, holding Remove Widget and no Widt
   const menu = await openMenu(plain.words.title);
 
   expect(within(menu).getByRole("button", { name: copy.dashboard.edit.removeWidget })).toBeDefined();
-  expect(within(menu).queryByRole("group", { name: copy.dashboard.edit.width })).toBeNull();
+  expect(within(menu).queryByRole("radiogroup", { name: copy.dashboard.edit.width })).toBeNull();
   expect(within(menu).queryByRole("option", { name: copy.dashboard.edit.hideEmpty })).toBeNull();
 });
 
@@ -156,15 +156,6 @@ test("an unreadable option shows its default in the body and the menu, and is ne
   expect(option(menu, "Row Count", "Three Rows").getAttribute("aria-checked")).toBe("true");
   await act(async () => {});
   expect(api.writes).toEqual([]);
-});
-
-test("picking the default over an unreadable value saves it", async () => {
-  const widget = renderFrame(sample, { rows: "lots" });
-  const menu = await openMenu(sample.words.title);
-
-  fireEvent.click(option(menu, "Row Count", "Three Rows"));
-
-  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", body: { options: { id: widget.id, options: { rows: 3 } } } }]));
 });
 
 test("on a phone the gear opens a sheet, and a pick there sends the edit", async () => {

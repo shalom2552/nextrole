@@ -58,7 +58,7 @@ import { useListDefinitionOf, useOptionLists } from "../../option-lists/api";
 import { useOptionColors } from "../../option-lists/colors";
 import { type ViewOf, viewOpening } from "../../views/opening";
 import { useEverySavedView, useViewCut, useViewCutTicksForgotten } from "../../views/api";
-import { defineWidgetKind, type WidgetBodyProps, type WidgetChoiceGroup, type WidgetOptionValues, type WidgetPickOption } from "../kind";
+import { defineWidgetKind, type WidgetBodyProps, type WidgetChoiceGroup } from "../kind";
 import { showOption } from "../show";
 import { OpenButton } from "../OpenButton";
 import { WidgetEmpty } from "../WidgetEmpty";
@@ -118,11 +118,6 @@ function OpenView({ title, options: { view, show } }: WidgetBodyProps<ViewOption
 function useViewIcon({ view }: ViewOptions) {
   const found = useSavedView(view);
   return found ? viewIcon(found.view) : undefined;
-}
-
-function useShowWords(options: WidgetOptionValues) {
-  const found = useSavedView(typeof options.view === "string" ? options.view : null);
-  return found && isBoard(found.view) ? (value: unknown) => words.shownCards(Number(value)) : undefined;
 }
 
 function SavedViewBody({ options: { view, show }, openMenu }: WidgetBodyProps<ViewOptions>) {
@@ -401,8 +396,6 @@ function RowsLoading({ show, narrow, banded }: { show: number; narrow: boolean; 
   );
 }
 
-const show: WidgetPickOption<number> = { ...showOption(words.shown), useWords: useShowWords };
-
 export default defineWidgetKind<ViewOptions>({
   slug: "savedView",
   icon: ListFilterIcon,
@@ -421,7 +414,7 @@ export default defineWidgetKind<ViewOptions>({
       useChoices: useViewChoices,
       read: (stored) => (typeof stored === "string" ? stored : null),
     },
-    show,
+    show: showOption,
   },
   useIcon: useViewIcon,
   Action: OpenView,
