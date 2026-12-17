@@ -3,9 +3,8 @@ import { isClosedStage, type Option, type RemindersCut, type StageCounts, whenDa
 export type GreetingPart = "morning" | "afternoon" | "evening";
 
 export function greetingPart(hour: number): GreetingPart {
-  if (hour < 12) return "morning";
-  if (hour < 18) return "afternoon";
-  return "evening";
+  if (hour < 5 || hour >= 18) return "evening";
+  return hour < 12 ? "morning" : "afternoon";
 }
 
 export function firstName(fullName: string | null | undefined): string | undefined {

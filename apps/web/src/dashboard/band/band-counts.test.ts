@@ -9,8 +9,8 @@ const cut = (days: readonly string[], total = days.length): RemindersCut => ({
   total,
 });
 
-test("the time of day turns at noon and at six in the evening", () => {
-  expect([0, 11, 12, 17, 18, 23].map(greetingPart)).toEqual(["morning", "morning", "afternoon", "afternoon", "evening", "evening"]);
+test("the time of day turns at five in the morning, at noon and at six in the evening", () => {
+  expect([0, 4, 5, 11, 12, 17, 18, 23].map(greetingPart)).toEqual(["evening", "evening", "morning", "morning", "afternoon", "afternoon", "evening", "evening"]);
 });
 
 test("the greeting names the first word of the Full Name, and with no name it is a plain greeting", () => {

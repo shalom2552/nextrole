@@ -1,4 +1,4 @@
-import { changeLabel, copy, type CustomFieldDefinition, type EntityRecord, type SavedView, taskType } from "@nextrole/shared";
+import { changeLabel, copy, type EntityRecord, type SavedView, taskType } from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { applications, contacts, mentions, organizations, recordLinks, tasks } from "../db/schema.js";
@@ -94,8 +94,7 @@ test("marking 3 Tasks done at once is one change, worded as a tick is, and one u
   expect(named.json().change.label).toBe(changeLabel.editedCount(3, taskType.labels));
 });
 
-test("a Task's Links hold records of any linkable type in order, it adds no custom fields, and its notes take mentions", async () => {
-  expect((await request("GET", "/api/custom-fields?entityType=tasks")).json<CustomFieldDefinition[]>()).toEqual([]);
+test("a Task's Links hold records of any linkable type in order, and its notes take mentions", async () => {
   const acme = await create("organizations", { name: "Acme" });
   const application = await create("applications", { organization: acme.id });
   const dana = await create("contacts", { name: "Dana Levi" });

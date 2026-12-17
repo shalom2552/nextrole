@@ -71,8 +71,7 @@ export interface CalendarPlan {
 
 export interface CalendarGlance {
   opens: number;
-  scrolls: boolean;
-  fits?: boolean;
+  fits: boolean;
   onEmpty: (day: string) => void;
 }
 
@@ -331,7 +330,6 @@ export function Calendar({
       data-one-day={oneDay ? "" : undefined}
       data-glance={glance ? "" : undefined}
       data-fits={fit ? "" : undefined}
-      data-clips={glance && !glance.scrolls && !fit ? "" : undefined}
       style={style}
       className="flex min-h-0 min-w-0 flex-1 flex-col"
     >
@@ -681,7 +679,7 @@ const WeekGrid = memo(function WeekGrid({ weeks, days, today, dayLabel, from, to
     <div
       ref={scroller}
       data-slot="calendar-scroller"
-      className={cn("relative min-h-0 flex-1 overflow-x-hidden", !glance ? "overflow-y-auto overscroll-contain" : glance.scrolls ? "overflow-y-auto" : "overflow-y-hidden")}
+      className={cn("relative min-h-0 flex-1 overflow-x-hidden", !glance ? "overflow-y-auto overscroll-contain" : glance.fits ? "overflow-y-hidden" : "overflow-y-auto")}
     >
       {edits && (
         <GridDrag

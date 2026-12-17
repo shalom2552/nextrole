@@ -9,7 +9,6 @@ import { useDated } from "../../calendar/api";
 import { blockInDay, calendarPath } from "../../calendar/paths";
 import { LoadError } from "../../components/LoadError";
 import { recordPath } from "../../entities/paths";
-import { useBelow } from "../../hooks/use-below";
 import { useToday } from "../../hooks/use-today";
 import { useSettings } from "../../settings/api";
 import { defineWidgetKind, type WidgetBodyProps, type WidgetPickOption } from "../kind";
@@ -37,7 +36,6 @@ function Timeline({ options: { size } }: WidgetBodyProps<{ size: Size }>) {
   const range = useMemo(() => ({ from: today, to: today, timeZone, weekStart }), [today, weekStart, timeZone]);
   const dated = useDated(range);
   const fits = size === "day";
-  const scrolls = !useBelow("md") && !fits;
   const [opens] = useState(() => Math.max(0, Math.floor(zonedWall(new Date().toISOString(), timeZone).minutes / 60) * 60 - 60));
   const hours = useMemo(() => ({ from: clockMinutes(settings.calendarFrom), to: clockMinutes(settings.calendarTo) }), [settings.calendarFrom, settings.calendarTo]);
   const items = dated.data?.items ?? noItems;
@@ -54,7 +52,7 @@ function Timeline({ options: { size } }: WidgetBodyProps<{ size: Size }>) {
     },
     [navigate, today],
   );
-  const glance = useMemo<CalendarGlance>(() => ({ opens, scrolls, fits, onEmpty: (day) => void navigate({ to: calendarPath, search: { ...dayView, day } }) }), [opens, scrolls, fits, navigate]);
+  const glance = useMemo<CalendarGlance>(() => ({ opens, fits, onEmpty: (day) => void navigate({ to: calendarPath, search: { ...dayView, day } }) }), [opens, fits, navigate]);
   if (dated.isError && dated.data === undefined) return <LoadError inline title={words.loadError} error={dated.error} onRetry={() => void dated.refetch()} />;
   return (
     <div data-slot="widget-timeline" className={cn("flex flex-col", size === "compact" ? "h-widget-timeline" : "h-widget-timeline-tall")}>

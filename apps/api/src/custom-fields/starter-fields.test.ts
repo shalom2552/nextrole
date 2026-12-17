@@ -58,7 +58,7 @@ describe("a fresh install", () => {
     await testApp.close();
   });
 
-  test.each(["organizations", "contacts", "applications"] as const)("a fresh install has the %s starter fields as declared, in order", async (type) => {
+  test.each(["organizations", "contacts", "applications", "tasks"] as const)("a fresh install has the %s starter fields as declared, in order", async (type) => {
     const installed = await Promise.all((await fields(type)).map(asDeclared));
 
     expect(installed).toEqual(starterFields[type].map(({ key: _key, ...draft }) => ({ ...switchesOff, ...draft })));

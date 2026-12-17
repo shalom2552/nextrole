@@ -89,6 +89,6 @@ export const starterFields: EntityParts<readonly StarterField[]> = {
   ],
   interactions: [],
   notes: [],
-  tasks: [],
+  tasks: [{ key: "priority", label: names.priority, kind: "list", list: priorities, several: false, showInTable: true }],
   blocks: [],
 };

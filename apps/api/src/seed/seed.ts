@@ -241,6 +241,7 @@ async function main() {
   const orgStarter = await starter("organizations");
   const contactStarter = await starter("contacts");
   const appStarter = await starter("applications");
+  const taskStarter = await starter("tasks");
   const listOptions = async (list: string) => [...(await optionIds(list, [])).values()];
 
   const field = (entityType: string, definition: Json) => written<Record_ & { list?: string }>("POST", "/api/custom-fields", { entityType, ...definition });
@@ -696,19 +697,21 @@ async function main() {
   const friday = [0, 1, 2, 3, 4, 5, 6].map((days) => daysAfter(today, days)).find((day) => weekdayOf(day) === 5) as string;
   let monthsAhead = 0;
   while (lastDateOf(thisYear, thisMonth - 1 + monthsAhead) !== 31 || monthDay(thisYear, thisMonth - 1 + monthsAhead, 31) < today) monthsAhead++;
+  const taskPriority = taskStarter.list(names.priority);
+  const ranked = (at: number) => ({ [taskPriority.id]: pick(priorities, priorityNames[at] as string) });
   const ownTasks: Json[] = [
-    { title: "Sort the bookmarks folder" },
+    { title: "Sort the bookmarks folder", ...ranked(2) },
     { title: "Read the Cobalt engineering blog", links: [{ type: "applications", id: applicationNamed("Cobalt Robotics", "Embedded Development") }] },
     { title: "Update the LinkedIn headline", day: taskDay(0), links: [{ type: "notes", id: ownNoteIds[2] }] },
     { title: "Prepare questions for the Brightwave call", day: todayTimed(Date.now() + 2 * 60 * 60_000), links: [{ type: "applications", id: applicationIds[0] }] },
     { title: "Reply to the recruiter", day: todayTimed(Date.now() - 60 * 60_000), links: [{ type: "contacts", id: contactNamed("Maya Collins") }] },
-    { title: "Renew the portfolio certificate", day: taskDay(-3) },
+    { title: "Renew the portfolio certificate", day: taskDay(-3), ...ranked(0) },
     {
       title: "Send the take-home to Northpeak",
       day: { at: wallInstant(daysFromNow(-2), 15 * 60, zone), timed: true },
       links: [{ type: "applications", id: applicationNamed("Northpeak Software", "Platform Engineering") }],
     },
-    { title: "Plan next week's outreach", day: taskDay(7), links: [{ type: "organizations", id: orgIds[1] }] },
+    { title: "Plan next week's outreach", day: taskDay(7), ...ranked(1), links: [{ type: "organizations", id: orgIds[1] }] },
     { title: "Check the job boards", day: { ...taskDay(-2), repeat: "daily", every: 3 } },
     { title: "Scan the new job alerts", day: { ...taskDay(0), repeat: "daily" } },
     { title: "Practice a coding problem", day: { ...taskDay(-3), repeat: "daily" } },

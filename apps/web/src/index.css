@@ -2544,47 +2544,47 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
 }
 
 :root {
-  --background: #f5f6f8;
-  --foreground: #1b1c1f;
+  --background: #e8e8ec;
+  --foreground: #1c2024;
   --card: #ffffff;
-  --card-foreground: #1b1c1f;
+  --card-foreground: #1c2024;
   --popover: #ffffff;
-  --popover-foreground: #1b1c1f;
+  --popover-foreground: #1c2024;
   --primary: var(--primary-light, oklch(0.205 0 0));
-  --secondary: #eef0f3;
-  --secondary-foreground: #1b1c1f;
-  --muted: rgba(15, 20, 35, 0.07);
-  --muted-foreground: #5d6169;
-  --accent: rgba(15, 20, 35, 0.07);
-  --accent-foreground: #1b1c1f;
-  --destructive: #c53030;
+  --secondary: #f0f0f3;
+  --secondary-foreground: #1c2024;
+  --muted: rgba(0, 0, 51, 0.06);
+  --muted-foreground: #565a62;
+  --accent: rgba(0, 0, 51, 0.06);
+  --accent-foreground: #1c2024;
+  --destructive: #b52828;
   --overdue: #98443a;
   --now-line: #d93025;
   --success: #2f9461;
   --warning: oklch(0.64 0.15 65);
-  --border: rgba(15, 20, 35, 0.13);
-  --input: rgba(15, 20, 35, 0.13);
-  --faint: #646870;
+  --border: #cdced6;
+  --input: #b9bbc6;
+  --faint: #5b5f67;
   --card-tint: 16%;
   --card-tint-light-min: 0.95;
   --card-tint-light-max: 1;
   --card-tint-edge: 30%;
   --card-icon-tint: 70%;
-  --surface-2: #eef0f3;
+  --surface-2: #f0f0f3;
   --destructive-tint: rgba(207, 52, 52, 0.08);
-  --rule-strong: rgba(15, 20, 35, 0.28);
-  --control-edge: rgba(15, 20, 35, 0.5);
-  --row-hover: rgba(15, 20, 35, 0.035);
+  --rule-strong: #b9bbc6;
+  --control-edge: #80838d;
+  --row-hover: rgba(0, 0, 85, 0.035);
   --segment-thumb: #ffffff;
   --segment-thumb-shadow: 0 1px 2px rgba(15, 20, 35, 0.1), 0 0 0 1px rgba(15, 20, 35, 0.06);
-  --panel-tint: rgba(15, 20, 35, 0.035);
-  --card-shadow: 0 1px 2px rgba(15, 20, 35, 0.06);
+  --panel-tint: rgba(0, 0, 51, 0.04);
+  --card-shadow: none;
   --scrolled-under-shadow: 0 2px 4px rgba(15, 20, 35, 0.06);
   --kanban-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-  --field-fill: #f5f6f8;
+  --field-fill: #f0f0f3;
   --field-disabled: rgba(15, 20, 35, 0.065);
   --field-invalid: var(--destructive);
-  --field-invalid-ring: rgba(197, 48, 48, 0.2);
+  --field-invalid-ring: rgba(181, 40, 40, 0.2);
   --switch-knob: #ffffff;
   --switch-knob-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
   --dot-ring: rgba(15, 20, 35, 0.16);
@@ -2596,20 +2596,20 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   --destructive-fill: var(--destructive);
   --on-destructive: #ffffff;
   --radius: 0.4375rem;
-  --sidebar: #e9ebef;
-  --sidebar-foreground: #5d6169;
-  --sidebar-accent: rgba(15, 20, 35, 0.075);
-  --sidebar-accent-foreground: #1b1c1f;
-  --sidebar-border: rgba(15, 20, 35, 0.13);
+  --sidebar: #d9d9e0;
+  --sidebar-foreground: #50545c;
+  --sidebar-accent: rgba(0, 0, 51, 0.08);
+  --sidebar-accent-foreground: #1c2024;
+  --sidebar-border: #c3c4cd;
   --sidebar-ring: var(--ring);
 }
 
 :root {
   --primary-foreground: oklch(from var(--primary) calc(0.205 + 0.78 * clamp(0, (0.578 - l) * 1000, 1)) 0 0);
   --primary-hover: oklch(from var(--primary) calc(l + 0.06 - 0.12 * clamp(0, (l - 0.5) * 1000, 1)) c h);
-  --primary-ink: oklch(from var(--primary) min(l, 0.5) c h);
+  --primary-ink: oklch(from var(--primary) min(l, 0.47) c h);
   --primary-tint: oklch(from var(--primary-ink) l c h / 0.11);
-  --ring: oklch(from var(--primary-ink) max(calc(l + (1 - l) * 0.2), 0.56) c h);
+  --ring: oklch(from var(--primary-ink) max(calc(l + (1 - l) * 0.16), 0.56) c h);
   --focus-field: 0 0 0 calc(var(--spacing-focus-outline) - var(--spacing-hairline)) var(--ring);
 }
 
@@ -2837,9 +2837,6 @@ html[data-theme-switching] {
   --calendar-hour: max(var(--spacing-calendar-hour-min), var(--calendar-room, 0px) / var(--calendar-hours-shown));
   &[data-fits] {
     --calendar-hour: calc(var(--calendar-room, 0px) / var(--calendar-hours-shown));
-  }
-  &[data-clips] > [data-slot="calendar-scroller"] {
-    max-height: round(down, 100%, var(--calendar-hour));
   }
 }
 [data-slot="calendar"][data-scrolled] > [data-slot="calendar-divider"] {

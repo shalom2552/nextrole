@@ -120,8 +120,9 @@ export function HeadTasks({ day, tasks, today, onOpen }: HeadTasksProps) {
       aria-label={tasksLabel(counts)}
       onClick={(event) => onOpen(day, event.currentTarget)}
       className={cn(
-        "relative ms-auto flex min-h-calendar-task shrink-0 items-center gap-inline rounded-item ps-calendar-head-x text-calendar-task tabular-nums outline-none transition-colors hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-        overdue > 0 ? "text-overdue" : open > 0 ? "text-muted-foreground" : "text-faint",
+        "relative ms-auto flex h-chip shrink-0 items-center gap-inline rounded-full px-chip-x text-calendar-task tabular-nums outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+        open > 0 ? "bg-muted" : "text-faint hover:bg-row-hover",
+        overdue > 0 && "text-overdue",
       )}
     >
       {open === 0 && <CheckIcon aria-hidden data-wide="" className="size-icon shrink-0" />}

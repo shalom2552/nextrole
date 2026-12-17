@@ -125,7 +125,7 @@ test("Size in its menu offers Compact, Tall and Full Day, and a Timeline saved b
   expect(readOptions(timeline, {})).toEqual({ size: "compact" });
 });
 
-test("Compact and Tall keep the hours scrolling inside on a wide screen, Tall twice as high; Full Day fits the day with no scroll", async () => {
+test("Compact and Tall keep the hours scrolling inside, Tall twice as high; Full Day fits the day with no scroll", async () => {
   const look = async (size: string) => {
     renderTimeline({ blocks: [block(7, "Deep work", local(0, 14), local(0, 16))] }, { size });
     const box = await region();

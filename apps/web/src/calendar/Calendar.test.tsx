@@ -140,7 +140,7 @@ test("the Tasks count reads overdue when an open one is from before today, count
   const count = (day: string, name: string) => within(shown.getByRole("group", { name: copy.calendar.allDayOf(day) })).getByRole("button", { name });
   expect(count("Monday, December 7", copy.calendar.openTasks(1, 1)).className).toContain("text-overdue");
   expect(count("Tuesday, December 8", copy.calendar.doneTasks(1)).className).toContain("text-faint");
-  expect(count("Thursday, December 10", copy.calendar.openTasks(1, 0)).className).toContain("text-muted-foreground");
+  expect(count("Thursday, December 10", copy.calendar.openTasks(1, 0)).className).toContain("bg-muted");
 });
 
 test("in Week a day's date opens that day; in Day view the date is no button", () => {
@@ -327,7 +327,7 @@ const glanced = (glance: Partial<CalendarGlance> = {}): CalendarProps => ({
   selected: null,
   labelOf,
   onOpen: nothing,
-  glance: { opens: 600, scrolls: true, onEmpty: vi.fn(), ...glance },
+  glance: { opens: 600, fits: false, onEmpty: vi.fn(), ...glance },
 });
 
 test("a glance draws the day's hours with no head band, opening at the minute it is given", () => {
@@ -369,19 +369,12 @@ test("a glance is read-only: a press on empty time opens the day, a drag moves o
   Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
 });
 
-test("a glance that does not scroll keeps its hours from scrolling inside it", () => {
-  const shown = render(<Calendar {...glanced({ scrolls: false })} />, { wrapper: WithQueries });
-  expect(shown.container.querySelector("[data-slot=calendar-scroller]")?.className).toContain("overflow-y-hidden");
-  shown.rerender(<Calendar {...glanced({ scrolls: true })} />);
-  expect(shown.container.querySelector("[data-slot=calendar-scroller]")?.className).toContain("overflow-y-auto");
-});
-
 test("a glance that fits draws Day Starts to Day Ends in its height with no inner scroll, widened to whole hours around an item outside them", () => {
   const hourHeight = 40;
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
     return this.dataset.slot === "calendar-grid" ? 24 * hourHeight : 0;
   });
-  const shown = render(<Calendar {...glanced({ scrolls: false, fits: true })} />, { wrapper: WithQueries });
+  const shown = render(<Calendar {...glanced({ fits: true })} />, { wrapper: WithQueries });
   const calendar = shown.container.querySelector<HTMLElement>("[data-slot=calendar]") as HTMLElement;
   const scroller = shown.container.querySelector<HTMLElement>("[data-slot=calendar-scroller]") as HTMLElement;
   expect(calendar.hasAttribute("data-fits")).toBe(true);
@@ -391,7 +384,7 @@ test("a glance that fits draws Day Starts to Day Ends in its height with no inne
 
   const early = block("Early", "2026-12-09T06:30:00.000Z", "2026-12-09T07:00:00.000Z");
   const late = block("Late", "2026-12-09T22:00:00.000Z", "2026-12-09T22:45:00.000Z");
-  shown.rerender(<Calendar {...glanced({ scrolls: false, fits: true })} items={[wednesday, early, late]} />);
+  shown.rerender(<Calendar {...glanced({ fits: true })} items={[wednesday, early, late]} />);
   expect(calendar.style.getPropertyValue("--calendar-hours-shown")).toBe("17");
   expect(scroller.scrollTop).toBe(6 * hourHeight);
 });

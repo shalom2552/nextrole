@@ -4,7 +4,42 @@ A single-user, self-hosted workspace for running a job search end to end: pipeli
 
 https://github.com/user-attachments/assets/04b11830-83ec-4e11-8397-94bd4428c491
 
-## Run
+## Project
+
+### Stack
+
+TypeScript end to end, one npm workspace.
+
+| Part | Built with |
+| --- | --- |
+| Web | React 19, Vite, Tailwind 4, shadcn/ui on Radix |
+| Routing and data | TanStack Router, Query, Table, Virtual |
+| Editor and drag | Tiptap, dnd-kit |
+| Api | Fastify, Drizzle |
+| Database | PostgreSQL 18 |
+| Checks | Vitest, Biome, Playwright, GitHub Actions |
+
+### Services
+
+One Docker Compose stack.
+
+| Service | Does |
+| --- | --- |
+| `db` | PostgreSQL, data on an external volume |
+| `app` | Fastify api, also serves the built web app on the tailnet address |
+| `backup` | Daily database dumps to `./backups` |
+| `tailscale` | HTTPS address on the tailnet |
+| `api`, `web-dev`, `api-dev` | A second copy on development data, the Vite dev server and its api, only under `./start dev` |
+
+### Development
+
+Built with Claude Code agents, following [Matt Pocock's skills](https://github.com/mattpocock/skills).
+
+- Tickets: GitHub Issues, ordered by [docs/roadmap.md](docs/roadmap.md).
+- Decisions, traps and terms: [wiki/](wiki/index.md).
+- Checks: `npm run check` in CI on every push.
+
+## Quick Start
 
 Needs Docker with Docker Compose.
 
@@ -67,41 +102,6 @@ docker compose up -d
 ```
 
 > `docker volume rm` deletes current data. Skip it on a new machine.
-
-## Project
-
-### Stack
-
-TypeScript end to end, one npm workspace.
-
-| Part | Built with |
-| --- | --- |
-| Web | React 19, Vite, Tailwind 4, shadcn/ui on Radix |
-| Routing and data | TanStack Router, Query, Table, Virtual |
-| Editor and drag | Tiptap, dnd-kit |
-| Api | Fastify, Drizzle |
-| Database | PostgreSQL 18 |
-| Checks | Vitest, Biome, Playwright, GitHub Actions |
-
-### Services
-
-One Docker Compose stack.
-
-| Service | Does |
-| --- | --- |
-| `db` | PostgreSQL, data on an external volume |
-| `app` | Fastify api, also serves the built web app on the tailnet address |
-| `backup` | Daily database dumps to `./backups` |
-| `tailscale` | HTTPS address on the tailnet |
-| `api`, `web-dev`, `api-dev` | A second copy on development data, the Vite dev server and its api, only under `./start dev` |
-
-### Development
-
-Built with Claude Code agents, following [Matt Pocock's skills](https://github.com/mattpocock/skills).
-
-- Tickets: GitHub Issues, ordered by [docs/roadmap.md](docs/roadmap.md).
-- Decisions, traps and terms: [wiki/](wiki/index.md).
-- Checks: `npm run check` in CI on every push.
 
 ## License
 
