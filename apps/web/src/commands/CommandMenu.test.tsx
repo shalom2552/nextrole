@@ -777,7 +777,7 @@ test("Open Notifications is a Go to row", async () => {
   expect(groupRows(dialog, words.groups.actions).map((row) => labelOf(row))).not.toContain(words.openNotifications);
 });
 
-test("the hint line names the prefixes, on desktop and on a phone", async () => {
+test("the hint line names the command prefixes on desktop, and every prefix on a phone", async () => {
   await openContacts();
   pressMenuKey();
   let dialog = await menu();
@@ -789,7 +789,8 @@ test("the hint line names the prefixes, on desktop and on a phone", async () => 
   await openContacts();
   pressMenuKey();
   dialog = await menu();
-  expect(prefixes()).toEqual([words.prefixes.new, words.prefixes.goTo, words.prefixes.actions]);
+  expect(prefixes()).toEqual(searchPrefixes.map(({ prefix }) => prefix));
+  expect(prefixes()).toEqual(expect.arrayContaining([words.prefixes.lists, words.prefixes.views, words.typePrefixes.notes, words.typePrefixes.organizations]));
 });
 
 test("Ctrl+J moves the highlight down and Ctrl+K moves it up, and the menu stays open", async () => {

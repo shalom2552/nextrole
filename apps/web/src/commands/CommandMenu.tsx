@@ -35,9 +35,10 @@ import { listEditPath } from "../option-lists/edit-list-action";
 import { useEverySavedView } from "../views/api";
 import { viewOpening } from "../views/opening";
 import { useBelow } from "../hooks/use-below";
+import { useScrollEdges } from "../components/scroll-edges";
 import { useRecordSearch } from "../search/api";
 import { HitRow, hitValue } from "../search/HitRow";
-import { type Command, type CommandGroup as Group, type CommandRun, commandGroups, readPrefix, type SearchScope, typePrefixes } from "./commands";
+import { type Command, type CommandGroup as Group, type CommandRun, commandGroups, readPrefix, type SearchScope, searchPrefixes, typePrefixes } from "./commands";
 import { useCommands } from "./context";
 import { ariaKeys, matchesChord, onMac } from "@/lib/chord";
 import { menuChord, menuKeys } from "./keys";
@@ -293,7 +294,32 @@ function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (run: Comm
   );
 }
 
+function PhonePrefixes() {
+  const row = useRef<HTMLDivElement>(null);
+  const { more, measure } = useScrollEdges(row);
+  return (
+    <div
+      ref={row}
+      data-slot="command-prefixes"
+      data-more={more}
+      onScroll={measure}
+      className="edge-fade flex min-w-0 gap-keys overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none]"
+    >
+      {searchPrefixes.map(({ prefix }) => (
+        <Kbd key={prefix} typed={prefix} className="shrink-0" />
+      ))}
+    </div>
+  );
+}
+
 function Hints({ touch }: { touch: boolean }) {
+  if (touch) {
+    return (
+      <div className="flex min-w-0 items-center text-menu-note text-muted-foreground">
+        <PhonePrefixes />
+      </div>
+    );
+  }
   return (
     <div className="flex items-center gap-command-hints text-menu-note text-muted-foreground">
       <span className="flex gap-keys">
@@ -301,27 +327,23 @@ function Hints({ touch }: { touch: boolean }) {
           <Kbd key={id} typed={prefix} />
         ))}
       </span>
-      {!touch && (
-        <>
-          <span className="flex items-center gap-icon-label">
-            <span className="flex gap-keys">
-              <Kbd chord={menuKeys.up} />
-              <Kbd chord={menuKeys.down} />
-              <Kbd chord={menuKeys.ctrlUp} />
-              <Kbd chord={menuKeys.ctrlDown} />
-            </span>
-            {words.hints.move}
-          </span>
-          <span className="flex items-center gap-icon-label">
-            <Kbd chord={menuKeys.run} />
-            {words.hints.run}
-          </span>
-          <span className="flex items-center gap-icon-label">
-            <Kbd chord={menuKeys.close} />
-            {copy.common.close}
-          </span>
-        </>
-      )}
+      <span className="flex items-center gap-icon-label">
+        <span className="flex gap-keys">
+          <Kbd chord={menuKeys.up} />
+          <Kbd chord={menuKeys.down} />
+          <Kbd chord={menuKeys.ctrlUp} />
+          <Kbd chord={menuKeys.ctrlDown} />
+        </span>
+        {words.hints.move}
+      </span>
+      <span className="flex items-center gap-icon-label">
+        <Kbd chord={menuKeys.run} />
+        {words.hints.run}
+      </span>
+      <span className="flex items-center gap-icon-label">
+        <Kbd chord={menuKeys.close} />
+        {copy.common.close}
+      </span>
     </div>
   );
 }
