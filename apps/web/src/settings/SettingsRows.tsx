@@ -1,10 +1,11 @@
 import { parseSettingsPatch, type SettingDefinition, type SettingDefinitions, type SettingsOf, type SettingsPatchOf } from "@nextrole/shared";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { InlineField, type InlineFieldControl } from "../components/InlineField";
 import { inputName } from "../components/native-input";
 import { fieldSaver, SettingField } from "../components/SettingField";
-import { controlByKind, layoutOf, saveOnByKind } from "./controls/controls";
-import type { ControlProps, OptionIcons } from "./controls/types";
+import { layoutOf, saveOnByKind } from "./controls/controls";
+import { DefinedControl } from "./controls/DefinedControl";
+import type { OptionIcons } from "./controls/types";
 
 interface SettingsRowsProps<D extends SettingDefinitions> {
   definitions: D;
@@ -44,15 +45,14 @@ interface DefinedSetting {
 }
 
 function control({ settingKey, definition, icons }: DefinedSetting, field: InlineFieldControl<unknown>, label?: string) {
-  const Control = controlByKind[definition.kind] as (props: ControlProps<SettingDefinition>) => ReactElement;
   return (
-    <Control
+    <DefinedControl
       id={field.id}
       name={inputName("setting", settingKey)}
       label={label}
       definition={definition}
       icons={icons}
-      value={field.value as never}
+      value={field.value}
       invalid={field.invalid}
       describedBy={field.describedBy}
       onChange={field.onChange}

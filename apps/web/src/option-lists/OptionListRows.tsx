@@ -1,6 +1,6 @@
 import { copy, type OptionListDefinition, type SettingDefinition } from "@nextrole/shared";
 import { ListIcon, type LucideIcon, PaletteIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import { type CSSProperties, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type Ref, useEffect, useId, useRef, useState } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { canHover } from "@/lib/can-hover";
 import { cn } from "@/lib/utils";
@@ -13,8 +13,8 @@ import { RowDeleteButton } from "../components/RowDeleteButton";
 import { focusFirst } from "../components/return-focus";
 import { ruledRow as row, SortableRows, useSortableRow } from "../components/SortableRows";
 import { inputName, nativeInput } from "../components/native-input";
-import { controlByKind, saveOnByKind } from "../settings/controls/controls";
-import type { ControlProps } from "../settings/controls/types";
+import { saveOnByKind } from "../settings/controls/controls";
+import { DefinedControl } from "../settings/controls/DefinedControl";
 import { DraftDeleteDialog } from "./DeleteOptionDialog";
 import { ColorInput } from "./ColorInput";
 import { PalettePicker } from "./PalettePicker";
@@ -239,7 +239,6 @@ interface ExtraCellProps {
 
 function ExtraCell({ draft, option, extraKey, extra, helpId }: ExtraCellProps) {
   const id = `${draft.definition.slug}-${option.id}-${extraKey}`;
-  const Control = controlByKind[extra.kind] as (props: ControlProps<SettingDefinition>) => ReactElement;
   return (
     <InlineField
       id={id}
@@ -253,11 +252,11 @@ function ExtraCell({ draft, option, extraKey, extra, helpId }: ExtraCellProps) {
           <label htmlFor={field.id} className="sr-only">
             {extra.label}: {option.name}
           </label>
-          <Control
+          <DefinedControl
             id={field.id}
             name={inputName(draft.definition.slug, extraKey)}
             definition={extra}
-            value={field.value as never}
+            value={field.value}
             invalid={field.invalid}
             describedBy={[extra.description ? helpId : undefined, field.describedBy].filter(Boolean).join(" ") || undefined}
             compact

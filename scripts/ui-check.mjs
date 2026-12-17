@@ -404,7 +404,7 @@ function measure(viewport) {
     const bar = back ? back.getBoundingClientRect().left : title ? textLeft(title) : null;
     const toolbar = document.querySelector("[data-slot=list-toolbar]");
     const navLink = document.querySelector("[data-slot=config-page] [data-slot=page-nav-link]");
-    const navStart = navLink && (getComputedStyle(navLink.closest("ul")).flexDirection === "column" ? navLink.querySelector("svg") : navLink);
+    const navStart = navLink && (getComputedStyle(navLink.closest("ul")).flexDirection === "column" ? navLink.querySelector("svg") : navLink.closest("ul").parentElement);
     const recordColumn = document.querySelector("main .max-w-record-main");
     let content = null;
     let what = "";
@@ -471,7 +471,7 @@ function measure(viewport) {
   for (let n = texts.nextNode(); n; n = texts.nextNode()) {
     const owner = n.parentElement;
     const box = clipper(owner);
-    if (!box || cutText.has(box) || !visible(owner) || !visible(box)) continue;
+    if (!box || box.closest("[data-slot=record-name][data-cut]") || cutText.has(box) || !visible(owner) || !visible(box)) continue;
     const r = box.getBoundingClientRect();
     const [top, bottom] = [r.top + box.clientTop, r.top + box.clientTop + box.clientHeight];
     const leading = Number.parseFloat(getComputedStyle(owner).lineHeight) || owner.getBoundingClientRect().height;

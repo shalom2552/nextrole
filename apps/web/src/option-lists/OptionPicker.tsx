@@ -1,6 +1,6 @@
 import { copy, list as listOf, type Option, type OptionListDefinition, optionGroups } from "@nextrole/shared";
 import { SlidersHorizontalIcon } from "lucide-react";
-import { type ReactElement, useState } from "react";
+import { type ReactElement, type RefObject, useRef, useState } from "react";
 import { CommandGroup } from "@/components/ui/command";
 import { showErrorToast } from "../undo/undo";
 import { inputName } from "../components/native-input";
@@ -61,6 +61,7 @@ export function OptionPicker(props: OptionPickerProps) {
   const list = useOptionList(definition);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const openEditorAfterClose = useRef(false);
   const stack = useDialogStack();
   const { touch, sheet } = usePickerSheet();
 
@@ -89,15 +90,25 @@ export function OptionPicker(props: OptionPickerProps) {
       </>
     ) : undefined;
 
-  const menu = (inSheet: boolean) => <PickerMenu {...props} options={options} list={list} touch={touch} close={() => setOpen(false)} onEdit={inSheet ? undefined : openEditor} />;
+  const latest = useRef(props);
+  latest.current = props;
+  const menu = (inSheet: boolean, close: () => void) =>
+    inSheet && stack ? <PushedMenu latest={latest} close={close} /> : <PickerMenu {...props} options={options} list={list} touch={touch} close={close} onEdit={inSheet ? undefined : openEditor} />;
+  const view = listEditView(definition);
 
   function openEditor() {
+    openEditorAfterClose.current = true;
     setOpen(false);
-    if (stack) stack.push(listEditView(definition));
-    else setEditing(true);
   }
 
-  const view = listEditView(definition);
+  function afterPickerClose() {
+    if (!openEditorAfterClose.current) return;
+    openEditorAfterClose.current = false;
+    if (stack) stack.push(view);
+    else setEditing(true);
+    return true;
+  }
+
   const trigger = props.trigger ?? (
     <PickerTrigger
       role="combobox"
@@ -116,7 +127,7 @@ export function OptionPicker(props: OptionPickerProps) {
 
   return (
     <>
-      <PickerSurface open={open} onOpenChange={setOpen} title={label} trigger={trigger} slot="option-picker">
+      <PickerSurface open={open} onOpenChange={setOpen} title={label} trigger={trigger} slot="option-picker" dialogView="list" afterClose={afterPickerClose}>
         {menu}
       </PickerSurface>
       {!stack && !sheet && (
@@ -128,9 +139,21 @@ export function OptionPicker(props: OptionPickerProps) {
   );
 }
 
-export function OptionPickerMenu(props: SinglePickerProps & { touch: boolean }) {
+export function OptionPickerMenu(props: OptionPickerProps & { touch: boolean; close?: () => void }) {
   const list = useOptionList(props.definition);
   return <PickerMenu {...props} options={list.data ?? []} list={list} />;
+}
+
+function PushedMenu({ latest, close }: { latest: RefObject<OptionPickerProps>; close: () => void }) {
+  const [props] = useState(latest.current);
+  const [values, setValues] = useState(props.multiple ? props.value : []);
+  if (!props.multiple) return <OptionPickerMenu {...props} touch close={close} />;
+
+  function change(next: string[]) {
+    setValues(next);
+    if (latest.current.multiple) latest.current.onChange(next);
+  }
+  return <OptionPickerMenu {...props} value={values} onChange={change} touch />;
 }
 
 type PickerMenuProps = OptionPickerProps & {
@@ -184,7 +207,7 @@ function PickerMenu(props: PickerMenuProps) {
 
   async function create() {
     try {
-      const { data } = await addOption.mutateAsync(typed);
+      const { data } = await addOption.mutateAsync({ name: typed });
       setSearch("");
       choose(data.id);
     } catch (failure) {

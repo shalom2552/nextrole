@@ -29,11 +29,11 @@ Terms are the user's. Terms for features not built yet say what the user asked f
 **Interview step**: one step of an Application's hiring process. _Avoid_: Round, Stage.
 **Calendar**: the one place time is edited (Day, Week, Month); also a view type on a list with a date. _Avoid_: Schedule.
 **Routine**: the Routine Blocks, set in the Planner's dateless week (decisions-calendar D95). _Avoid_: Schedule, Template.
-**Routine Block**: one Block of the Routine, at one time on one or more weekdays; `routine` in code. A day of it changed on the Calendar becomes an ordinary Block. _Avoid_: Template block.
+**Routine Block**: one Block of the Routine, at one time on one or more weekdays; `routine` in code. Notes and links stay on that Routine day; other Calendar edits detach it into an ordinary Block. _Avoid_: Template block.
 **Planner**: the page holding the Routine and the Goals (`/planner`). _Avoid_: Week plan.
 **Block**: time the user placed on the Calendar, with a name ("Outreach 09:00-10:00"); may repeat. _Avoid_: Time block, Slot, Event.
-**Repeat**: the one rule a Reminder, Task or Block repeats by: every N days, weeks on chosen weekdays, or months, with an optional end day (decisions D109). _Avoid_: Recurrence.
-**Series**: a repeating Block, Routine or not, one record whose days are worked out on read; a deleted day, or a changed day of a non-Routine one, is a Block naming it (decisions-calendar D95). _Avoid_: Recurring event.
+**Repeat**: the one rule a Reminder, Task or Block repeats by: every N days, weeks on chosen weekdays, or months, with an optional end day. _Avoid_: Recurrence.
+**Series**: a repeating Block, Routine or not, one record whose days are worked out on read; a deleted day, a noted Routine day, or a changed day of a non-Routine one is a Block naming it (decisions-calendar D95). _Avoid_: Recurring event.
 **Occurrence**: one day of a Series or of a repeating Task or Reminder; a code word, the UI says "Block" ("This Block"). _Avoid_: Instance.
 **Scope question**: the alert asking which Blocks of a Series a change reaches: This Block, This and Following Blocks, All Blocks; the code's scopes `day`, `after`, `all`. Never asked on a Routine day. _Avoid_: Applies To.
 **Goal**: a weekly number for one activity, either counted by the app ("10 Applications a week") or named and counted by hand with + and − ("Gym, 3 a week") (decisions-calendar D97). _Avoid_: Target, Quota.

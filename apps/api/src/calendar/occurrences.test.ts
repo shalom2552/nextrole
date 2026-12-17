@@ -46,7 +46,8 @@ async function create(values: object, slug = "blocks"): Promise<EntityRecord> {
 
 const outreach = () => create({ name: "Outreach", ...times("2026-11-16", "09:00", "10:00", rule("weekly", weekdays)) });
 
-const change = (id: string, day: string, scope: string, values: object, timeZone = "UTC") => request("PATCH", occurrencePath("blocks", id, day), { scope, values, timeZone });
+const change = (id: string, day: string, scope: string, values: object, timeZone = "UTC", whole?: object) =>
+  request("PATCH", occurrencePath("blocks", id, day), { scope, values, ...(whole && { whole }), timeZone });
 
 const remove = (id: string, day: string, scope: "day" | "after" | "all") => request("DELETE", occurrenceDeletePath("blocks", id, day, scope, "UTC", "monday"));
 
@@ -169,6 +170,21 @@ describe("only this day", () => {
     expect(await mentionedBy(contact.id)).toEqual([series.id]);
   });
 
+  test("whole-series notes sent alongside a single-day change write both in one Undo, and non-whole keys in whole are refused", async () => {
+    const series = await outreach();
+    const before = await rows();
+    const { data: part, change: made } = await written(await change(series.id, "2026-11-24", "day", { name: "Calls" }, "UTC", { notes: notes("Shared") }));
+    expect(part.values).toMatchObject({ name: "Calls", notes: null });
+    expect((await request("GET", `/api/entities/blocks/${series.id}`)).json().values.notes).toEqual(notes("Shared"));
+
+    const bad = await change(series.id, "2026-11-25", "day", { name: "Other" }, "UTC", { name: "Bad" });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().message).toBe(words.wholeOnlyError(copy.records.blocks.name));
+
+    await undo(made.id);
+    expect(await rows()).toEqual(before);
+  });
+
   test("a new repeat is refused: it changes only from this day on", async () => {
     const series = await outreach();
     const daily = await change(series.id, "2026-11-24", "day", times("2026-11-24", "09:00", "10:00", rule("daily")));
@@ -203,13 +219,20 @@ describe("this and following", () => {
     expect(await week("2026-11-23")).toEqual(["2026-11-23 09:00 Outreach", "2026-11-24 09:00 Outreach", "2026-11-25 09:00 Calls", "2026-11-26 09:00 Calls", "2026-11-27 09:00 Calls"]);
   });
 
-  test("the new series takes the series' notes, or the new ones sent, and the old series keeps its own", async () => {
+  test("the new series takes the series' notes, and new ones sent with a change reach both series in one Undo", async () => {
     const series = await create({ name: "Outreach", notes: notes("Old"), ...times("2026-11-16", "09:00", "10:00", rule("weekly", weekdays)) });
     const { data: kept } = await written(await change(series.id, "2026-11-24", "after", { name: "Calls" }));
     expect(kept.values.notes).toEqual(notes("Old"));
-    const { data: fresh } = await written(await change(kept.id, "2026-11-26", "after", { notes: notes("New") }));
-    expect(fresh.values.notes).toEqual(notes("New"));
-    expect((await request("GET", `/api/entities/blocks/${kept.id}`)).json().values.notes).toEqual(notes("Old"));
+    const before = await rows();
+    const { contact, doc } = await mentioning("Dana Levi");
+    const { data: fresh, change: made } = await written(await change(kept.id, "2026-11-26", "after", { name: "Interviews", notes: doc }));
+    expect(fresh.values).toMatchObject({ name: "Interviews", notes: doc });
+    expect((await request("GET", `/api/entities/blocks/${kept.id}`)).json().values).toMatchObject({ name: "Calls", notes: doc });
+    expect((await request("GET", `/api/entities/blocks/${series.id}`)).json().values.notes).toEqual(notes("Old"));
+    expect((await mentionedBy(contact.id)).toSorted()).toEqual([kept.id, fresh.id].toSorted());
+
+    await undo(made.id);
+    expect(await rows()).toEqual(before);
   });
 
   test("a new repeat starts on the day, and Never leaves one Block on it", async () => {
@@ -373,6 +396,19 @@ describe("all days", () => {
     expect((await request("GET", `/api/entities/blocks/${part.id}`)).json().values).toMatchObject({ name: "Calls", notes: null });
   });
 
+  test("new notes sent with a new name go on the one series, so a mention lists it once; one Undo restores the exact rows", async () => {
+    const series = await outreach();
+    await written(await change(series.id, "2026-11-24", "day", times("2026-11-24", "15:00", "16:00")));
+    const { contact, doc } = await mentioning("Dana Levi");
+    const before = await rows();
+    const { data, change: made } = await written(await change(series.id, "2026-11-25", "all", { name: "Calls", notes: doc }));
+    expect(data.values).toMatchObject({ name: "Calls", notes: doc });
+    expect(await mentionedBy(contact.id)).toEqual([series.id]);
+
+    await undo(made.id);
+    expect(await rows()).toEqual(before);
+  });
+
   test("a new time moves the series' time of day from its first day, a day that changed only its name moves with it, a day with its own time keeps it; one Undo restores the exact rows", async () => {
     const series = await outreach();
     await written(await change(series.id, "2026-11-24", "day", times("2026-11-24", "15:00", "16:00")));
@@ -451,6 +487,18 @@ describe("all days", () => {
       return countStatements(() => change(series.id, "2026-11-24", "all", { name: "Reach Out", ...times("2026-11-24", "09:00", "10:00", rule("daily", [], "2026-11-26")) }));
     };
     expect(await counted(50)).toBe(await counted(2));
+  });
+
+  test("changing times takes as many statements with thirty renamed days as with two", async () => {
+    const counted = async (parts: number) => {
+      const series = await create({ name: "Outreach", ...times("2026-11-23", "09:00", "10:00", rule("daily")) });
+      for (let day = 0; day < parts; day++) {
+        const on = daysAfter("2026-11-26", day);
+        await create({ name: "Calls", start: { at: at(on, "09:00"), timed: true }, end: at(on, "10:00"), series: series.id, seriesDay: on });
+      }
+      return countStatements(() => change(series.id, "2026-11-24", "all", times("2026-11-24", "10:00", "11:30", rule("daily"))));
+    };
+    expect(await counted(30)).toBe(await counted(2));
   });
 });
 

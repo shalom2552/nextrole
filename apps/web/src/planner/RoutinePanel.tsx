@@ -4,7 +4,8 @@ import type { DialogDraft, DialogHandle } from "../components/ResponsiveDialog";
 import { SegmentedToggles } from "../components/SegmentedControl";
 import type { SaveField } from "../entities/EntityInlineField";
 import { weekdayOptions } from "../entities/fields/RepeatFields";
-import { colorField, type FramedBlock, NameField, PanelFrame, PanelProperty, panelFieldsLook, WhenFields } from "../calendar/panel-parts";
+import { colorField } from "../calendar/block-fields";
+import { type FramedBlock, NameField, PanelFrame, PanelProperty, panelFieldsLook, WhenFields } from "../calendar/panel-parts";
 
 export interface RoutinePanelBlock extends FramedBlock {
   color: string | null;

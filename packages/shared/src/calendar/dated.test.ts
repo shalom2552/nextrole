@@ -296,10 +296,12 @@ describe("a series and its parts", () => {
     expect(daily.some((item) => "occurrence" in item || "series" in item)).toBe(false);
   });
 
-  test("a Routine Block's days carry the Routine mark, and a part or an ordinary Block does not", () => {
+  test("a Routine Block and its own day parts carry the Routine mark, and an ordinary Block or series part does not", () => {
     const marked = (record: { id: string; values: Record<string, unknown> }) => datedItemsOf(blocks, { ...record, values: { ...record.values, routine: true } }, week).map((item) => item.routine);
+    const dayPart = part("p", "s", "2026-12-08", "2026-12-08T11:00:00.000Z", "2026-12-08T12:00:00.000Z");
     expect(marked(outreach)).toEqual([true, true, true, true, true]);
-    expect(marked(part("p", "s", "2026-12-08", "2026-12-08T11:00:00.000Z", "2026-12-08T12:00:00.000Z"))).toEqual([undefined]);
+    expect(marked(dayPart)).toEqual([true]);
+    expect(datedItemsOf(blocks, dayPart, week).map((item) => item.routine)).toEqual([undefined]);
     expect(datedItemsOf(blocks, outreach, week).some((item) => "routine" in item)).toBe(false);
   });
 
@@ -364,11 +366,12 @@ describe("a Task's day and the done mark", () => {
     expect(notes.reads.map((field) => field.key)).toEqual(["reminder", "color", "state"]);
   });
 
-  test("a Task's Links are held by the Task, a Block day's by its series, and a type with no Links has none", () => {
+  test("a Task's Links are held by the Task, a repeating Block day's by its series, a Routine day part's by itself, and a type with no Links has none", () => {
     const blocks = datedFieldsOf(plain(blockType));
     expect(tasks.links?.key).toBe("links");
     expect(linkHolder(tasks, { id: "t" })).toBe("t");
     expect(linkHolder(blocks, { id: "part", series: "series" })).toBe("series");
+    expect(linkHolder(blocks, { id: "part", series: "series", routine: true })).toBe("part");
     expect(linkHolder(blocks, { id: "series" })).toBe("series");
     expect(linkHolder(datedFieldsOf(plain(applicationType)), { id: "a" })).toBeNull();
   });

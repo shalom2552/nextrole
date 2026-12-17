@@ -567,3 +567,38 @@ test("a Tasks board in a Widget has the tick on each card, outside the card's li
   expect(card.innerHTML).toContain("line-through");
   expect(tickOf(widget, "Renew the domain").getAttribute("aria-checked")).toBe("false");
 });
+
+test("Choose a View gives every view its view-type icon", async () => {
+  await openDashboard([placed(1, { view: recruiters.id })], { cuts: { [recruiters.id]: cutOf(recruiters) }, views: [recruiters, board] });
+
+  fireEvent.click(await screen.findByRole("button", { name: kinds.settings(recruiters.name) }));
+  const menu = await screen.findByRole("dialog", { name: kinds.settings(recruiters.name) });
+  fireEvent.click(await within(menu).findByRole("option", { name: `${words.options.view}${recruiters.name}` }));
+
+  const list = await within(await screen.findByRole("dialog", { name: words.choose })).findByRole("listbox", { name: words.choose });
+  const tableIcon = within(list).getByRole("option", { name: recruiters.name }).querySelector("svg")?.innerHTML;
+  const boardIcon = within(list).getByRole("option", { name: board.name }).querySelector("svg")?.innerHTML;
+  expect(tableIcon).toBeTruthy();
+  expect(boardIcon).toBeTruthy();
+  expect(tableIcon).not.toBe(boardIcon);
+});
+
+test("adding the first Task in an empty Tasks widget keeps focus and typed text in the add row", async () => {
+  await openDashboard([placed(1, { view: todo.id })], {
+    views: taskViews(),
+    tasks: [],
+    cuts: { [todo.id]: tasksCut(todo, true) },
+  });
+
+  const widget = await region(todo.name);
+  const input = (await within(widget).findByRole("textbox", { name: copy.records.tasks.add })) as HTMLInputElement;
+  act(() => input.focus());
+  fireEvent.change(input, { target: { value: "First task" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  fireEvent.change(input, { target: { value: "Second draft" } });
+
+  await within(widget).findByRole("link", { name: /First task/ });
+  expect(document.activeElement).toBe(input);
+  expect(input.isConnected).toBe(true);
+  expect(input.value).toBe("Second draft");
+});

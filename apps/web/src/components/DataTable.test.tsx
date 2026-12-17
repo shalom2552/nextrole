@@ -529,7 +529,7 @@ const box = (name: string) => screen.getByRole("checkbox", { name });
 test("each row's box is named after its record, and Select all picks every row, reading as mixed when some are picked", async () => {
   renderTable({}, { selectable: true });
 
-  const all = await screen.findByRole("checkbox", { name: copy.common.components.selectAll });
+  const all = await screen.findByRole("checkbox", { name: copy.lists.bulk.selectAll });
   expect(within(screen.getAllByRole("row")[0] as HTMLElement).getByRole("checkbox")).toBe(all);
   expect(screen.getByRole("columnheader", { name: "Name" })).toBeDefined();
   expect(all.getAttribute("aria-checked")).toBe("false");
@@ -610,7 +610,7 @@ test.each([
   act(() => start());
   const first = box(copy.common.components.selectRow("Ada"));
   expect(follows(bar, first)).toBe(true);
-  const all = screen.queryByRole("checkbox", { name: copy.common.components.selectAll });
+  const all = screen.queryByRole("checkbox", { name: copy.lists.bulk.selectAll });
   if (!width) expect(all && follows(all, bar)).toBe(true);
 });
 
@@ -676,7 +676,7 @@ test.each([
   const link = await screen.findByRole("link", { name: "Grace" });
   const titleCell = link.closest("td") as HTMLElement;
   expect(within(titleCell).getByRole("checkbox").closest("[data-select-gutter]")).not.toBeNull();
-  expect(screen.getByRole("checkbox", { name: copy.common.components.selectAll }).closest("[data-select-gutter]")).not.toBeNull();
+  expect(screen.getByRole("checkbox", { name: copy.lists.bulk.selectAll }).closest("[data-select-gutter]")).not.toBeNull();
   expect(frameOf(router)?.hasAttribute("data-quiet-boxes")).toBe(true);
   expect(frameOf(router)?.hasAttribute("data-picking")).toBe(false);
 
@@ -691,7 +691,7 @@ test.each([
 
 test("the rule that hides a resting box leaves it in sight on a hovered or focused row and while picking", () => {
   const css = readFileSync(`${import.meta.dirname}/../index.css`, "utf8");
-  expect(css).toContain('[data-quiet-boxes]:not([data-picking]) :is(tr, li, [data-select-scope]):not(:hover, :has(:focus-visible)) :is([data-select="row"], [data-select="all"]) {\n  opacity: 0;');
+  expect(css).toContain('[data-quiet-boxes]:not([data-picking]) :is(tr, li):not(:hover, :has(:focus-visible)) :is([data-select="row"], [data-select="all"]) {\n  opacity: 0;');
 });
 
 test.each([
@@ -929,9 +929,9 @@ test("below md a list that starts down the page leaves no gap above its first ro
 test("Select all picks rows that are not drawn; the focused row stays drawn while scrolled away", async () => {
   renderCrowd();
 
-  fireEvent.click(await screen.findByRole("checkbox", { name: copy.common.components.selectAll }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: copy.lists.bulk.selectAll }));
   expect(picked()).toBe(bulkLimit);
-  fireEvent.click(screen.getByRole("checkbox", { name: copy.common.components.selectAll }));
+  fireEvent.click(screen.getByRole("checkbox", { name: copy.lists.bulk.selectAll }));
   expect(picked()).toBe(0);
 
   const first = box("Select Person 0");
@@ -968,4 +968,72 @@ test("below md scrolling the list draws new rows without measuring where the lis
   }
   expect(listTopReads()).toBe(0);
   expect(screen.queryByText("Person 0")).toBeNull();
+});
+
+test("an addRow sits at aria-rowindex 2, increments aria-rowcount, and shifts data rows down by one", async () => {
+  renderTable({ addRow: <input aria-label="Add person" /> });
+
+  const table = await screen.findByRole("table");
+  expect(table.getAttribute("aria-rowcount")).toBe("4");
+  const rows = within(table).getAllByRole("row");
+  expect(rows.map((row) => row.getAttribute("aria-rowindex"))).toEqual(["1", "2", "3", "4"]);
+  expect(within(rows[1] as HTMLElement).getByRole("textbox", { name: "Add person" })).toBeDefined();
+});
+
+const waiting = { data: undefined, error: null, failureReason: null, isFetching: true, refetch: onRetry };
+const failed = { ...waiting, error: new ApiError("The database is down.", 500), isFetching: false };
+
+let answer: (groups: DataTableProps<Person>["groups"]) => void = () => {};
+
+function AddingTable(props: Partial<DataTableProps<Person>>) {
+  const [groups, setGroups] = useState<DataTableProps<Person>["groups"]>(waiting);
+  answer = (next) => act(() => setGroups(next));
+  return <PeopleTable addRow={<input aria-label="Add person" />} {...props} groups={groups} />;
+}
+
+async function typeInAddRow() {
+  const input = (await screen.findByRole("textbox", { name: "Add person" })) as HTMLInputElement;
+  act(() => input.focus());
+  fireEvent.change(input, { target: { value: "Edsger" } });
+  input.setSelectionRange(2, 2);
+  return () => {
+    expect(screen.getByRole("textbox", { name: "Add person" })).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect([input.value, input.selectionStart]).toEqual(["Edsger", 2]);
+  };
+}
+
+test.each([
+  ["a desktop", desktopWidth],
+  ["a phone", 400],
+])("on %s the add row is there while the rows load, on a load error and over the rows, and keeps its text and focus", async (_, width) => {
+  window.innerWidth = width;
+  renderTable({}, { Table: AddingTable });
+
+  const stays = await typeInAddRow();
+  expect(screen.getByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
+  answer(failed);
+  expect(screen.getByRole("alert")).toBeDefined();
+  stays();
+  answer(loaded(oneGroup));
+  expect(screen.getByText("Ada")).toBeDefined();
+  stays();
+  answer(loaded([]));
+  expect(screen.getByText("No people yet")).toBeDefined();
+  stays();
+});
+
+test("the add row keeps its text and focus when the table turns into phone rows and back", async () => {
+  renderTable({}, { Table: AddingTable });
+  const stays = await typeInAddRow();
+
+  for (const [width, role] of [
+    [400, "list"],
+    [desktopWidth, "table"],
+  ] as const) {
+    window.innerWidth = width;
+    answer(loaded(oneGroup));
+    expect(screen.getByRole(role)).toBeDefined();
+    stays();
+  }
 });

@@ -26,6 +26,7 @@ import { type EntityStore, noSuchRecord, RecordGone } from "../entities/store.js
 import { accepted, Refusal } from "../errors.js";
 import type { Journal, JournalTx } from "../journal/journal.js";
 import { queryOf, timeZoneOf, weekStartIn } from "../query.js";
+import { updatePartRows } from "./part-updates.js";
 
 interface DayParams {
   id: string;
@@ -65,8 +66,17 @@ export function occurrenceRoutes(db: Db, registrations: readonly EntityRegistrat
       const copyOf = (record: EntityRecord) => ({ id: record.id, values: accepted(parseEntityValues(type, duplicateValues(type, record.values), "create")) });
 
       async function apply(tx: JournalTx, series: EntityRecord, part: EntityRecord | null, write: OccurrenceWrite): Promise<EntityRecord> {
-        if (write.kind === "part") return part ? store.update(tx, part.id, write.values) : store.create(tx, write.values);
+        if (write.kind === "part") {
+          const saved = await (part ? store.update(tx, part.id, write.values) : store.create(tx, write.values));
+          if (write.series) await store.update(tx, series.id, write.series);
+          return saved;
+        }
         if (write.kind === "none") return part ?? series;
+        if (write.kind === "clear") {
+          if (!part) return series;
+          await store.remove(tx, [part.id]);
+          return { ...part, values: { ...part.values, ...write.values } };
+        }
         if (write.kind === "detach") {
           await (part ? store.update(tx, part.id, write.skip) : store.create(tx, write.skip));
           return store.create(tx, write.own);
@@ -83,13 +93,8 @@ export function occurrenceRoutes(db: Db, registrations: readonly EntityRegistrat
             tx,
             planned.filter(([, values]) => values === null).map(([id]) => id),
           );
-          const groups = new Map<string, { values: EntityValues; ids: string[] }>();
-          for (const [id, values] of planned) {
-            if (!values || Object.keys(values).length === 0) continue;
-            const key = JSON.stringify(values);
-            groups.set(key, { values, ids: [...(groups.get(key)?.ids ?? []), id] });
-          }
-          for (const { values, ids } of groups.values()) await store.updateMany(tx, ids, values);
+          const updates = planned.flatMap(([id, values]) => (values && Object.keys(values).length > 0 ? [{ id, values }] : []));
+          await updatePartRows(tx, store, table, type, updates);
           return written;
         }
         const next = write.next && (await store.create(tx, write.next));
@@ -106,7 +111,7 @@ export function occurrenceRoutes(db: Db, registrations: readonly EntityRegistrat
         return next ?? ended;
       }
 
-      async function write(params: DayParams, scope: unknown, zone: unknown, start: unknown, edits: EntityValues | null) {
+      async function write(params: DayParams, scope: unknown, zone: unknown, start: unknown, edits: EntityValues | null, whole?: EntityValues) {
         if (!isOccurrenceScope(scope)) throw new Refusal(400, words.scopeError);
         const timeZone = timeZoneOf(zone);
         const today = dayOf(now(), timeZone);
@@ -115,7 +120,7 @@ export function occurrenceRoutes(db: Db, registrations: readonly EntityRegistrat
           async (_, done) => done.label,
           async (tx) => {
             const { series, part } = await occurrenceAt(tx, params);
-            const planned = occurrenceWrite(type, { series: copyOf(series), part: part && copyOf(part), day: params.day, today, timeZone, weekStart }, scope, edits);
+            const planned = occurrenceWrite(type, { series: copyOf(series), part: part && copyOf(part), day: params.day, today, timeZone, weekStart }, scope, edits, whole);
             if (isOccurrenceRefusal(planned)) throw new Refusal(planned.status, planned.message);
             const name = await store.oneLine(tx, scope === "day" ? (part ?? series) : series);
             return { record: await apply(tx, series, part, planned), label: changeLabel.occurrence(type.labels, name, params.day, scope, edits === null ? "deleted" : "changed") };
@@ -129,7 +134,8 @@ export function occurrenceRoutes(db: Db, registrations: readonly EntityRegistrat
       app.patch<{ Params: DayParams }>(path, async (request) => {
         const body = isRecord(request.body) ? request.body : {};
         const resolved = await store.resolve(db);
-        return write(request.params, body.scope, body.timeZone, body.weekStart, withImplied(resolved, accepted(parseEntityValues(resolved, body.values, "update"))));
+        const whole = body.whole !== undefined ? accepted(parseEntityValues(resolved, body.whole, "update")) : undefined;
+        return write(request.params, body.scope, body.timeZone, body.weekStart, withImplied(resolved, accepted(parseEntityValues(resolved, body.values, "update"))), whole);
       });
 
       app.delete<{ Params: DayParams; Querystring: DayQuery }>(path, { schema: queryOf("scope", "timeZone", "weekStart") }, async (request) =>

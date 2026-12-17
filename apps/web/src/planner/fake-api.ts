@@ -4,14 +4,17 @@ import {
   changeLabel,
   copy,
   dayOf,
+  detachedPart,
   type EntityRecord,
   emptyEntityValues,
+  hasRoutineOwn,
   isRecord,
   isTimeZone,
   parseRoutineCreate,
   parseRoutinePatch,
   routineEnd,
   routineOf,
+  routinePartSync,
   routinePath,
   routineStart,
   routineStatus,
@@ -37,6 +40,10 @@ const refused = (message: string, status: number, errors?: Partial<Record<string
 function zoneOf(value: unknown): string | Response {
   if (value === undefined) return refused(copy.server.noTimeZoneError, 400);
   return typeof value === "string" && isTimeZone(value) ? value : refused(copy.server.fields.timeZoneError(String(value)), 400);
+}
+
+function keptPart(record: EntityRecord): EntityRecord[] {
+  return record.values[keys.skipped] !== true && hasRoutineOwn(record.values) ? [{ ...record, values: { ...record.values, ...detachedPart } }] : [];
 }
 
 export function fakeRoutineApi(world: World, fallback: Fetch): { fetch: Mock<Fetch> } {
@@ -100,17 +107,33 @@ export function fakeRoutineApi(world: World, fallback: Fetch): { fetch: Mock<Fet
         put(blocks().map((record) => (record.values[keys.link] === found.id && String(record.values[keys.day]) < today ? { ...record, values: { ...record.values, [keys.link]: ended.id } } : record)));
       }
       const updated = { ...found, values: { ...found.values, ...write.live } };
-      put(blocks().map((record) => (record.id === found.id ? updated : record)));
       const block = routineOf(updated, timeZone);
+      put(
+        blocks().flatMap((record) => {
+          if (record.id === found.id) return [updated];
+          if (record.values[keys.link] !== found.id || record.values[keys.skipped] === true || String(record.values[keys.day]) < today) return [record];
+          const synced = routinePartSync(was, block, String(record.values[keys.day]), timeZone);
+          if (synced === "detach") return keptPart(record);
+          return [synced ? { ...record, values: { ...record.values, ...synced } } : record];
+        }),
+      );
       return Response.json({ data: block, change: changed(changeLabel.routineChanged(was, block)) });
     }
     const ending = routineEnd(found, today, timeZone);
-    if (ending.kind === "delete") put(blocks().filter((record) => record.id !== found.id && record.values[keys.link] !== found.id));
+    if (ending.kind === "delete")
+      put(
+        blocks().flatMap((record) => {
+          if (record.id === found.id) return [];
+          if (record.values[keys.link] !== found.id) return [record];
+          return keptPart(record);
+        }),
+      );
     else
       put(
-        blocks()
-          .filter((record) => !(record.values[keys.link] === found.id && String(record.values[keys.day]) >= today))
-          .map((record) => (record.id === found.id ? { ...record, values: { ...record.values, start: ending.start } } : record)),
+        blocks().flatMap((record) => {
+          if (record.id === found.id) return [{ ...record, values: { ...record.values, start: ending.start } }];
+          return record.values[keys.link] === found.id && String(record.values[keys.day]) >= today ? keptPart(record) : [record];
+        }),
       );
     return Response.json({ data: null, change: changed(changeLabel.deleted(thing, was.name)) });
   });

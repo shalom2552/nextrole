@@ -5,6 +5,7 @@ import {
   type Noun,
   list,
   type Option,
+  type OptionCreate,
   type OptionListDefinition,
   type OptionListRef,
   type OptionListSave,
@@ -75,16 +76,17 @@ export function useOptionLists(definitions: readonly OptionListDefinition[], { r
   });
 }
 
-export function usePalette(read: OptionListRead = {}) {
-  return useOptionList(paletteList, read);
+export function usePalette() {
+  return useOptionList(paletteList, { refetchOnMount: false });
 }
 
-export function useAddOption(definition: OptionListDefinition) {
+export function useAddOption(definition: OptionListDefinition, onAdded?: () => void) {
   return useUndoableMutation({
-    mutationFn: (name: string) => apiRequest<Written<Option>>(listPath(definition), { method: "POST", body: { name } }),
+    mutationFn: (input: OptionCreate) => apiRequest<Written<Option>>(listPath(definition), { method: "POST", body: input }),
     said: { kind: "added", thing: definition.labels },
     cache: (queryClient, option) => putRow(queryClient, optionListKey(definition), option),
-    refetch: [optionListsKey],
+    onSuccess: onAdded,
+    refetch: [optionListKey(definition)],
   });
 }
 

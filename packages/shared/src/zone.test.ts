@@ -24,6 +24,10 @@ test("a wall time in a spring-forward gap is the later instant, as far past the 
   expect(zonedInstant("2026-10-04", "02:30", "Australia/Sydney")).toBe("2026-10-03T16:30:00.000Z");
 });
 
+test("a date with a year below 100, as while typing one, keeps its year", () => {
+  for (const timeZone of ["UTC", "America/New_York"]) expect(zonedWall(zonedInstant("0002-05-10", "09:30", timeZone), timeZone)).toEqual({ day: "0002-05-10", minutes: 570 });
+});
+
 test("a wall time a fall-back repeats is the earlier instant", () => {
   expect(zonedInstant("2026-11-01", "01:30", "America/New_York")).toBe("2026-11-01T05:30:00.000Z");
   expect(zonedInstant("2026-10-25", "02:30", "Europe/Berlin")).toBe("2026-10-25T00:30:00.000Z");

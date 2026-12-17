@@ -34,23 +34,24 @@ export function OptionListDialogView({ definition }: { definition: OptionListDef
   );
 }
 
-function ColorGroup({ definition }: { definition: OptionListDefinition }) {
+function ColorRow({ definition }: { definition: OptionListDefinition }) {
   const setColored = useSetListColored(definition);
-  return (
-    <RowGroup>
-      <SwitchRow label={copy.terms.color.title.one} description={copy.optionLists.sheet.colorDescription} value={isColored(definition)} onSave={setColored} />
-    </RowGroup>
-  );
+  return <SwitchRow label={copy.terms.color.title.one} value={isColored(definition)} onSave={setColored} />;
 }
 
-export function OptionsGroup({ draft, children }: { draft: OptionListDraft; children?: ReactNode }) {
+export function OptionsGroup({ draft, topRows }: { draft: OptionListDraft; topRows?: ReactNode }) {
+  const showColor = hasColorSwitch(draft.definition);
   return (
     <div className="flex flex-col gap-cards">
-      {hasColorSwitch(draft.definition) && <ColorGroup definition={draft.definition} />}
-      <RowGroup title={copy.optionLists.options.title} foldCount={draft.rows.length}>
+      {(showColor || topRows) && (
+        <RowGroup>
+          {showColor && <ColorRow definition={draft.definition} />}
+          {topRows}
+        </RowGroup>
+      )}
+      <RowGroup title={copy.optionLists.options.title} count={draft.rows.length}>
         <OptionListRows draft={draft} />
       </RowGroup>
-      {children}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { and, asc, countDistinct, eq, inArray, notInArray, or, type SQL, sql } f
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { inBatches, rowParameters } from "../db/batches.js";
 import { compareKeys, inIdOrder } from "../db/lock-order.js";
+import { updateChangedRows } from "../db/update.js";
 import type { EntityRegistration } from "../entities/registration.js";
 import { qualified } from "../entities/table.js";
 import type { JournalReader, JournalTx, NamedRows } from "../journal/journal.js";
@@ -71,7 +72,7 @@ export function createRecordLinks(entities: readonly Pick<EntityRegistration, "t
       const removed = current.filter((row) => !placeOf.has(row.targetId));
       const moved = current.flatMap((row) => {
         const position = placeOf.get(row.targetId);
-        return position !== undefined && position !== row.position ? [{ id: row.id, position }] : [];
+        return position !== undefined && position !== row.position ? [{ id: row.id, values: { position } }] : [];
       });
       const added = holderIds.flatMap((holderId) =>
         links.flatMap((link, position) =>
@@ -81,17 +82,7 @@ export function createRecordLinks(entities: readonly Pick<EntityRegistration, "t
       await inBatches(removed.map((row) => row.id).toSorted(compareKeys), 1, async (batch) => {
         await tx.delete(recordLinks).where(inIdOrder(recordLinks, inArray(recordLinks.id, batch), "update"));
       });
-      await inBatches(
-        moved.toSorted((a, b) => compareKeys(a.id, b.id)),
-        2,
-        async (batch) => {
-          const places = sql.join(
-            batch.map(({ id, position }) => sql`(${id}::uuid, ${position}::int)`),
-            sql`, `,
-          );
-          await tx.execute(sql`UPDATE ${recordLinks} SET position = moved.position, updated_at = now() FROM (VALUES ${places}) AS moved(id, position) WHERE ${qualified(recordLinks.id)} = moved.id`);
-        },
-      );
+      await updateChangedRows(tx, recordLinks, moved);
       await inBatches(added, rowParameters(recordLinks), async (batch) => {
         await tx.insert(recordLinks).values(batch);
       });

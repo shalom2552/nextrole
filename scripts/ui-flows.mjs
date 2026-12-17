@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+import { devApi, isApi, trackChanges } from "./dev-changes.mjs";
 import { phone, phoneThrottling } from "./perf/phone.mjs";
 
 const BASE = process.env.UI_FLOWS_BASE || "http://web-dev:5173";
@@ -9,14 +10,8 @@ const SLOW_MS = 60000;
 const HOLD_MS = 1500;
 const AIM_MS = 400;
 const TAG = "ui-flows";
+const api = devApi(BASE);
 const filters = process.argv.slice(2).map((a) => a.toLowerCase());
-
-async function api(method, path, body) {
-  const res = await fetch(BASE + path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  const json = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${JSON.stringify(json)}`);
-  return json;
-}
 
 function localDay(date) {
   const pad = (n) => String(n).padStart(2, "0");
@@ -1202,10 +1197,7 @@ async function runFlow(browser, flow) {
   page.setDefaultNavigationTimeout(90000);
   const cdp = await context.newCDPSession(page);
   if (THROTTLED && !flow.fullSpeed) await cdp.send("Emulation.setCPUThrottlingRate", { rate: phoneThrottling.cpu });
-  const isApi = (request) => new URL(request.url()).pathname.startsWith("/api/");
-  const changes = [];
-  const undone = new Set();
-  const answers = [];
+  const changes = trackChanges(page, api);
   const inflight = new Set();
   const failures = [];
   const writes = [];
@@ -1215,19 +1207,6 @@ async function runFlow(browser, flow) {
     if (request.method() !== "GET") writes.push(`${request.method()} ${new URL(request.url()).pathname}`);
   });
   for (const done of ["requestfinished", "requestfailed"]) page.on(done, (request) => inflight.delete(request));
-  page.on("response", (response) => {
-    if (!isApi(response.request()) || response.request().method() === "GET") return;
-    const at = changes.push(null) - 1;
-    answers.push(
-      response
-        .json()
-        .then((body) => {
-          changes[at] = body?.change?.id ?? null;
-          if (body?.undone?.id) undone.add(body.undone.id);
-        })
-        .catch(() => {}),
-    );
-  });
   const f = {
     page,
     cdp,
@@ -1235,18 +1214,8 @@ async function runFlow(browser, flow) {
     today: localDay(new Date()),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     expect: (ok, what) => ok || failures.push(what),
-    async make(type, values) {
-      const at = changes.push(null) - 1;
-      const { data, change } = await api("POST", `/api/entities/${type}`, values);
-      changes[at] = change?.id ?? null;
-      return data;
-    },
-    async post(path, body) {
-      const at = changes.push(null) - 1;
-      const { data, change } = await api("POST", path, body);
-      changes[at] = change?.id ?? null;
-      return data;
-    },
+    make: (type, values) => changes.post(`/api/entities/${type}`, values),
+    post: changes.post,
     routine: (values) => f.post("/api/routine", { values, timeZone: f.timeZone }),
     watch: (read, arg) => page.evaluate(`(${recorder})(${read}, ${JSON.stringify(arg ?? null)})`),
     async settle() {
@@ -1269,11 +1238,9 @@ async function runFlow(browser, flow) {
   } catch (error) {
     failures.push(`stopped: ${error.message.split("\n")[0]}`);
   } finally {
-    await Promise.all(answers);
+    await changes.settled();
     await context.close();
-    for (const id of changes.filter((id) => id && !undone.has(id)).reverse()) {
-      await api("POST", `/api/changes/${id}/undo`, {}).catch((error) => failures.push(`could not undo change ${id}: ${error.message}`));
-    }
+    failures.push(...(await changes.undo()));
   }
   return { name: flow.name, failures, states, ms: Date.now() - started };
 }

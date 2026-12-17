@@ -229,7 +229,7 @@ export function DateTimeInput({ ref, id, name, value, max, invalid, describedBy,
       id={id}
       name={name}
       type="datetime-local"
-      className="w-input-datetime"
+      className="w-auto max-w-full"
       max={max && localDateTime(max)}
       value={localDateTime(value)}
       data-empty={localDateTime(value) === "" || undefined}

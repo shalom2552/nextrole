@@ -15,13 +15,10 @@ import { EntityInlineField, type SaveField } from "../entities/EntityInlineField
 import { usePicks } from "../entities/fields/controls";
 import { newLabel } from "../entities/paths";
 import { useToday } from "../hooks/use-today";
+import { nameField } from "./block-fields";
 import { type Span, spanOf, spanTimes } from "./layout";
 
 const words = copy.records.blocks;
-
-export const blockField = (key: string) => blockType.fields.find((field) => field.key === key) as FieldDefinition;
-const nameField = blockField("name");
-export const colorField = blockField("color");
 
 export interface FramedBlock {
   id: string | null;
@@ -37,13 +34,14 @@ interface PanelFrameProps<Shown extends FramedBlock> {
   kind: (shown: Shown) => string;
   headEnd?: (shown: Shown) => ReactNode;
   footer?: ReactNode;
+  note?: ReactNode;
   onDelete: () => void;
   onClose: () => void;
   afterClose: (id: string | null) => void;
   children: (shown: Shown, fieldsKey: string | undefined) => ReactNode;
 }
 
-export function PanelFrame<Shown extends FramedBlock>({ ref, block, fieldsKey, draft, kind, headEnd, footer, onDelete, onClose, afterClose, children }: PanelFrameProps<Shown>) {
+export function PanelFrame<Shown extends FramedBlock>({ ref, block, fieldsKey, draft, kind, headEnd, footer, note, onDelete, onClose, afterClose, children }: PanelFrameProps<Shown>) {
   const [held, setHeld] = useState({ block, fieldsKey });
   if (block && block !== held.block) setHeld({ block, fieldsKey });
   const shown = block ?? held.block;
@@ -72,7 +70,11 @@ export function PanelFrame<Shown extends FramedBlock>({ ref, block, fieldsKey, d
         )
       }
     >
-      {shown && <DialogViewBody footer={footer}>{children(shown, block ? fieldsKey : held.fieldsKey)}</DialogViewBody>}
+      {shown && (
+        <DialogViewBody footer={footer} note={note}>
+          {children(shown, block ? fieldsKey : held.fieldsKey)}
+        </DialogViewBody>
+      )}
     </ResponsiveDialog>
   );
 }
@@ -82,12 +84,13 @@ export const panelFieldsLook = "flex flex-col gap-calendar-panel-gap";
 interface NameFieldProps {
   block: FramedBlock;
   error: string | null;
+  instant?: boolean;
   onChange: (name: string) => void;
   onCommit: () => void;
   onSave: SaveField;
 }
 
-export function NameField({ block, error, onChange, onCommit, onSave }: NameFieldProps) {
+export function NameField({ block, error, instant = false, onChange, onCommit, onSave }: NameFieldProps) {
   const id = useId();
   return (
     <div data-slot="panel-name" className="relative min-w-0">
@@ -95,7 +98,7 @@ export function NameField({ block, error, onChange, onCommit, onSave }: NameFiel
         {words.name}
       </label>
       {block.id !== null ? (
-        <EntityInlineField type={blockType} id={id} field={nameField} value={block.name} onSave={onSave} />
+        <EntityInlineField type={blockType} id={id} field={nameField} value={block.name} error={error ?? undefined} saveOn={instant ? "change" : undefined} onSave={onSave} />
       ) : (
         <DraftName id={id} value={block.name} error={error} onChange={onChange} onCommit={onCommit} />
       )}
@@ -107,12 +110,13 @@ interface PanelPropertyProps {
   field: FieldDefinition;
   value: unknown;
   recordId?: string;
+  copyPart?: string;
   related?: EntityRecord["related"];
   onRelated?: (record: RelatedRecord) => void;
   onSave: SaveField;
 }
 
-export function PanelProperty({ field, value, recordId, related, onRelated, onSave }: PanelPropertyProps) {
+export function PanelProperty({ field, value, recordId, copyPart, related, onRelated, onSave }: PanelPropertyProps) {
   const id = useId();
   return (
     <RecordProperty label={field.label} htmlFor={id}>
@@ -120,6 +124,7 @@ export function PanelProperty({ field, value, recordId, related, onRelated, onSa
         type={blockType}
         id={id}
         recordId={recordId}
+        copyPart={copyPart}
         related={related}
         onRelated={onRelated}
         field={field}
@@ -182,17 +187,27 @@ interface WhenFieldsProps {
   times: BlockTimes;
   timeZone: string;
   day?: boolean;
+  instant?: boolean;
+  error?: string | null;
   onSave: (times: BlockTimes) => Promise<string | null>;
 }
 
-export function WhenFields({ times, timeZone, day = true, onSave }: WhenFieldsProps) {
+export function WhenFields({ times, timeZone, day = true, instant = false, error, onSave }: WhenFieldsProps) {
   const dayId = useId();
   const startId = useId();
   const endId = useId();
   const laterId = `${endId}-later`;
   const span = useMemo(() => spanOf(times, timeZone), [times, timeZone]);
   return (
-    <InlineField<Span> id={endId} value={span} equals={sameSpan} onSave={(next) => onSave(timesOf(next, timeZone))} className="flex flex-col gap-label">
+    <InlineField<Span>
+      id={endId}
+      value={span}
+      equals={sameSpan}
+      saveOn={instant ? "change" : undefined}
+      error={error ?? undefined}
+      onSave={(next) => onSave(timesOf(next, timeZone))}
+      className="flex flex-col gap-label"
+    >
       {(control) => {
         const at = control.value;
         const later = daysLater(at.bottom);

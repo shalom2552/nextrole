@@ -1,7 +1,7 @@
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 import { copy, type CustomFieldDefinition, type EntityType, type FieldDefinition, managedFields } from "@nextrole/shared";
-import { ChevronRightIcon, Columns3Icon, GalleryVerticalEndIcon, LockIcon } from "lucide-react";
+import { ChevronRightIcon, GalleryVerticalEndIcon, LockIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { IconMark } from "../components/IconMark";
 import { CardFootRow } from "../components/CardRow";
@@ -17,6 +17,7 @@ import { listPart } from "../entities/fields/list-parts";
 import { ErrorText } from "../components/ErrorText";
 import { Loaded, LoadError, LoadingBlock } from "../components/LoadError";
 import { loadFailure } from "../api/query-client";
+import { viewTypeIcons } from "../lists/ViewTypeSwitch";
 
 export type OpenedField = FieldDefinition | CustomFieldDefinition;
 
@@ -169,7 +170,7 @@ function OpenButton({ label, kind, mark, onClick, children }: { label: string; k
 
 const blank = <span aria-hidden className="max-md:hidden" />;
 const markClass = "relative z-10 size-option-handle max-md:hidden";
-const shownInTable = <IconMark label={copy.fields.rows.shownInTable} icon={Columns3Icon} className={markClass} />;
+const shownInTable = <IconMark label={copy.fields.rows.shownInTable} icon={viewTypeIcons.table} className={markClass} />;
 const shownOnCards = <IconMark label={copy.fields.rows.shownOnCards} icon={GalleryVerticalEndIcon} className={markClass} />;
 
 function CustomRow({

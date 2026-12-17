@@ -72,16 +72,7 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
         <AddEntryView applicationId={applicationId} />
       </ResponsiveDialog>
       <ResponsiveDialog open={editing !== undefined} onOpenChange={close} title={copy.records.stageHistory.editTitle} description={copy.records.stageHistory.description} autoFocus={false}>
-        {shown && (
-          <EditEntryView
-            applicationId={applicationId}
-            entry={shown}
-            currentStage={entries[0]?.stageId}
-            isNewest={entries[0]?.id === shown.id}
-            isOnlyEntry={entries.length === 1}
-            onDelete={() => deleting(shown.id)}
-          />
-        )}
+        {shown && <EditEntryView applicationId={applicationId} entry={shown} currentStage={entries[0]?.stageId} isOnlyEntry={entries.length === 1} onDelete={() => deleting(shown.id)} />}
       </ResponsiveDialog>
     </TitledCard>
   );
@@ -165,10 +156,9 @@ interface EntryRowsProps {
   stage: ReactNode;
   date: ReactNode;
   errors?: FieldErrors;
-  stageHint?: string;
 }
 
-function EntryRows({ ids, stage, date, errors = {}, stageHint }: EntryRowsProps) {
+function EntryRows({ ids, stage, date, errors = {} }: EntryRowsProps) {
   const errorOf = (key: "stageId" | "enteredAt", id: string) =>
     errors[key] && (
       <ErrorText id={`${id}-error`} className="mt-label">
@@ -177,7 +167,7 @@ function EntryRows({ ids, stage, date, errors = {}, stageHint }: EntryRowsProps)
     );
   return (
     <RowsCard>
-      <SettingRow label={stageHistoryLabels.stageId} htmlFor={ids.stage} description={stageHint} below={errorOf("stageId", ids.stage)}>
+      <SettingRow label={stageHistoryLabels.stageId} htmlFor={ids.stage} below={errorOf("stageId", ids.stage)}>
         {stage}
       </SettingRow>
       <SettingRow label={stageHistoryLabels.enteredAt} htmlFor={ids.date} below={errorOf("enteredAt", ids.date)}>
@@ -275,12 +265,11 @@ interface EditEntryViewProps {
   applicationId: string;
   entry: StageHistoryEntry;
   currentStage: string | undefined;
-  isNewest: boolean;
   isOnlyEntry: boolean;
   onDelete: () => void;
 }
 
-function EditEntryView({ applicationId, entry, currentStage, isNewest, isOnlyEntry, onDelete }: EditEntryViewProps) {
+function EditEntryView({ applicationId, entry, currentStage, isOnlyEntry, onDelete }: EditEntryViewProps) {
   const edit = useEditStageHistoryEntry(applicationId);
   const remove = useDeleteStageHistoryEntry(applicationId);
   const view = useDialogView();
@@ -324,7 +313,6 @@ function EditEntryView({ applicationId, entry, currentStage, isNewest, isOnlyEnt
     >
       <EntryRows
         ids={{ stage: stageId, date: dateId }}
-        stageHint={isNewest ? copy.records.stageHistory.currentStage : undefined}
         stage={
           <InlineField id={stageId} value={entry.stageId} saveOn="change" boxed onSave={(next: string) => save({ stageId: next })}>
             {(field) => <StageInput id={field.id} value={field.value} describedBy={field.describedBy} onChange={field.onChange} />}

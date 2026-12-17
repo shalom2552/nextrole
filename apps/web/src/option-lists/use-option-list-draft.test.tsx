@@ -138,3 +138,28 @@ test("a save that only reorders refetches the list alone; a rename refetches eve
   });
   await waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
 });
+
+test("an added option shows as one row from the press to the saved one, never two", async () => {
+  vi.stubGlobal("fetch", vi.fn(api.fetch));
+  const shown: string[][] = [];
+  const { result } = renderHook(
+    () => {
+      const draft = useOptionListDraft(paletteList);
+      shown.push(draft.rows.map((row) => row.name));
+      return draft;
+    },
+    { wrapper },
+  );
+  await waitFor(() => expect(result.current.rows).toHaveLength(3));
+  shown.length = 0;
+
+  await act(() => result.current.add("Teal"));
+
+  expect(result.current.rows.map((row) => [row.name, row.adding])).toEqual([
+    ["Gray", undefined],
+    ["Red", undefined],
+    ["Blue", undefined],
+    ["Teal", undefined],
+  ]);
+  expect(new Set(shown.map((names) => names.join()))).toEqual(new Set(["Gray,Red,Blue,Teal"]));
+});

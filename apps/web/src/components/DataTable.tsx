@@ -26,10 +26,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
 import { RowBox, type RowPicking, type RowSelection, SelectAllBox } from "../lists/bulk/row-selection";
-import type { LoadingQuery } from "../api/query-client";
+import { loadFailure, type LoadingQuery } from "../api/query-client";
 import { useReturnedFrom } from "./history-trail";
 import { useFocusKeptWindow, useListTop } from "./list-window";
 import { Loaded } from "./LoadError";
+import { MovingPlace, useMovingNode } from "./moving-node";
 import { useInnerScrollsPage } from "./page-scroller";
 import { SkeletonLines } from "./SkeletonLines";
 import { bandFill, GroupBand, GroupName, groupName } from "./GroupBand";
@@ -81,8 +82,10 @@ export interface DataTableProps<Row> {
   bar?: ReactNode;
   stacked?: boolean;
   windowed?: boolean;
+  fitContent?: boolean;
   lead?: ((row: Row) => ReactNode) | undefined;
   done?: ((row: Row) => boolean) | undefined;
+  addRow?: ReactNode;
 }
 
 const oneLine = "h-line leading-(--spacing-line)";
@@ -217,17 +220,24 @@ export function DataTable<Row extends RowData>({
   bar,
   stacked: narrow = false,
   windowed = true,
+  fitContent = false,
   lead,
   done,
+  addRow,
 }: DataTableProps<Row>) {
   const stacked = useBelow("md") || narrow;
   const primary = columns.find((column) => column.primary) ?? columns[0];
+  const add = useMovingNode(addRow);
+  const hasAddRow = addRow !== undefined && addRow !== null && addRow !== false;
+  const inTable = !stacked && !loadFailure(groups) && (groups.data !== undefined || columns.length > 0);
+  const addInTable = hasAddRow && inTable && <MovingPlace node={add.node} className="sticky left-0 w-(--table-box,100%)" />;
   const [more, setMore] = useState("");
   const drawn = useMemo(() => groups.data?.filter((group) => group.rows.length > 0) ?? [], [groups.data]);
   const frame = useRef<HTMLDivElement>(null);
   const measure = useCallback((box: HTMLElement | null) => {
     frame.current?.style.setProperty("--table-gutter-x", box ? `${box.offsetWidth - box.clientWidth}px` : null);
     frame.current?.style.setProperty("--table-gutter-y", box ? `${box.offsetHeight - box.clientHeight}px` : null);
+    frame.current?.style.setProperty("--table-box", box ? `${box.clientWidth}px` : null);
     setMore(box ? scrollEdges(box) : "");
   }, []);
   const scrolled = (event: UIEvent<HTMLElement>) => {
@@ -246,11 +256,12 @@ export function DataTable<Row extends RowData>({
         onScrollCapture={scrolled}
         className="relative md:flex md:min-h-0 md:flex-1 md:flex-col *:data-[slot=table-container]:scroll-pt-table-head"
       >
+        {hasAddRow && !inTable && <MovingPlace node={add.node} className="border-b" />}
         <Loaded
           query={groups}
           title={errorTitle}
           loading={
-            stacked || columns.length === 0 ? (
+            !inTable ? (
               <StackedLoading boxed={selection !== undefined && !selection.touch && lead === undefined} led={lead !== undefined} />
             ) : (
               <TableRows
@@ -264,6 +275,7 @@ export function DataTable<Row extends RowData>({
                 onSort={onSort}
                 selection={selection}
                 lead={lead}
+                addRow={addInTable}
                 measure={measure}
                 loading
               />
@@ -286,15 +298,17 @@ export function DataTable<Row extends RowData>({
             };
             const none = drawn.length === 0;
             if (stacked) return none ? empty : <StackedRows {...rowsProps} days={days} />;
+            const bare = none && fitContent && !hasAddRow;
             return (
               <>
-                <TableRows {...rowsProps} sort={sort} onSort={onSort} measure={measure} />
+                {!bare && <TableRows {...rowsProps} fitContent={fitContent} addRow={addInTable} sort={sort} onSort={onSort} measure={measure} />}
                 {none && empty}
               </>
             );
           }}
         </Loaded>
       </div>
+      {hasAddRow && add.mounted}
     </div>
   );
 }
@@ -356,11 +370,15 @@ const cellPadding = "px-cell-x first:pl-edge last:pr-edge";
 const pinned = "sticky left-0 z-1";
 
 interface TableRowsProps<Row> extends RowsProps<Row> {
+  fitContent?: boolean;
+  addRow?: ReactNode;
   sort: ListSort | undefined;
   onSort: ((column: string) => void) | undefined;
   measure: (box: HTMLElement | null) => void;
   loading?: boolean;
 }
+
+const headIndex = 1;
 
 const loadingRows = ["first", "second", "third"];
 
@@ -417,8 +435,10 @@ function TableRows<Row extends RowData>({
   selection,
   bar,
   windowed = true,
+  fitContent = false,
   lead,
   done,
+  addRow,
   measure,
   loading = false,
 }: TableRowsProps<Row>) {
@@ -453,7 +473,9 @@ function TableRows<Row extends RowData>({
   const picking = selection?.picking;
   const tableRef = useRef<HTMLTableElement>(null);
   const leadShare = useLeadShare(tableRef, lead !== undefined);
-  const widthOf = (column: DataTableColumn<Row>) => column.minWidth + (column === primary ? leadShare : 0);
+  const fit = fitContent && !loading;
+  const widthOf = useCallback((column: DataTableColumn<Row>) => column.minWidth + (column === primary ? leadShare : 0), [primary, leadShare]);
+  const maxWidths = useMemo(() => (fit ? new Map(columns.map((column) => [column.id, widthOf(column)])) : undefined), [fit, columns, widthOf]);
   const widths = columns.reduce((sum, column) => sum + widthOf(column), 0);
   const fits = useMeasuredBox(tableRef, widths, measure);
   const id = useId();
@@ -463,17 +485,23 @@ function TableRows<Row extends RowData>({
   const led = (columnId: string) => lead !== undefined && isTitle(columnId);
   const { items, firsts, options, onFocus } = useTableWindow<Row, HTMLElement>(groups, rowId, "table", windowed);
   const head = useRef<HTMLTableSectionElement>(null);
-  const [headHeight, setHeadHeight] = useState(0);
+  const addBody = useRef<HTMLTableSectionElement>(null);
+  const hasAddRow = Boolean(addRow);
+  const addIndex = headIndex + (hasAddRow ? 1 : 0);
+  const firstIndex = addIndex + 1;
+  const [topHeight, setTopHeight] = useState(0);
   useLayoutEffect(() => {
-    const node = head.current;
-    if (!node) return;
-    const update = () => setHeadHeight(node.offsetHeight);
+    const headNode = head.current;
+    const addNode = hasAddRow ? addBody.current : null;
+    if (!headNode && !addNode) return;
+    const update = () => setTopHeight((headNode?.offsetHeight ?? 0) + (addNode?.offsetHeight ?? 0));
     update();
     const observer = new ResizeObserver(update);
-    observer.observe(node, { box: "border-box" });
+    if (headNode) observer.observe(headNode, { box: "border-box" });
+    if (addNode) observer.observe(addNode, { box: "border-box" });
     return () => observer.disconnect();
-  }, []);
-  const virtualizer = useVirtualizer({ ...options, getScrollElement: () => tableRef.current?.parentElement ?? null, scrollMargin: headHeight });
+  }, [hasAddRow]);
+  const virtualizer = useVirtualizer({ ...options, getScrollElement: () => tableRef.current?.parentElement ?? null, scrollMargin: topHeight });
   const scrollsPage = useInnerScrollsPage(windowed);
   const shown = windowOf(virtualizer, items, firsts);
   const spacer = (height: number, key: string) => (
@@ -483,15 +511,24 @@ function TableRows<Row extends RowData>({
   );
 
   return (
-    <Table ref={tableRef} container={scrollsPage} className="table-fixed [overflow-anchor:none]" style={{ minWidth: fits ? undefined : widths }} aria-rowcount={items.length + 1} onFocus={onFocus}>
-      <colgroup>
-        {columns.map((column) => (
-          <col key={column.id} style={{ width: `${(widthOf(column) / widths) * 100}%` }} />
-        ))}
-      </colgroup>
+    <Table
+      ref={tableRef}
+      container={scrollsPage}
+      className={cn(fit ? "table-auto" : "table-fixed", "[overflow-anchor:none]")}
+      style={{ minWidth: fit || fits ? undefined : widths }}
+      aria-rowcount={addIndex + items.length}
+      onFocus={onFocus}
+    >
+      {!fit && (
+        <colgroup>
+          {columns.map((column) => (
+            <col key={column.id} style={{ width: `${(widthOf(column) / widths) * 100}%` }} />
+          ))}
+        </colgroup>
+      )}
       <TableHeader ref={head} className="sticky top-0 z-10 bg-background [&_tr]:border-b-0">
         {table.getHeaderGroups().map((group) => (
-          <TableRow key={group.id} aria-rowindex={1} className="hover:bg-transparent has-aria-expanded:bg-transparent">
+          <TableRow key={group.id} aria-rowindex={headIndex} className="hover:bg-transparent has-aria-expanded:bg-transparent">
             {group.headers.map((header) => {
               const column = columns.find(({ id }) => id === header.column.id);
               const title = isTitle(header.column.id);
@@ -503,7 +540,14 @@ function TableRows<Row extends RowData>({
                   aria-sort={sorted?.word}
                   aria-labelledby={boxed(header.column.id) ? `${id}-title` : undefined}
                   data-pinned={title || undefined}
-                  className={cn("h-table-head text-field-label text-faint shadow-rule-under", !sortable && "truncate", column?.numeric && "text-end", cellPadding, title && pinned)}
+                  className={cn(
+                    "h-table-head text-field-label text-faint shadow-rule-under",
+                    !sortable && "truncate",
+                    column?.numeric && "text-end",
+                    fit && !title && "w-px",
+                    cellPadding,
+                    title && pinned,
+                  )}
                 >
                   {boxed(header.column.id) && (
                     <>
@@ -546,6 +590,15 @@ function TableRows<Row extends RowData>({
           </TableRow>
         ))}
       </TableHeader>
+      {hasAddRow && (
+        <tbody ref={addBody}>
+          <tr aria-rowindex={addIndex} className="border-b">
+            <td colSpan={columns.length} className="p-0">
+              {addRow}
+            </td>
+          </tr>
+        </tbody>
+      )}
       {loading && (
         <TableBody role="status" aria-label={copy.common.loadingLabel}>
           {loadingRows.map((row) => (
@@ -571,7 +624,13 @@ function TableRows<Row extends RowData>({
             {before > 0 && <tbody aria-hidden>{spacer(before, "before")}</tbody>}
             <TableBody>
               {bandItem && group.label !== null ? (
-                <tr ref={virtualizer.measureElement} data-index={bandItem.index} data-kind="band" aria-rowindex={bandItem.index + 2} className={cn(index > 0 ? "border-y" : "border-b", bandFill)}>
+                <tr
+                  ref={virtualizer.measureElement}
+                  data-index={bandItem.index}
+                  data-kind="band"
+                  aria-rowindex={firstIndex + bandItem.index}
+                  className={cn(index > 0 ? "border-y" : "border-b", bandFill)}
+                >
                   <th colSpan={columns.length} scope="rowgroup" aria-labelledby={groupName(`${id}${index}`)} className={cn("py-0 text-start", cellPadding)}>
                     <div className="sticky left-edge flex w-fit max-w-full min-w-0 items-center gap-group-gap">
                       <GroupName id={`${id}${index}`} label={group.label} count={countOf(group)} color={group.color} />
@@ -592,6 +651,7 @@ function TableRows<Row extends RowData>({
                       key={row.id}
                       row={row}
                       index={part.index}
+                      firstIndex={firstIndex}
                       measure={virtualizer.measureElement}
                       columns={definitions}
                       original={item.row}
@@ -603,6 +663,7 @@ function TableRows<Row extends RowData>({
                       openRow={openRow}
                       lead={lead}
                       boxed={boxes}
+                      maxWidths={maxWidths}
                     />
                   )
                 );
@@ -619,6 +680,7 @@ function TableRows<Row extends RowData>({
 interface BodyRowProps<Row extends RowData> {
   row: TableRowModel<typeof features, Row>;
   index: number;
+  firstIndex: number;
   measure: (element: Element | null) => void;
   columns: readonly unknown[];
   original: Row;
@@ -630,19 +692,35 @@ interface BodyRowProps<Row extends RowData> {
   openRow: (row: Row) => RowOpeners;
   lead: ((row: Row) => ReactNode) | undefined;
   boxed: boolean;
+  maxWidths: ReadonlyMap<string, number> | undefined;
 }
 
 function sameRow(before: BodyRowProps<RowData>, after: BodyRowProps<RowData>) {
   return (Object.keys(after) as (keyof BodyRowProps<RowData>)[]).every((key) => key === "row" || before[key] === after[key]);
 }
 
-const BodyRow = memo(function BodyRow<Row extends RowData>({ row, index, measure, original, selected, titleId, blank, numeric, picking, openRow, lead, boxed }: BodyRowProps<Row>) {
+const BodyRow = memo(function BodyRow<Row extends RowData>({
+  row,
+  index,
+  firstIndex,
+  measure,
+  original,
+  selected,
+  titleId,
+  blank,
+  numeric,
+  picking,
+  openRow,
+  lead,
+  boxed,
+  maxWidths,
+}: BodyRowProps<Row>) {
   return (
     <TableRow
       ref={measure}
       data-index={index}
       data-kind="row"
-      aria-rowindex={index + 2}
+      aria-rowindex={firstIndex + index}
       data-row
       data-state={selected ? "selected" : undefined}
       className="h-table-row cursor-pointer"
@@ -651,13 +729,14 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({ row, index, measure
     >
       {row.getAllCells().map((cell) => {
         const title = cell.column.id === titleId;
+        const cap = maxWidths?.get(cell.column.id);
         const led = title && lead && (
           <span data-row-lead className={leadSlot}>
             {lead(original)}
           </span>
         );
         return (
-          <TableCell key={cell.id} data-pinned={title || undefined} className={cn("py-0 text-body", cellPadding, title && pinned)}>
+          <TableCell key={cell.id} data-pinned={title || undefined} className={cn("py-0 text-body", maxWidths && !title && "w-px", cellPadding, title && pinned)}>
             {title && picking && boxed && (
               <span data-select-gutter className={gutterBox}>
                 <RowBox picking={picking} row={original} id={row.id} checked={selected} />
@@ -665,7 +744,8 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({ row, index, measure
             )}
             <div
               data-blank={blank.has(cell.column.id) || undefined}
-              className={cn(title ? oneLine : oneLineClipped, led && boxedLine, numeric.has(cell.column.id) && "text-end")}
+              style={cap !== undefined ? (title ? { width: 0, minWidth: `max(100%,${cap}px)` } : { maxWidth: cap }) : undefined}
+              className={cn(title ? oneLine : oneLineClipped, led && boxedLine, numeric.has(cell.column.id) && cn("text-end", maxWidths && "ms-auto"))}
               onPointerEnter={title ? undefined : nameIfCut}
             >
               <LeadLine lead={led}>

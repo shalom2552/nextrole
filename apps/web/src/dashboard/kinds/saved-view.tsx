@@ -28,7 +28,7 @@ import {
   viewTitle,
   visibleFields,
 } from "@nextrole/shared";
-import { KanbanSquareIcon, ListFilterIcon, TableIcon } from "lucide-react";
+import { ListFilterIcon } from "lucide-react";
 import { type ReactNode, useCallback, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -54,6 +54,7 @@ import { AddedRows, useKeptPlaces } from "../../lists/kept-places";
 import { entityColumns, optionSourceOf, rowDays, tableGroups } from "../../lists/entity-columns";
 import { useCardMoves } from "../../lists/use-card-moves";
 import { useListOptions } from "../../lists/use-list-data";
+import { viewTypeIcons } from "../../lists/ViewTypeSwitch";
 import { useListDefinitionOf, useOptionLists } from "../../option-lists/api";
 import { useOptionColors } from "../../option-lists/colors";
 import { useEverySavedView, useViewCut, useViewCutTicksForgotten } from "../../views/api";
@@ -76,7 +77,7 @@ const builtInPaths: Readonly<Record<string, string>> = { pipeline: pipelinePath 
 
 const isBoard = (view: SavedView) => viewState(view).viewType === "kanban";
 
-const viewIcon = (view: SavedView) => (isBoard(view) ? KanbanSquareIcon : TableIcon);
+const viewIcon = (view: SavedView) => viewTypeIcons[viewState(view).viewType];
 
 interface Found {
   view: SavedView;
@@ -105,7 +106,7 @@ function useViewChoices(): LoadingQuery<WidgetChoiceGroup<string | null>[]> {
       every.data?.map(({ type, views }) => ({
         key: type.slug,
         heading: type.labels.title.many,
-        choices: allLast(views).map((view) => ({ value: view.id, label: viewTitle(view), ...(isBoard(view) && { icon: KanbanSquareIcon }) })),
+        choices: allLast(views).map((view) => ({ value: view.id, label: viewTitle(view), icon: viewIcon(view) })),
         empty: { label: words.saveOne(type.labels.title.many), to: listPath(type) },
       })),
     [every.data],
@@ -283,16 +284,21 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
   const doneRule = type.done;
   const done = useMemo(() => doneOf(doneRule), [doneRule]);
   const narrowed = state.filters.length > 0 || state.search.trim() !== "";
+  const addRow = part?.addRow ? <AddedRows onAdded={kept.onAdded}>{part.addRow()}</AddedRows> : undefined;
+  const empty =
+    cut.total === 0 && !narrowed ? (
+      <WidgetEmpty title={copy.lists.empty.none(plural)} description={copy.lists.empty.noneBody(plural)} adds={type} />
+    ) : cut.matched === 0 ? (
+      <WidgetEmpty {...words.noMatches(type.labels.sentence.many, viewTitle(cut.view))} />
+    ) : null;
 
   return (
     <Loaded query={loaded} title={words.loadError} loading={loading}>
       {() => (
         <div ref={keep} className="flex min-w-0 flex-col">
-          <AddedRows onAdded={kept.onAdded}>{part?.addRow?.()}</AddedRows>
-          {cut.total === 0 && !narrowed ? (
-            <WidgetEmpty title={copy.lists.empty.none(plural)} description={copy.lists.empty.noneBody(plural)} adds={type} />
-          ) : cut.matched === 0 ? (
-            <WidgetEmpty {...words.noMatches(type.labels.sentence.many, viewTitle(cut.view))} />
+          {board && addRow}
+          {board && empty ? (
+            empty
           ) : board ? (
             <OptionSources value={optionSource}>
               <CutBoard
@@ -318,13 +324,15 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
                 rowId={rowId}
                 rowLink={rowLink}
                 errorTitle={words.loadError}
-                empty={null}
+                empty={empty}
                 groupedBy={groupedBy}
                 days={days}
                 stacked={narrow}
                 windowed={false}
+                fitContent
                 lead={part?.rowLead}
                 done={done}
+                addRow={addRow}
               />
               <WidgetMore shown={shown} total={cut.matched} />
             </OptionSources>

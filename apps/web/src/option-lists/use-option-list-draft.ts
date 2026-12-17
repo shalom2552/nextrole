@@ -33,18 +33,23 @@ interface DraftOptions extends OptionListRead {
 export function useOptionListDraft(definition: OptionListDefinition, { onError, ...read }: DraftOptions = {}) {
   const list = useOptionList(definition, read);
   const saveList = useSaveOptionList(definition);
-  const addOption = useAddOption(definition);
+  const addOption = useAddOption(definition, () => end(sending.current));
   const queryClient = useQueryClient();
-  const hexOf = useOptionHex(definition, read);
+  const hexOf = useOptionHex(definition);
   const colored = isColored(definition);
   const [pending, setPending] = useState<Pending[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<{ option: Option; users: OptionUsers; clearable: boolean } | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const nextKey = useRef(0);
+  const sending = useRef(0);
 
   const rows = pending.reduce<OptionRow[]>((current, edit) => edit.preview(current), list.data ?? []);
   const saved = rows.filter((row) => !row.adding);
+
+  function end(key: number) {
+    setPending((current) => current.filter((edit) => edit.key !== key));
+  }
 
   function enqueue(preview: Pending["preview"], send: (options: Option[]) => Promise<unknown>): Promise<void> {
     nextKey.current += 1;
@@ -52,10 +57,11 @@ export function useOptionListDraft(definition: OptionListDefinition, { onError, 
     setPending((current) => [...current, { key, preview }]);
     setError(null);
     const done = queue.current.then(async () => {
+      sending.current = key;
       try {
         await send(queryClient.getQueryData<Option[]>(optionListKey(definition)) ?? []);
       } finally {
-        setPending((current) => current.filter((edit) => edit.key !== key));
+        end(key);
       }
     });
     queue.current = done.catch(() => {});
@@ -139,7 +145,7 @@ export function useOptionListDraft(definition: OptionListDefinition, { onError, 
     const row: OptionRow = { id: `adding-${nextKey.current + 1}`, name: name.value, position: rows.length, color: "", extras: {}, adding: true };
     return enqueue(
       (current) => [...current, row],
-      () => addOption.mutateAsync(name.value),
+      () => addOption.mutateAsync({ name: name.value }),
     ).then(
       () => null,
       (failure: unknown) => errorMessage(failure),

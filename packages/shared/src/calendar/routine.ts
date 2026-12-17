@@ -1,14 +1,14 @@
 import { copy } from "../copy/index.js";
 import { daysAfter, weekDays, weekdayOf } from "../days.js";
-import { type BlockTimes, blockType } from "../entities/blocks.js";
+import { type BlockTimes, blockType, blockValues } from "../entities/blocks.js";
 import { isRequiredField } from "../entity-types.js";
-import { parseFields } from "../fields/entity-values.js";
+import { type EntityValues, parseFields } from "../fields/entity-values.js";
 import { isWeekday, type Reminder, readReminder, reminderOf } from "../fields/reminder.js";
 import { reminderDay } from "../fields/repeat.js";
 import { failFields, type FieldsResult, isRecord } from "../parse.js";
 import { clockMinutes, minuteMs, minutesInDay, wallClock, wallInstant, zonedWall } from "../zone.js";
 import type { DatedItem } from "./dated.js";
-import { seriesShapeOf } from "./occurrences.js";
+import { holdsWhole, seriesShapeOf } from "./occurrences.js";
 
 export interface RoutineValues {
   name: string;
@@ -67,6 +67,21 @@ export function routineStatus(values: Stored["values"]): RoutineStatus | null {
 
 export const isDetachedDay = (day: Pick<DatedItem, "id" | "series" | "occurrence">, record: Stored) =>
   day.occurrence !== undefined && record.id !== (day.series ?? day.id) && record.values[keys.link] == null;
+
+export const hasRoutineOwn = (values: Stored["values"]) => holdsWhole(keys, values);
+
+export const detachedPart: EntityValues = { [keys.link]: null, [keys.day]: null, [keys.skipped]: false, [keys.routine]: false };
+
+export function routinePartSync(was: Pick<RoutineValues, "name" | "color" | "start" | "end">, now: RoutineValues, day: string, timeZone: string): "detach" | EntityValues | null {
+  if (!now.days.includes(weekdayOf(day))) return "detach";
+  const timesChanged = was.start !== now.start || was.end !== now.end;
+  const metaChanged = was.name !== now.name || was.color !== now.color;
+  if (!timesChanged && !metaChanged) return null;
+  return {
+    ...(metaChanged && { name: now.name, color: now.color }),
+    ...(timesChanged && blockValues(routineTimes(now, day, timeZone))),
+  };
+}
 
 export const routineLength = ({ start, end }: Pick<RoutineValues, "start" | "end">) => (clockMinutes(end) - clockMinutes(start) + minutesInDay) % minutesInDay;
 

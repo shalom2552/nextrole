@@ -26,7 +26,9 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
   const dateId = `${id}-date`;
   const kept = saved === undefined ? reminder : readReminder(saved);
   const save = (next: Reminder | null) => (onCommit ?? onChange)(next);
-  const off = useRef(false);
+  const on = useRef(false);
+  on.current = reminder !== null;
+  const offSwitch = useRef<HTMLButtonElement>(null);
   const card = useHeightSlide<HTMLDivElement>(reminder !== null);
   const fromWhen = (when: DayTime | null) => when && rescheduled(kept, when, kept !== null && whenDay(when) === whenDay(kept));
 
@@ -44,15 +46,13 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
       }
       control={
         <Switch
+          ref={offSwitch}
           id={id}
           checked={reminder !== null}
           aria-label={field.label}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
-          onCheckedChange={(on) => {
-            off.current = !on;
-            void save(on ? reminderOf({ at: placed(today, null), timed: false }, "never") : null);
-          }}
+          onCheckedChange={(checked) => void save(checked ? reminderOf({ at: placed(today, null), timed: false }, "never") : null)}
         />
       }
     >
@@ -78,7 +78,7 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
             onCommit={async (when) => (onCommit ? onCommit(fromWhen(when)) : true)}
           />
           <div className="col-span-full mt-label">
-            <RepeatFields id={`${id}-repeat`} name={name} reminder={reminder} instant={draft} onSave={(next) => !off.current && save(next)} />
+            <RepeatFields id={`${id}-repeat`} name={name} reminder={reminder} instant={draft} offSwitch={offSwitch} onSave={(next) => on.current && save(next)} />
           </div>
         </div>
       )}

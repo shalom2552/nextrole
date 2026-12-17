@@ -67,7 +67,7 @@ function Harness({ initial = records, total = records.length, actions = [fakeAct
         selection={{
           all: picked.length === records.length || (picked.length > 0 && "some"),
           active: picked.length > 0,
-          setAll: (on) => setPicked(on ? records : []),
+          toggleAll: () => setPicked((current) => (current.length === records.length ? [] : records)),
           clear: () => setPicked([]),
         }}
         actions={actions}

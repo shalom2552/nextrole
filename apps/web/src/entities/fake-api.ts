@@ -473,7 +473,7 @@ function occurrenceRoute(world: RecordsAndLists, slug: string, id: string, day: 
   const list = world.records[slug] ?? [];
   const found = list.find((record) => record.id === id);
   if (!type?.series || !found) return Response.json({ message: copy.server.notFoundError }, { status: 404 });
-  const { scope, timeZone, weekStart, values } = isRecord(sent) ? sent : {};
+  const { scope, timeZone, weekStart, values, whole } = isRecord(sent) ? sent : {};
   if (!isOccurrenceScope(scope)) return Response.json({ message: copy.server.occurrences.scopeError }, { status: 400 });
   if (typeof timeZone !== "string") return Response.json({ message: copy.server.noTimeZoneError }, { status: 400 });
   const { link, day: dayKey } = type.series;
@@ -483,7 +483,9 @@ function occurrenceRoute(world: RecordsAndLists, slug: string, id: string, day: 
   const part = series === found ? (list.find((record) => record.values[link] === series.id && record.values[dayKey] === day) ?? null) : found;
   const edits = changing ? refusedOrSent(type, values, "update") : null;
   if (edits instanceof Response) return edits;
-  const planned = occurrenceWrite(type, { series, part, day, today: dayOf(new Date(), timeZone), timeZone, weekStart: weekStartSent(weekStart) }, scope, edits);
+  const wholeEdits = changing && whole !== undefined ? refusedOrSent(type, whole, "update") : undefined;
+  if (wholeEdits instanceof Response) return wholeEdits;
+  const planned = occurrenceWrite(type, { series, part, day, today: dayOf(new Date(), timeZone), timeZone, weekStart: weekStartSent(weekStart) }, scope, edits, wholeEdits);
   if (isOccurrenceRefusal(planned)) return Response.json({ message: planned.message }, { status: planned.status });
   const label = changeLabel.occurrence(type.labels, oneLineIn(world, type, scope === "day" ? (part ?? series) : series), day, scope, changing ? "changed" : "deleted");
   const updatedAt = new Date().toISOString();
@@ -491,9 +493,13 @@ function occurrenceRoute(world: RecordsAndLists, slug: string, id: string, day: 
   let data = series;
   if (planned.kind === "part") {
     data = part ? put(part, planned.values) : testRecord(newId(), settled(world, type, { ...emptyEntityValues(type), ...planned.values }));
-    world.records[slug] = [...list.filter((record) => record.id !== data.id), data];
+    const nextSeries = planned.series ? put(series, planned.series) : series;
+    world.records[slug] = [...list.filter((record) => record.id !== data.id).map((record) => (record.id === series.id ? nextSeries : record)), data];
   } else if (planned.kind === "none") {
     data = part ?? series;
+  } else if (planned.kind === "clear") {
+    data = put(found === series ? (part ?? series) : found, planned.values);
+    world.records[slug] = list.filter((record) => record.id !== data.id);
   } else if (planned.kind === "detach") {
     const skip = part ? put(part, planned.skip) : testRecord(newId(), settled(world, type, { ...emptyEntityValues(type), ...planned.skip }));
     data = testRecord(newId(), settled(world, type, { ...emptyEntityValues(type), ...planned.own }));
@@ -978,7 +984,7 @@ function datedRoute(world: RecordsAndLists, params: URLSearchParams): Response {
   return Response.json(cutPerDay(named, range));
 }
 
-function linkedIn(world: RecordsAndLists, fields: DatedFields, holders: readonly EntityRecord[], item: Pick<UnnamedDatedItem, "id" | "series">): { linked?: DatedLinked } {
+function linkedIn(world: RecordsAndLists, fields: DatedFields, holders: readonly EntityRecord[], item: Pick<UnnamedDatedItem, "id" | "series" | "routine">): { linked?: DatedLinked } {
   const holderId = linkHolder(fields, item);
   const holder = holders.find((record) => record.id === holderId);
   const [first, ...more] = holder && fields.links ? readRecordLinks(holder.values[fields.links.key]) : [];

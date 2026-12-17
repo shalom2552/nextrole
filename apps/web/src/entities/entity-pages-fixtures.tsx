@@ -184,12 +184,13 @@ export async function pickOption(label: string, name: string) {
 }
 
 export async function loadedRows() {
-  await waitFor(() => expect(screen.getAllByRole("row").length).toBeGreaterThan(1));
+  await waitFor(() => expect(screen.getAllByRole("row").some((row) => row.hasAttribute("data-row"))).toBe(true));
   return screen.getAllByRole("row");
 }
 
 export const titles = () =>
   screen.getAllByRole("row").flatMap((row) => {
+    if (!row.hasAttribute("data-row")) return [];
     const cell = within(row).queryAllByRole("cell")[0];
     return cell ? [cell.textContent] : [];
   });

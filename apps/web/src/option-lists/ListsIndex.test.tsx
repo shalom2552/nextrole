@@ -125,10 +125,17 @@ test("a built-in list opens in a sheet that says what it holds, marked with a lo
   await waitFor(() => expect(lists.saves).toHaveLength(1));
 });
 
-test("a list's address opens its sheet, whose Used by lists each field as a row that opens it, the Profile's too, and closing it replaces the entry with the index", async () => {
+test("a list's address opens its sheet, whose Used by row starts collapsed and expands inline with each field link, the Profile's too, and closing it replaces the entry with the index", async () => {
   await openLists("/fields/lists/locations");
   const sheet = await screen.findByRole("dialog", { name: locationsList.title });
-  const usedBy = within(sheet).getByRole("region", { name: new RegExp(`^${copy.optionLists.sheet.usedByTitle}`) });
+  const usedByRow = await within(sheet).findByRole("button", { name: new RegExp(`^${copy.optionLists.sheet.usedByTitle}`) });
+  expect(usedByRow.getAttribute("aria-expanded")).toBe("false");
+  expect(usedByRow.textContent).toContain(count(4, copy.terms.field.sentence));
+  expect(within(sheet).queryAllByRole("link")).toEqual([]);
+
+  fireEvent.click(usedByRow);
+  expect(usedByRow.getAttribute("aria-expanded")).toBe("true");
+  const usedBy = document.getElementById(usedByRow.getAttribute("aria-controls") ?? "") as HTMLElement;
   expect(
     within(usedBy)
       .getAllByRole("link")
@@ -161,7 +168,9 @@ test("Hiring roles opens from Lists in the shared editor, used by the people on 
   expect(window.location.pathname).toBe("/fields/lists/hiring-roles");
   expect(within(sheet).getByRole("img", { name: copy.optionLists.sheet.builtInLabel })).toBeDefined();
   expect(within(sheet).getByRole("textbox", { name: copy.optionLists.options.addLabel(hiringRolesList.labels) })).toBeDefined();
-  const usedBy = within(sheet).getByRole("region", { name: new RegExp(`^${copy.optionLists.sheet.usedByTitle}`) });
+  const usedByRow = await within(sheet).findByRole("button", { name: new RegExp(`^${copy.optionLists.sheet.usedByTitle}`) });
+  fireEvent.click(usedByRow);
+  const usedBy = document.getElementById(usedByRow.getAttribute("aria-controls") ?? "") as HTMLElement;
   expect(await within(usedBy).findByText(copy.records.links.roleLabel(copy.terms.hiringRole, applicationType.labels))).toBeDefined();
   expect(within(usedBy).getByText(copy.terms.contact.title.many)).toBeDefined();
 
@@ -177,8 +186,12 @@ test("Used by says when the fields failed to load, rather than that no field use
   );
   await openLists("/fields/lists/locations");
   const sheet = await screen.findByRole("dialog", { name: locationsList.title });
-  const usedBy = within(sheet).getByRole("region", { name: new RegExp(`^${copy.optionLists.sheet.usedByTitle}`) });
 
+  expect(await within(sheet).findByRole("alert")).toBeDefined();
+  expect(within(sheet).queryByText(copy.optionLists.sheet.unused)).toBeNull();
+  const usedByRow = within(sheet).getByRole("button", { name: new RegExp(`^${copy.optionLists.sheet.usedByTitle}`) });
+  fireEvent.click(usedByRow);
+  const usedBy = document.getElementById(usedByRow.getAttribute("aria-controls") ?? "") as HTMLElement;
   expect(await within(usedBy).findByRole("alert")).toBeDefined();
   expect(within(usedBy).queryByText(copy.optionLists.sheet.unused)).toBeNull();
 });
@@ -201,18 +214,13 @@ test("a user list renames by pressing its name and shows in the title", async ()
 const writes = (method: string) => lists.fetch.mock.calls.filter(([, init]) => init?.method === method).map(([url, init]) => [url, JSON.parse(String(init?.body))]);
 const swatch = (sheet: HTMLElement, name: string) => within(sheet).queryByRole("button", { name: copy.optionLists.colors.colorOf(name) });
 
-test("a user list's sheet has a Color switch, off, that says what it does; on, every row shows its swatch at once, by one save of the list and none of its options; off again hides them", async () => {
+test("a user list's sheet has a single-line Color switch, off; on, every row shows its swatch at once, by one save of the list and none of its options; off again hides them", async () => {
   await openLists(`/fields/lists/${seniority}`);
   const sheet = await screen.findByRole("dialog", { name: "Seniority" });
   await within(sheet).findAllByRole("textbox", { name: copy.optionLists.name });
   const colorSwitch = within(sheet).getByRole("switch", { name: copy.terms.color.title.one });
   expect(colorSwitch.getAttribute("aria-checked")).toBe("false");
-  expect(
-    colorSwitch
-      .getAttribute("aria-describedby")
-      ?.split(" ")
-      .map((id) => document.getElementById(id)?.textContent),
-  ).toContain(copy.optionLists.sheet.colorDescription);
+  expect(colorSwitch.getAttribute("aria-describedby")).toBeNull();
   expect(swatch(sheet, "Junior")).toBeNull();
 
   fireEvent.click(colorSwitch);
@@ -243,34 +251,19 @@ test("a built-in list's sheet has a Color switch that saves its own setting, and
   expect(employer.compareDocumentPosition(within(row).getByRole("textbox", { name: copy.optionLists.name })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
-test("the Options heading folds its rows away and back, keeps saying how many there are, and takes the focus from inside", async () => {
+test("the Options heading shows how many options there are", async () => {
   await openLists("/fields/lists/locations");
   const sheet = await screen.findByRole("dialog", { name: locationsList.title });
   const boxes = await within(sheet).findAllByRole("textbox", { name: copy.optionLists.name });
-  const fold = within(sheet).getByRole("button", { name: new RegExp(`^${copy.optionLists.options.title}`) });
-  expect(fold.getAttribute("aria-expanded")).toBe("true");
-  expect(fold.closest("h3")).not.toBeNull();
-
-  boxes[0]?.focus();
-  fireEvent.click(fold);
-
-  expect(fold.getAttribute("aria-expanded")).toBe("false");
-  expect(within(sheet).queryAllByRole("textbox", { name: copy.optionLists.name })).toEqual([]);
-  expect(document.activeElement).toBe(fold);
-  expect(fold.textContent).toContain("3");
-
-  fireEvent.click(fold);
-  const box = (await within(sheet).findAllByRole("textbox", { name: copy.optionLists.name }))[0] as HTMLTextAreaElement;
-  box.focus();
-  fireEvent.change(box, { target: { value: "Lisbon, Portugal" } });
-  fireEvent.keyDown(box, { key: "Enter" });
-  await waitFor(() => expect(lists.saves).toHaveLength(1));
+  expect(boxes).toHaveLength(3);
+  expect(within(sheet).getByRole("heading", { level: 3, name: `${copy.optionLists.options.title} 3` })).toBeDefined();
 });
 
 test("a user list a field uses refuses to delete with the api's message; once unused, deleting closes the sheet and removes the row", async () => {
   const section = await openLists(`/fields/lists/${seniority}`);
   const sheet = await screen.findByRole("dialog", { name: "Seniority" });
-  expect(within(within(sheet).getByRole("region", { name: new RegExp(`^${copy.optionLists.sheet.usedByTitle}`) })).queryAllByRole("link")).toEqual([]);
+  expect(await within(sheet).findByText(copy.optionLists.sheet.unused)).toBeDefined();
+  expect(within(sheet).queryByRole("button", { name: new RegExp(`^${copy.optionLists.sheet.usedByTitle}`) })).toBeNull();
   lists.refuseDelete = copy.server.optionLists.listInUseError("Seniority", [copy.server.optionLists.fieldOfType("Level", copy.terms.organization)]);
 
   fireEvent.click(within(sheet).getByRole("button", { name: copy.optionLists.sheet.deleteButton }));
@@ -444,37 +437,26 @@ test("Back with a list name still being typed saves the rename", async () => {
   expect(lists.userLists[0]?.title).toBe("Pipeline");
 });
 
-test("on a phone folding Options keeps the list sheet's height, so the heading stays under the finger", async () => {
+test("on a phone expanding and closing Used by releases the tall height so the list sheet shrinks back", async () => {
   const desktopWidth = window.innerWidth;
-  const callbacks: ((entries: ResizeObserverEntry[]) => void)[] = [];
-  const Observer = window.ResizeObserver;
-  window.ResizeObserver = class {
-    constructor(callback: (entries: ResizeObserverEntry[]) => void) {
-      callbacks.push(callback);
-    }
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  } as unknown as typeof ResizeObserver;
   window.innerWidth = 500;
   try {
     await openLists("/fields/lists/locations");
     const sheet = await screen.findByRole("dialog", { name: locationsList.title });
-    await within(sheet).findAllByRole("textbox", { name: copy.optionLists.name });
-    let height = 600;
+    let height = 420;
     sheet.getBoundingClientRect = () => new DOMRect(0, 0, 0, height);
-    const resized = () => {
-      for (const callback of callbacks) callback([]);
-    };
-    resized();
+    const usedByRow = await within(sheet).findByRole("button", { name: new RegExp(`^${copy.optionLists.sheet.usedByTitle}`) });
 
-    fireEvent.click(within(sheet).getByRole("button", { name: new RegExp(`^${copy.optionLists.options.title}`) }));
-    height = 320;
-    resized();
+    fireEvent.click(usedByRow);
+    height = 600;
+    expect(sheet.style.getPropertyValue("--held-height")).toBe("");
+    expect(within(sheet).getAllByRole("link")).toHaveLength(4);
 
-    expect(sheet.style.getPropertyValue("--held-height")).toBe("600px");
+    height = 420;
+    fireEvent.click(usedByRow);
+    await waitFor(() => expect(sheet.style.getPropertyValue("--held-height")).toBe("420px"));
+    expect(within(sheet).queryAllByRole("link")).toEqual([]);
   } finally {
-    window.ResizeObserver = Observer;
     window.innerWidth = desktopWidth;
   }
 });

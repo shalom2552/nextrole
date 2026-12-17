@@ -530,7 +530,7 @@ async function chooseInColumn(name: string, item: string) {
 
 const savedOrder = () => optionApi.saves.at(-1)?.body.options.map((option) => option.name);
 
-test("a Stage column's menu has Rename, Category, the moves, Hide, Edit Stages and Delete; the first column cannot move left", async () => {
+test("a Stage column's menu has Rename, Change Color, Category, the moves, Hide, Edit Stages and Delete; the first column cannot move left", async () => {
   await openBoard();
 
   const menu = await openColumnMenu("Applied");
@@ -540,6 +540,7 @@ test("a Stage column's menu has Rename, Category, the moves, Hide, Edit Stages a
       .map((item) => [item.textContent, item.getAttribute("aria-disabled") === "true"]),
   ).toEqual([
     [copy.lists.board.rename, false],
+    [copy.optionLists.colors.change, false],
     [copy.lists.board.moveLeft, true],
     [copy.lists.board.moveRight, false],
     [copy.lists.board.hide, false],
@@ -645,6 +646,18 @@ test("a name another Stage has shows its error at the field and keeps the text; 
   expect(columnNames()).toContain("Saved");
   expect(optionApi.saves).toEqual([]);
   await waitFor(() => expect(document.activeElement).toBe(columnMenuButton("Saved")));
+});
+
+test("Change Color in a Stage column's menu updates the color in one write with no toast", async () => {
+  await openBoard();
+
+  await chooseInColumn("Applied", copy.optionLists.colors.change);
+  const swatches = await screen.findByRole("radiogroup", { name: copy.optionLists.colors.pickerLabel });
+  fireEvent.click(within(swatches).getByRole("radio", { name: blue.name }));
+
+  await waitFor(() => expect(optionApi.saves).toHaveLength(1));
+  expect(optionApi.saves[0]?.body.options.find((option) => option.id === applied.id)?.color).toBe(blue.id);
+  expect(document.querySelector("[data-sonner-toast]")).toBeNull();
 });
 
 test("Category changes the Stage's category; one that would leave no open Stage is refused with a toast that says what failed, then why", async () => {

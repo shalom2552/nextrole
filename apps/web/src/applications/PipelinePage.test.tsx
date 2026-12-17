@@ -50,6 +50,11 @@ afterEach(() => {
 
 const board = () => document.querySelector<HTMLElement>("[data-slot=kanban]") as HTMLElement;
 
+const columnNames = () =>
+  within(board())
+    .getAllByRole("list")
+    .map((list) => document.getElementById(list.getAttribute("aria-labelledby")?.split(" ")[0] ?? "")?.textContent);
+
 function open(search = "") {
   window.history.replaceState(null, "", `/pipeline${search}`);
   render(<App />);
@@ -60,10 +65,7 @@ test("the heading shows at once, the board has the Stages in order with no view 
 
   expect(await screen.findByRole("heading", { level: 1, name: copy.app.nav.pipeline })).toBeDefined();
   await screen.findByRole("link", { name: /^Acme/ });
-  const names = within(board())
-    .getAllByRole("list")
-    .map((list) => document.getElementById(list.getAttribute("aria-labelledby")?.split(" ")[0] ?? "")?.textContent);
-  expect(names).toEqual(stagesInOrder);
+  expect(columnNames()).toEqual(stagesInOrder);
   expect(screen.queryByRole("tablist")).toBeNull();
   expect(screen.queryByRole("radio", { name: copy.lists.viewType.table })).toBeNull();
   expect(screen.queryByRole("radio", { name: copy.lists.viewType.kanban })).toBeNull();
@@ -91,7 +93,7 @@ test("a card shows the days since its Application's last Interaction, counting n
   expect((await screen.findByRole("link", { name: /^Globex/ })).textContent).not.toContain(since.trim());
 });
 
-test("the right side holds New, then the page menu, which opens Fields & Lists at Stages", async () => {
+test("the right side holds New, then the page menu with Add Stage and Edit Stages", async () => {
   open();
 
   await screen.findByRole("link", { name: /^Acme/ });
@@ -100,6 +102,55 @@ test("the right side holds New, then the page menu, which opens Fields & Lists a
   expect(controls).toEqual([copy.records.page.new(copy.terms.application), copy.common.moreActions]);
 
   fireEvent.click(within(row).getByRole("button", { name: copy.common.moreActions }));
-  const item = within(await screen.findByRole("menu")).getByRole("menuitem", { name: copy.lists.board.editList(copy.optionLists.stages.title) });
-  expect(item.getAttribute("href")).toBe("/fields/stages");
+  const menu = await screen.findByRole("menu");
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent),
+  ).toEqual([copy.optionLists.options.addLabel(copy.terms.stage), copy.lists.board.editList(copy.optionLists.stages.title)]);
+  expect(
+    within(menu)
+      .getByRole("menuitem", { name: copy.lists.board.editList(copy.optionLists.stages.title) })
+      .getAttribute("href"),
+  ).toBe("/fields/stages");
+});
+
+test("Add Stage in the page menu validates the name, lets you set color and category, adds the stage and closes", async () => {
+  open();
+
+  await screen.findByRole("link", { name: /^Acme/ });
+  const row = document.querySelector("[data-slot=page-actions]") as HTMLElement;
+  fireEvent.click(within(row).getByRole("button", { name: copy.common.moreActions }));
+  fireEvent.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: copy.optionLists.options.addLabel(copy.terms.stage) }));
+
+  const dialog = await screen.findByRole("dialog", { name: copy.optionLists.options.addLabel(copy.terms.stage) });
+  const input = within(dialog).getByRole("textbox", { name: copy.optionLists.name });
+  const submit = within(dialog).getByRole("button", { name: copy.optionLists.addOption.addButton });
+
+  fireEvent.click(submit);
+  expect(within(dialog).getByText(copy.optionLists.errors.nameRequired(copy.terms.stage))).toBeDefined();
+
+  fireEvent.change(input, { target: { value: "applied" } });
+  fireEvent.click(submit);
+  expect(within(dialog).getByText(copy.optionLists.errors.nameTaken(copy.terms.stage, "applied"))).toBeDefined();
+
+  fireEvent.click(within(dialog).getByRole("combobox", { name: copy.terms.color.title.one }));
+  const swatches = await screen.findByRole("radiogroup", { name: copy.optionLists.colors.pickerLabel });
+  fireEvent.click(within(swatches).getByRole("radio", { name: red.name }));
+
+  const category = within(dialog).getByRole("radiogroup", { name: copy.optionLists.stages.categoryLabel });
+  fireEvent.click(within(category).getByRole("radio", { name: copy.optionLists.fixed.stageCategories.won }));
+
+  const scrolled = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+  fireEvent.change(input, { target: { value: "Offer" } });
+  fireEvent.click(submit);
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(columnNames()).toEqual([...stagesInOrder, "Offer"]));
+  expect(scrolled).toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: copy.lists.board.columnActions("Offer") }));
+  const offerMenu = await screen.findByRole("menu");
+  const offerCategory = within(offerMenu).getByRole("group", { name: copy.optionLists.stages.categoryLabel });
+  expect(within(offerCategory).getByRole("menuitemradio", { checked: true }).textContent).toBe(copy.optionLists.fixed.stageCategories.won);
 });

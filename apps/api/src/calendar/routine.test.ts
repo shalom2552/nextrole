@@ -17,7 +17,7 @@ import {
 } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { blocks } from "../db/schema.js";
+import { blocks, contacts, mentions, recordLinks } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { countStatements, createTestApp, type TestApp } from "../test-app.js";
 
@@ -38,7 +38,12 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await withoutJournal(testApp.database.db, (tx) => tx.delete(blocks));
+  await withoutJournal(testApp.database.db, async (tx) => {
+    await tx.delete(blocks);
+    await tx.delete(mentions);
+    await tx.delete(recordLinks);
+    await tx.delete(contacts);
+  });
 });
 
 function request(method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object) {
@@ -274,6 +279,105 @@ describe("a Calendar change to a Routine day", () => {
     expect(await week("2026-12-14")).toEqual(["2026-12-16 09:00 Outreach R", "2026-12-18 09:00 Outreach R"]);
     expect(await listed()).toEqual([block]);
   });
+
+  describe("to its notes and links alone", () => {
+    async function noted() {
+      const block = await since();
+      const dana = (await written<EntityRecord>(await request("POST", "/api/entities/contacts", { name: "Dana Levi" }))).data;
+      const notes = { type: "doc", content: [{ type: "paragraph", content: [{ type: "mention", attrs: { type: "contacts", id: dana.id, label: "Dana Levi" } }] }] };
+      const links = [{ type: "contacts", id: dana.id }];
+      const past = (await written<EntityRecord>(await changeDay(block.id, "2026-12-14", "day", { notes }))).data;
+      const future = (await written<EntityRecord>(await changeDay(block.id, "2026-12-17", "day", { notes }))).data;
+      const linked = (await written<EntityRecord>(await changeDay(block.id, "2026-12-17", "day", { links }))).data;
+      const mentionedBy = async () =>
+        (await request("GET", `/api/mentions?to=${dana.id}`))
+          .json<{ id: string }[]>()
+          .map((row) => row.id)
+          .toSorted();
+      return { block, notes, links, past, future, linked, mentionedBy };
+    }
+
+    const valuesOf = async (id: string) => (await request("GET", `/api/entities/blocks/${id}`)).json<EntityRecord>().values;
+
+    test("keeps that day on the Routine, with both on one Block", async () => {
+      const { block, notes, links, past, future, linked, mentionedBy } = await noted();
+      expect(linked.id).toBe(future.id);
+      expect(linked.values).toMatchObject({ series: block.id, seriesDay: "2026-12-17", skipped: false, routine: true, notes, links });
+      expect(await week("2026-12-14")).toEqual(days("2026-12-14", 5, "09:00"));
+      const { items } = (await request("GET", datedQuery({ from: "2026-12-14", to: "2026-12-18", timeZone: "UTC", weekStart: "monday" }))).json<DatedAnswer>();
+      expect(items.find((item) => item.day === "2026-12-17")?.linked).toEqual({ title: "Dana Levi", more: 0 });
+      expect(items.find((item) => item.day === "2026-12-16")?.linked).toBeUndefined();
+      expect(await mentionedBy()).toEqual([past.id, future.id].toSorted());
+    });
+
+    test("follows a Planner change from today, and the past day follows the ended copy; one Undo restores the exact rows", async () => {
+      const { block, notes, links, past, future } = await noted();
+      const before = await rows();
+      const { change: moved } = await written<RoutineBlock>(await change(block.id, { name: "Calls", start: "11:00", end: "12:00" }));
+      expect(await week("2026-12-14")).toEqual([...days("2026-12-14", 2, "09:00"), ...days("2026-12-16", 3, "11:00", "Calls R")]);
+      expect(await valuesOf(future.id)).toMatchObject({ name: "Calls", notes, links, routine: true, series: block.id });
+      expect(await valuesOf(past.id)).toMatchObject({ name: "Outreach", notes, routine: true, series: await endedCopy() });
+
+      await undo(moved?.id as string);
+      expect(await rows()).toEqual(before);
+    });
+
+    test("becomes an ordinary Block when the Planner drops its weekday; one Undo restores the exact rows", async () => {
+      const { block, notes, links, future } = await noted();
+      const before = await rows();
+      const { change: dropped } = await written<RoutineBlock>(await change(block.id, { days: [1, 2, 3, 5] }));
+      expect(await valuesOf(future.id)).toMatchObject({ name: "Outreach", notes, links, routine: false, series: null, seriesDay: null });
+      expect((await week("2026-12-14")).filter((line) => line.startsWith("2026-12-17"))).toEqual(["2026-12-17 09:00 Outreach"]);
+
+      await undo(dropped?.id as string);
+      expect(await rows()).toEqual(before);
+    });
+
+    test("moves with the day when a Calendar change detaches it, and Undo brings it back", async () => {
+      const { block, notes, links, past, future, mentionedBy } = await noted();
+      const { data: own, change: renamed } = await written<EntityRecord>(await changeDay(block.id, "2026-12-17", "day", { name: "Special" }));
+      expect(own.id).not.toBe(future.id);
+      expect(own.values).toMatchObject({ name: "Special", notes, links, series: null, routine: false });
+      expect(await valuesOf(future.id)).toMatchObject({ skipped: true, notes: null, links: [] });
+      expect(await mentionedBy()).toEqual([past.id, own.id].toSorted());
+
+      await undo(renamed?.id as string);
+      expect(await mentionedBy()).toEqual([past.id, future.id].toSorted());
+    });
+
+    test("goes with the day when the Calendar deletes it, and Undo brings it back", async () => {
+      const { block, past, future, mentionedBy } = await noted();
+      const { change: deleted } = await written<EntityRecord>(await removeDay(block.id, "2026-12-17"));
+      expect(await mentionedBy()).toEqual([past.id]);
+
+      await undo(deleted?.id as string);
+      expect(await mentionedBy()).toEqual([past.id, future.id].toSorted());
+    });
+
+    test("stays as an ordinary Block when the Routine Block is deleted; one Undo restores the exact rows", async () => {
+      const { block, notes, links, future } = await noted();
+      const before = await rows();
+      const { change: ended } = await written(await end(block.id));
+      expect(await valuesOf(future.id)).toMatchObject({ series: null, seriesDay: null, routine: false, notes, links });
+
+      await undo(ended?.id as string);
+      expect(await rows()).toEqual(before);
+    });
+
+    test("leaves no row behind once both are cleared; one Undo restores the exact rows", async () => {
+      const { block, notes, future } = await noted();
+      const { data: unlinked } = await written<EntityRecord>(await changeDay(block.id, "2026-12-17", "day", { links: [] }));
+      expect(unlinked.values).toMatchObject({ notes, links: [] });
+      const before = await rows();
+      const { data, change: cleared } = await written<EntityRecord>(await changeDay(block.id, "2026-12-17", "day", { notes: null }));
+      expect(data).toMatchObject({ id: future.id, values: { notes: null, links: [] } });
+      expect(await parts(block.id)).toEqual(["2026-12-14 own"]);
+      expect(await week("2026-12-14")).toEqual(days("2026-12-14", 5, "09:00"));
+
+      await undo(cleared?.id as string);
+      expect(await rows()).toEqual(before);
+    });
+  });
 });
 
 test("Search finds a Routine Block once, not its ended copies", async () => {
@@ -311,5 +415,16 @@ describe("statements", () => {
     await written(await removeDay(other.id, "2026-12-17"));
     expect(await countStatements(() => change(other.id, { name: "Calls" }))).toBe(await countStatements(() => change(fresh.id, { name: "Calls" })));
     expect(await countStatements(() => changeDay(other.id, "2026-12-18", "day", { name: "Calls" }))).toBe(await countStatements(() => changeDay(fresh.id, "2026-12-18", "day", { name: "Calls" })));
+  }, 60_000);
+
+  test("changing times takes as many statements with thirty noted future days as with one", async () => {
+    const noted = async (count: number) => {
+      const block = await since("2026-12-16", [0, 1, 2, 3, 4, 5, 6]);
+      const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Note" }] }] };
+      for (let index = 0; index < count; index++) await written(await changeDay(block.id, later(index), "day", { notes: doc }));
+      return block.id;
+    };
+    const [few, lots] = [await noted(1), await noted(30)];
+    expect(await countStatements(() => change(lots, { name: "Calls", start: "10:00", end: "11:00" }))).toBe(await countStatements(() => change(few, { name: "Calls", start: "10:00", end: "11:00" })));
   }, 60_000);
 });

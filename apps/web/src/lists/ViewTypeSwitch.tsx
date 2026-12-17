@@ -1,11 +1,11 @@
 import { copy, type ViewTypeId, viewTypeIds } from "@nextrole/shared";
-import { Columns3Icon, type LucideIcon, Table2Icon } from "lucide-react";
+import { KanbanSquareIcon, type LucideIcon, Table2Icon } from "lucide-react";
 import { SegmentedControl } from "../components/SegmentedControl";
 import type { ListControls } from "./list-controls";
 
-const icons: Record<ViewTypeId, LucideIcon> = { table: Table2Icon, kanban: Columns3Icon };
+export const viewTypeIcons: Record<ViewTypeId, LucideIcon> = { table: Table2Icon, kanban: KanbanSquareIcon };
 
-const options = viewTypeIds.map((id) => ({ value: id, label: copy.lists.viewType[id], icon: icons[id] }));
+const options = viewTypeIds.map((id) => ({ value: id, label: copy.lists.viewType[id], icon: viewTypeIcons[id] }));
 
 const textOptions = viewTypeIds.map((id) => ({ value: id, label: copy.lists.viewType[id] }));
 

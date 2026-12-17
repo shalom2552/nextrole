@@ -87,16 +87,20 @@ test("Save puts the record in the New page's place, so Back returns to the list"
   expect(await screen.findByRole("heading", { level: 1, name: organizationsTitle })).toBeDefined();
 });
 
-test("the New page keeps Save and Cancel in the record's header, not the page bar, whose breadcrumb links to the list", async () => {
+test("the New page ends with Cancel and Save, not in the page bar, whose breadcrumb links to the list", async () => {
   await openAddress("/organizations/new");
   await screen.findByRole("heading", { level: 1, name: newOrganizationLabel });
 
   const bar = screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement;
   expect(within(bar).queryByRole("button", { name: copy.common.save })).toBeNull();
   expect(within(bar).queryByRole("button", { name: copy.common.cancel })).toBeNull();
-  const header = document.querySelector("[data-slot=record-header]") as HTMLElement;
-  expect(within(header).getByRole("button", { name: copy.common.save })).toBeDefined();
-  expect(within(header).getByRole("button", { name: copy.common.cancel })).toBeDefined();
+  const end = document.querySelector("[data-slot=record-form-end]") as HTMLElement;
+  expect(
+    within(end)
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual([copy.common.cancel, copy.common.save]);
+  expect(end.nextElementSibling).toBeNull();
   const breadcrumb = within(screen.getByRole("navigation", { name: copy.common.components.breadcrumb.label }));
   expect(breadcrumb.getByRole("link", { name: organizationsTitle }).getAttribute("href")).toBe("/organizations");
 });

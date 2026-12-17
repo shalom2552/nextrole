@@ -42,6 +42,8 @@ const layouts: Record<SettingRowLayout, { row: string; label: string; phoneLabel
 
 export const fillsRow: ReadonlySet<SettingRowLayout> = new Set(["fill", "under"]);
 
+export const settingRowLook = "min-h-setting-row items-center gap-x-setting-columns py-setting-row-y";
+
 interface SettingRowProps {
   label: string;
   name?: ReactNode;
@@ -68,7 +70,8 @@ export function SettingRow({ label, name, htmlFor, description, descriptionId, l
       data-row=""
       inert={inert}
       className={cn(
-        "@container/setting-row min-h-setting-row items-center gap-x-setting-columns gap-y-0 border-b py-setting-row-y last:border-b-0 has-[>[data-slot=field-content]]:items-center",
+        settingRowLook,
+        "@container/setting-row gap-y-0 border-b last:border-b-0 has-[>[data-slot=field-content]]:items-center",
         classes.row,
         description && "max-md:flex-wrap",
         below && "flex-wrap",

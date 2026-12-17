@@ -14,8 +14,8 @@ import {
   type ListField,
   isArchived,
 } from "@nextrole/shared";
-import { EyeOffIcon } from "lucide-react";
-import { type ReactNode, useCallback, useDeferredValue, useMemo, useRef } from "react";
+import { EyeOffIcon, PlusIcon } from "lucide-react";
+import { type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { loadFailure } from "../api/query-client";
 import { DataTable } from "../components/DataTable";
@@ -33,13 +33,15 @@ import { useOptionColors } from "../option-lists/colors";
 import { useSavedViews } from "../views/api";
 import { BulkBar } from "./bulk/BulkBar";
 import { bulkActionsOf } from "./bulk/registry";
-import { useRowSelection } from "./bulk/row-selection";
+import { usePickedRecords, useRowSelection } from "./bulk/row-selection";
 import { ListToolbar } from "./ListToolbar";
 import { useListData } from "./use-list-data";
 import { useListState, useListUrl } from "./use-list-state";
 import { useViews } from "./use-views";
 import { useViewTabs } from "./ViewTabs";
+import { scrollColumnIntoView } from "./BoardColumnMenu";
 import { boardColumns, showAllColumns, toggleHidden } from "./board-columns";
+import { AddOptionDialog } from "../option-lists/AddOptionDialog";
 import { editListAction } from "../option-lists/edit-list-action";
 import { EntityKanban } from "./EntityKanban";
 import { useCardMoves } from "./use-card-moves";
@@ -103,7 +105,18 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
   const boardTitle = boardDefinition ? boardDefinition.title : boardField?.label;
   const pageField = list.fixed && kanban ? (fields ?? query.shape?.fields)?.find((field) => field.key === state.group)?.field : undefined;
   const pageList = pageField?.kind === "singleOption" ? pageField.list : undefined;
-  const pageMenu = useMemo(() => (pageList ? [editListAction(definitionOf(pageList))] : undefined), [pageList, definitionOf]);
+  const pageDefinition = useMemo(() => (pageList ? definitionOf(pageList) : undefined), [pageList, definitionOf]);
+  const [addingOption, setAddingOption] = useState(false);
+  const [addedColumn, setAddedColumn] = useState<string | null>(null);
+  const pageMenu = useMemo(
+    () => (pageDefinition ? [{ label: copy.optionLists.options.addLabel(pageDefinition.labels), icon: PlusIcon, afterClose: () => setAddingOption(true) }, editListAction(pageDefinition)] : undefined),
+    [pageDefinition],
+  );
+  useEffect(() => {
+    if (!addedColumn) return;
+    setAddedColumn(null);
+    if (board?.columns.some((column) => column.key === addedColumn && !column.hidden)) scrollColumnIntoView(addedColumn);
+  }, [addedColumn, board]);
   const cardAge = entityLooks[builtIn.slug as EntitySlug]?.cardAge;
   const cards = useMemo(() => (data && boardField ? cardSetup(data.type, data.fields, boardField.key, cardAge) : undefined), [data, boardField, cardAge]);
   const cardKeys = cards && deferredState ? shownCardFields(deferredState.cardFields, cards).join("\n") : "";
@@ -122,10 +135,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
   const shown = useMemo(() => kept.groups && [...new Set(kept.groups.flatMap((group) => group.rows.map(rowId)))], [kept.groups]);
   const name = useMemo(() => (record: EntityRecord) => (type ? (identify ? identify(type, record).oneLine : recordIdentity(type, record).title) : ""), [type, identify]);
   const selection = useRowSelection(waiting ? undefined : shown, `${list.current ?? ""}|${state.viewType}`, name);
-  const picked = useMemo(() => {
-    const byId = new Map(data?.records.map((record) => [record.id, record]));
-    return selection.ids.flatMap((id) => byId.get(id) ?? []);
-  }, [data, selection.ids]);
+  const picked = usePickedRecords(data?.records, selection.ids);
   const shownCount = shown?.length ?? 0;
   const actions = useMemo(() => (type ? bulkActionsOf(type) : []), [type]);
   const selectable = actions.length > 0 ? selection : undefined;
@@ -192,7 +202,6 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
     <OptionSources value={optionSource ?? null}>
       <div className="flex flex-col md:min-h-0 md:flex-1">
         <div className="border-b px-edge">{toolbar}</div>
-        {!kanban && <AddedRows onAdded={kept.onAdded}>{addRow}</AddedRows>}
         {kanban ? (
           <EntityKanban
             type={data?.type}
@@ -228,9 +237,11 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
             bar={bar}
             lead={rowLead}
             done={done}
+            addRow={addRow && <AddedRows onAdded={kept.onAdded}>{addRow}</AddedRows>}
           />
         )}
       </div>
+      {pageDefinition && <AddOptionDialog definition={pageDefinition} open={addingOption} onClose={() => setAddingOption(false)} onAdded={(option) => setAddedColumn(option.id)} />}
     </OptionSources>
   );
 }

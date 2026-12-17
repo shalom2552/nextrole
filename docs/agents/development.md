@@ -101,6 +101,21 @@ docker compose run --rm browser node scripts/ui-flows.mjs tick
 - Run all flows after any UI change.
 - A new flow is an entry in `flows`: open a page, `f.watch(read)` with a function that returns the state to follow, act, then check what `await f.settle()` returns. Make its records with `f.make` so they are undone.
 
+### demo
+
+`scripts/demo.mjs` records the demo video of the app, 1920x1080, about two minutes. It clicks and types through one scene per entry in `scenes`, then undoes every change it made and puts the Notification it read back to unread, also when a scene fails.
+
+```sh
+docker compose run --rm browser node scripts/demo.mjs
+```
+
+- It needs `./start dev` and the dev database reset and seeded the same day (see "Dev data"): it opens seeded records by name, and the Tasks of today come from the day of the seed.
+- It runs on weekdays only, with the page's clock held at 10:47 of the real day.
+- Each run writes a new `.browser/demo-<date>.webm`. A step that cannot be done stops the run: no video, exit 1, the scene's name and a screenshot in `.browser/demo-<date>-failed.png`. An error in the browser console keeps the video and exits 1.
+- A run killed midway undoes nothing: reset and seed before the next one.
+- Pace is set once, in the constants at the top. `scripts/dev-changes.mjs`, shared with `ui-flows`, finds and undoes the changes.
+- Planned: the demo gets a fixed database of its own. (user)
+
 ### Changing data for a live check
 
 The api is not published to the host. Run these from the repo root; pass `{}` on every call that has no body, since the api refuses an empty JSON body. Undo each change with the last line.

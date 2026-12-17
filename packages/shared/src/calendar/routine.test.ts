@@ -5,7 +5,7 @@ import { blockType } from "../entities/blocks.js";
 import { datesBetween } from "../fields/repeat.js";
 import { type Reminder, reminderOf } from "../fields/reminder.js";
 import { isOccurrenceRefusal, occurrenceWrite } from "./occurrences.js";
-import { parseRoutineCreate, parseRoutinePatch, type RoutineValues, routineEnd, routineOf, routineStart, routineWrite } from "./routine.js";
+import { hasRoutineOwn, parseRoutineCreate, parseRoutinePatch, type RoutineValues, routineEnd, routineOf, routinePartSync, routineStart, routineWrite } from "./routine.js";
 
 const weekdays = [1, 2, 3, 4, 5];
 const outreach: RoutineValues = { name: "Outreach", color: null, start: "09:00", end: "10:00", days: weekdays };
@@ -136,18 +136,70 @@ describe("parsing", () => {
 });
 
 describe("a Calendar change to one day of a Routine Block", () => {
-  const occurrence = (day: string) => ({ series: since, part: null, day, today: "2026-12-15", timeZone: "UTC", weekStart: "monday" as const });
+  const occurrence = (day: string, part: { id: string; values: Record<string, unknown> } | null = null) => ({
+    series: since,
+    part,
+    day,
+    today: "2026-12-15",
+    timeZone: "UTC",
+    weekStart: "monday" as const,
+  });
   const notes = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Call Dana" }] }] };
+  const links = [{ type: "contacts", id: "c1" }];
 
-  test("with edits, deletes that day and makes an ordinary one-time Block of it, notes and links allowed", () => {
-    const write = occurrenceWrite(blockType, occurrence("2026-12-16"), "day", { start: reminderOf({ at: "2026-12-16T11:00:00.000Z", timed: true }, "never"), notes });
+  test("notes or links alone save on a linked Routine part, keeping existing notes or links and skipping unchanged writes", () => {
+    const first = occurrenceWrite(blockType, occurrence("2026-12-16"), "day", { notes });
+    if (isOccurrenceRefusal(first) || first.kind !== "part") throw new Error(`planned ${JSON.stringify(first)}`);
+    expect(first.values).toMatchObject({
+      name: "Outreach",
+      start: reminderOf({ at: "2026-12-16T09:00:00.000Z", timed: true }, "never"),
+      end: "2026-12-16T10:00:00.000Z",
+      notes,
+      links: [],
+      series: "r",
+      seriesDay: "2026-12-16",
+      skipped: false,
+      routine: true,
+    });
+    const part = { id: "p", values: first.values };
+    expect(occurrenceWrite(blockType, occurrence("2026-12-16", part), "day", { notes })).toEqual({ kind: "none" });
+    const second = occurrenceWrite(blockType, occurrence("2026-12-16", part), "day", { links });
+    if (isOccurrenceRefusal(second) || second.kind !== "part") throw new Error(`planned ${JSON.stringify(second)}`);
+    expect(second.values).toMatchObject({ notes, links, series: "r", seriesDay: "2026-12-16", skipped: false, routine: true });
+  });
+
+  test("clearing the last note or link drops the day's own part", () => {
+    const part = { id: "p", values: { ...since.values, notes, links: [], series: "r", seriesDay: "2026-12-16", skipped: false, routine: true } };
+    expect(occurrenceWrite(blockType, occurrence("2026-12-16", part), "day", { notes: null })).toEqual({ kind: "clear", values: { notes: null } });
+    expect(occurrenceWrite(blockType, occurrence("2026-12-16", { ...part, values: { ...part.values, links } }), "day", { notes: null })).toMatchObject({ kind: "part" });
+    expect(occurrenceWrite(blockType, occurrence("2026-12-16"), "day", { notes: null })).toEqual({ kind: "none" });
+  });
+
+  test("with name, color or time edits, detaches into a one-time Block carrying existing notes and links and clearing them on the skipped row", () => {
+    const existing = {
+      id: "p",
+      values: {
+        name: "Outreach",
+        color: null,
+        start: reminderOf({ at: "2026-12-16T09:00:00.000Z", timed: true }, "never"),
+        end: "2026-12-16T10:00:00.000Z",
+        notes,
+        links,
+        series: "r",
+        seriesDay: "2026-12-16",
+        skipped: false,
+        routine: true,
+      },
+    };
+    const write = occurrenceWrite(blockType, occurrence("2026-12-16", existing), "day", { start: reminderOf({ at: "2026-12-16T11:00:00.000Z", timed: true }, "never") });
     if (isOccurrenceRefusal(write) || write.kind !== "detach") throw new Error(`planned ${JSON.stringify(write)}`);
-    expect(write.skip).toMatchObject({ series: "r", seriesDay: "2026-12-16", skipped: true, routine: false });
+    expect(write.skip).toMatchObject({ series: "r", seriesDay: "2026-12-16", skipped: true, routine: false, notes: null, links: [] });
     expect(write.own).toMatchObject({
       name: "Outreach",
       start: reminderOf({ at: "2026-12-16T11:00:00.000Z", timed: true }, "never"),
       end: "2026-12-16T12:00:00.000Z",
       notes,
+      links,
       series: null,
       seriesDay: null,
       skipped: false,
@@ -160,8 +212,24 @@ describe("a Calendar change to one day of a Routine Block", () => {
     expect(occurrenceWrite(blockType, occurrence("2026-12-16"), "day", { name: "Outreach", start })).toEqual({ kind: "none" });
   });
 
-  test("a delete deletes that day alone", () => {
-    expect(occurrenceWrite(blockType, occurrence("2026-12-16"), "day", null)).toMatchObject({ kind: "part", values: { series: "r", seriesDay: "2026-12-16", skipped: true, routine: false } });
+  test("a delete deletes that day alone and clears notes and links", () => {
+    expect(occurrenceWrite(blockType, occurrence("2026-12-16"), "day", null)).toMatchObject({
+      kind: "part",
+      values: { series: "r", seriesDay: "2026-12-16", skipped: true, routine: false, notes: null, links: [] },
+    });
+  });
+
+  test("routinePartSync updates kept days and detaches dropped weekdays", () => {
+    expect(routinePartSync(outreach, { ...outreach, name: "Calls" }, "2026-12-16", "UTC")).toEqual({ name: "Calls", color: null });
+    expect(routinePartSync(outreach, { ...outreach, start: "11:00", end: "12:00" }, "2026-12-16", "UTC")).toEqual({
+      start: reminderOf({ at: "2026-12-16T11:00:00.000Z", timed: true }, "never"),
+      end: "2026-12-16T12:00:00.000Z",
+    });
+    expect(routinePartSync(outreach, { ...outreach, days: [1, 2, 4, 5] }, "2026-12-16", "UTC")).toBe("detach");
+    expect(routinePartSync(outreach, { ...outreach, days: [1, 3, 5] }, "2026-12-16", "UTC")).toBeNull();
+    expect(hasRoutineOwn({ notes: null, links: [] })).toBe(false);
+    expect(hasRoutineOwn({ notes, links: [] })).toBe(true);
+    expect(hasRoutineOwn({ notes: null, links })).toBe(true);
   });
 
   test("this and following, or all days, are refused", () => {

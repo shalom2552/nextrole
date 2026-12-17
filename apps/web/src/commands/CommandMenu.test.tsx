@@ -55,6 +55,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   resetPage();
+  vi.restoreAllMocks();
   document.documentElement.classList.add("dark");
 });
 
@@ -324,6 +325,8 @@ test("Edit Dashboard held back by a leave prompt, then Keep Editing, does not op
 });
 
 test("Open Notifications on a page with no bell does nothing, then or later", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
   const answer = globalThis.fetch;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (url === `/api/entities/contacts/${lena.id}` ? Response.json({ id: lena.id }) : answer(url, init)));
   await openAddress(`/contacts/${lena.id}`);

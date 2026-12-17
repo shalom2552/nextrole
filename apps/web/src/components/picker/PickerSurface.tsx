@@ -1,5 +1,5 @@
 import { Popover as PopoverPrimitive, Slot } from "radix-ui";
-import { type CSSProperties, createContext, type KeyboardEvent, type ReactElement, type ReactNode, useContext, useMemo, useRef, useState } from "react";
+import { type CSSProperties, createContext, type KeyboardEvent, type ReactElement, type ReactNode, type RefObject, useContext, useMemo, useRef, useState } from "react";
 import { canHover } from "@/lib/can-hover";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent } from "@/components/ui/popover";
@@ -8,7 +8,7 @@ import { useBackCloses } from "../history-layers";
 import { pageGutter } from "../page-gutter";
 import { useHeldHeight } from "../held-height";
 import { NestedLayer, useNestedLayer } from "../nested-layer";
-import { keepForToast, ResponsiveDialog, useDialogStack, useSheetTurn } from "../ResponsiveDialog";
+import { keepForToast, pressedOn, ResponsiveDialog, useDialogStack, useDialogView, useSheetTurn } from "../ResponsiveDialog";
 import { bleedVar, sheetRules, UncappedLists } from "./PickerMenu";
 
 export function usePickerSheet() {
@@ -30,9 +30,12 @@ export interface PickerSurfaceBase {
   className?: string;
   hold?: boolean;
   form?: boolean;
+  dialogView?: "list" | "form";
+  keepOpenOn?: RefObject<HTMLElement | null>;
+  onEscape?: () => void;
   afterClose?: () => unknown;
   footer?: (inSheet: boolean) => ReactNode;
-  children: (inSheet: boolean) => ReactNode;
+  children: (inSheet: boolean, close: () => void) => ReactNode;
 }
 
 type PickerSurfaceProps = PickerSurfaceBase & PickerOpener;
@@ -77,6 +80,15 @@ export function SheetBody({ slot, form = false, footer, children }: SheetBodyPro
   );
 }
 
+function PickerView({ slot, form, footer, children }: Pick<PickerSurfaceBase, "slot" | "form" | "footer" | "children">) {
+  const { close } = useDialogView();
+  return (
+    <SheetBody slot={slot} form={form} footer={footer?.(true)}>
+      {children(true, close)}
+    </SheetBody>
+  );
+}
+
 export function PickerSurface({
   open,
   onOpenChange,
@@ -89,11 +101,16 @@ export function PickerSurface({
   className,
   hold = false,
   form = false,
+  dialogView,
+  keepOpenOn,
+  onEscape,
   afterClose,
   footer,
   children,
 }: PickerSurfaceProps) {
   const { sheet, touch } = usePickerSheet();
+  const stack = useDialogStack();
+  const close = () => onOpenChange(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const tabbedOn = useRef(false);
   const [content, setContent] = useState<HTMLDivElement | null>(null);
@@ -101,7 +118,16 @@ export function PickerSurface({
   const origin = open ? (anchor ?? triggerRef.current) : null;
   if (open !== place.open || (origin && !place.side)) setPlace(open ? { open, ...placement(origin) } : { ...place, open });
   useHeldHeight(hold && !sheet ? content : null);
-  useBackCloses(open && !sheet ? 1 : 0, () => onOpenChange(false));
+  useBackCloses(open && !sheet ? 1 : 0, close);
+
+  if (touch && stack && trigger && dialogView) {
+    const content = (
+      <PickerView slot={slot} form={dialogView === "form"} footer={footer}>
+        {children}
+      </PickerView>
+    );
+    return <Slot.Root onClick={() => stack.push({ title, content })}>{trigger}</Slot.Root>;
+  }
 
   if (sheet) {
     const closed = () => {
@@ -110,7 +136,7 @@ export function PickerSurface({
     };
     return (
       <PickerSheet open={open} onOpenChange={onOpenChange} title={title} shortTitle={shortTitle} trigger={trigger} slot={slot} form={form} afterClose={closed} footer={footer?.(true)}>
-        {children(true)}
+        {children(true, close)}
       </PickerSheet>
     );
   }
@@ -135,12 +161,16 @@ export function PickerSurface({
           if (canHover()) focusList(event.currentTarget);
           else event.currentTarget.focus();
         }}
-        onInteractOutside={keepForToast}
+        onInteractOutside={(event) => {
+          keepForToast(event);
+          if (pressedOn(event, keepOpenOn?.current)) event.preventDefault();
+        }}
+        onEscapeKeyDown={onEscape}
         onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
           if (event.key !== "Tab" || event.defaultPrevented || !leavesBy(event.currentTarget, event.shiftKey)) return;
           event.preventDefault();
           tabbedOn.current = !event.shiftKey;
-          onOpenChange(false);
+          close();
         }}
         onCloseAutoFocus={(event) => {
           const origin = anchor ?? triggerRef.current;
@@ -172,11 +202,11 @@ export function PickerSurface({
             <UncappedLists value={false}>
               {footer || form ? (
                 <>
-                  <div className={cn("flex min-h-0 flex-1 flex-col", form ? "px-dialog-x py-dialog-y" : "p-menu-pad")}>{children(false)}</div>
+                  <div className={cn("flex min-h-0 flex-1 flex-col", form ? "px-dialog-x py-dialog-y" : "p-menu-pad")}>{children(false, close)}</div>
                   {footer && <div className={surfaceFoot}>{footer(false)}</div>}
                 </>
               ) : (
-                children(false)
+                children(false, close)
               )}
             </UncappedLists>
           </NestedLayer>
@@ -247,10 +277,15 @@ function leavesBy(content: HTMLElement, back: boolean): boolean {
 
 export const pickerStart = "[cmdk-input], input:not([tabindex='-1']), [cmdk-list]";
 
+const chosenRadio = "[role=radio][aria-checked=true]";
+
 function focusList(content: HTMLElement) {
+  const start = content.querySelector("[data-picker-start]");
   (
+    start?.querySelector<HTMLElement>(chosenRadio) ??
+    start?.querySelector<HTMLElement>("[role=radio]") ??
     content.querySelector<HTMLElement>(pickerStart) ??
-    content.querySelector<HTMLElement>("[role=radio][aria-checked=true]") ??
+    content.querySelector<HTMLElement>(chosenRadio) ??
     content.querySelector<HTMLElement>("[role=menu] [role^=menuitem]") ??
     content
   ).focus();

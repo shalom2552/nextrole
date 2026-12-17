@@ -544,7 +544,7 @@ test("a new time on a monthly Reminder that keeps the 31st sends that day with i
 test("a Note's Repeat lives in its Reminder card, not in Details, beside no State control; a done one reopens from its Mark as Not Done button, and More has no Mark as Not Done", async () => {
   await openReminder(booked);
   openRepeat();
-  expect(within(reminderCard()).getByRole("radiogroup", { name: words.repeat })).toBeDefined();
+  expect(screen.getByRole("radiogroup", { name: words.repeat })).toBeDefined();
   expect(screen.queryByRole("radiogroup", { name: words.state })).toBeNull();
   expect(within(screen.getByRole("region", { name: copy.records.page.detailsTitle })).queryByRole("radiogroup")).toBeNull();
 

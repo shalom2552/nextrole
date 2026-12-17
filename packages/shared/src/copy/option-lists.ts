@@ -93,6 +93,13 @@ export const optionLists = {
     createButton: common.add,
   },
 
+  addOption: {
+    description: (option: Noun, listTitle: string) => `Adds ${article(option.sentence.one)} ${option.sentence.one} to ${listTitle}.`,
+    error: (option: Noun) => `Couldn’t add the ${option.sentence.one}.`,
+    adding: "Adding…",
+    addButton: common.add,
+  },
+
   sheet: {
     fallbackTitle: terms.list.title.one,
     builtInLabel: `${terms.builtIn.title} ${terms.list.title.one}`,
@@ -103,7 +110,6 @@ export const optionLists = {
     usedByTitle: "Used By",
     fieldsLoadError: common.loadError(terms.field.title.many),
     unused: `No ${terms.field.sentence.many}`,
-    colorDescription: `Shows each ${terms.option.sentence.one}’s ${terms.color.sentence.one} by its name.`,
   },
 
   options: {
@@ -205,6 +211,7 @@ export const optionLists = {
     hexColor: (label: string) => `${label} must be a hex color, like #3b82f6.`,
     paletteColor: (label: string) => `${label} needs a color from ${terms.palette.sentence}.`,
     unknownExtra: (label: string, key: string) => `${label} has an unknown setting ${quote(key)}.`,
+    extrasNotObject: (label: string) => `${label} settings must be a set of named values.`,
     extra: (label: string, error: string) => `${label}: ${error}`,
     notAList: `The ${terms.option.sentence.many} must be sent as a list.`,
     invalidId: `${article(terms.option.sentence.one, { start: true })} ${terms.option.sentence.one} in the ${terms.list.sentence.one} has an ID that isn’t valid.`,

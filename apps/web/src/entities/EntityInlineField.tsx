@@ -28,6 +28,7 @@ interface EntityInlineFieldProps {
   type: EntityType;
   id: string;
   recordId?: string;
+  copyPart?: string;
   current?: boolean;
   related?: EntityRecord["related"];
   onRelated?: (record: RelatedRecord) => void;
@@ -46,12 +47,14 @@ interface EntityInlineFieldProps {
 
 const shapeOf = (field: FieldDefinition) => [field.kind, field.list, field.target, field.several && "several"].filter(Boolean).join(":");
 
-export const fieldCopyKey = (type: EntityType, recordId: string, field: FieldDefinition) => `${recordCopyPrefix(type, recordId)}${field.key}/${shapeOf(field)}`;
+export const fieldCopyKey = (type: EntityType, recordId: string, field: FieldDefinition, part?: string) =>
+  `${recordCopyPrefix(type, recordId)}${part === undefined ? "" : `${part}/`}${field.key}/${shapeOf(field)}`;
 
 export function EntityInlineField({
   type,
   id,
   recordId,
+  copyPart,
   current = false,
   related,
   onRelated,
@@ -67,7 +70,8 @@ export function EntityInlineField({
   onSave,
   onEnter,
 }: EntityInlineFieldProps) {
-  const { Control, saveOn: kindSaveOn } = webKindPart(field);
+  const { Control, saveOn: kindSaveOn, equals } = webKindPart(field);
+  const savesWhileTyping = saveOn === "change" && kindSaveOn === "commit";
   const shape = shapeOf(field);
   return (
     <InlineField
@@ -75,10 +79,10 @@ export function EntityInlineField({
       id={id}
       value={value}
       saveOn={saveOn ?? kindSaveOn}
-      equals={(a, b) => sameFieldValue(field, a, b)}
+      equals={savesWhileTyping ? equals : (a, b) => sameFieldValue(field, a, b)}
       check={draft ? undefined : (next) => checkEntityField(type, field, next)}
       error={error}
-      copy={recordId ? { key: fieldCopyKey(type, recordId, field), current } : undefined}
+      copy={recordId ? { key: fieldCopyKey(type, recordId, field, copyPart), current } : undefined}
       revertRefused={type.atLeastOne?.keys.some((key) => key === field.key)}
       onSave={(next) => onSave(field, next)}
       onEnter={onEnter}

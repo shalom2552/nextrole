@@ -5,7 +5,7 @@ _Topic page, cap 80. How things move here and why; the pieces are in the code._
 ## Rules
 
 - Move things with `translate`, `scale` and `opacity`: box offsets and `height` run on the main thread and freeze under a heavy render.
-- Height is the one exception. A box whose height changes by state slides through `components/height-motion.ts`; Radix collapsibles and the repeat well use their CSS keyframes, and rows use `row-motion.ts`.
+- Height is the one exception. A box whose height changes by state slides through `components/height-motion.ts`; inline fold wells (`[data-slot="fold-well"]`) use their CSS keyframes, and rows use `row-motion.ts`.
 - Reduce motion: script animations ask `canMove` first; CSS ones are stopped by the unlayered reduce-motion block.
 - A surface that closes keeps its last content until it is gone: `useLast` for the value, `useExit` for the node.
 
@@ -16,6 +16,7 @@ _Topic page, cap 80. How things move here and why; the pieces are in the code._
 | Start a script animation safely | `startOnNextFrame` in `settings/motion.ts` |
 | Durations and easings from the tokens | `timing`, `easingOf` in `settings/motion.ts` |
 | Grow or shrink a box | `slideHeight`, `slideHeightFrom`, `useHeightSlide` in `components/height-motion.ts` |
+| Content folding open in place | `FoldWell` in `components/FoldWell.tsx` |
 | Sliding highlight | `useSlidingThumb` in `components/sliding-thumb.tsx` |
 | Items sliding to a new place | `useFlip` in `components/use-flip.ts` |
 | Rows entering, leaving and resizing | `dashboard/row-motion.ts` |
@@ -40,5 +41,4 @@ _Topic page, cap 80. How things move here and why; the pieces are in the code._
 
 - The rich text toolbar lies over the bottom of its frame and the text pads under it: a longer note slides taller by the toolbar. On a Dashboard note the text box ends at the toolbar instead, so the card keeps its height on focus and the scrollbar stays in the text. A press on the toolbar keeps focus in the text.
 - A record title that can be edited rests on one line and slides open on focus: a second button in the header wrapped it and moved the page. A computed title has no focus, so it shows whole.
-- The repeat row keeps its two-line height open and closed, so opening the well does not move it.
 - Only the Calendar skeleton fades in late: on record pages a late fade showed half-drawn for a few frames before the content.

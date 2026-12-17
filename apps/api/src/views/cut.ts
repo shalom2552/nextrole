@@ -2,12 +2,14 @@ import {
   applyListState,
   type ChosenRecords,
   copy,
+  type Option,
   cutListResult,
   isCalendarDay,
   isUuid,
   type ListContext,
   type ListField,
   type ListState,
+  type OptionListRef,
   linkableTypes,
   linkedRecordsOf,
   listDefinitionOf,
@@ -63,15 +65,15 @@ export function askedOf({ show, today, timeZone }: CutQuery): CutAsked {
 }
 
 export async function optionsOf(db: JournalReader, type: ResolvedEntityType): Promise<ListContext["options"]> {
-  const lists = await Promise.all(
-    optionListRefsOf(type).map(async (ref) => {
-      const { table, scope } = optionSource(apiOptionListParts, ref);
-      const definition = listDefinitionOf(ref);
-      const rows = await optionRows(db, table, scope);
-      return [ref, rows.map((row) => optionOf(definition, row))] as const;
-    }),
-  );
-  const byRef = new Map(lists);
+  const byRef = new Map<OptionListRef, Option[]>();
+  for (const ref of optionListRefsOf(type)) {
+    const { table, scope } = optionSource(apiOptionListParts, ref);
+    const definition = listDefinitionOf(ref);
+    byRef.set(
+      ref,
+      (await optionRows(db, table, scope)).map((row) => optionOf(definition, row)),
+    );
+  }
   return (ref) => byRef.get(ref) ?? [];
 }
 
