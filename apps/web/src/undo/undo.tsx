@@ -1,9 +1,9 @@
 import { type ChangeSummary, changeToast, copy, moveLabel, type Said, type Written } from "@nextrole/shared";
 import { type MutationKey, type QueryClient, type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { type ExternalToast, toast } from "sonner";
+import { type ExternalToast, type ToasterProps, toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { useBottomBarShown } from "@/components/open-sheets";
+import { bottomBarShown, sheetOpen, useBottomBarShown } from "@/components/open-sheets";
 import { Toaster } from "@/components/ui/sonner";
 import { focusLostOrOnToast, focusPastToast } from "@/lib/focus-lost";
 import { isTextEntry } from "@/lib/key-target";
@@ -11,6 +11,7 @@ import { apiRequest, failureMessage, isRefusal } from "../api/client";
 import { isGone } from "../api/query-client";
 import { matchesChord } from "@/lib/chord";
 import { ownChords } from "../commands/keys";
+import { isBelow } from "../hooks/use-below";
 
 type UndoTarget = { kind: "change"; id: string } | { kind: "latest" };
 
@@ -33,7 +34,8 @@ export function showToast(label: string, { plain = false, note, ...data }: Exter
   forgetToastUndo();
   toast.dismiss();
   const title = note ? <ToastLines first={label} second={note} /> : <ToastLabel label={label} />;
-  return plain ? toast.message(title, data) : toast.success(title, data);
+  const options = { position: toastPosition(), ...data };
+  return plain ? toast.message(title, options) : toast.success(title, options);
 }
 
 function fitToLines(text: HTMLElement | null) {
@@ -115,7 +117,7 @@ export function showErrorToast(error: unknown, failed: string) {
 }
 
 export function showMessageToast(message: string) {
-  toast.error(<ToastLabel label={message} />);
+  toast.error(<ToastLabel label={message} />, { position: toastPosition() });
 }
 
 export async function refetchEverything(queryClient: QueryClient) {
@@ -346,8 +348,16 @@ function UndoShortcut() {
   return null;
 }
 
-const toastOffset = { bottom: "var(--spacing-toast-offset)" };
-const toastOverBarOffset = { ...toastOffset, bottom: "var(--spacing-toast-over-bar)" };
+type ToastPosition = NonNullable<ToasterProps["position"]>;
+
+const toastTop = "var(--spacing-toast-top)";
+const toastOffset = { top: toastTop, bottom: "var(--spacing-toast-offset)" };
+const toastOverBarOffset = { top: toastTop, bottom: "var(--spacing-toast-over-bar)" };
+
+function toastPosition(): ToastPosition {
+  const top = isBelow("md") ? sheetOpen() : bottomBarShown();
+  return top ? "top-center" : "bottom-center";
+}
 
 export function UndoProvider({ children }: { children: ReactNode }) {
   const offset = useBottomBarShown() ? toastOverBarOffset : toastOffset;

@@ -8,7 +8,9 @@ import { afterEach, expect, test, vi } from "vitest";
 import { ApiError, apiRequest } from "../api/client";
 import { createQueryClient } from "../api/query-client";
 import { Loaded } from "../components/LoadError";
+import { BottomBar } from "../components/BottomBar";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
+import { useExit } from "../hooks/use-exit";
 import { showErrorToast, showToast, UndoProvider, useUndoableMutation } from "./undo";
 
 const desktopWidth = window.innerWidth;
@@ -19,13 +21,24 @@ afterEach(() => {
 });
 
 function Screen() {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
+  const [bar, setBar] = useState(false);
+  const exit = useExit(bar || null);
   return (
-    <ResponsiveDialog open={open} onOpenChange={setOpen} title="Edit link">
-      <button type="button" onClick={() => setOpen(false)}>
-        Done
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Edit
       </button>
-    </ResponsiveDialog>
+      <button type="button" onClick={() => setBar(true)}>
+        Select
+      </button>
+      <BottomBar exit={exit}>Selected</BottomBar>
+      <ResponsiveDialog open={open} onOpenChange={setOpen} title="Edit link">
+        <button type="button" onClick={() => setOpen(false)}>
+          Done
+        </button>
+      </ResponsiveDialog>
+    </>
   );
 }
 
@@ -45,19 +58,39 @@ function renderScreen() {
   );
 }
 
-function toasterEdge() {
-  return document.querySelector("[data-sonner-toaster]")?.getAttribute("data-y-position");
+function edgeOf(text: string) {
+  return screen.getByText(text).closest("[data-sonner-toaster]")?.getAttribute("data-y-position");
 }
 
-test("on a phone, toasts stay at the bottom, in reach of the thumb, while a sheet is open", async () => {
-  window.innerWidth = 390;
+test.each([
+  { what: "a sheet is open on a phone", width: 390, open: "Edit" },
+  { what: "the bulk bar is up on a desktop", width: desktopWidth, open: "Select" },
+])("while $what, a new toast shows at the top, and one already showing stays at the bottom", async ({ width, open }) => {
+  window.innerWidth = width;
   renderScreen();
-  await screen.findByRole("dialog", { name: "Edit link" });
+  act(() => {
+    showToast("First");
+  });
+  await vi.waitFor(() => expect(edgeOf("First")).toBe("bottom"));
+
+  fireEvent.click(await screen.findByRole("button", { name: open }));
+  await act(() => new Promise((done) => setTimeout(done, 50)));
+  expect(edgeOf("First")).toBe("bottom");
 
   act(() => {
-    toast.success("Saved");
+    showToast("Second");
   });
-  await vi.waitFor(() => expect(toasterEdge()).toBe("bottom"));
+  await vi.waitFor(() => expect(edgeOf("Second")).toBe("top"));
+});
+
+test("on a phone, the bulk bar keeps toasts at the bottom", async () => {
+  window.innerWidth = 390;
+  renderScreen();
+  fireEvent.click(await screen.findByRole("button", { name: "Select" }));
+  act(() => {
+    showToast("Saved");
+  });
+  await vi.waitFor(() => expect(edgeOf("Saved")).toBe("bottom"));
 });
 
 function Title() {

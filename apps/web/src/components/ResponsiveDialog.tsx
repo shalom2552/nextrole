@@ -20,6 +20,7 @@ import { durationOf } from "../settings/motion";
 import { focusFirst, openedByKey, pressedOpener, useReturnFocus } from "./return-focus";
 import { ActionRow, SectionDescription, useDockFrom, useSidePanelSlot } from "./page-parts";
 import { useUnsavedDraft } from "./UnsavedChangesGuard";
+import { useMarkSheetOpen } from "./open-sheets";
 
 interface DialogViewContent {
   title: string;
@@ -197,6 +198,7 @@ export function ResponsiveDialog({
     [exitRef, focus.ref],
   );
   const sheet = open && mobile && !dock ? surface : null;
+  useMarkSheetOpen(open && mobile && !dock);
   const { turn, unlock } = useHeldSheetHeight(sheet);
   const onCloseAutoFocus = (event: Event) => {
     event.preventDefault();

@@ -3,6 +3,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Separator } from "@/components/ui/separator";
+import { MenuOpener } from "../commands/MenuOpener";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { watchKeyboard } from "./keyboard";
 import { currentItem, type Nav, type NavItem, navItems, navLink, phoneNav } from "./nav";
@@ -18,6 +19,12 @@ export function PhoneNav({ nav }: { nav: Nav }) {
   const currentInSheet = current && more.flat().includes(current) ? current : undefined;
   const close = () => setMoreOpen(false);
   useEffect(() => watchKeyboard(window, document.documentElement), []);
+  const half = Math.floor((tabs.length + 1) / 2);
+  const tab = (item: NavItem) => (
+    <Link key={item.path} {...navLink(item, pathname)} aria-current={item === current ? "page" : undefined} className={tabClasses}>
+      <TabLabel icon={item.icon} label={item.label} />
+    </Link>
+  );
 
   return (
     <>
@@ -27,11 +34,9 @@ export function PhoneNav({ nav }: { nav: Nav }) {
         data-tab-bar=""
         className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-sidebar pr-tab-bar-right pl-tab-bar-left pt-tab-bar-y pb-tab-bar-bottom"
       >
-        {tabs.map((item) => (
-          <Link key={item.path} {...navLink(item, pathname)} aria-current={item === current ? "page" : undefined} className={tabClasses}>
-            <TabLabel icon={item.icon} label={item.label} />
-          </Link>
-        ))}
+        {tabs.slice(0, half).map(tab)}
+        <MenuOpener look="tab" className={tabClasses} />
+        {tabs.slice(half).map(tab)}
         <button type="button" aria-haspopup="dialog" aria-expanded={moreOpen} aria-current={currentInSheet ? "page" : undefined} className={tabClasses} onClick={() => setMoreOpen(true)}>
           <TabLabel icon={EllipsisIcon} label={copy.app.nav.more} />
         </button>

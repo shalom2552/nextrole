@@ -78,7 +78,7 @@ export const app = {
 
   commands: {
     title: "Search or Create",
-    placeholder: "Search or create",
+    placeholder: "Search, create or run a command",
     hints: { move: "Move", run: "Run" },
     groups: { records: "Records", lists: "Lists", views: "Saved Views", only: "Search In", inText: "Found in Text", new: lists.toolbar.new, goTo: "Go to", actions: "Actions" },
     prefixes: { new: "new:", goTo: "go:", actions: "set:", lists: "list:", views: "view:" },

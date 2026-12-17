@@ -440,7 +440,10 @@ function measure(viewport) {
       if (!inBar && at !== units.length - 2) add("page-bar", `the Search or Create icon is not right before the bell (${units.map((u) => label(u.e)).join(", ")})`);
       const after = units[at + 1];
       const gap = after ? after.r.left - units[at].r.right : 0;
-      if (inBar && gap > rem("--spacing-buttons") + 0.5) add("page-bar", `the Search or Create bar sits ${tenths(gap)}px before ${label(after.e)}, not at the end`);
+      const centered = getComputedStyle(pageBar).display === "grid";
+      if (inBar && !centered && gap > rem("--spacing-buttons") + 0.5) add("page-bar", `the Search or Create bar sits ${tenths(gap)}px before ${label(after.e)}, not at the end`);
+      const off = units[at].r.left + units[at].r.width / 2 - (pageBar.getBoundingClientRect().left + pageBar.getBoundingClientRect().width / 2);
+      if (inBar && centered && Math.abs(off) > 1) add("page-bar", `the Search or Create bar sits ${tenths(off)}px off the center of the bar`);
     }
     const title = pageBar.querySelector("h1");
     const bar = openers.length === 1 && openers[0].closest("[data-slot=bar-middle]") ? openers[0].getBoundingClientRect() : null;

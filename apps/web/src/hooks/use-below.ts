@@ -12,6 +12,8 @@ export function useBelow(breakpoint: Breakpoint): boolean {
   return useMatches(belowQuery(breakpoint));
 }
 
+export const isBelow = (breakpoint: Breakpoint): boolean => window.matchMedia(belowQuery(breakpoint)).matches;
+
 export function useMatches(query: string): boolean {
   return useSyncExternalStore(
     (onChange) => {

@@ -14,9 +14,18 @@ const title = copy.app.commands.title;
 
 const open = () => menuOpen.set(true);
 
-export function MenuOpener({ look, className }: { look: "sidebar" | "bar" | "icon"; className?: string }) {
+export function MenuOpener({ look, className }: { look: "sidebar" | "bar" | "icon" | "tab"; className?: string }) {
   const keys = ariaKeys(menuChord, onMac());
   if (look === "icon") return <IconButton label={title} icon={SearchIcon} variant="outline" size="icon" aria-keyshortcuts={keys} onClick={open} className={className} />;
+  if (look === "tab") {
+    return (
+      <button type="button" aria-label={title} aria-keyshortcuts={keys} onClick={open} className={className}>
+        <span className="flex size-tab-search items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <SearchIcon aria-hidden />
+        </span>
+      </button>
+    );
+  }
   if (look === "bar") {
     return (
       <button
@@ -27,7 +36,8 @@ export function MenuOpener({ look, className }: { look: "sidebar" | "bar" | "ico
         className={cn(fieldButton, "@container/bar-search px-field-icon-x text-muted-foreground hover:bg-row-hover hover:text-accent-foreground", className)}
       >
         <SearchIcon aria-hidden className="size-icon shrink-0" />
-        <span className="min-w-0 flex-1 truncate">{title}</span>
+        <span className="min-w-0 flex-1 truncate @bar-search-center/main:hidden">{title}</span>
+        <span className="hidden min-w-0 flex-1 truncate @bar-search-center/main:block">{copy.app.commands.placeholder}</span>
         <Kbd aria-hidden chord={menuChord} className="@max-bar-search-key/bar-search:hidden" />
       </button>
     );

@@ -68,9 +68,12 @@ export function Page({ title, subtitle, documentTitle, parent, actions = [], chi
         ref={setHeader}
         data-action-row=""
         data-crowded={crowded || undefined}
-        className="group/bar sticky top-0 z-20 flex h-bar-clear shrink-0 items-center gap-buttons border-b bg-background px-edge pt-safe-top"
+        className={cn(
+          "group/bar sticky top-0 z-20 flex h-bar-clear shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-buttons border-b bg-background px-edge pt-safe-top",
+          middle && "@bar-search-center/main:not-data-[crowded]:grid",
+        )}
       >
-        <div data-slot="bar-lead" className="flex min-w-0 flex-1 items-center gap-buttons">
+        <div data-slot="bar-lead" className="flex min-w-0 flex-1 items-center gap-buttons @bar-search-center/main:not-group-data-[crowded]/bar:contents">
           <div data-slot="bar-title" className="flex min-w-0 items-center gap-buttons">
             {back && <BackButton parent={back} />}
             {parent ? <PageBreadcrumb parent={parent} title={title} kept={subtitle !== undefined} /> : <h1 className={cn(pageTitle, subtitle && "shrink-0")}>{title}</h1>}
@@ -81,12 +84,15 @@ export function Page({ title, subtitle, documentTitle, parent, actions = [], chi
             )}
           </div>
           {middle && (
-            <div data-slot="bar-middle" className="ms-auto hidden min-w-bar-search-min max-w-bar-search flex-1 @bar-search/main:flex @bar-search/main:group-data-[crowded]/bar:hidden">
+            <div
+              data-slot="bar-middle"
+              className="ms-auto hidden min-w-bar-search-min max-w-bar-search flex-1 @bar-search/main:flex @bar-search/main:group-data-[crowded]/bar:hidden @bar-search-center/main:w-bar-search-wide @bar-search-center/main:max-w-none"
+            >
               {middle}
             </div>
           )}
         </div>
-        <div className="flex shrink-0 items-center">
+        <div className="flex shrink-0 items-center justify-self-end">
           <PageStatus />
           {actions.length > 0 && <Actions actions={actions} />}
           {end && <span className={cn("flex shrink-0 gap-buttons", actions.length > 0 && "ms-buttons")}>{end}</span>}

@@ -36,12 +36,12 @@ async function tabBar() {
   return screen.findByRole("navigation", { name: copy.app.nav.main });
 }
 
-test("below md a tab bar holds the phone tabs, then More, and there is no sidebar or sidebar trigger", async () => {
+test("below md a tab bar holds the phone tabs with Search or Create in the middle, then More, and there is no sidebar or sidebar trigger", async () => {
   renderApp();
 
   const bar = await tabBar();
-  const names = [...within(bar).getAllByRole("link"), within(bar).getByRole("button")].map((item) => item.textContent);
-  expect(names).toEqual([copy.app.nav.dashboard, copy.app.nav.calendar, copy.app.nav.pipeline, copy.app.nav.more]);
+  const names = [...bar.querySelectorAll("a, button")].map((item) => item.getAttribute("aria-label") ?? item.textContent);
+  expect(names).toEqual([copy.app.nav.dashboard, copy.app.nav.calendar, copy.app.commands.title, copy.app.nav.pipeline, copy.app.nav.more]);
   expect(document.querySelector('[data-slot="sidebar"]')).toBeNull();
   expect(screen.queryByRole("button", { name: copy.app.nav.hideSidebar })).toBeNull();
   expect(screen.queryByRole("button", { name: copy.app.nav.showSidebar })).toBeNull();
@@ -62,6 +62,14 @@ test("on the Planner the Calendar tab is marked current, and More is not", async
   const bar = await tabBar();
   expect(within(bar).getByRole("link", { name: copy.app.nav.calendar }).getAttribute("aria-current")).toBe("page");
   expect(within(bar).getByRole("button", { name: copy.app.nav.more }).getAttribute("aria-current")).toBeNull();
+});
+
+test("the middle button of the tab bar opens Search or Create", async () => {
+  renderApp();
+
+  fireEvent.click(within(await tabBar()).getByRole("button", { name: copy.app.commands.title }));
+
+  expect(await screen.findByRole("dialog", { name: copy.app.commands.title })).toBeDefined();
 });
 
 test("a tab opens its page", async () => {
