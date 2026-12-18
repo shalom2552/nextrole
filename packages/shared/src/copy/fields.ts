@@ -44,6 +44,7 @@ export const fields = {
     several: `Each ${record.sentence.one} can have more than one.`,
     min: "The lowest number allowed. Leave empty for no limit.",
     max: "The highest number allowed. Leave empty for no limit.",
+    done: `Choosing this ${option.sentence.one} marks the ${terms.task.sentence.one} done.`,
   },
   kindWith: (kind: string, detail: string) => `${kind}: ${detail}`,
   automaticKind: (kind: string) => `${kind} (Automatic)`,

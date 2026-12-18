@@ -26,6 +26,7 @@ interface DialogViewContent {
   title: string;
   description?: string;
   heading?: ReactNode;
+  titleIcon?: ReactNode;
   label?: string;
   content: ReactNode;
   step?: true;
@@ -215,7 +216,7 @@ export function ResponsiveDialog({
     }
   }
 
-  const views: StackedView[] = [{ id: rootId, title, description, heading, label, content: children, opener: [] }, ...pushed];
+  const views: StackedView[] = [{ id: rootId, title, description, heading, titleIcon, label, content: children, opener: [] }, ...pushed];
   const top = views.at(-1) as StackedView;
   const isDirty = (id: number) => (dirty.get(id)?.size ?? 0) > 0;
   const viewsDirty = views.some((view) => isDirty(view.id));
@@ -385,7 +386,7 @@ export function ResponsiveDialog({
       </ViewTitle>
       {top.heading}
       {labelled && <p className="min-w-0 truncate text-field-label text-faint">{top.label}</p>}
-      {pushed.length === 0 && titleIcon}
+      {top.titleIcon}
       {headEnd && <div className="ms-auto flex shrink-0 items-center gap-buttons">{headEnd}</div>}
     </div>
   );

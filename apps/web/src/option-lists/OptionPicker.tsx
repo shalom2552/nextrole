@@ -122,7 +122,7 @@ export function OptionPicker(props: OptionPickerProps) {
         {menu}
       </PickerSurface>
       {!stack && !sheet && (
-        <ResponsiveDialog open={editing} onOpenChange={setEditing} title={view.title} description={view.description} heading={view.heading}>
+        <ResponsiveDialog open={editing} onOpenChange={setEditing} title={view.title} description={view.description} heading={view.heading} titleIcon={view.titleIcon}>
           {view.content}
         </ResponsiveDialog>
       )}

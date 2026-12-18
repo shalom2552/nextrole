@@ -1,9 +1,7 @@
 import { copy, hasColorSwitch, type OptionListDefinition } from "@nextrole/shared";
 import type { ReactNode } from "react";
-import { DialogViewBody } from "../components/ResponsiveDialog";
 import { RowGroup } from "../components/RowGroup";
 import { SwitchRow } from "../components/SwitchRow";
-import { useCurrentDefinition } from "./api";
 import { isColored, useSetListColored } from "./colors";
 import { OptionListRows, type OptionReadout } from "./OptionListRows";
 import { type OptionListDraft, useOptionListDraft } from "./use-option-list-draft";
@@ -21,16 +19,6 @@ export function OptionListEditor({ definition, readout, children }: OptionListEd
       <OptionListRows draft={draft} readout={readout} />
       {children}
     </RowGroup>
-  );
-}
-
-export function OptionListDialogView({ definition }: { definition: OptionListDefinition }) {
-  const draft = useOptionListDraft(useCurrentDefinition(definition));
-
-  return (
-    <DialogViewBody>
-      <OptionsGroup draft={draft} />
-    </DialogViewBody>
   );
 }
 

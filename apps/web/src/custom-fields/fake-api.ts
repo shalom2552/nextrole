@@ -74,7 +74,12 @@ export function fakeCustomFieldsApi(definitions: TestCustomField[], fallback: Fe
       const asksUserList = typeof patch.list === "string" && !isBuiltInList(patch.list);
       const userLists = asksUserList ? ((await (await fallback("/api/option-lists")).json()) as UserOptionList[]) : [];
       const updated = { ...current, ...patch } as TestCustomField;
-      api.definitions = api.definitions.map((definition) => (definition.id === id ? updated : definition));
+      const unlinked = (definition: TestCustomField): TestCustomField => {
+        if (typeof patch.done !== "string" || definition.entityType !== current.entityType || definition.kind !== "list") return definition;
+        const { done: _, ...rest } = definition;
+        return rest;
+      };
+      api.definitions = api.definitions.map((definition) => (definition.id === id ? updated : unlinked(definition)));
       return Response.json({ data: definitionOf(updated), change: change(changeLabel.fieldPatched(current, updated, (id) => userLists.find((list) => list.id === id)?.title)) });
     }
     api.definitions = api.definitions.filter((definition) => definition.id !== id);

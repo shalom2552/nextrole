@@ -38,6 +38,8 @@ import {
   linkRuleErrors,
   parseEntityValues,
   withImplied,
+  type DoneField,
+  doneOptionSync,
   startingValue,
   emptyEntityValues,
   entityTitle,
@@ -142,6 +144,7 @@ import { profilePath } from "../profile/api";
 import { newestFirst as newestInteractionFirst, recentInteractionsPath, waitingPath } from "../interactions/api";
 import { noteChoicesPath } from "../notes/api";
 import { testId } from "../option-lists/fake-api";
+import { syncedOnto } from "../api/done-sync";
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -156,6 +159,7 @@ interface FakeEntitiesApi {
   settings: Record<string, unknown>;
   notificationStates: NotificationState[];
   dashboard: FakeDashboardApi;
+  doneField?: DoneField;
 }
 
 type Records = Record<string, EntityRecord[]>;
@@ -336,6 +340,7 @@ interface FakeEntitiesOptions {
   lists?: Record<string, Option[]>;
   settings?: Record<string, unknown>;
   dashboard?: Dashboard | null;
+  doneField?: DoneField;
 }
 
 export function fakeEntitiesApi({
@@ -349,8 +354,21 @@ export function fakeEntitiesApi({
   lists = {},
   settings = {},
   dashboard = null,
+  doneField,
 }: FakeEntitiesOptions): FakeEntitiesApi {
-  const api: FakeEntitiesApi = { fetch: vi.fn(), records, links, roles, writes: [], stageHistory, lists, settings, notificationStates: [], dashboard: fakeDashboardApi(dashboard) };
+  const api: FakeEntitiesApi = {
+    fetch: vi.fn(),
+    records,
+    links,
+    roles,
+    writes: [],
+    stageHistory,
+    lists,
+    settings,
+    notificationStates: [],
+    dashboard: fakeDashboardApi(dashboard),
+    ...(doneField && { doneField }),
+  };
   const { writes } = api;
   const stores = new Map<string, LinkStore>([...registeredLinks, link].map((each) => [each.slug, each.slug === link.slug ? api : { links: [], roles: [] }]));
   let nextId = 500;
@@ -452,7 +470,7 @@ export function fakeEntitiesApi({
     if (method === "PATCH") {
       const sent = refusedOrSent(type, body, "update");
       if (sent instanceof Response) return sent;
-      const updated = { ...record, updatedAt: new Date().toISOString(), values: settled(api, type, { ...record.values, ...sent }) };
+      const updated = { ...record, updatedAt: new Date().toISOString(), values: settled(api, type, writtenOnto(api, type, record.values, sent)) };
       const refused = unlinked(type, updated.values, sent) ?? backwards(type, updated.values);
       if (refused) return refused;
       noteStage(api, type, record, body, () => nextId++);
@@ -768,6 +786,12 @@ function recentInteractionsRoute(world: RecordsAndLists): Response {
   return Response.json({ interactions: found.map((record) => withRelated(record, world, interactionType)), next: soonest ? happensAt(soonest) : null } satisfies RecentInteractions);
 }
 
+function writtenOnto(api: FakeEntitiesApi, type: EntityType, before: EntityValues, sent: EntityValues): EntityValues {
+  const field = api.doneField;
+  const sync = field?.entityType === type.slug ? doneOptionSync(field, sent, "update") : null;
+  return sync ? syncedOnto(before, sync) : { ...before, ...sent };
+}
+
 function noteStage(api: FakeEntitiesApi, type: EntityType, record: EntityRecord, values: EntityRecord["values"], nextNumber: () => number) {
   if (type !== applicationType || !("stage" in values) || values.stage === record.values.stage) return;
   historyOf(api, record).unshift({ id: testId(nextNumber()), stageId: String(values.stage), enteredAt: new Date().toISOString() });
@@ -777,7 +801,7 @@ function bulkSet(api: FakeEntitiesApi, type: EntityType, { ids, values: body }: 
   const values = refusedOrSent(type, body, "update");
   if (values instanceof Response) return values;
   const list = api.records[type.slug] ?? [];
-  const updates = new Map(list.filter((record) => ids.includes(record.id)).map((record) => [record.id, { ...record, values: settled(api, type, { ...record.values, ...values }) }]));
+  const updates = new Map(list.filter((record) => ids.includes(record.id)).map((record) => [record.id, { ...record, values: settled(api, type, writtenOnto(api, type, record.values, values)) }]));
   for (const updated of updates.values()) {
     const refused = unlinked(type, updated.values, values);
     if (refused) return refused;

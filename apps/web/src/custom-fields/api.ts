@@ -20,7 +20,7 @@ import { useMemo } from "react";
 import { dropRow, putRow } from "../api/cache";
 import { apiRequest, browserTimeZone } from "../api/client";
 import { allLoaded, type LoadingQuery } from "../api/query-client";
-import { customFieldsKey, entitiesKey, filledCountsKey, userListsKey } from "../api/keys";
+import { customFieldsOf, entitiesKey, filledCountsKey, userListsKey } from "../api/keys";
 import { useUndoableMutation } from "../undo/undo";
 import { entityLooks } from "../entities/look";
 
@@ -28,7 +28,7 @@ export type CustomFieldPatch = Partial<Pick<CustomFieldDefinition, "label" | Cus
 
 const noDefinitions: readonly CustomFieldDefinition[] = [];
 
-const typeKey = (type: EntityType) => [...customFieldsKey, type.slug];
+const typeKey = (type: EntityType) => customFieldsOf(type.slug);
 
 const customFieldsOptions = (type: EntityType) => ({
   queryKey: typeKey(type),
@@ -77,7 +77,7 @@ export function useFieldsOnCards(type: EntityType): FieldsOnCards {
 
 const fieldWrites = (type: EntityType) => [typeKey(type), [...entitiesKey, type.slug], userListsKey];
 const typeWrites = (type: EntityType) => [...fieldWrites(type), countsKey(type)];
-const keepsValues = (patch: CustomFieldPatch) => Object.keys(patch).every((key) => key === "label" || (customFieldSwitches as string[]).includes(key));
+const keepsValues = (patch: CustomFieldPatch) => Object.keys(patch).every((key) => key === "label" || key === "done" || (customFieldSwitches as string[]).includes(key));
 
 export function useCreateCustomField(type: EntityType) {
   return useUndoableMutation({

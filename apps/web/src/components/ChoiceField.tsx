@@ -47,6 +47,7 @@ interface ChoiceFieldProps<V extends string> {
   onSave: (value: V) => string | null | Promise<string | null>;
   onClear?: () => string | null | Promise<string | null>;
   error?: string;
+  describedBy?: string;
   display?: string;
   footer?: ChoiceFooter;
   search?: ChoiceSearch<V>;
@@ -63,6 +64,7 @@ export function ChoiceField<V extends string>({
   onSave,
   onClear,
   error,
+  describedBy,
   display,
   footer,
   search,
@@ -94,7 +96,7 @@ export function ChoiceField<V extends string>({
                 aria-label={label}
                 aria-expanded={open}
                 aria-invalid={control.invalid || undefined}
-                aria-describedby={control.describedBy}
+                aria-describedby={[describedBy, control.describedBy].filter(Boolean).join(" ") || undefined}
                 text={shown}
                 placeholder={unnamed && failure ? copy.optionLists.picker.notLoaded : placeholder}
                 loading={unnamed && pending}

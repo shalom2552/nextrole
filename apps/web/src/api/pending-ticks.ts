@@ -1,5 +1,6 @@
 import { notifyManager, type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
+import { durationOf } from "../settings/motion";
 
 interface Pending {
   aims: ReadonlyMap<string, boolean>;
@@ -27,6 +28,17 @@ export function aimTick(queryClient: QueryClient, key: string, aim: boolean | un
   notifyManager.schedule(() => {
     for (const listener of store.listeners) listener();
   });
+}
+
+export async function whileTicked<T>(queryClient: QueryClient, key: string, aim: boolean, rolls: boolean, send: () => Promise<T>): Promise<T> {
+  aimTick(queryClient, key, aim);
+  try {
+    return await send();
+  } finally {
+    const release = () => aimTick(queryClient, key, undefined);
+    if (rolls) window.setTimeout(release, durationOf(getComputedStyle(document.documentElement), "--duration-page"));
+    else release();
+  }
 }
 
 export const pendingTicks = (queryClient: QueryClient): ReadonlyMap<string, boolean> => storeOf(queryClient).aims;

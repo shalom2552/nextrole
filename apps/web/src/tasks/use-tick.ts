@@ -1,9 +1,8 @@
 import { copy, type EntityRecord, entityTitle, type Reminder, readReminder, taskDayField, taskType } from "@nextrole/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
-import { aimTick, tickKey } from "../api/pending-ticks";
+import { tickKey, whileTicked } from "../api/pending-ticks";
 import { type Markable, useMarkDone, useMarkOpen } from "../entities/use-mark-done";
-import { durationOf } from "../settings/motion";
 
 const words = copy.records.tasks;
 
@@ -37,17 +36,9 @@ export function useTick(): (task: Tickable) => Promise<unknown> {
   const markOpen = useMarkOpen(taskType);
   const queryClient = useQueryClient();
   return useCallback(
-    async ({ id, done, due }: Tickable) => {
-      const key = taskTickKey(id);
-      aimTick(queryClient, key, !done);
+    ({ id, done, due }: Tickable) => {
       const rolls = !done && due !== null && due.repeat !== "never";
-      try {
-        return await (done ? markOpen : markDone)({ id, reminder: due });
-      } finally {
-        const release = () => aimTick(queryClient, key, undefined);
-        if (rolls) window.setTimeout(release, durationOf(getComputedStyle(document.documentElement), "--duration-page"));
-        else release();
-      }
+      return whileTicked(queryClient, taskTickKey(id), !done, rolls, () => (done ? markOpen : markDone)({ id, reminder: due }));
     },
     [markDone, markOpen, queryClient],
   );

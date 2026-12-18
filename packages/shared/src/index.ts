@@ -30,6 +30,7 @@ export * from "./fields/convert.js";
 export * from "./fields/custom-fields.js";
 export * from "./fields/day-time.js";
 export * from "./fields/done.js";
+export * from "./fields/done-option.js";
 export * from "./fields/due.js";
 export * from "./fields/reminder.js";
 export * from "./fields/repeat.js";

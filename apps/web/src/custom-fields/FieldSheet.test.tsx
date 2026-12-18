@@ -1,4 +1,4 @@
-import { changeToast, copy, entityTypes, type FieldDefinition, optionLists } from "@nextrole/shared";
+import { changeToast, copy, type EntityType, entityTypes, type FieldDefinition, type Option, optionLists, taskType } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -31,20 +31,20 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-function Harness() {
+function Harness({ type }: { type: EntityType }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [builtIn, setBuiltIn] = useState<FieldDefinition | null>(null);
   return (
     <main tabIndex={-1}>
-      <FieldRows type={organizations} onOpen={(field) => ("id" in field ? setOpenId(field.id) : setBuiltIn(field))} />
-      <CustomFieldSheet type={organizations} fieldId={openId} onClose={() => setOpenId(null)} />
+      <FieldRows type={type} onOpen={(field) => ("id" in field ? setOpenId(field.id) : setBuiltIn(field))} />
+      <CustomFieldSheet type={type} fieldId={openId} onClose={() => setOpenId(null)} />
       <BuiltInFieldSheet field={builtIn} onClose={() => setBuiltIn(null)} />
     </main>
   );
 }
 
-function renderHarness() {
-  const router = createRouter({ routeTree: createRootRoute({ component: Harness }), history: createMemoryHistory() });
+function renderHarness(type: EntityType = organizations) {
+  const router = createRouter({ routeTree: createRootRoute({ component: () => <Harness type={type} /> }), history: createMemoryHistory() });
   render(
     <QueryClientProvider client={createQueryClient()}>
       <UndoProvider>
@@ -56,8 +56,8 @@ function renderHarness() {
   );
 }
 
-async function openSheet(name: string) {
-  renderHarness();
+async function openSheet(name: string, type?: EntityType) {
+  renderHarness(type);
   fireEvent.click(await screen.findByRole("button", { name }));
   return screen.findByRole("dialog");
 }
@@ -564,4 +564,56 @@ test("picking Records as the type asks what it links to before saving", async ()
   expect(patches()).toEqual([]);
   fireEvent.click(await screen.findByRole("button", { name: copy.fields.convert.changeTypeLabel }));
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ kind: "relation", target: "contacts", several: false })]));
+});
+
+test("Edit list from a field shows what uses the list, with no Delete; a built-in list shows its lock mark there too", async () => {
+  const sources = { id: testId(500), title: "Sources", colored: false };
+  options.userLists.push(sources);
+  api.definitions = [
+    ...api.definitions,
+    testCustomField(3, { entityType: "organizations", label: "Work mode", kind: "list", list: sources.id, several: false }),
+    testCustomField(4, { entityType: "organizations", label: "Base", kind: "list", list: "locations", several: false }),
+  ];
+  const sheet = await openSheet("Work mode");
+
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.list }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.fields.list.editFooter }));
+
+  const usedBy = await screen.findByRole("button", { name: new RegExp(`^${copy.optionLists.sheet.usedByTitle}`) });
+  fireEvent.click(usedBy);
+  expect(await screen.findByRole("link", { name: /Work mode/ })).toBeDefined();
+  expect(screen.queryByRole("button", { name: copy.optionLists.sheet.deleteButton })).toBeNull();
+  expect(screen.queryByRole("img", { name: copy.optionLists.sheet.builtInLabel })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.common.close }));
+  cleanup();
+
+  const base = await openSheet("Base");
+  fireEvent.click(within(base).getByRole("combobox", { name: copy.fields.settings.list }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.fields.list.editFooter }));
+  expect(await screen.findByRole("heading", { name: copy.terms.location.title.many })).toBeDefined();
+  expect(screen.getByRole("img", { name: copy.optionLists.sheet.builtInLabel })).toBeDefined();
+});
+
+test("setting Marks Done on one Tasks field reads every Tasks field again, so the one that had it shows None", async () => {
+  const steps: Option[] = ["Planned", "Done"].map((name, position) => ({ id: testId(70 + position), name, position, color: "", extras: {} }));
+  options.lists.locations = steps;
+  const [toDo, finished] = steps as [Option, Option];
+  api.definitions = [
+    testCustomField(5, { entityType: "tasks", label: "Progress", kind: "list", list: "locations", several: false, done: finished.id }),
+    testCustomField(6, { entityType: "tasks", label: "Stage two", kind: "list", list: "locations", several: false }),
+  ];
+  const sheet = await openSheet("Stage two", taskType);
+  const before = reads("/api/custom-fields?entityType=tasks");
+
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.done }));
+  fireEvent.click(await screen.findByRole("option", { name: toDo.name }));
+
+  await waitFor(() => expect(patches()).toEqual([{ done: toDo.id, timeZone: expect.any(String) }]));
+  await waitFor(() => expect(reads("/api/custom-fields?entityType=tasks")).toBe(before + 1));
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.common.close }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: "Progress" }));
+  const other = await screen.findByRole("dialog");
+  await waitFor(() => expect(within(other).getByRole("combobox", { name: copy.fields.settings.done }).textContent).toBe(copy.common.none));
 });

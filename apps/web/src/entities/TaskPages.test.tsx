@@ -1,10 +1,11 @@
-import { changeToast, contactType, copy, emptyEntityValues, type EntityRecord, fieldTextLimits, optionLists, reminderStates, starterViews } from "@nextrole/shared";
+import { changeToast, contactType, copy, doneFieldOf, emptyEntityValues, type EntityRecord, fieldTextLimits, type Option, optionLists, reminderStates, starterViews } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { dragByKeys, mouseDrag, stubColumnHeight } from "../components/kanban-fixtures";
+import { testCustomField } from "../custom-fields/fake-api";
 import { fakeOptionListsApi, testId } from "../option-lists/fake-api";
 import { fakeViewsApi, testView } from "../views/fake-api";
-import { api, backend, elsewhere, loadedRows, openAddress, resetPage, serve, setupApplications, titles, toastOf, typeInto, watchUndo } from "./entity-pages-fixtures";
+import { api, backend, elsewhere, loadedRows, openAddress, pickOption, resetPage, serve, setupApplications, titles, toastOf, typeInto, watchUndo } from "./entity-pages-fixtures";
 import { testRecord } from "./fake-api";
 import { dayTimeText } from "./fields/cells";
 
@@ -493,4 +494,102 @@ test("an Application's Add Task row makes a Task linked to that Application", as
   setupApplications([backend], { records: { tasks: [] } });
   await addFromSection(`/applications/${backend.id}`, "Send the take-home");
   expect(creates().map((write) => write.body)).toEqual([{ title: "Send the take-home", links: [{ type: "applications", id: backend.id }] }]);
+});
+
+const statusList = testId(60);
+const statuses: Option[] = ["Planned", "In Progress", "Done"].map((name, position) => ({ id: testId(61 + position), name, position, color: "", extras: {} }));
+const [toDo, inProgress, finished] = statuses as [Option, Option, Option];
+const progress = testCustomField(10, { entityType: "tasks", label: "Progress", kind: "list", list: statusList, several: false, done: finished.id, showInTable: true });
+
+function serveProgress(tasks: EntityRecord[]) {
+  const lists = fakeOptionListsApi(optionLists, { [statusList]: structuredClone(statuses) });
+  lists.userLists.push({ id: statusList, title: "Task Statuses", colored: false });
+  serve({ records: { tasks }, fallback: fakeViewsApi([todo], lists.fetch).fetch, lists: lists.lists, doneField: doneFieldOf([progress]) }, [progress]);
+}
+
+function holdReadsAfterWrites() {
+  const through = globalThis.fetch;
+  let written = false;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if ((init?.method ?? "GET") !== "GET") {
+      written = true;
+      return through(url, init);
+    }
+    return written && url.startsWith("/api/entities/") ? new Promise<Response>(() => {}) : through(url, init);
+  });
+}
+
+const portfolio = (choice: Option | null) => testRecord(1, { title: "Send the portfolio", day: day("2026-12-09"), state: "open", notes: null, [progress.id]: choice?.id ?? null });
+
+const progressShown = () => screen.getByRole("combobox", { name: "Progress" }).textContent ?? "";
+
+test("choosing a field's done option on a Task's page shows the Task done at once, with no read after the write", async () => {
+  serveProgress([portfolio(toDo)]);
+  await openAddress(`/tasks/${testId(1)}`);
+  await screen.findByRole("heading", { level: 1, name: "Send the portfolio" });
+  await waitFor(() => expect(progressShown()).toContain(toDo.name));
+  holdReadsAfterWrites();
+
+  await pickOption("Progress", finished.name);
+
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${testId(1)}`, body: { [progress.id]: finished.id } }));
+  expect(await screen.findByRole("button", { name: words.reopen })).toBeDefined();
+});
+
+test("Done on a Task's page chooses the field's done option, and reopening empties it, with no read after either write", async () => {
+  serveProgress([portfolio(null)]);
+  await openAddress(`/tasks/${testId(1)}`);
+  await screen.findByRole("heading", { level: 1, name: "Send the portfolio" });
+  holdReadsAfterWrites();
+
+  fireEvent.click(screen.getByRole("button", { name: copy.records.notes.markDone.tooltip }));
+  await waitFor(() => expect(progressShown()).toContain(finished.name));
+
+  fireEvent.click(await screen.findByRole("button", { name: words.reopen }));
+  await waitFor(() => expect(api.writes.at(-1)?.body).toEqual({ state: "open" }));
+  await waitFor(() => expect(progressShown()).not.toContain(finished.name));
+});
+
+test("reopening a Task keeps a field option that is not the done one", async () => {
+  serveProgress([testRecord(1, { title: "Send the portfolio", day: day("2026-12-09"), state: "done", notes: null, [progress.id]: inProgress.id })]);
+  await openAddress(`/tasks/${testId(1)}`);
+  await screen.findByRole("heading", { level: 1, name: "Send the portfolio" });
+  holdReadsAfterWrites();
+
+  fireEvent.click(await screen.findByRole("button", { name: words.reopen }));
+
+  expect(await screen.findByRole("button", { name: copy.records.notes.markDone.tooltip })).toBeDefined();
+  expect(progressShown()).toContain(inProgress.name);
+});
+
+test("a tick in the Tasks list shows the field's done option in its column, with no read after the write", async () => {
+  serveProgress([portfolio(toDo)]);
+  await openAddress("/tasks");
+  await loadedRows();
+  const row = () => screen.getByRole("link", { name: "Send the portfolio" }).closest("[data-row]") as HTMLElement;
+  await waitFor(() => expect(row().textContent).toContain(toDo.name));
+  holdReadsAfterWrites();
+
+  fireEvent.click(tickOf("Send the portfolio"));
+
+  await waitFor(() => expect(row().textContent).toContain(finished.name));
+  expect(tickOf("Send the portfolio").getAttribute("aria-checked")).toBe("true");
+});
+
+test("on a repeating Task, choosing the done option acts as the tick: one write moves its Due on and empties the field, and the toast says when it is next", async () => {
+  onFriday();
+  serveProgress([testRecord(4, { title: "Check the job boards", day: repeating("2026-12-09", "daily"), state: "open", notes: null, [progress.id]: inProgress.id })]);
+  await openAddress(`/tasks/${testId(4)}`);
+  await screen.findByRole("heading", { level: 1, name: "Check the job boards" });
+  await waitFor(() => expect(progressShown()).toContain(inProgress.name));
+
+  await pickOption("Progress", finished.name);
+
+  const next = repeating("2026-12-12", "daily");
+  await waitFor(() =>
+    expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(4)}`, body: { day: next, state: "open", [progress.id]: null } }]),
+  );
+  const toast = toastOf(await screen.findByText(taskSaid("done")));
+  expect(within(toast).getByText(copy.fields.reminder.next(dayTimeText({ at: next.at, timed: false }, "2026-12-11") ?? ""))).toBeDefined();
+  await waitFor(() => expect(progressShown()).not.toContain(inProgress.name));
 });

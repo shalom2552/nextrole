@@ -7,7 +7,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../api/query-client";
 import { UndoProvider } from "../undo/undo";
 import { fakeOptionListsApi, testId, testPalette } from "./fake-api";
-import { OptionListDialogView, OptionListEditor } from "./OptionListEditor";
+import { listEditView } from "./ListEditView";
+import { OptionListEditor } from "./OptionListEditor";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { Page, PageSection } from "../components/Page";
 
@@ -447,7 +448,7 @@ test("on a phone, in the list's sheet, the replacement list opens above the dele
       routeTree: createRootRoute({
         component: () => (
           <ResponsiveDialog open onOpenChange={() => {}} title={paletteList.title}>
-            <OptionListDialogView definition={paletteList} />
+            {listEditView(paletteList).content}
           </ResponsiveDialog>
         ),
       }),

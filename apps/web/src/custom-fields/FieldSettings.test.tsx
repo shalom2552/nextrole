@@ -1,10 +1,11 @@
-import { copy, type CustomFieldDefinition } from "@nextrole/shared";
+import { copy, type CustomFieldDefinition, type Option, optionLists } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
+import { fakeOptionListsApi, testId } from "../option-lists/fake-api";
 import { FieldSettings } from "./FieldSettings";
 import { testCustomField } from "./fake-api";
 
@@ -142,4 +143,50 @@ test("a text field has no settings", async () => {
 
   expect(screen.queryByRole("switch")).toBeNull();
   expect(screen.queryByLabelText(copy.fields.settings.min)).toBeNull();
+});
+
+const steps: Option[] = ["Planned", "Done"].map((name, position) => ({ id: testId(70 + position), name, position, color: "", extras: {} }));
+const [, finished] = steps as [Option, Option];
+
+const progress = (extra = {}) => testCustomField(4, { entityType: "tasks", label: "Progress", kind: "list", list: "locations", several: false, ...extra });
+
+const serveSteps = () => vi.stubGlobal("fetch", fakeOptionListsApi(optionLists, { locations: structuredClone(steps) }).fetch);
+
+test("a one-pick list field on Tasks has Marks Done, with None and the list's options; a pick saves it and None clears it", async () => {
+  serveSteps();
+  const onSetting = await show(progress({ done: finished.id }));
+
+  const marks = screen.getByRole("combobox", { name: copy.fields.settings.done });
+  await waitFor(() => expect(marks.textContent).toBe("Done"));
+  const describedBy = marks.getAttribute("aria-describedby") ?? "";
+  expect(describedBy.split(" ").map((id) => document.getElementById(id)?.textContent)).toContain(copy.fields.settingDescriptions.done);
+
+  fireEvent.click(marks);
+  expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([copy.common.none, "Planned", "Done"]);
+  fireEvent.click(screen.getByRole("option", { name: "Planned" }));
+  await waitFor(() => expect(onSetting).toHaveBeenCalledWith({ done: steps[0]?.id }));
+
+  fireEvent.click(marks);
+  fireEvent.click(await screen.findByRole("option", { name: copy.common.none }));
+  await waitFor(() => expect(onSetting).toHaveBeenCalledWith({ done: null }));
+});
+
+test("Marks Done shows None when its option was deleted from the list", async () => {
+  serveSteps();
+  await show(progress({ done: testId(79) }));
+
+  const marks = screen.getByRole("combobox", { name: copy.fields.settings.done });
+  await waitFor(() => expect(marks.textContent).toBe(copy.common.none));
+});
+
+test("Marks Done is left out with Allow Multiple on, and off Tasks", async () => {
+  serveSteps();
+  await show(progress({ several: true }));
+  expect(screen.getByRole("switch", { name: copy.fields.settings.several })).toBeDefined();
+  expect(screen.queryByRole("combobox", { name: copy.fields.settings.done })).toBeNull();
+  cleanup();
+
+  await show(progress({ entityType: "organizations" }));
+  expect(screen.getByRole("switch", { name: copy.fields.settings.several })).toBeDefined();
+  expect(screen.queryByRole("combobox", { name: copy.fields.settings.done })).toBeNull();
 });
