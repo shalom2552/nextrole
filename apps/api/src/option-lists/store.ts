@@ -46,7 +46,7 @@ export interface OptionListStore {
   list: (db: JournalDb) => Promise<Option[]>;
   add: (tx: JournalTx, input: OptionCreate) => Promise<Option>;
   save: (tx: JournalTx, save: OptionListSave) => Promise<Option[]>;
-  seed: (tx: JournalTx, names: readonly string[]) => Promise<Option[]>;
+  seed: (tx: JournalTx, items: readonly OptionCreate[]) => Promise<Option[]>;
   usages: (db: JournalDb, optionId: string) => Promise<OptionUsers>;
   clearable: () => boolean;
 }
@@ -261,11 +261,7 @@ export function createOptionListStore({ definition, table, scope }: OptionListRe
       return (await rows(tx)).map(toOption);
     },
 
-    seed: (tx, names) =>
-      append(
-        tx,
-        names.map((name) => ({ name })),
-      ),
+    seed: append,
 
     clearable: () => references.clearable(table),
 

@@ -25,7 +25,7 @@ test("a starter field's Marks Done names one of its own list's options, on a typ
     for (const field of starterFields[type.slug]) {
       if (field.marksDone === undefined) continue;
       expect(canMarkDone(type.slug), field.label).toBe(true);
-      expect(field.kind === "list" && isNewList(field.list) && field.list.options.includes(field.marksDone), field.label).toBe(true);
+      expect(field.kind === "list" && isNewList(field.list) && field.list.options.some((option) => (typeof option === "string" ? option : option.name) === field.marksDone), field.label).toBe(true);
     }
   }
 });

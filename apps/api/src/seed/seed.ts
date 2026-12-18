@@ -265,7 +265,6 @@ async function main() {
   const industries = await listOptions(orgFields.industry.list);
   const sizes = await listOptions(orgFields.size.list);
   const priorities = await optionIds(orgFields.interest.list, []);
-  await call("PATCH", `/api/option-lists/${orgFields.interest.list}`, { colored: true });
   await call("PATCH", "/api/settings", { organizationKindsColor: true, [goalOnKey("callsHeld")]: true, [goalNumberKey("callsHeld")]: 4 });
   const gym = await written<HandGoal>("POST", handGoalsPath, { name: "Gym" });
   await call("PATCH", handGoalPath(gym.id), { number: 3 });
@@ -301,7 +300,7 @@ async function main() {
     };
     if (index % 2 === 0) values[orgFields.careers.id] = `https://careers.${slug}.example.com`;
     if (index % 2 === 1) values[orgFields.glassdoor.id] = `https://www.glassdoor.com/Overview/Working-at-${slug}-example`;
-    if (index % 4 !== 3) values[orgFields.interest.id] = pick(priorities, priorityNames[index % 3] as string);
+    if (index % 5 !== 4) values[orgFields.interest.id] = pick(priorities, priorityNames[index % 4] as string);
     if (kind !== "Community" && kind !== "Course") values[orgFields.techStack.id] = techs.filter((_, tech) => (tech + index) % 5 === 0);
     if (index % 3 === 0) {
       values[orgFields.hr.id] = `hr@${slug}.example.com`;
@@ -419,7 +418,7 @@ async function main() {
       ...(source !== undefined && { [appFields.source.id]: pick(channels, source) }),
       ...(referrer !== undefined && { [appFields.referrer.id]: contactIds[referrer] }),
       ...(index % 3 !== 2 && { [appFields.posting.id]: `https://careers.${slug}.example.com/jobs/${1000 + index}` }),
-      ...(index % 5 !== 4 && { [appFields.priority.id]: pick(priorities, priorityNames[index % 3] as string) }),
+      ...(index % 5 !== 4 && { [appFields.priority.id]: pick(priorities, priorityNames[index % 4] as string) }),
       ...(index % 2 === 0 && { [appFields.deadline.id]: daysFromNow(index - 4) }),
       ...(index % 3 !== 1 && { [appFields.employmentType.id]: pick(employmentTypes, index % 6 === 0 ? employmentNames[2] : employmentNames[0]) }),
       ...(index % 4 !== 3 && { [appFields.level.id]: levels[index % levels.length] }),
@@ -712,18 +711,18 @@ async function main() {
   const [toDo, inProgress, waiting] = copy.starter.lists.taskStatuses.options;
   const progress = (name: string) => ({ [taskProgress.id]: pick(progressOptions, name) });
   const ownTasks: Json[] = [
-    { title: "Sort the bookmarks folder", ...ranked(2) },
+    { title: "Sort the bookmarks folder", ...ranked(3) },
     { title: "Read the Cobalt engineering blog", links: [{ type: "applications", id: applicationNamed("Cobalt Robotics", "Embedded Development") }] },
     { title: "Update the LinkedIn headline", day: taskDay(0), ...progress(inProgress), links: [{ type: "notes", id: ownNoteIds[2] }] },
-    { title: "Prepare questions for the Brightwave call", day: todayTimed(Date.now() + 2 * 60 * 60_000), links: [{ type: "applications", id: applicationIds[0] }] },
+    { title: "Prepare questions for the Brightwave call", day: todayTimed(Date.now() + 2 * 60 * 60_000), ...ranked(0), links: [{ type: "applications", id: applicationIds[0] }] },
     { title: "Reply to the recruiter", day: todayTimed(Date.now() - 60 * 60_000), ...progress(waiting), links: [{ type: "contacts", id: contactNamed("Maya Collins") }] },
-    { title: "Renew the portfolio certificate", day: taskDay(-3), ...ranked(0) },
+    { title: "Renew the portfolio certificate", day: taskDay(-3), ...ranked(1) },
     {
       title: "Send the take-home to Northpeak",
       day: { at: wallInstant(daysFromNow(-2), 15 * 60, zone), timed: true },
       links: [{ type: "applications", id: applicationNamed("Northpeak Software", "Platform Engineering") }],
     },
-    { title: "Plan next week's outreach", day: taskDay(7), ...ranked(1), ...progress(toDo), links: [{ type: "organizations", id: orgIds[1] }] },
+    { title: "Plan next week's outreach", day: taskDay(7), ...ranked(2), ...progress(toDo), links: [{ type: "organizations", id: orgIds[1] }] },
     { title: "Check the job boards", day: { ...taskDay(-2), repeat: "daily", every: 3 } },
     { title: "Scan the new job alerts", day: { ...taskDay(0), repeat: "daily" } },
     { title: "Practice a coding problem", day: { ...taskDay(-3), repeat: "daily" } },
@@ -756,7 +755,7 @@ async function main() {
   const lostStages = stageList.filter((stage) => stage.extras.category === "lost").map((stage) => stage.id);
 
   const views: [entityType: string, name: string, state: Json][] = [
-    ["organizations", "Top Interest", { filters: [{ field: orgFields.interest.id, type: "options", ids: [pick(priorities, priorityNames[0])] }] }],
+    ["organizations", "Top Interest", { filters: [{ field: orgFields.interest.id, type: "options", ids: [pick(priorities, priorityNames[0]), pick(priorities, priorityNames[1])] }] }],
     ["organizations", "By Industry", { group: orgFields.industry.id, columns: [orgFields.industry.id, orgFields.size.id, orgFields.interest.id, "location"] }],
     ["organizations", "Startups", { filters: [{ field: "kind", type: "options", ids: [pick(orgKinds, "Startup")] }], sort: { field: orgFields.size.id, direction: "desc" } }],
     ["organizations", "Big Companies", { filters: [{ field: orgFields.size.id, type: "options", ids: sizes.slice(-3) }], sort: { field: orgFields.size.id, direction: "desc" } }],

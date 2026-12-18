@@ -43,12 +43,14 @@ async function asDeclared(field: CustomFieldDefinition) {
   const { id: _id, entityType: _type, position: _position, ...rest } = field;
   if (rest.kind !== "list") return rest;
   const lists = await request<UserOptionList[]>("GET", "/api/option-lists");
-  const title = lists.find((list) => list.id === rest.list)?.title;
-  if (!title) return rest;
+  const list = lists.find((one) => one.id === rest.list);
+  if (!list) return rest;
   const found = await request<Option[]>("GET", `/api/option-lists/${rest.list}`);
+  const colorName = new Map((await request<Option[]>("GET", "/api/option-lists/palette")).map((color) => [color.id, color.name]));
+  const options = list.colored ? { colored: true, options: found.map((option) => ({ name: option.name, color: colorName.get(option.color) })) } : { options: found.map((option) => option.name) };
   const { done, ...settings } = rest;
   const marksDone = found.find((option) => option.id === done)?.name;
-  return { ...settings, list: { new: title, options: found.map((option) => option.name) }, ...(marksDone !== undefined && { marksDone }) };
+  return { ...settings, list: { new: list.title, ...options }, ...(marksDone !== undefined && { marksDone }) };
 }
 
 describe("a fresh install", () => {
@@ -88,14 +90,32 @@ describe("a fresh install", () => {
     }
   });
 
-  test("starter fields that pick a list made with them start with its options", async () => {
+  test("a starter list with no colors of its own still gives its options different colors, with the color switch off", async () => {
+    const lists = await request<UserOptionList[]>("GET", "/api/option-lists");
     for (const field of starterFields.organizations) {
-      if (field.kind !== "list" || !isNewList(field.list)) continue;
+      if (field.kind !== "list" || !isNewList(field.list) || "colored" in field.list) continue;
       const made = (await fields("organizations")).find((one) => one.label === field.label);
-      const options = await request<Option[]>("GET", `/api/option-lists/${made?.kind === "list" ? made.list : ""}`);
-      expect(options.map((option) => option.name)).toEqual(field.list.options);
-      expect(new Set(options.map((option) => option.color)).size).toBeGreaterThan(1);
+      const id = made?.kind === "list" ? made.list : "";
+      const options = await request<Option[]>("GET", `/api/option-lists/${id}`);
+      expect(new Set(options.map((option) => option.color)).size, field.label).toBeGreaterThan(1);
+      expect(lists.find((list) => list.id === id)?.colored, field.label).toBe(false);
     }
+  });
+
+  test("Priorities and Task Statuses start with the color switch on and their own colors", async () => {
+    const lists = await request<UserOptionList[]>("GET", "/api/option-lists");
+    const colorName = new Map((await request<Option[]>("GET", "/api/option-lists/palette")).map((color) => [color.id, color.name]));
+    const { lists: titles } = copy.starter;
+    const { red, orange, green, blue, gray } = copy.starter.options.palette;
+    const colorsOf = async (title: string) => {
+      const list = lists.find((one) => one.title === title);
+      const options = await request<Option[]>("GET", `/api/option-lists/${list?.id}`);
+      return { colored: list?.colored, options: options.map((option) => [option.name, colorName.get(option.color)]) };
+    };
+    const paired = (names: readonly string[], colors: readonly string[]) => names.map((name, index) => [name, colors[index]]);
+
+    expect(await colorsOf(titles.priorities.title)).toEqual({ colored: true, options: paired(titles.priorities.options, [red, orange, green, blue]) });
+    expect(await colorsOf(titles.taskStatuses.title)).toEqual({ colored: true, options: paired(titles.taskStatuses.options, [blue, green, orange, gray]) });
   });
 
   test("the install record is not journaled, so no undo can bring back a deleted starter field", async () => {

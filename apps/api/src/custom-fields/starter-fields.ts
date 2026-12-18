@@ -24,12 +24,14 @@ import type { OptionTable } from "../option-lists/store.js";
 import { readDefinitions } from "./store.js";
 import { installedStarterFields } from "./table.js";
 
+const colorIds = async (tx: JournalTx) => new Map((await tx.select({ id: palette.id, name: palette.name }).from(palette)).map((color) => [color.name, color.id as string]));
+
 async function installStarterOptions(tx: JournalTx) {
   const isEmpty = async (table: OptionTable) => (await tx.select({ id: table.id }).from(table).limit(1)).length === 0;
   if (await isEmpty(palette)) {
     await tx.insert(palette).values(starterOptions.palette.map(({ name, hex }, position) => ({ name, position, color: hex })));
   }
-  const colors = new Map((await tx.select({ id: palette.id, name: palette.name }).from(palette)).map((color) => [color.name, color.id]));
+  const colors = await colorIds(tx);
   for (const { slug } of optionLists) {
     if (slug === "palette") continue;
     const { table } = apiOptionListParts[slug];
@@ -47,7 +49,19 @@ export async function writeStarters(tx: JournalTx): Promise<void> {
     const existing = await lists.byTitle(tx, list.new);
     if (existing) return existing.id;
     const made = await lists.create(tx, { title: list.new });
-    await lists.options(made).seed(tx, list.options);
+    if ("colored" in list) {
+      await lists.update(tx, made.id, { colored: true });
+      const colors = await colorIds(tx);
+      await lists.options(made).seed(
+        tx,
+        list.options.map(({ name, color }) => ({ name, color: colors.get(color) })),
+      );
+    } else {
+      await lists.options(made).seed(
+        tx,
+        list.options.map((name) => ({ name })),
+      );
+    }
     return made.id;
   }
 

@@ -26,7 +26,7 @@ export const starter = {
     progress: "Progress",
   },
   lists: {
-    priorities: { title: "Priorities", options: ["High", "Medium", "Low"] },
+    priorities: { title: "Priorities", options: ["Very High", "High", "Medium", "Low"] },
     industries: {
       title: "Industries",
       options: ["Software", "Finance", "Healthcare", "Education", "Retail", "Manufacturing", "Consulting", "Media", "Government", "Nonprofit", "Telecom", "Energy"],

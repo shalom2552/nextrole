@@ -77,6 +77,11 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   const userLists = (await testApp.app.inject({ url: "/api/option-lists" })).json<UserOptionList[]>();
   expect(userLists.some((list) => list.colored)).toBe(true);
   expect(userLists.some((list) => !list.colored)).toBe(true);
+  const prioritiesId = userLists.find((list) => list.title === copy.starter.lists.priorities.title)?.id;
+  const priorityOptions = (await testApp.app.inject({ url: `/api/option-lists/${prioritiesId}` })).json<{ id: string }[]>();
+  const priorityField = applicationFields.find((field) => field.label === copy.starter.fields.priority)?.id as string;
+  const pickedPriorities = new Set((await testApp.app.inject({ url: "/api/entities/applications" })).json<{ values: Record<string, unknown> }[]>().map(({ values }) => values[priorityField]));
+  expect(priorityOptions.filter((option) => !pickedPriorities.has(option.id))).toEqual([]);
   const settings = (await testApp.app.inject({ url: "/api/settings" })).json<Record<string, unknown>>();
   const builtInColors = Object.keys(optionListColorSettings).map((key) => settings[key]);
   expect(builtInColors).toContain(true);
