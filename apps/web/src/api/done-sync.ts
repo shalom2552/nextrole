@@ -1,22 +1,24 @@
 import {
-  canMarkDone,
   type CustomFieldDefinition,
   type DoneField,
   type DoneSync,
   doneFieldOf,
   doneFieldsOf,
   doneOptionSync,
+  doneRule,
+  doneState,
   type EntityType,
   type EntityValues,
-  type ReminderState,
+  movesOnDone,
+  type Option,
 } from "@nextrole/shared";
 import type { QueryClient } from "@tanstack/react-query";
-import { customFieldsOf } from "./keys";
-import { aimTick, tickKey } from "./pending-ticks";
+import { customFieldsOf, optionListKeyOf } from "./keys";
 
 export function cachedDoneField(queryClient: QueryClient, type: EntityType): DoneField | undefined {
-  if (!canMarkDone(type.slug)) return undefined;
-  return doneFieldOf(queryClient.getQueryData<CustomFieldDefinition[]>(customFieldsOf(type.slug)) ?? []);
+  const field = doneFieldOf(queryClient.getQueryData<CustomFieldDefinition[]>(customFieldsOf(type.slug)) ?? []);
+  const options = field && queryClient.getQueryData<Option[]>(optionListKeyOf(field.list));
+  return options && !options.some((option) => option.id === field.done) ? undefined : field;
 }
 
 export function doneSyncOf(queryClient: QueryClient, type: EntityType, values: EntityValues): DoneSync | null {
@@ -30,15 +32,28 @@ export function syncedOnto(current: EntityValues, sync: DoneSync): EntityValues 
   return emptied && current[emptied.key] === emptied.option ? { ...values, [emptied.key]: null } : values;
 }
 
-export function syncedKeys(sync: DoneSync | null): string[] {
+export function syncedKeys(type: EntityType, sync: DoneSync | null): string[] {
   if (!sync) return [];
-  return [...Object.keys(sync.values), ...(sync.emptied ? [sync.emptied.key] : [])];
+  return [...Object.keys(sync.values), ...(sync.emptied ? [sync.emptied.key] : []), ...(sync.rolls ? [doneRule(type).due] : [])];
 }
 
-export function aimSynced(queryClient: QueryClient, type: EntityType, ids: readonly string[], values: EntityValues, on: boolean) {
+export interface PickAim {
+  aim: boolean;
+  rolls: boolean;
+}
+
+export function pickAimOf(queryClient: QueryClient, type: EntityType, values: EntityValues, current: (id: string) => EntityValues | undefined, ids: readonly string[]): PickAim | undefined {
   const state = doneFieldsOf(type)?.state;
-  if (!state || Object.hasOwn(values, state)) return;
-  const derived = doneSyncOf(queryClient, type, values)?.values[state];
-  if (derived === undefined) return;
-  for (const id of ids) aimTick(queryClient, tickKey(type.slug, id), on ? derived === ("done" satisfies ReminderState) : undefined);
+  if (!state || Object.hasOwn(values, state)) return undefined;
+  const sync = doneSyncOf(queryClient, type, values);
+  const derived = sync?.values[state];
+  if (derived === undefined) return undefined;
+  const rolls = sync?.rolls === true && ids.some((id) => movesOnDone(type, current(id) ?? {}));
+  return { aim: derived === doneState, rolls };
+}
+
+export function aimedOnto(field: DoneField, type: EntityType, values: EntityValues, aim: boolean): EntityValues {
+  const now = values[field.id];
+  const shown = aim ? (movesOnDone(type, values) ? null : field.done) : now === field.done ? null : now;
+  return shown === now ? values : { ...values, [field.id]: shown };
 }

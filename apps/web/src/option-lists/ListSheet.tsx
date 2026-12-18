@@ -12,7 +12,7 @@ interface ListSheetProps {
 export function ListSheet({ listRef, onClose }: ListSheetProps) {
   const current = useLast(listRef);
   const definition = useListDefinition(current ?? "");
-  const view = listEditView(definition, onClose);
+  const { content, ...head } = listEditView(definition, onClose);
   return (
     <ResponsiveDialog
       key={current ?? undefined}
@@ -20,13 +20,10 @@ export function ListSheet({ listRef, onClose }: ListSheetProps) {
       routed
       open={listRef !== null}
       onOpenChange={(open) => !open && onClose()}
-      title={view.title}
-      heading={current ? view.heading : undefined}
-      description={view.description}
       autoFocus={false}
-      titleIcon={current ? view.titleIcon : undefined}
+      {...(current ? head : { title: head.title, description: head.description })}
     >
-      {current && view.content}
+      {current && content}
     </ResponsiveDialog>
   );
 }

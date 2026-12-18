@@ -68,9 +68,11 @@ export const fields = {
     minNumber: `${settings.min} must be a number, or empty.`,
     maxNumber: `${settings.max} must be a number, or empty.`,
     maxBelowMin: `${settings.max} can’t be less than ${settings.min}.`,
-    doneOption: `${settings.done} must be ${article(option.sentence.one)} ${option.sentence.one} of the ${field.sentence.one}’s ${list.sentence.one}.`,
-    doneSeveral: `Turn off ${settings.several} to use ${settings.done}.`,
-    doneTasksOnly: `${settings.done} works only on ${terms.task.title.one} ${field.sentence.many}.`,
+    doneOption: `${settings.done} must name ${article(option.sentence.one)} ${option.sentence.one}.`,
+    doneNewList: `${settings.done} needs a saved ${list.sentence.one}.`,
+    doneGone: `That ${option.sentence.one} doesn’t exist. ${common.reload}`,
+    doneSeveral: `Turn off ${settings.several} first.`,
+    doneTasksOnly: `${settings.done} is only for ${terms.task.title.many}.`,
   },
 
   value: {

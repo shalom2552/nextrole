@@ -20,7 +20,7 @@ export async function updateChangedMany(tx: JournalTx, table: Table, ids: readon
   return inBatches(ids.toSorted(compareKeys), 1, (batch) => writeChanged(tx, table, inIdOrder(table, inArray(table.id, batch)), values));
 }
 
-export async function updateChangedRows(tx: JournalTx, table: Table, updates: readonly RowUpdate[]): Promise<void> {
+export async function updateChangedRows(tx: JournalTx, table: Table, updates: readonly RowUpdate[]): Promise<string[]> {
   const byKeys = new Map<string, RowUpdate[]>();
   for (const update of updates) {
     const keys = Object.keys(update.values).toSorted().join();
@@ -28,6 +28,7 @@ export async function updateChangedRows(tx: JournalTx, table: Table, updates: re
     if (rows) rows.push(update);
     else byKeys.set(keys, [update]);
   }
+  const written: string[] = [];
   for (const rows of byKeys.values()) {
     const columns = columnsOf(table, Object.keys(rows[0]?.values ?? {}));
     if (columns.length === 0) continue;
@@ -35,10 +36,12 @@ export async function updateChangedRows(tx: JournalTx, table: Table, updates: re
       rows.toSorted((a, b) => compareKeys(a.id, b.id)),
       columns.length + 2,
       async (batch) => {
-        await tx.execute(changedRows(table, columns, batch));
+        const { rows: changed } = await tx.execute<{ id: string }>(changedRows(table, columns, batch));
+        written.push(...changed.map((row) => row.id));
       },
     );
   }
+  return written;
 }
 
 type KeyedColumn = readonly [key: string, column: PgColumn];
@@ -69,7 +72,8 @@ function changedRows(table: Table, columns: readonly KeyedColumn[], rows: readon
   );
   return sql`UPDATE ${table} SET ${listed([...sets, sql`updated_at = now()`])}
     FROM (VALUES ${listed(tuples)}) AS sent(${listed([sql`${rowId}`, ...columns.map(([, { name }]) => sql`${sql.identifier(name)}`)])})
-    WHERE ${table.id} = sent.${rowId} AND ${inOrder} AND (${listed(columns.map(([, column]) => sql`${column}`))}) IS DISTINCT FROM (${listed(sent)})`;
+    WHERE ${table.id} = sent.${rowId} AND ${inOrder} AND (${listed(columns.map(([, column]) => sql`${column}`))}) IS DISTINCT FROM (${listed(sent)})
+    RETURNING ${table.id} AS id`;
 }
 
 async function writeChanged(tx: JournalTx, table: Table, where: SQL, values: Values): Promise<string[]> {

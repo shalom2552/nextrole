@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, render, waitFor } from "@testing-library/react";
 import { expect, test } from "vitest";
-import { aimTick, usePendingTicks } from "./pending-ticks";
+import { holdAim, usePendingTicks } from "./pending-ticks";
 
 const key = ["task"];
 
@@ -24,15 +24,45 @@ test("a tick that settles never shows its old state between the aim and the save
       <Shown seen={seen} />
     </QueryClientProvider>,
   );
-  act(() => aimTick(queryClient, "task:1", true));
+  let release = () => {};
+  act(() => {
+    release = holdAim(queryClient, ["task:1"], true);
+  });
   await waitFor(() => expect(seen.at(-1)).toBe(true));
   const from = seen.length;
 
   act(() => {
     queryClient.setQueryData(key, true);
-    aimTick(queryClient, "task:1", undefined);
+    release();
   });
   await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
   expect(seen.slice(from)).not.toContain(false);
+});
+
+test("an older write that settles late leaves the aim of a newer write in place", async () => {
+  const queryClient = new QueryClient();
+  const seen: boolean[] = [];
+  render(
+    <QueryClientProvider client={queryClient}>
+      <Shown seen={seen} />
+    </QueryClientProvider>,
+  );
+  let older = () => {};
+  let newer = () => {};
+  act(() => {
+    older = holdAim(queryClient, ["task:1"], false);
+    newer = holdAim(queryClient, ["task:1"], true);
+  });
+  await waitFor(() => expect(seen.at(-1)).toBe(true));
+
+  act(() => older());
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(seen.at(-1)).toBe(true);
+
+  act(() => {
+    queryClient.setQueryData(key, true);
+    newer();
+  });
+  await waitFor(() => expect(seen.at(-1)).toBe(true));
 });

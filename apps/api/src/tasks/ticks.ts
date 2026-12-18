@@ -13,13 +13,14 @@ export function taskTicksOnWrite(registrations: readonly EntityRegistration[], n
   const { table } = registrationOf(registrations, taskType.slug);
   const columns = Object.fromEntries(["id", "state", ...columnKeys(taskDayField)].map((key) => [key, table[key] as PgColumn]));
 
-  return async (tx, ids, values) => {
-    if (values.state === undefined) return undefined;
+  return async (tx, ids, values, rolled) => {
+    if (values.state === undefined && !rolled?.size) return undefined;
+    const written = (id: string) => rolled?.get(id) ?? values;
     const rows = (await inBatches(ids, 1, (batch) => tx.select(columns).from(table).where(inArray(table.id, batch)).orderBy(asc(table.id)).for("no key update"))) as Row[];
     const before = new Map(rows.map((row) => [row.id, { state: row.state, day: kindPart(taskDayField).read(taskDayField, row) }]));
 
     return async (records: readonly EntityRecord[]) => {
-      const ticked = (tick: ReturnType<typeof taskTick>) => records.filter(({ id }) => taskTick(before.get(id) ?? null, values) === tick).map(({ id }) => id);
+      const ticked = (tick: ReturnType<typeof taskTick>) => records.filter(({ id }) => taskTick(before.get(id) ?? null, written(id)) === tick).map(({ id }) => id);
       const at = now();
       await inBatches(
         ticked("done").map((taskId) => ({ taskId, createdAt: at })),

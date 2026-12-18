@@ -49,8 +49,8 @@ async function asDeclared(field: CustomFieldDefinition) {
   const colorName = new Map((await request<Option[]>("GET", "/api/option-lists/palette")).map((color) => [color.id, color.name]));
   const options = list.colored ? { colored: true, options: found.map((option) => ({ name: option.name, color: colorName.get(option.color) })) } : { options: found.map((option) => option.name) };
   const { done, ...settings } = rest;
-  const marksDone = found.find((option) => option.id === done)?.name;
-  return { ...settings, list: { new: list.title, ...options }, ...(marksDone !== undefined && { marksDone }) };
+  const doneName = found.find((option) => option.id === done)?.name;
+  return { ...settings, list: { new: list.title, ...options }, ...(doneName !== undefined && { done: doneName }) };
 }
 
 describe("a fresh install", () => {

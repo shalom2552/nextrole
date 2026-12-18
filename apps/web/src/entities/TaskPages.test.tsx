@@ -5,7 +5,7 @@ import { dragByKeys, mouseDrag, stubColumnHeight } from "../components/kanban-fi
 import { testCustomField } from "../custom-fields/fake-api";
 import { fakeOptionListsApi, testId } from "../option-lists/fake-api";
 import { fakeViewsApi, testView } from "../views/fake-api";
-import { api, backend, elsewhere, loadedRows, openAddress, pickOption, resetPage, serve, setupApplications, titles, toastOf, typeInto, watchUndo } from "./entity-pages-fixtures";
+import { api, backend, elsewhere, json, loadedRows, openAddress, pickOption, resetPage, serve, setupApplications, titles, toastOf, typeInto, watchUndo } from "./entity-pages-fixtures";
 import { testRecord } from "./fake-api";
 import { dayTimeText } from "./fields/cells";
 
@@ -519,6 +519,11 @@ function holdReadsAfterWrites() {
   });
 }
 
+function holdWrites() {
+  const through = globalThis.fetch;
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => ((init?.method ?? "GET") === "GET" ? through(url, init) : new Promise<Response>(() => {})));
+}
+
 const portfolio = (choice: Option | null) => testRecord(1, { title: "Send the portfolio", day: day("2026-12-09"), state: "open", notes: null, [progress.id]: choice?.id ?? null });
 
 const progressShown = () => screen.getByRole("combobox", { name: "Progress" }).textContent ?? "";
@@ -576,7 +581,7 @@ test("a tick in the Tasks list shows the field's done option in its column, with
   expect(tickOf("Send the portfolio").getAttribute("aria-checked")).toBe("true");
 });
 
-test("on a repeating Task, choosing the done option acts as the tick: one write moves its Due on and empties the field, and the toast says when it is next", async () => {
+test("on a repeating Task, choosing the done option sends just that choice, the saved Task is on its next date with the field empty, and the toast says when it is next", async () => {
   onFriday();
   serveProgress([testRecord(4, { title: "Check the job boards", day: repeating("2026-12-09", "daily"), state: "open", notes: null, [progress.id]: inProgress.id })]);
   await openAddress(`/tasks/${testId(4)}`);
@@ -586,10 +591,70 @@ test("on a repeating Task, choosing the done option acts as the tick: one write 
   await pickOption("Progress", finished.name);
 
   const next = repeating("2026-12-12", "daily");
-  await waitFor(() =>
-    expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(4)}`, body: { day: next, state: "open", [progress.id]: null } }]),
-  );
+  await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(4)}`, body: { [progress.id]: finished.id } }]));
   const toast = toastOf(await screen.findByText(taskSaid("done")));
   expect(within(toast).getByText(copy.fields.reminder.next(dayTimeText({ at: next.at, timed: false }, "2026-12-11") ?? ""))).toBeDefined();
   await waitFor(() => expect(progressShown()).not.toContain(inProgress.name));
+});
+
+test("with the done option gone from its list, a tick on a Task's page leaves the field as it was", async () => {
+  const gone = testId(99);
+  const lists = fakeOptionListsApi(optionLists, { [statusList]: structuredClone(statuses) });
+  lists.userLists.push({ id: statusList, title: "Task Statuses", colored: false });
+  const orphan = { ...progress, done: gone };
+  serve({ records: { tasks: [portfolio(toDo)] }, fallback: fakeViewsApi([todo], lists.fetch).fetch, lists: lists.lists }, [orphan]);
+  await openAddress(`/tasks/${testId(1)}`);
+  await screen.findByRole("heading", { level: 1, name: "Send the portfolio" });
+  await waitFor(() => expect(progressShown()).toContain(toDo.name));
+  holdWrites();
+
+  fireEvent.click(screen.getByRole("button", { name: copy.records.notes.markDone.tooltip }));
+
+  expect(await screen.findByRole("button", { name: words.reopen })).toBeDefined();
+  expect(progressShown()).toContain(toDo.name);
+});
+
+test("a repeating Task dragged to the done option on a board by that field goes straight to its empty column, never to the done one, and the toast says it is done", async () => {
+  onFriday();
+  serveProgress([testRecord(4, { title: "Check the job boards", day: repeating("2026-12-09", "daily"), state: "open", notes: null, [progress.id]: inProgress.id })]);
+  const restore = stubColumnHeight();
+  onTestFinished(restore);
+  await openAddress(`/tasks?type=kanban&group=${json(progress.id)}`);
+  await waitFor(() => expect(cardTitles(inProgress.name)).toContain("Check the job boards"));
+
+  await dragByKeys(within(boardColumn(inProgress.name)).getByRole("link", { name: /^Check the job boards/ }), ["Space", "ArrowRight", "Space"]);
+
+  expect(cardTitles(finished.name)).not.toContain("Check the job boards");
+  expect(cardTitles(copy.lists.state.noValue(progress.label))).toContain("Check the job boards");
+  await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(4)}`, body: { [progress.id]: finished.id } }]));
+  const toast = toastOf(await screen.findByText(taskSaid("done")));
+  expect(within(toast).getByText(copy.fields.reminder.next(dayTimeText({ at: repeating("2026-12-12", "daily").at, timed: false }, "2026-12-11") ?? ""))).toBeDefined();
+  expect(cardTitles(finished.name)).not.toContain("Check the job boards");
+});
+
+test("a card moved to the done option on a board by that field says the Task is done, and moved off it says reopened", async () => {
+  serveProgress([portfolio(inProgress)]);
+  const restore = stubColumnHeight();
+  onTestFinished(restore);
+  await openAddress(`/tasks?type=kanban&group=${json(progress.id)}`);
+  await waitFor(() => expect(cardTitles(inProgress.name)).toContain("Send the portfolio"));
+
+  await dragByKeys(within(boardColumn(inProgress.name)).getByRole("link", { name: /^Send the portfolio/ }), ["Space", "ArrowRight", "Space"]);
+  await screen.findByText(taskSaid("done"));
+
+  await dragByKeys(within(boardColumn(finished.name)).getByRole("link", { name: /^Send the portfolio/ }), ["Space", "ArrowLeft", "Space"]);
+  await screen.findByText(taskSaid("reopened"));
+});
+
+test("a tick on a board by the done field moves the card to the done column at once, before the write answers", async () => {
+  serveProgress([portfolio(inProgress)]);
+  const restore = stubColumnHeight();
+  onTestFinished(restore);
+  await openAddress(`/tasks?type=kanban&group=${json(progress.id)}`);
+  await waitFor(() => expect(cardTitles(inProgress.name)).toContain("Send the portfolio"));
+  holdWrites();
+
+  fireEvent.click(tickOf("Send the portfolio"));
+
+  await waitFor(() => expect(cardTitles(finished.name)).toContain("Send the portfolio"));
 });

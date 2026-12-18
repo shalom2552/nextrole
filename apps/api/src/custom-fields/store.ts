@@ -53,7 +53,7 @@ class LossesChanged extends Refusal {
 
 class DoneOptionGone extends Refusal {
   constructor() {
-    super(400, copy.fields.errors.doneOption, { done: copy.fields.errors.doneOption });
+    super(400, copy.fields.errors.doneGone, { done: copy.fields.errors.doneGone });
   }
 }
 

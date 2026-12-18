@@ -83,4 +83,4 @@ export * from "./profile/profile.js";
 export * from "./stage-history.js";
 export * from "./waiting.js";
 export * from "./clock.js";
-export { clockMinutes, isTimeZone, minuteMs, minutesInDay, wallClock, wallInstant, zonedWall } from "./zone.js";
+export { clockMinutes, isTimeZone, minuteMs, minutesInDay, timeZoneHeader, wallClock, wallInstant, zonedDay, zonedWall } from "./zone.js";

@@ -125,6 +125,8 @@ export interface OptionCreate {
   extras?: Record<string, unknown> | undefined;
 }
 
+export const namedOptions = (names: readonly string[]): OptionCreate[] => names.map((name) => ({ name }));
+
 function parseUniqueName(definition: OptionListDefinition, input: unknown, taken: readonly string[]): string {
   const name = parseName(definition, isRecord(input) ? input.name : undefined);
   const lower = name.toLowerCase();

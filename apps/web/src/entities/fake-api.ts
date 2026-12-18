@@ -40,6 +40,8 @@ import {
   withImplied,
   type DoneField,
   doneOptionSync,
+  doneRule,
+  rolledOnDone,
   startingValue,
   emptyEntityValues,
   entityTitle,
@@ -145,6 +147,7 @@ import { newestFirst as newestInteractionFirst, recentInteractionsPath, waitingP
 import { noteChoicesPath } from "../notes/api";
 import { testId } from "../option-lists/fake-api";
 import { syncedOnto } from "../api/done-sync";
+import { browserTimeZone } from "../api/client";
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -789,7 +792,10 @@ function recentInteractionsRoute(world: RecordsAndLists): Response {
 function writtenOnto(api: FakeEntitiesApi, type: EntityType, before: EntityValues, sent: EntityValues): EntityValues {
   const field = api.doneField;
   const sync = field?.entityType === type.slug ? doneOptionSync(field, sent, "update") : null;
-  return sync ? syncedOnto(before, sync) : { ...before, ...sent };
+  if (!sync) return { ...before, ...sent };
+  const timeZone = browserTimeZone();
+  const rolled = field && sync.rolls ? rolledOnDone(field, readReminder(before[doneRule(type).due]), dayOf(new Date(), timeZone), timeZone, weekStartSent(api.settings.weekStart)) : null;
+  return syncedOnto(before, rolled ? { values: { ...sync.values, ...rolled } } : sync);
 }
 
 function noteStage(api: FakeEntitiesApi, type: EntityType, record: EntityRecord, values: EntityRecord["values"], nextNumber: () => number) {

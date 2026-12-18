@@ -1,6 +1,8 @@
 import { dayMs } from "./clock.js";
 import { daysAfter, pad, utcDay } from "./days.js";
 
+export const timeZoneHeader = "x-time-zone";
+
 export function isTimeZone(value: unknown): value is string {
   if (typeof value !== "string" || value === "") return false;
   try {

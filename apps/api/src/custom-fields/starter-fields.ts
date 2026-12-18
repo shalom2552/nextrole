@@ -10,6 +10,7 @@ import {
   starterFields,
   starterOptions,
   switchesOff,
+  namedOptions,
 } from "@nextrole/shared";
 import { and, sql } from "drizzle-orm";
 import { journaledTables } from "../db/journaled-tables.js";
@@ -25,6 +26,11 @@ import { readDefinitions } from "./store.js";
 import { installedStarterFields } from "./table.js";
 
 const colorIds = async (tx: JournalTx) => new Map((await tx.select({ id: palette.id, name: palette.name }).from(palette)).map((color) => [color.name, color.id as string]));
+
+async function coloredOptions(tx: JournalTx, options: readonly { name: string; color: string }[]) {
+  const colors = await colorIds(tx);
+  return options.map(({ name, color }) => ({ name, color: colors.get(color) }));
+}
 
 async function installStarterOptions(tx: JournalTx) {
   const isEmpty = async (table: OptionTable) => (await tx.select({ id: table.id }).from(table).limit(1)).length === 0;
@@ -49,19 +55,8 @@ export async function writeStarters(tx: JournalTx): Promise<void> {
     const existing = await lists.byTitle(tx, list.new);
     if (existing) return existing.id;
     const made = await lists.create(tx, { title: list.new });
-    if ("colored" in list) {
-      await lists.update(tx, made.id, { colored: true });
-      const colors = await colorIds(tx);
-      await lists.options(made).seed(
-        tx,
-        list.options.map(({ name, color }) => ({ name, color: colors.get(color) })),
-      );
-    } else {
-      await lists.options(made).seed(
-        tx,
-        list.options.map((name) => ({ name })),
-      );
-    }
+    if ("colored" in list) await lists.update(tx, made.id, { colored: true });
+    await lists.options(made).seed(tx, "colored" in list ? await coloredOptions(tx, list.options) : namedOptions(list.options));
     return made.id;
   }
 
@@ -74,10 +69,10 @@ export async function writeStarters(tx: JournalTx): Promise<void> {
     return found?.id as string | undefined;
   }
 
-  async function draftOf({ key: _, marksDone, ...field }: (typeof starterFields)[EntitySlug][number]): Promise<CustomFieldDraft> {
+  async function draftOf({ key: _, done: doneName, ...field }: (typeof starterFields)[EntitySlug][number]): Promise<CustomFieldDraft> {
     if (field.kind !== "list") return { ...switchesOff, ...field };
     const list = await listOf(field.list);
-    const done = marksDone === undefined ? undefined : await optionNamed(list, marksDone);
+    const done = doneName === undefined ? undefined : await optionNamed(list, doneName);
     return { ...switchesOff, ...field, list, ...(done !== undefined && { done }) };
   }
 

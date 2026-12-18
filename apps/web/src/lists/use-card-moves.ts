@@ -1,17 +1,20 @@
-import { copy, doneFieldsOf, doneNoun, type EntityRecord, type EntityType, movesOnDone, type ReminderState, readReminder } from "@nextrole/shared";
+import { copy, doneFieldsOf, doneNoun, type EntityRecord, type EntityType, type EntityValues, movesOnDone, openState, type ReminderState, readReminder } from "@nextrole/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { aimedOnto, cachedDoneField } from "../api/done-sync";
+import { tickKey, usePendingTicks } from "../api/pending-ticks";
 import { useUpdateEntity } from "../entities/api";
 import { useMarkDone } from "../entities/use-mark-done";
 import { showErrorToast } from "../undo/undo";
 
 interface Pending {
-  field: string;
-  value: unknown;
+  values: EntityValues;
   move: number;
   savedAt?: number;
 }
 
 const nothingPending: ReadonlyMap<string, Pending> = new Map();
+const nothingAimed: ReadonlyMap<string, boolean> = new Map();
 
 export interface CardMoves {
   records: readonly EntityRecord[] | undefined;
@@ -25,8 +28,21 @@ export function useCardMoves(type: EntityType, records: readonly EntityRecord[] 
   const queues = useRef(new Map<string, Promise<boolean>>());
   const moves = useRef(0);
   const holds = answeredAt !== undefined;
+  const queryClient = useQueryClient();
+  const aims = usePendingTicks();
 
   const marksDone = useCallback((field: string, value: unknown) => doneFieldsOf(type)?.state === field && value === ("done" satisfies ReminderState), [type]);
+
+  const movedValues = useCallback(
+    (record: EntityRecord, field: string, value: unknown): EntityValues => {
+      const done = doneFieldsOf(type);
+      const doneField = cachedDoneField(queryClient, type);
+      const picksDone = marksDone(field, value) || (doneField?.id === field && doneField.done === value);
+      if (!done || !picksDone || !movesOnDone(type, record.values)) return { [field]: value };
+      return { [done.state]: openState, ...(doneField && { [doneField.id]: null }) };
+    },
+    [type, queryClient, marksDone],
+  );
 
   const write = useCallback(
     (record: EntityRecord, field: string, value: unknown) => {
@@ -42,8 +58,7 @@ export function useCardMoves(type: EntityType, records: readonly EntityRecord[] 
     (record: EntityRecord, field: string, value: unknown, name: string) => {
       const { id } = record;
       const at = ++moves.current;
-      const rolls = marksDone(field, value) && movesOnDone(type, record.values);
-      if (!rolls) setPending((before) => new Map(before).set(id, { field, value, move: at }));
+      setPending((before) => new Map(before).set(id, { values: movedValues(record, field, value), move: at }));
       const send = () =>
         write(record, field, value).then(
           () => true,
@@ -66,18 +81,23 @@ export function useCardMoves(type: EntityType, records: readonly EntityRecord[] 
         });
       });
     },
-    [write, holds, marksDone, type],
+    [write, holds, movedValues],
   );
 
+  const doneField = cachedDoneField(queryClient, type);
   const shown = useMemo(() => {
     const live = [...pending].filter(([, entry]) => entry.savedAt === undefined || (answeredAt ?? 0) < entry.savedAt);
-    if (!records || live.length === 0) return records;
+    const aimed = doneField ? aims : nothingAimed;
+    if (!records || (live.length === 0 && aimed.size === 0)) return records;
     const byId = new Map(live);
     return records.map((record) => {
       const moved = byId.get(record.id);
-      return moved ? { ...record, values: { ...record.values, [moved.field]: moved.value } } : record;
+      const aim = aimed.get(tickKey(type.slug, record.id));
+      if (!moved && aim === undefined) return record;
+      const values = moved ? { ...record.values, ...moved.values } : record.values;
+      return { ...record, values: doneField && aim !== undefined ? aimedOnto(doneField, type, values, aim) : values };
     });
-  }, [records, pending, answeredAt]);
+  }, [records, pending, answeredAt, aims, doneField, type]);
 
   return { records: shown, move };
 }

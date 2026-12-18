@@ -154,7 +154,8 @@ function readDone(
   };
   if (!canMarkDone(entityType)) return fail(copy.fields.errors.doneTasksOnly);
   if (several === true) return fail(copy.fields.errors.doneSeveral);
-  if (!isUuid(value) || list === undefined || isNewList(list)) return fail(copy.fields.errors.doneOption);
+  if (!isUuid(value)) return fail(copy.fields.errors.doneOption);
+  if (list === undefined || isNewList(list)) return fail(copy.fields.errors.doneNewList);
   return value;
 }
 

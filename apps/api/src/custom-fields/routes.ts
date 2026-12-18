@@ -15,6 +15,7 @@ import {
   type OptionListRef,
   parseCustomFieldCreate,
   parseCustomFieldPatch,
+  namedOptions,
 } from "@nextrole/shared";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
@@ -64,10 +65,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       throw new Refusal(400, copy.server.fields.pickListError, { list: copy.server.fields.pickListError });
     }
     const created = await userLists.create(tx, { title: list.new }, "list");
-    await userLists.options(created).seed(
-      tx,
-      (await seed()).map((name) => ({ name })),
-    );
+    await userLists.options(created).seed(tx, namedOptions(await seed()));
     return created.id;
   }
 

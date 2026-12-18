@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { copy, type CustomFieldDefinition, type EntityRecord, goalWeekQuery, type GoalWeek, type Option, type UserOptionList } from "@nextrole/shared";
-import { and, eq, notInArray } from "drizzle-orm";
+import { copy, type CustomFieldDefinition, type EntityRecord, goalWeekQuery, type GoalWeek, type Option, type Reminder, timeZoneHeader, type UserOptionList } from "@nextrole/shared";
+import { and, eq, notInArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { customFieldDefinitions, tasks, taskTicks } from "../db/schema.js";
+import { customFieldDefinitions, tasks, taskTicks, userListOptions } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { countStatements, createTestApp, type TestApp } from "../test-app.js";
+import { countStatements, createTestApp, type TestApp, whileHeld } from "../test-app.js";
 
 type ListField = CustomFieldDefinition & { kind: "list" };
 
@@ -16,7 +16,9 @@ let status: ListField;
 let priority: ListField;
 let statusOptions: Option[];
 
-const request = (method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", url: string, payload?: object) => testApp.app.inject({ method, url, payload });
+const zoned = { [timeZoneHeader]: "UTC" };
+
+const request = (method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", url: string, payload?: object, headers: Record<string, string> = zoned) => testApp.app.inject({ method, url, payload, headers });
 
 async function answer<T>(method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", url: string, payload?: object): Promise<T> {
   const response = await request(method, url, payload);
@@ -68,7 +70,7 @@ beforeEach(async () => {
 });
 
 const create = async (values: object) => (await answer<{ data: EntityRecord }>("POST", "/api/entities/tasks", values)).data;
-const patch = (id: string, values: object) => answer<{ data: EntityRecord; change: { id: string } }>("PATCH", `/api/entities/tasks/${id}`, values);
+const patch = (id: string, values: object) => answer<{ data: EntityRecord; change: { id: string; label: string } }>("PATCH", `/api/entities/tasks/${id}`, values);
 const get = async (id: string) => (await answer<EntityRecord>("GET", `/api/entities/tasks/${id}`)).values;
 const undo = (change: { id: string }) => answer("POST", `/api/changes/${change.id}/undo`, {});
 const shown = (values: EntityRecord["values"]) => ({ state: values.state, status: values[status.id] ?? null });
@@ -85,11 +87,15 @@ test("choosing Done in Progress ticks the Task, another status or none unticks i
 
   const picked = await patch(task.id, { [status.id]: done() });
   expect(shown(picked.data.values)).toEqual({ state: "done", status: done() });
+  expect(picked.change.label).toBe(copy.records.tasks.markDone("Send the CV"));
   await undo(picked.change);
   expect(shown(await get(task.id))).toEqual({ state: "open", status: null });
 
   await patch(task.id, { [status.id]: done() });
-  expect(shown((await patch(task.id, { [status.id]: option(inProgress) })).data.values)).toEqual({ state: "open", status: option(inProgress) });
+  const reopened = await patch(task.id, { [status.id]: option(inProgress) });
+  expect(shown(reopened.data.values)).toEqual({ state: "open", status: option(inProgress) });
+  expect(reopened.change.label).toBe(copy.records.tasks.markOpen("Send the CV"));
+  expect((await patch(task.id, { [status.id]: option(waiting) })).change.label).not.toBe(copy.records.tasks.markOpen("Send the CV"));
   await patch(task.id, { [status.id]: done() });
   expect(shown((await patch(task.id, { [status.id]: null })).data.values)).toEqual({ state: "open", status: null });
 });
@@ -152,17 +158,98 @@ test("ticking, unticking and choosing Done for many Tasks take the same statemen
     const forFew = await countStatements(() => bulk(few, values));
     expect(await countStatements(() => bulk(many, values)), JSON.stringify(values)).toBe(forFew);
   }
+  const fewRepeating = await tasksNamed(2, { day: daily() });
+  const manyRepeating = await tasksNamed(20, { day: daily() });
+  const rolledFew = await countStatements(() => bulk(fewRepeating, { [status.id]: done() }));
+  expect(await countStatements(() => bulk(manyRepeating, { [status.id]: done() }))).toBe(rolledFew);
 });
 
+const today = () => new Date().toISOString().slice(0, 10);
+const tasksDone = async () => (await answer<GoalWeek>("GET", goalWeekQuery({ day: today(), timeZone: "UTC", weekStart: "monday" }))).counts.tasksDone;
+
 test("a Task ticked through Progress counts toward the week's Tasks done, and unticked through Progress no longer does", async () => {
-  const day = new Date().toISOString().slice(0, 10);
-  const tasksDone = async () => (await answer<GoalWeek>("GET", goalWeekQuery({ day, timeZone: "UTC", weekStart: "monday" }))).counts.tasksDone;
   const task = await create({ title: "Apply to Acme" });
 
   await patch(task.id, { [status.id]: done() });
   expect(await tasksDone()).toBe(1);
   await patch(task.id, { [status.id]: option(toDo) });
   expect(await tasksDone()).toBe(0);
+});
+
+const daily = () => ({ at: `${today()}T00:00:00.000Z`, repeat: "daily" });
+const dayOf = (values: EntityRecord["values"]) => Date.parse((values.day as Reminder).at);
+
+test("Done chosen on a repeating Task moves it to its next day, empties Progress, keeps the rest of the write, and counts as done", async () => {
+  const task = await create({ title: "Scan the alerts", day: daily() });
+
+  const picked = await patch(task.id, { [status.id]: done(), title: "Scan the job alerts" });
+  expect(shown(picked.data.values)).toEqual({ state: "open", status: null });
+  expect(picked.data.values.title).toBe("Scan the job alerts");
+  expect(picked.change.label).toBe(copy.records.tasks.markDone("Scan the job alerts"));
+  expect(dayOf(picked.data.values)).toBeGreaterThan(dayOf(task.values));
+  expect((picked.data.values.day as Reminder).repeat).toBe("daily");
+  expect(await tasksDone()).toBe(1);
+
+  await undo(picked.change);
+  const back = await get(task.id);
+  expect({ ...shown(back), title: back.title, day: dayOf(back) }).toEqual({ state: "open", status: null, title: "Scan the alerts", day: dayOf(task.values) });
+  expect(await tasksDone()).toBe(0);
+});
+
+test("Done chosen for several Tasks moves the repeating ones to their next day and ticks the rest, in one change", async () => {
+  const repeating = await create({ title: "Daily", day: daily() });
+  const once = await create({ title: "Once" });
+
+  const response = await bulk([repeating.id, once.id], { [status.id]: done() });
+  expect(response.statusCode, response.body).toBe(200);
+  const moved = await get(repeating.id);
+  expect(shown(moved)).toEqual({ state: "open", status: null });
+  expect(dayOf(moved)).toBeGreaterThan(dayOf(repeating.values));
+  expect(shown(await get(once.id))).toEqual({ state: "done", status: done() });
+  expect(await tasksDone()).toBe(2);
+
+  await undo(response.json().change);
+  expect(dayOf(await get(repeating.id))).toBe(dayOf(repeating.values));
+  expect(shown(await get(once.id))).toEqual({ state: "open", status: null });
+});
+
+test("Done chosen on a repeating Task with no time zone is refused and changes nothing", async () => {
+  const task = await create({ title: "Stretch", day: daily() });
+
+  const response = await request("PATCH", `/api/entities/tasks/${task.id}`, { [status.id]: done() }, {});
+  expect(response.statusCode).toBe(400);
+  expect(response.json().message).toBe(copy.server.noTimeZoneError);
+  expect(dayOf(await get(task.id))).toBe(dayOf(task.values));
+});
+
+test("a tick holds the Done option with the other chosen options, in id order", async () => {
+  const first = "00000000-0000-4000-8000-000000000000";
+  const [high] = await answer<Option[]>("GET", `/api/option-lists/${priority.list}`);
+  await withoutJournal(testApp.database.db, async (tx) => {
+    await tx.insert(userListOptions).values({ id: first, listId: priority.list, name: "First", position: 99, color: high?.color as string });
+  });
+  const task = await create({ title: "Ask for referrals" });
+  const lockedNow = async (id: string) =>
+    testApp.database.db.execute(sql`SELECT id FROM user_list_options WHERE id = ${id} FOR UPDATE NOWAIT`).then(
+      () => false,
+      () => true,
+    );
+  let firstHeld = false;
+
+  const response = await whileHeld(
+    testApp.database.db,
+    (tx) => tx.execute(sql`SELECT id FROM user_list_options WHERE id = ${done()} FOR UPDATE`),
+    () => request("PATCH", `/api/entities/tasks/${task.id}`, { state: "done", [priority.id]: first }),
+    async () => {
+      firstHeld = await lockedNow(first);
+    },
+  );
+  expect(response.statusCode, response.body).toBe(200);
+  expect(firstHeld).toBe(true);
+  await withoutJournal(testApp.database.db, async (tx) => {
+    await tx.delete(tasks);
+    await tx.delete(userListOptions).where(eq(userListOptions.id, first));
+  });
 });
 
 test("with the Done option deleted, Progress and the tick no longer move each other, and nothing is refused", async () => {
@@ -194,12 +281,12 @@ test("Marks Done takes one option of the field's own list, only on a Tasks field
   };
   const high = (await answer<Option[]>("GET", `/api/option-lists/${priority.list}`))[0]?.id;
 
-  await refused(await patchField(status.id, { done: randomUUID() }), errors.doneOption);
+  await refused(await patchField(status.id, { done: randomUUID() }), errors.doneGone);
   await refused(await patchField(status.id, { done: doneName }), errors.doneOption);
-  await refused(await patchField(priority.id, { done: done() }), errors.doneOption);
+  await refused(await patchField(priority.id, { done: done() }), errors.doneGone);
   await refused(await patchField(status.id, { several: true, done: done() }), errors.doneSeveral);
   await refused(await request("POST", "/api/custom-fields", { entityType: "applications", label: "Ranked", kind: "list", list: priority.list, several: false, done: high }), errors.doneTasksOnly);
-  await refused(await request("POST", "/api/custom-fields", { entityType: "tasks", label: "Phase", kind: "list", list: { new: "Phases" }, several: false, done: high }), errors.doneOption);
+  await refused(await request("POST", "/api/custom-fields", { entityType: "tasks", label: "Phase", kind: "list", list: { new: "Phases" }, several: false, done: high }), errors.doneNewList);
   expect((await listOf(status)).done).toBe(done());
 
   const made = await answer<{ data: CustomFieldDefinition }>("POST", "/api/custom-fields", { entityType: "tasks", label: "Ranked", kind: "list", list: priority.list, several: false, done: high });

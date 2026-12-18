@@ -1,4 +1,5 @@
 import type {
+  DoneSync,
   EntityRecord,
   EntityReferences,
   EntitySlug,
@@ -40,7 +41,7 @@ import { emptiedWhere, merged } from "../custom-fields/values-sql.js";
 import { anyOf, type References } from "../db/references.js";
 import { inBatches, rowParameters } from "../db/batches.js";
 import { compareKeys, inIdOrder } from "../db/lock-order.js";
-import { updateChangedMany } from "../db/update.js";
+import { updateChangedMany, updateChangedRows } from "../db/update.js";
 import { Refusal, refusingViolations, type Violations } from "../errors.js";
 import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js";
 import { currentMentions } from "../mentions/labels.js";
@@ -88,9 +89,9 @@ export interface EntityStore {
   getMany: (db: JournalReader, ids: readonly string[], customFields?: readonly ResolvedField[]) => Promise<EntityRecord[]>;
   listWhere: (db: JournalReader, where: SQL) => Promise<EntityRecord[]>;
   related: (db: JournalReader, ids: readonly string[]) => Promise<Map<string, RelatedRecord>>;
-  create: (tx: JournalTx, values: EntityValues) => Promise<EntityRecord>;
-  update: (tx: JournalTx, id: string, values: EntityValues) => Promise<EntityRecord>;
-  updateMany: (tx: JournalTx, ids: readonly string[], values: EntityValues) => Promise<EntityRecord[]>;
+  create: (tx: JournalTx, values: EntityValues, timeZone?: string) => Promise<EntityRecord>;
+  update: (tx: JournalTx, id: string, values: EntityValues, timeZone?: string) => Promise<EntityRecord>;
+  updateMany: (tx: JournalTx, ids: readonly string[], values: EntityValues, timeZone?: string) => Promise<EntityRecord[]>;
   remove: (tx: JournalTx, ids: readonly string[]) => Promise<string[]>;
   archive: (tx: JournalTx, ids: readonly string[], archived: boolean) => Promise<EntityRecord[]>;
   references: (db: JournalDb, ids: readonly string[]) => Promise<EntityReferences>;
@@ -107,14 +108,26 @@ interface CustomValues {
 
 export type AfterWrite = (tx: JournalTx, records: readonly EntityRecord[], values: EntityValues, mode: EntityWriteMode) => Promise<void>;
 
-export type BeforeWrite = (tx: JournalTx, ids: readonly string[], values: EntityValues) => Promise<((records: readonly EntityRecord[]) => Promise<void>) | undefined>;
+export type BeforeWrite = (
+  tx: JournalTx,
+  ids: readonly string[],
+  values: EntityValues,
+  rows?: ReadonlyMap<string, EntityValues>,
+) => Promise<((records: readonly EntityRecord[]) => Promise<void>) | undefined>;
 
-export interface SyncedWrite {
+export interface Rolled {
   values: EntityValues;
-  emptied?: { key: string; option: string };
+  rows: ReadonlyMap<string, EntityValues>;
 }
 
-export type SyncWrite = (tx: JournalTx, values: EntityValues, mode: EntityWriteMode, resolve: () => Promise<ResolvedEntityType>) => Promise<SyncedWrite>;
+export type SyncedDone = DoneSync & { roll?: (tx: JournalTx, ids: readonly string[]) => Promise<Rolled | null> };
+
+export interface WriteContext {
+  resolved: () => Promise<ResolvedEntityType>;
+  timeZone?: string;
+}
+
+export type SyncDone = (tx: JournalTx, values: EntityValues, mode: EntityWriteMode, context: WriteContext) => Promise<SyncedDone | null>;
 
 interface StoreContext extends ListsContext {
   references: References;
@@ -125,7 +138,7 @@ interface StoreContext extends ListsContext {
   settings: (db: JournalReader) => Promise<Settings>;
   afterWrite?: AfterWrite;
   beforeWrite?: BeforeWrite;
-  syncWrite?: SyncWrite;
+  syncDone?: SyncDone;
 }
 
 interface SideTable extends LinkSide {
@@ -133,10 +146,7 @@ interface SideTable extends LinkSide {
   options?: ReturnType<typeof builtInOptions>;
 }
 
-export function createEntityStore(
-  registration: EntityRegistration,
-  { lists, references, relations, dependents, sweeps, now, settings, afterWrite, beforeWrite, syncWrite }: StoreContext,
-): EntityStore {
+export function createEntityStore(registration: EntityRegistration, { lists, references, relations, dependents, sweeps, now, settings, afterWrite, beforeWrite, syncDone }: StoreContext): EntityStore {
   const { type, table, optionLinks } = registration;
   const columnFields = type.fields.filter(hasColumn);
   const linkFields = type.fields.filter((field): field is FieldOfKind<"multiOption"> => field.kind === "multiOption");
@@ -330,10 +340,10 @@ export function createEntityStore(
     }
   }
 
-  async function customValues(tx: JournalTx, values: EntityValues): Promise<CustomValues | null> {
+  async function customValues(values: EntityValues, resolved: () => Promise<ResolvedEntityType>): Promise<CustomValues | null> {
     const named = Object.keys(values).filter((key) => !builtInKeys.has(key));
     if (named.length === 0) return null;
-    const fields = customOf(await resolve(tx, true));
+    const fields = customOf(await resolved());
     const set: Row = {};
     const cleared: string[] = [];
     const targets: HeldTargets[] = [];
@@ -354,8 +364,8 @@ export function createEntityStore(
     return { set, cleared, targets, fields };
   }
 
-  async function holdBeforeRow(tx: JournalTx, values: EntityValues): Promise<CustomValues | null> {
-    const custom = await customValues(tx, values);
+  async function holdBeforeRow(tx: JournalTx, values: EntityValues, resolved: () => Promise<ResolvedEntityType>): Promise<CustomValues | null> {
+    const custom = await customValues(values, resolved);
     const pickedCustom = custom?.fields.filter((field) => Object.hasOwn(custom.set, field.key)) ?? [];
     if (!(await holdPickedOptions(tx, lists, [...type.fields, ...pickedCustom], { ...values, ...custom?.set }))) throw new OptionGone();
     const builtIn = relationFields.flatMap((field) => {
@@ -445,21 +455,46 @@ export function createEntityStore(
     });
   }
 
-  const synced = async (tx: JournalTx, values: EntityValues, mode: EntityWriteMode): Promise<SyncedWrite> => (syncWrite ? syncWrite(tx, values, mode, () => resolve(tx, true)) : { values });
+  function resolvedOnce(tx: JournalTx): () => Promise<ResolvedEntityType> {
+    let resolving: Promise<ResolvedEntityType> | undefined;
+    return () => {
+      resolving ??= resolve(tx, true);
+      return resolving;
+    };
+  }
 
-  function customWrite(custom: CustomValues | null, emptied: SyncedWrite["emptied"]): SQL | undefined {
+  function customWrite(custom: CustomValues | null, emptied: DoneSync["emptied"]): SQL | undefined {
     const next = custom ? merged(custom.set, custom.cleared) : undefined;
     if (!emptied) return next;
     return emptiedWhere(emptied.key, emptied.option, next ?? sql`custom`);
   }
 
-  async function updateMany(tx: JournalTx, ids: readonly string[], given: EntityValues): Promise<EntityRecord[]> {
-    const { values, emptied } = await synced(tx, given, "update");
-    const custom = await holdBeforeRow(tx, values);
+  const writeRows = (tx: JournalTx, ids: readonly string[], values: EntityValues, custom: SQL | undefined) =>
+    refusingViolations(violations, () => updateChangedMany(tx, table, ids, { ...columnValues(values), ...(custom && { custom }) }));
+
+  async function writeRolled(tx: JournalTx, { values, rows }: Rolled, resolved: () => Promise<ResolvedEntityType>): Promise<string[]> {
+    const ids = [...rows.keys()];
+    const custom = await customValues(values, resolved);
+    const common = await writeRows(tx, ids, values, customWrite(custom, undefined));
+    const own = await updateChangedRows(
+      tx,
+      table,
+      ids.map((id) => ({ id, values: columnValues(rows.get(id) ?? {}) })),
+    );
+    return [...common, ...own];
+  }
+
+  async function updateMany(tx: JournalTx, ids: readonly string[], given: EntityValues, timeZone?: string): Promise<EntityRecord[]> {
+    const resolved = resolvedOnce(tx);
+    const sync = (await syncDone?.(tx, given, "update", { resolved, timeZone })) ?? null;
+    const values = sync?.values ?? given;
+    const custom = await holdBeforeRow(tx, values, resolved);
     const sorted = [...new Set(ids)].toSorted(compareKeys);
-    const follow = await beforeWrite?.(tx, sorted, values);
-    const customValue = customWrite(custom, emptied);
-    const written = new Set(await refusingViolations(violations, () => updateChangedMany(tx, table, sorted, { ...columnValues(values), ...(customValue && { custom: customValue }) })));
+    const rolled = (await sync?.roll?.(tx, sorted)) ?? null;
+    const rows = rolled && new Map([...rolled.rows].map(([id, own]) => [id, { ...rolled.values, ...own }]));
+    const follow = await beforeWrite?.(tx, sorted, values, rows ?? undefined);
+    const plain = rolled ? sorted.filter((id) => !rolled.rows.has(id)) : sorted;
+    const written = new Set([...(await writeRows(tx, plain, values, customWrite(custom, sync?.emptied))), ...(rolled ? await writeRolled(tx, rolled, resolved) : [])]);
     const unwritten = sorted.filter((id) => !written.has(id));
     const unchanged = new Set(
       (await inBatches(unwritten, 1, (batch) => tx.select({ id: table.id }).from(table).where(inArray(table.id, batch)).orderBy(asc(table.id)).for("no key update"))).map((row) => row.id as string),
@@ -483,9 +518,10 @@ export function createEntityStore(
     return records;
   }
 
-  async function insert(tx: JournalTx, given: EntityValues): Promise<EntityRecord> {
-    const values = await withInitial(tx, (await synced(tx, given, "create")).values);
-    const custom = await holdBeforeRow(tx, values);
+  async function insert(tx: JournalTx, given: EntityValues, timeZone?: string): Promise<EntityRecord> {
+    const resolved = resolvedOnce(tx);
+    const values = await withInitial(tx, (await syncDone?.(tx, given, "create", { resolved, timeZone }))?.values ?? given);
+    const custom = await holdBeforeRow(tx, values, resolved);
     const follow = await beforeWrite?.(tx, [], values);
     const written = { ...columnValues(values), ...(custom && { custom: custom.set }) };
     const [row] = (await refusingViolations(violations, () =>
@@ -557,10 +593,10 @@ export function createEntityStore(
       return toRecords(db, rows, customFields);
     },
 
-    create: (tx, given) => insert(tx, given),
+    create: (tx, given, timeZone) => insert(tx, given, timeZone),
 
-    async update(tx, id, values) {
-      const [record] = await updateMany(tx, [id], values);
+    async update(tx, id, values, timeZone) {
+      const [record] = await updateMany(tx, [id], values, timeZone);
       if (!record) throw new RecordGone(noSuchRecord(type));
       return record;
     },

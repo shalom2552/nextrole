@@ -1,25 +1,18 @@
+import type { WeekStart } from "../days.js";
 import { taskType } from "../entities/tasks.js";
-import type { ReminderState } from "../fixed-lists.js";
 import type { DoneField } from "./custom-fields.js";
-import { doneFieldsOf } from "./done.js";
+import { doneRule, doneState, doneValues, openState } from "./done.js";
 import type { EntityValues, EntityWriteMode } from "./entity-values.js";
+import type { Reminder } from "./reminder.js";
 import { isEmptyValue } from "./values.js";
 
 export interface DoneSync {
   values: EntityValues;
   emptied?: { key: string; option: string };
+  rolls?: boolean;
 }
 
-const done: ReminderState = "done";
-const open: ReminderState = "open";
-
-function stateKey(): string {
-  const key = doneFieldsOf(taskType)?.state;
-  if (!key) throw new Error("tasks have no done state");
-  return key;
-}
-
-const state = stateKey();
+const { state } = doneRule(taskType);
 
 const writes = (values: EntityValues, mode: EntityWriteMode, key: string) => (mode === "create" ? !isEmptyValue(values[key]) : Object.hasOwn(values, key));
 
@@ -29,8 +22,13 @@ export function doneOptionSync(field: DoneField, values: EntityValues, mode: Ent
   const ticks = writes(values, mode, state);
   const picks = writes(values, mode, field.id);
   if (ticks === picks) return null;
-  if (picks) return { values: { ...values, [state]: values[field.id] === field.done ? done : open } };
-  if (values[state] === done) return { values: { ...values, [field.id]: field.done } };
-  if (values[state] === open) return { values, emptied: { key: field.id, option: field.done } };
+  if (picks) return values[field.id] === field.done ? { values: { ...values, [state]: doneState }, rolls: true } : { values: { ...values, [state]: openState } };
+  if (values[state] === doneState) return { values: { ...values, [field.id]: field.done } };
+  if (values[state] === openState) return { values, emptied: { key: field.id, option: field.done } };
   return null;
+}
+
+export function rolledOnDone(field: DoneField, rule: Reminder | null, today: string, timeZone: string, weekStart: WeekStart): EntityValues | null {
+  const { values, next } = doneValues(taskType, rule, today, timeZone, weekStart);
+  return next ? { ...values, [field.id]: null } : null;
 }

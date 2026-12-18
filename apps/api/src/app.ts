@@ -132,7 +132,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
       now,
       settings: settings.read,
       ...(registration.type.slug === applicationType.slug && { afterWrite: stageHistory.afterWrite }),
-      ...(registration.type.slug === taskType.slug && { beforeWrite: taskTicksOnWrite(parts.entities, now), syncWrite: doneOptionOnWrite(apiOptionListParts) }),
+      ...(registration.type.slug === taskType.slug && { beforeWrite: taskTicksOnWrite(parts.entities, now), syncDone: doneOptionOnWrite(parts.entities, apiOptionListParts, settings.read, now) }),
     });
     return { registration, store };
   });

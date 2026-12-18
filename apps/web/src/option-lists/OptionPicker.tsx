@@ -92,6 +92,7 @@ export function OptionPicker(props: OptionPickerProps) {
   const latest = useRef(props);
   latest.current = props;
   const view = listEditView(definition);
+  const { content: listContent, ...listHead } = view;
   const openEditor = () => (stack ? stack.push(view) : setEditing(true));
   const menu = (inSheet: boolean, close: PickerClose) =>
     inSheet && stack ? (
@@ -122,8 +123,8 @@ export function OptionPicker(props: OptionPickerProps) {
         {menu}
       </PickerSurface>
       {!stack && !sheet && (
-        <ResponsiveDialog open={editing} onOpenChange={setEditing} title={view.title} description={view.description} heading={view.heading} titleIcon={view.titleIcon}>
-          {view.content}
+        <ResponsiveDialog open={editing} onOpenChange={setEditing} {...listHead}>
+          {listContent}
         </ResponsiveDialog>
       )}
     </>

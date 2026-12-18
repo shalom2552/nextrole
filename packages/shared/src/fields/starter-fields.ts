@@ -9,7 +9,7 @@ const { palette: colors } = starterNames;
 
 export type StarterList = NewList & ({ options: readonly string[] } | { colored: true; options: readonly StarterOption[] });
 
-type StarterField = { key: string; marksDone?: string } & Pick<CustomFieldBase, "label"> & Partial<CustomFieldSwitches> & CustomFieldSettings<OptionListRef | StarterList>;
+type StarterField = { key: string; done?: string } & Pick<CustomFieldBase, "label"> & Partial<CustomFieldSwitches> & CustomFieldSettings<OptionListRef | StarterList>;
 
 const [veryHigh, high, medium, low] = starterLists.priorities.options;
 const priorities: StarterList = {
@@ -121,7 +121,7 @@ export const starterFields: EntityParts<readonly StarterField[]> = {
       kind: "list",
       list: taskStatuses,
       several: false,
-      marksDone: starterLists.taskStatuses.done,
+      done: starterLists.taskStatuses.done,
     },
   ],
   blocks: [],

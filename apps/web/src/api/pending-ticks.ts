@@ -2,7 +2,12 @@ import { notifyManager, type QueryClient, useQueryClient } from "@tanstack/react
 import { useCallback, useSyncExternalStore } from "react";
 import { durationOf } from "../settings/motion";
 
+interface Hold {
+  aim: boolean;
+}
+
 interface Pending {
+  holds: ReadonlyMap<string, readonly Hold[]>;
   aims: ReadonlyMap<string, boolean>;
   listeners: Set<() => void>;
 }
@@ -12,34 +17,53 @@ const stores = new WeakMap<QueryClient, Pending>();
 function storeOf(queryClient: QueryClient): Pending {
   const found = stores.get(queryClient);
   if (found) return found;
-  const made: Pending = { aims: new Map(), listeners: new Set() };
+  const made: Pending = { holds: new Map(), aims: new Map(), listeners: new Set() };
   stores.set(queryClient, made);
   return made;
 }
 
 export const tickKey = (type: string, id: string) => `${type}:${id}`;
 
-export function aimTick(queryClient: QueryClient, key: string, aim: boolean | undefined) {
-  const store = storeOf(queryClient);
-  const aims = new Map(store.aims);
-  if (aim === undefined) aims.delete(key);
-  else aims.set(key, aim);
-  store.aims = aims;
+function change(store: Pending, edit: (holds: Map<string, readonly Hold[]>) => void) {
+  const holds = new Map(store.holds);
+  edit(holds);
+  store.holds = holds;
+  store.aims = new Map([...holds].flatMap(([key, held]) => (held.length > 0 ? [[key, (held.at(-1) as Hold).aim] as const] : [])));
   notifyManager.schedule(() => {
     for (const listener of store.listeners) listener();
   });
 }
 
-export async function whileTicked<T>(queryClient: QueryClient, key: string, aim: boolean, rolls: boolean, send: () => Promise<T>): Promise<T> {
-  aimTick(queryClient, key, aim);
+export function holdAim(queryClient: QueryClient, keys: readonly string[], aim: boolean): () => void {
+  const store = storeOf(queryClient);
+  const hold: Hold = { aim };
+  change(store, (holds) => {
+    for (const key of keys) holds.set(key, [...(holds.get(key) ?? []), hold]);
+  });
+  return () =>
+    change(store, (holds) => {
+      for (const key of keys) {
+        const left = (holds.get(key) ?? []).filter((other) => other !== hold);
+        if (left.length > 0) holds.set(key, left);
+        else holds.delete(key);
+      }
+    });
+}
+
+const afterPageMotion = (release: () => void) => void window.setTimeout(release, durationOf(getComputedStyle(document.documentElement), "--duration-page"));
+
+async function whileHeld<T>(queryClient: QueryClient, keys: readonly string[], aim: boolean, send: () => Promise<T>, settle: (release: () => void) => void): Promise<T> {
+  const release = holdAim(queryClient, keys, aim);
   try {
     return await send();
   } finally {
-    const release = () => aimTick(queryClient, key, undefined);
-    if (rolls) window.setTimeout(release, durationOf(getComputedStyle(document.documentElement), "--duration-page"));
-    else release();
+    settle(release);
   }
 }
+
+export const whileAimed = <T>(queryClient: QueryClient, keys: readonly string[], aim: boolean, send: () => Promise<T>): Promise<T> => whileHeld(queryClient, keys, aim, send, (release) => release());
+
+export const whileRolled = <T>(queryClient: QueryClient, keys: readonly string[], send: () => Promise<T>): Promise<T> => whileHeld(queryClient, keys, true, send, afterPageMotion);
 
 export const pendingTicks = (queryClient: QueryClient): ReadonlyMap<string, boolean> => storeOf(queryClient).aims;
 

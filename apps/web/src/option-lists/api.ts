@@ -30,11 +30,9 @@ import { useCallback, useMemo } from "react";
 import { byTitle, dropRow, putRow, swapOptionValues } from "../api/cache";
 import { apiRequest } from "../api/client";
 import { loadFailure } from "../api/query-client";
-import { entitiesKey, userListsKey } from "../api/keys";
+import { entitiesKey, optionListKeyOf, userListsKey } from "../api/keys";
 import { useSettings } from "../settings/api";
 import { useUndoableMutation } from "../undo/undo";
-
-const optionListsKey = ["option-lists"];
 
 const stageCategoryWords = list(
   stageCategories.values.map((category) => copy.optionLists.fixed.stageCategories.sentence[category.value]),
@@ -51,7 +49,7 @@ function listPath(definition: OptionListDefinition): string {
 }
 
 export function optionListKey(definition: OptionListDefinition) {
-  return [...optionListsKey, definition.slug];
+  return optionListKeyOf(definition.slug);
 }
 
 export interface OptionListRead {
