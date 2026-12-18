@@ -34,7 +34,7 @@ function dayBefore(day) {
 function recorder(read, arg) {
   const helpers = {
     visible: (e) => {
-      if (!e) return false;
+      if (!e || e.closest("[data-beside]")) return false;
       const r = e.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
     },

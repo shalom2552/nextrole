@@ -560,8 +560,10 @@ function measureContrast() {
     const c = rgba(value);
     if (c.a === 1 && !tokens.has(key(c))) tokens.set(key(c), name);
   }
-  const solidGradient = (image) => {
+  const covers = (size) => size.split(" ").every((part) => part === "auto" || part === "100%" || part === "cover");
+  const solidGradient = (image, size) => {
     const m = /^linear-gradient\((.*)\)$/.exec(image);
+    if (m && !covers(size)) return "transparent";
     if (!m) return null;
     const stops = m[1].split(/,(?![^(]*\))/).map((s) => s.trim());
     return stops.every((s) => s === stops[0]) ? stops[0] : undefined;
@@ -578,7 +580,7 @@ function measureContrast() {
     if (!e) return blank;
     if (layers.has(e)) return layers.get(e);
     const s = getComputedStyle(e);
-    const image = s.backgroundImage === "none" ? "transparent" : solidGradient(s.backgroundImage);
+    const image = s.backgroundImage === "none" ? "transparent" : solidGradient(s.backgroundImage, s.backgroundSize);
     let result = null;
     if (image) {
       const fill = rgba(s.backgroundColor);
