@@ -531,7 +531,7 @@ function DayCell({ day, name, today, content, more, busy, selected, held, parts,
       {summary ? (
         <DaySummary day={day} name={name} today={today} content={busy ? noHead : content} parts={parts} onOpen={head.openMore} />
       ) : (
-        <div className="flex min-w-0 flex-wrap items-center">
+        <div className="flex min-w-0 items-center">
           <DayDate day={day} name={name} today={day === today} openDay={head?.openDay} />
           {head?.look === "names" && !busy && <HeadTasks day={day} tasks={content.tasks} today={today} onOpen={head.openTasks} />}
         </div>

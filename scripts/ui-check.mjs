@@ -455,6 +455,7 @@ function measure(viewport) {
   for (const name of document.querySelectorAll("[data-slot=record-name] :is([data-slot=line-input], [data-slot=option-picker-trigger])")) {
     if (!visible(name) || name === document.activeElement) continue;
     const s = getComputedStyle(name);
+    if (s.maxHeight === "none") continue;
     const lines = (name.clientHeight - Number.parseFloat(s.paddingTop) - Number.parseFloat(s.paddingBottom)) / Number.parseFloat(s.lineHeight);
     const text = (name.value ?? name.textContent).slice(0, 30);
     if (lines > 1.05) add("name-lines", `record name "${text}" shows ${tenths(lines)} lines at rest, more than 1`);

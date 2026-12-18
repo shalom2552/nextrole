@@ -447,6 +447,7 @@
   --container-widget-table: 30rem;
   --container-widget-rows: 30rem;
   --container-calendar-day-narrow: 4rem;
+  --container-calendar-day-stack: 5.75rem;
   --container-calendar-day-short: 7rem;
   --container-calendar-day-tasks: 8.5rem;
   --container-calendar-plan-short: 5.125rem;
@@ -3058,12 +3059,14 @@ html[data-theme-switching] {
     }
   }
 }
-@container calendar-day (width < --theme(--container-calendar-day-narrow)) {
+@container calendar-day (width < --theme(--container-calendar-day-stack)) {
   [data-slot="calendar-day-head"] {
     flex-direction: column;
     gap: 0;
     align-self: center;
   }
+}
+@container calendar-day (width < --theme(--container-calendar-day-narrow)) {
   [data-slot="calendar-plan-head"] {
     flex-direction: column;
     & > button {
