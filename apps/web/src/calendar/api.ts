@@ -103,7 +103,7 @@ function joinWeeks(answers: readonly UseQueryResult<DatedWeek>[]): DatedWeeks {
   const last = read.at(-1);
   const failed = answers.find((answer) => answer.error !== null || answer.failureReason !== null);
   return {
-    data: first && last ? { items: [...items.values()], more: {}, range: { ...first.range, to: last.range.to } } : undefined,
+    data: first && last ? { items: [...items.values()], range: { ...first.range, to: last.range.to } } : undefined,
     isFetching: answers.some((answer) => answer.isFetching),
     error: failed?.error ?? null,
     failureReason: failed?.failureReason ?? null,

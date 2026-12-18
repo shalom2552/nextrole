@@ -185,7 +185,6 @@ await measure("GET /api/reminders", "", get(remindersQuery("UTC")));
 const today = new Date().toISOString().slice(0, 10);
 const datedAround = (before, after) => get(datedQuery({ from: daysAfter(today, -before), to: daysAfter(today, after), timeZone: "UTC" }));
 await measure("GET /api/dated", "week", datedAround(3, 3));
-await measure("GET /api/dated", "month (42 days)", datedAround(20, 21));
 await measure("GET /api/today", "Show 5", get(todayQuery({ show: 5, today, timeZone: "UTC", weekStart: settingDefaults.weekStart })));
 await measure("GET /api/today", "Show 20", get(todayQuery({ show: 20, today, timeZone: "UTC", weekStart: settingDefaults.weekStart })));
 await measure("GET /api/tasks/open", "", get(openTasksQuery("UTC")));

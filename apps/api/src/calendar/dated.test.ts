@@ -115,7 +115,6 @@ test("a week answers every dated value of every type with a role, in order, past
     `2026-12-13 09:15 notes.reminder Standup`,
     `2026-12-13 23:59 interactions.occurredAt ${meeting.values.title}`,
   ]);
-  expect((await dated()).more).toEqual({});
 });
 
 test("a Block answers its start, end and color, and a Note its color", async () => {
@@ -131,7 +130,7 @@ test("a Block answers its start, end and color, and a Note its color", async () 
   ]);
 });
 
-test("a Block crossing into the range from the day before answers on its first day, also cut per day over 7 days; one ending as the range starts or archived does not", async () => {
+test("a Block crossing into the range from the day before answers on its first day; one ending as the range starts or archived does not", async () => {
   const overnight = (name: string, end = at(7, "01:30")) => create("blocks", { name, ...blockValues({ start: at(6, "22:00"), end }) });
   await overnight("Late");
   await overnight("Done", at(7, "00:00"));
@@ -140,11 +139,6 @@ test("a Block crossing into the range from the day before answers on its first d
   expect((await inject("POST", `/api/entities/blocks/${gone.id}/archive`)).statusCode).toBe(200);
 
   expect(await lines()).toEqual(["2026-12-07 22:00 blocks.start Late"]);
-
-  for (const name of ["Late 2", "Late 3", "Late 4"]) await overnight(name);
-  const month = await dated({ from: "2026-12-07", to: "2027-01-17", timeZone: "UTC", weekStart: "monday" });
-  expect(month.items.map((item) => item.day)).toEqual(["2026-12-07", "2026-12-07", "2026-12-07"]);
-  expect(month.more).toEqual({ "2026-12-07": 1 });
 });
 
 describe("a series", () => {
@@ -274,7 +268,7 @@ test.each<[string, Record<string, string | undefined>, string]>([
   ["a to that is no day", { to: "2026-02-30" }, copy.server.dated.dayError],
   ["a from in words", { from: "today" }, copy.server.dated.dayError],
   ["a to before the from", { from: "2026-12-13", to: "2026-12-12" }, copy.server.dated.orderError],
-  ["43 days", { from: "2026-12-01", to: "2027-01-12" }, copy.server.dated.lengthError(42)],
+  ["8 days", { from: "2026-12-01", to: "2026-12-08" }, copy.server.dated.lengthError(7)],
   ["no time zone", { timeZone: undefined }, copy.server.noTimeZoneError],
   ["an unknown time zone", { timeZone: "Mars/Base" }, copy.server.fields.timeZoneError("Mars/Base")],
   ["an unknown week start", { weekStart: "friday" }, copy.server.fields.weekStartError("friday")],
@@ -285,10 +279,10 @@ test.each<[string, Record<string, string | undefined>, string]>([
   expect(response.json().message).toBe(message);
 });
 
-test("42 days and one day are both answered", async () => {
+test("7 days and one day are both answered", async () => {
   await create("notes", { title: "Rent", reminder: when(at(1, "00:00"), false) });
 
-  expect((await dated({ from: "2026-12-01", to: "2027-01-11", timeZone: "UTC", weekStart: "monday" })).items.map((item) => item.day)).toEqual(["2026-12-01"]);
+  expect((await dated({ from: "2026-12-01", to: "2026-12-07", timeZone: "UTC", weekStart: "monday" })).items.map((item) => item.day)).toEqual(["2026-12-01"]);
   expect((await dated({ from: "2026-12-01", to: "2026-12-01", timeZone: "UTC", weekStart: "monday" })).items).toHaveLength(1);
 });
 
@@ -307,46 +301,6 @@ test("takes the same statements for two dated records of each type as for fiftee
   for (let n = 2; n < 15; n++) await add(n);
   expect((await dated()).items).toHaveLength(15 * 12);
   expect(await countStatements(read)).toBe(few);
-});
-
-test("over 7 days a day answers its first 3 items and counts the rest; a week answers all", async () => {
-  for (const [title, time] of [
-    ["Rent", "00:00"],
-    ["Late call", "18:00"],
-    ["Standup", "09:00"],
-    ["Lunch", "12:00"],
-    ["Bills", "07:00"],
-  ] as const)
-    await create("notes", { title, reminder: when(at(9, time), time !== "00:00") });
-  await create("notes", { title: "Gym", reminder: when(at(10, "07:00"), true) });
-  const eight: DatedRange = { from: "2026-12-07", to: "2026-12-14", timeZone: "UTC", weekStart: "monday" };
-
-  expect(await lines(eight)).toEqual([
-    "2026-12-09 --:-- notes.reminder Rent",
-    "2026-12-09 07:00 notes.reminder Bills",
-    "2026-12-09 09:00 notes.reminder Standup",
-    "2026-12-10 07:00 notes.reminder Gym",
-  ]);
-  expect((await dated(eight)).more).toEqual({ "2026-12-09": 2 });
-  expect((await dated()).items).toHaveLength(6);
-  expect((await dated()).more).toEqual({});
-});
-
-test("a 42-day range is cut on every day and takes the same statements as a week", async () => {
-  const month: DatedRange = { from: "2026-12-07", to: "2027-01-17", timeZone: "UTC", weekStart: "monday" };
-  const read = (range: DatedRange) => () => inject("GET", datedQuery(range));
-  await create("notes", { title: "Standup 0", reminder: when(at(7, "09:15"), true, { repeat: "daily" }) });
-  const few = await countStatements(read(month));
-
-  for (let n = 1; n < 5; n++) await create("notes", { title: `Standup ${n}`, reminder: when(at(7, "09:15"), true, { repeat: "daily" }) });
-  const answer = await dated(month);
-
-  expect(answer.items).toHaveLength(42 * 3);
-  expect(new Set(answer.items.map((item) => item.title)).size).toBe(3);
-  expect(await dated(month)).toEqual(answer);
-  expect(Object.values(answer.more)).toEqual(Array(42).fill(2));
-  expect(await countStatements(read(month))).toBe(few);
-  expect(await countStatements(read(week))).toBe(few);
 });
 
 const today = "2026-12-06";
@@ -469,23 +423,6 @@ function shiftRoutes(asked: string[][]) {
   );
   return app;
 }
-
-test("an item cut from a month range is never named", async () => {
-  await withoutJournal(testApp.database.db, (tx) => tx.insert(shifts.table).values(["One", "Two", "Three", "Four", "Five"].map((name) => ({ name, closes: "2026-12-09" })) as never));
-  const asked: string[][] = [];
-  const app = shiftRoutes(asked);
-
-  try {
-    const response = await app.inject({ method: "GET", url: datedQuery({ from: "2026-12-01", to: "2026-12-31", timeZone: "UTC", weekStart: "monday" }) });
-    expect(response.statusCode, response.body).toBe(200);
-    const answer: DatedAnswer = response.json();
-    expect(answer.more).toEqual({ "2026-12-09": 2 });
-    expect(asked.flat().toSorted()).toEqual(answer.items.map((item) => item.id).toSorted());
-    expect(asked.flat()).toHaveLength(3);
-  } finally {
-    await app.close();
-  }
-});
 
 test("a type that gains a date role is answered with no change to the read", async () => {
   await withoutJournal(testApp.database.db, (tx) =>

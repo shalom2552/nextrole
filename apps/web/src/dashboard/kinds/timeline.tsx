@@ -17,7 +17,6 @@ import { OpenButton } from "../OpenButton";
 const words = copy.dashboard.kinds.timeline;
 const dayView = { view: "day" };
 const nounOf = nounsOf(entityTypes.map((type) => resolveEntityType(type, [])));
-const noMore = {};
 const noItems: readonly DatedItem[] = [];
 const sizes = ["compact", "tall", "day"] as const;
 type Size = (typeof sizes)[number];
@@ -56,19 +55,7 @@ function Timeline({ options: { size } }: WidgetBodyProps<{ size: Size }>) {
   if (dated.isError && dated.data === undefined) return <LoadError inline title={words.loadError} error={dated.error} onRetry={() => void dated.refetch()} />;
   return (
     <div data-slot="widget-timeline" className={cn("flex flex-col", size === "compact" ? "h-widget-timeline" : "h-widget-timeline-tall")}>
-      <Calendar
-        days={days}
-        items={items}
-        more={noMore}
-        busy={dated.data === undefined}
-        timeZone={timeZone}
-        today={today}
-        hours={hours}
-        selected={null}
-        labelOf={labelOf}
-        onOpen={onOpen}
-        glance={glance}
-      />
+      <Calendar days={days} items={items} busy={dated.data === undefined} timeZone={timeZone} today={today} hours={hours} selected={null} labelOf={labelOf} onOpen={onOpen} glance={glance} />
     </div>
   );
 }

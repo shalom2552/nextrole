@@ -36,7 +36,6 @@ import { chipLanes, chipsFit, clickSpan, type HeadDay, headDays, minutesAt, piec
 export interface WeekItems {
   days: readonly string[];
   items: readonly DatedItem[];
-  more: Readonly<Record<string, number>>;
   busy: boolean;
 }
 
@@ -168,13 +167,11 @@ export const shownOnly = (root: ParentNode, selector: string) => [...root.queryS
 const noDays: readonly string[] = [];
 type Slot = -1 | 0 | 1;
 const noItems: readonly DatedItem[] = [];
-const noMore: Readonly<Record<string, number>> = {};
 const noDelete = () => false;
 
 interface PlacedWeek {
   step: Slot;
   days: readonly string[];
-  more: Readonly<Record<string, number>>;
   busy: boolean;
   timed: ReadonlyMap<string, Placed[]>;
   head: ReadonlyMap<string, HeadDay>;
@@ -228,11 +225,10 @@ function useTimed(week: WeekItems | null | undefined, timeZone: string, { minute
 function usePlaced(step: Slot, week: WeekItems | null | undefined, placed: ReadonlyMap<string, Placed[]>, timeZone: string, fits: boolean): PlacedWeek | null {
   const days = week?.days ?? noDays;
   const items = week?.items ?? noItems;
-  const more = week?.more ?? noMore;
   const timed = useMemo(() => (fits ? placed : withoutChips(placed)), [placed, fits]);
   const head = useMemo(() => headDays(items, days, timeZone, !fits), [items, days, timeZone, fits]);
   const busy = week?.busy ?? false;
-  return useMemo(() => (week ? { step, days, more, busy, timed, head } : null), [week, step, days, more, busy, timed, head]);
+  return useMemo(() => (week ? { step, days, busy, timed, head } : null), [week, step, days, busy, timed, head]);
 }
 
 function Pane({ step, fill = false, children }: { step: Slot; fill?: boolean; children: ReactNode }) {
@@ -259,7 +255,6 @@ function Pane({ step, fill = false, children }: { step: Slot; fill?: boolean; ch
 export function Calendar({
   days,
   items,
-  more,
   busy,
   previous,
   next,
@@ -284,7 +279,7 @@ export function Calendar({
   const shownToday = planned ? "" : today;
   const dayLabel = useCallback((day: string) => (planned ? weekdayName(day) : dayName(day, today)), [planned, today]);
   const hexOf = usePaletteHex();
-  const current = useMemo(() => ({ days, items, more, busy }), [days, items, more, busy]);
+  const current = useMemo(() => ({ days, items, busy }), [days, items, busy]);
   const calendar = useRef<HTMLElement>(null);
   const scale = useGridScale(calendar, days.length);
   const shownTimed = useTimed(current, timeZone, scale);
@@ -362,7 +357,6 @@ export function Calendar({
                         name={dayLabel(day)}
                         today={shownToday}
                         content={week.head.get(day) ?? noHead}
-                        more={week.more[day] ?? 0}
                         busy={week.busy}
                         selected={week.step === 0 ? selected : null}
                         held={week.step === 0 ? held : null}
@@ -491,7 +485,6 @@ interface DayCellProps {
   name: string;
   today: string;
   content: HeadDay;
-  more: number;
   busy: boolean;
   selected: string | null;
   held: string | null;
@@ -504,10 +497,10 @@ type PlanDay = CalendarPlan & { count: number | null; oneDay: boolean };
 
 const headLine = "flex min-h-calendar-task min-w-0 items-center";
 
-function DayCell({ day, name, today, content, more, busy, selected, held, parts, head, plan }: DayCellProps) {
+function DayCell({ day, name, today, content, busy, selected, held, parts, head, plan }: DayCellProps) {
   if (plan) return <PlanCell day={day} name={name} plan={plan} />;
   const chips = content.chips.slice(0, headChips);
-  const hidden = content.chips.length - chips.length + more;
+  const hidden = content.chips.length - chips.length;
   const summary = head?.look === "summary";
   const rest = head && hidden > 0 && (
     <button

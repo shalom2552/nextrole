@@ -27,7 +27,6 @@ import { countByDay, weeklyHours } from "./routine-items";
 import { useRoutineEditing } from "./use-routine-editing";
 import { WeekdayStrip } from "./WeekdayStrip";
 
-const noMore: Readonly<Record<string, number>> = {};
 const title = copy.app.nav.planner;
 
 type Shown = "routine" | "goals" | "week";
@@ -104,7 +103,6 @@ function PlannerWeek({ settings }: { settings: Settings }) {
       <Calendar
         days={days}
         items={editing.items}
-        more={noMore}
         busy={busy}
         previous={previous}
         next={next}
@@ -178,7 +176,7 @@ function PlannerWeek({ settings }: { settings: Settings }) {
 }
 
 function useBeside(drawn: boolean, day: string | null, items: readonly DatedItem[], busy: boolean): WeekItems | null {
-  return useMemo(() => (drawn && day !== null ? { days: [day], items, more: noMore, busy } : null), [drawn, day, items, busy]);
+  return useMemo(() => (drawn && day !== null ? { days: [day], items, busy } : null), [drawn, day, items, busy]);
 }
 
 function SideColumn({ titleId, shows }: { titleId: string; shows: Exclude<Shown, "routine"> }) {

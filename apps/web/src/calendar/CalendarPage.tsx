@@ -58,7 +58,6 @@ import { type CalendarView, isCalendarView, ViewSwitch } from "./ViewSwitch";
 type Search = Record<string, unknown>;
 
 const noItems: readonly DatedItem[] = [];
-const noMore: Readonly<Record<string, number>> = {};
 const daysOf = (from: string, length: number) => Array.from({ length }, (_, index) => daysAfter(from, index));
 const viewOnly = (search: Search): Search => (isCalendarView(search.view) ? { view: search.view } : {});
 const dayOf = (search: Search, today: string) => (isCalendarDay(search.day) ? search.day : today);
@@ -103,11 +102,10 @@ function useBesideRange({ start, length, drawn }: BesideRange, settings: Setting
   const range = useMemo(() => ({ from, to, timeZone, weekStart }), [from, to, timeZone, weekStart]);
   const read = useBesideDated(range, drawn).data;
   const answered = read?.items;
-  const more = read?.more ?? noMore;
   const days = useMemo(() => daysOf(start, length), [start, length]);
   const items = useMemo(() => itemsOf(answered), [itemsOf, answered]);
   const busy = answered === undefined;
-  return useMemo(() => (drawn ? { days, items, more, busy } : null), [drawn, days, items, more, busy]);
+  return useMemo(() => (drawn ? { days, items, busy } : null), [drawn, days, items, busy]);
 }
 
 function CalendarDays({ settings }: { settings: Settings }) {
@@ -152,7 +150,6 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const press = useCallback((pressed: string, anchor: HTMLElement, overBlocks: boolean) => setOpenDay({ day: pressed, anchor, open: true, overBlocks }), []);
   const itemsOf = useCallback<ItemsOf>((all) => (all ? all.filter((each) => !hidden.has(datedGroupOf(each, kinds.groups)?.key ?? "")) : noItems), [hidden, kinds.groups]);
   const shown = useMemo(() => itemsOf(answered), [itemsOf, answered]);
-  const more = read.data?.more ?? noMore;
   const through = listing ? (listDated.data?.range.to ?? null) : null;
   const editDays = useMemo(() => (through === null ? days : daysOf(start, Math.max(1, dayNumber(through) - dayNumber(start) + 1))), [through, days, start]);
   const dockFrom = length === 1 || listing ? "lg" : "xl";
@@ -325,7 +322,6 @@ function CalendarDays({ settings }: { settings: Settings }) {
             <Calendar
               days={days}
               items={items}
-              more={more}
               busy={dated.data === undefined && failure === null}
               previous={previous}
               next={next}

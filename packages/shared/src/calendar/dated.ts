@@ -4,17 +4,13 @@ import type { ResolvedEntityType, ResolvedField } from "../fields/custom-fields.
 import { dayOnlyAt, dueAt } from "../fields/day-time.js";
 import { toDoOrder } from "../fields/due.js";
 import { type Reminder, readReminder, reminderOf } from "../fields/reminder.js";
-import { dayNumber, daysAfter, type WeekStart, weekDays } from "../days.js";
+import { dayNumber, daysAfter, type WeekStart } from "../days.js";
 import { datesBetween, reminderDay } from "../fields/repeat.js";
 import { isCalendarDay } from "../fields/values.js";
 import type { EntitySlug } from "../registry.js";
 import { zonedDay, zonedInstant } from "../zone.js";
 
 export const datedPath = "/api/dated";
-
-export const datedMaxDays = 42;
-
-export const monthPerDay = 3;
 
 export interface DatedRange {
   from: string;
@@ -52,7 +48,6 @@ export type UnnamedDatedItem = Omit<DatedItem, "title" | "linked">;
 
 export interface DatedAnswer {
   items: DatedItem[];
-  more: Record<string, number>;
 }
 
 export const datedDays = ({ from, to }: Pick<DatedRange, "from" | "to">) => dayNumber(to) - dayNumber(from) + 1;
@@ -222,27 +217,8 @@ export function datedDueOrder(timeZone: string) {
 
 export const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-function datedOrder(a: UnnamedDatedItem, b: UnnamedDatedItem): number {
+export function datedOrder(a: UnnamedDatedItem, b: UnnamedDatedItem): number {
   return (
     byText(a.day, b.day) || Number(a.at !== null) - Number(b.at !== null) || Date.parse(a.at ?? "") - Date.parse(b.at ?? "") || byText(a.type, b.type) || byText(a.field, b.field) || byText(a.id, b.id)
   );
-}
-
-export function cutPerDay<Item extends UnnamedDatedItem>(items: readonly Item[], range: DatedRange): { items: Item[]; more: DatedAnswer["more"] } {
-  const sorted = items.toSorted(datedOrder);
-  if (datedDays(range) <= weekDays) return { items: sorted, more: {} };
-  const kept: Item[] = [];
-  const more: Record<string, number> = {};
-  let day = "";
-  let count = 0;
-  for (const item of sorted) {
-    if (item.day !== day) {
-      day = item.day;
-      count = 0;
-    }
-    count += 1;
-    if (count <= monthPerDay) kept.push(item);
-    else more[day] = count - monthPerDay;
-  }
-  return { items: kept, more };
 }

@@ -22,7 +22,6 @@ import {
   type ListState,
   type RecordRef,
   type Reminder,
-  monthPerDay,
   optionListColorSettings,
   type Profile,
   type RecentInteractions,
@@ -342,9 +341,9 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
     ]),
   );
   expect(new Set(week.items.filter((item) => item.type === "contacts").map((item) => item.field)).size).toBe(2);
-  expect(week.items.some(({ day }) => week.items.filter((item) => item.day === day).length > monthPerDay)).toBe(true);
-  const month = (await testApp.app.inject({ url: datedQuery({ from: day(-20), to: day(21), timeZone: zone, weekStart: "monday" }) })).json<DatedAnswer>();
-  expect(Object.keys(month.more).length).toBeGreaterThan(0);
+  const busyDay = 3;
+  const dayItems = week.items.filter((item) => !item.routine);
+  expect(dayItems.some(({ day }) => dayItems.filter((item) => item.day === day).length > busyDay)).toBe(true);
   const noteDays = new Set(week.items.filter((item) => item.type === "notes").map((item) => item.day));
   expect([0, 1, 2, 3].every((days) => noteDays.has(day(days)))).toBe(true);
   expect(week.items.some((item) => item.type === "notes" && item.day < today)).toBe(true);

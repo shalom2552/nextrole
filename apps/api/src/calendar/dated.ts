@@ -1,6 +1,5 @@
 import {
   copy,
-  cutPerDay,
   type DatedAnswer,
   type DatedItem,
   type DatedRange,
@@ -8,7 +7,7 @@ import {
   datedDays,
   datedFieldsOf,
   datedItemsOf,
-  datedMaxDays,
+  datedOrder,
   datedPath,
   dayMs,
   type FieldDefinition,
@@ -22,6 +21,7 @@ import {
   type ResolvedField,
   resolveEntityType,
   type UnnamedDatedItem,
+  weekDays,
   withParts,
 } from "@nextrole/shared";
 import { and, between, gt, gte, isNotNull, isNull, lt, ne, or, type SQL, sql } from "drizzle-orm";
@@ -57,7 +57,7 @@ export type Span = DatedRange & { today: string };
 function rangeOf({ from, to, timeZone, weekStart }: DatedQuery): DatedRange {
   if (!isCalendarDay(from) || !isCalendarDay(to)) throw new Refusal(400, copy.server.dated.dayError);
   if (to < from) throw new Refusal(400, copy.server.dated.orderError);
-  if (datedDays({ from, to }) > datedMaxDays) throw new Refusal(400, copy.server.dated.lengthError(datedMaxDays));
+  if (datedDays({ from, to }) > weekDays) throw new Refusal(400, copy.server.dated.lengthError(weekDays));
   return { from, to, timeZone: timeZoneOf(timeZone), weekStart: weekStartIn(weekStart) };
 }
 
@@ -165,8 +165,7 @@ export function datedRoutes(db: Db, { registrations, stores, links, now = () => 
       const span = { ...range, today: dayOf(now(), range.timeZone) };
       const definitions = await readDefinitions(db);
       const found = await Promise.all(registrations.map((registration) => datedOf(db, registration, resolveEntityType(registration.type, definitions), span)));
-      const { items, more } = cutPerDay(found.flat(), range);
-      return { items: await withTitles(db, { stores, links }, items), more };
+      return { items: await withTitles(db, { stores, links }, found.flat().toSorted(datedOrder)) };
     });
   };
 }

@@ -111,7 +111,6 @@ import {
   emptyProfile,
   nameRank,
   isArchived,
-  cutPerDay,
   datedFieldsOf,
   type DatedFields,
   type DatedLinked,
@@ -121,6 +120,7 @@ import {
   readRecordLinks,
   type UnnamedDatedItem,
   datedItemsOf,
+  datedOrder,
   datedPath,
   dayOf,
   resolveEntityType,
@@ -1013,7 +1013,7 @@ function datedRoute(world: RecordsAndLists, params: URLSearchParams): Response {
       ),
     );
   });
-  return Response.json(cutPerDay(named, range));
+  return Response.json({ items: named.toSorted(datedOrder) });
 }
 
 function linkedIn(world: RecordsAndLists, fields: DatedFields, holders: readonly EntityRecord[], item: Pick<UnnamedDatedItem, "id" | "series" | "routine">): { linked?: DatedLinked } {

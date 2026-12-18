@@ -1,4 +1,17 @@
-import { blockValues, changeLabel, copy, type DatedAnswer, datedQuery, daysAfter, type EntityRecord, occurrenceDeletePath, occurrencePath, type Reminder, reminderOf } from "@nextrole/shared";
+import {
+  blockValues,
+  changeLabel,
+  copy,
+  type DatedAnswer,
+  datedQuery,
+  dayNumber,
+  daysAfter,
+  type EntityRecord,
+  occurrenceDeletePath,
+  occurrencePath,
+  type Reminder,
+  reminderOf,
+} from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { blocks, contacts, mentions } from "../db/schema.js";
@@ -63,8 +76,13 @@ async function undo(changeId: string) {
 }
 
 async function week(from: string, to = daysAfter(from, 6)) {
-  const answer: DatedAnswer = (await request("GET", datedQuery({ from, to, timeZone: "UTC", weekStart: "monday" }))).json();
-  return answer.items.map((item) => `${item.day} ${item.at?.slice(11, 16)} ${item.title}`);
+  const lines: string[] = [];
+  for (let start = from; start <= to; start = daysAfter(start, 7)) {
+    const end = daysAfter(start, Math.min(6, dayNumber(to) - dayNumber(start)));
+    const answer: DatedAnswer = (await request("GET", datedQuery({ from: start, to: end, timeZone: "UTC", weekStart: "monday" }))).json();
+    lines.push(...answer.items.map((item) => `${item.day} ${item.at?.slice(11, 16)} ${item.title}`));
+  }
+  return lines;
 }
 
 const notes = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
