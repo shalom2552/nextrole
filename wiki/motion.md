@@ -35,7 +35,6 @@ _Topic page, cap 80. How things move here and why; the pieces are in the code._
 - `slideHeight` uses `flushSync`, so it is for event handlers only; a change that can come from focus in a commit uses `useHeightSlide`.
 - `useFlip` cancels its running slides before it measures: a running `translate` is part of the measured box.
 - A frame per render counts: `PickerSurface` measures its side once on open and keeps it while closing, or the popover flips sides as it fades.
-- Test stubs of `Animation` need `pause` and `addEventListener`.
 
 ## Choices
 

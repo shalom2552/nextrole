@@ -41,7 +41,8 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 
 ## Look
 
-- Page bar: only the primary button is filled, with a label from `sm` up and icon only below; the Search or Create bar has the field look; other controls are bordered icon buttons; no floating button. Order: title, then at the end the bar, page controls, bell; on wide pages the bar sits centered; with no room for the bar, page controls, icon, bell. The title truncates only once the bar is at its narrowest. (user, 2026-12-07)
+- Page bar: only the primary button is filled, labeled from `sm` up and icon only below; the Search or Create bar has the field look; other controls are bordered icon buttons; no floating button. (user, 2026-12-07)
+- Page bar order: title, then at the end the bar, page controls, bell; wide pages center the bar; with no room for it, page controls, icon, bell. The title truncates only once the bar is narrowest. (user, 2026-12-07)
 - Page bar stays clean: a page's switch, tabs and buttons sit in the page body, as in Settings, so every page has one shape; the one bar action is the Dashboard's Edit. (user, 2026-12-14)
 - The default accent is Neutral: white in dark, near-black in light; not the design's purple. (user)
 - Motion stays calm, never jumpy. (user) Floating surfaces fade and move a little, with no zoom. Nothing moves on press.

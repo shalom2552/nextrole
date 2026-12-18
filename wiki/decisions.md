@@ -3,7 +3,7 @@
 _Cap: 150 lines. List them: `grep -n '^## D' decisions.md`._
 
 What is in force and why. How it is built: the code.
-Notifications and the Dashboard are on [decisions-dashboard](decisions-dashboard.md); the Calendar, Blocks, Tasks and Goals on [decisions-calendar](decisions-calendar.md); Quiet and Follow-Ups on [decisions-follow-ups](decisions-follow-ups.md). Numbers run across all four pages: a new one is the highest plus one.
+This page holds the stack, storage, undo and the generic entity model. Other areas: [decisions-fields](decisions-fields.md), [decisions-records](decisions-records.md), [decisions-dashboard](decisions-dashboard.md), [decisions-calendar](decisions-calendar.md), [decisions-follow-ups](decisions-follow-ups.md). Numbers run across all six pages: a new one is the highest plus one (`grep -h '^## D' decisions*.md`).
 
 ## D1 Application is the hub; there is no Role entity
 - Why: referrals often have no opening yet; a Role option on the Application covers the rest. (user)
@@ -20,7 +20,7 @@ Notifications and the Dashboard are on [decisions-dashboard](decisions-dashboard
 
 ## D6 The api builds the database on start; the data volume is external
 - Why: a schema change lands on the next start, and `docker compose down -v` cannot delete the data. (user)
-- No migration files: a table change regenerates the one baseline, and the user's own database is updated by hand, once per change, with their go. (user)
+- A table change regenerates the one baseline; the user's own database is updated by hand, once per change, with their go. (user)
 - Rejected: a one-shot migrate service; pushing the schema on start (it skips changed checks).
 - Rejected: migration files, because the user is the only user. (user)
 
@@ -62,59 +62,8 @@ Notifications and the Dashboard are on [decisions-dashboard](decisions-dashboard
 - Each field kind has one parser, storage part, control and cell, and ships complete. (user)
 - Rejected: a table, routes and pages per entity or per link. (user)
 
-## D35 Record lists share one table, and one search, sort, filter and group function over the full list
-- Why the function sits outside the table: phone rows, Kanban and widgets do not use the table. (user)
-- A filter naming something deleted is kept in the URL and views, so Undo of the delete brings it back.
-
 ## D66 A mention shows its record's live name and greys out when the record is deleted
 - Rejected: removing a deleted record's mentions from every note, which edits other records. (user)
-
-## D67 Built-in fields cannot be hidden, reordered or renamed
-- Why: the user sees them as the system's own; custom fields come after them. (user)
-
-## D68 Built-in fields are each type's core; everything else is a custom field
-- LinkedIn, websites and most recurring values are custom fields; a fresh install brings editable starter fields. (user)
-
-## D72 Relation fields keep record ids in the record's JSONB and strip them when a record is deleted
-- Rejected: a join table per field, because fields are made at runtime.
-
-## D73 Saved views are rows that store the whole list state except Search
-- Search lives only in the URL, as on the Pipeline: typing it is no edit; a search stored by an older view is ignored.
-- A view keeps parts naming deleted fields, for Undo; an unreadable part is skipped, never rewritten.
-- Tab order is `saved_views.position`, All included; a list URL with no `view` opens the first tab, so the All tab always links `?view=all`.
-
-## D74 An Application's Stage is its newest Stage history entry
-- So editing history can move the Stage, and the last entry cannot be deleted.
-
-## D75 Pipeline is a built-in saved view found by a key; kanban is a view type on every list
-- Rejected: a deletable starter view, because once deleted `/pipeline` is an unsaved board.
-
-## D76 An Interaction is a record type with built-in links to Contacts, Applications and Organizations
-- Why a record type: its pages, views and custom fields come from the generic pages (D32). (user)
-- At least one link is required; deleting its last linked record deletes it too, with one Undo. (user)
-
-## D77 Some built-in fields are computed and read-only: an Interaction's name, Last Contact, Applied
-- Applied is read from Stage history and never stored; its picker edits that entry. (user)
-- Rejected: a stored Applied date, because it could disagree with the history. (user)
-
-## D78 Values the app's logic reads are a fixed-list field kind, not an Option list
-- Why: the user could rename what logic reads (an Interaction's Type and Direction). (user)
-
-## D80 A date filter can hold days from today, stored as `{ days }`
-- Why: a saved view stays current on later days, and old filters read unchanged. (user)
-
-## D87 The Profile is one row in its own typed table, apart from Settings
-- Why: the user chose its own record, one checked column per field (2026-11-29). (user)
-- Rejected: fields on the settings row, because every records read, which reads settings, would carry the pitch, and Roles and Locations could not be links.
-- Rejected: one JSON value, because the database stops checking types (D19).
-
-## D88 Notes are a record type with a Notes page; a Reminder is a Note with a date
-- Why: the user asked for a Notes page of cards, where a Note with a date, time and repeat is a Reminder (2026-11-29). (user)
-- The Notes page is its own list screen, the `list` web part, against D32's "no pages per entity": routes, record and New pages, undo and custom fields stay generic, and its search runs the D35 function.
-- Done moves a repeating Reminder to its next date. (user)
-- Rejected: a separate Reminders type on the generic list, because it gives no Notes page, and moving to Notes later rewrites the type, page and seed.
-- Rejected: one thing where a Follow-Up is a Reminder on a record, because the user kept them two things and Follow-Ups unchanged. (user)
-- Rejected: a cards view type on every list with the segments as built-in views, because it is bigger and the list toolkit is heavier than one page of cards needs.
 
 ## D90 Archived is a date on each record table; the api list answers live records, archived ones only when asked
 - Why: every reader of a list (pickers, Widgets, the Notes page) leaves archived records out with no code of its own, and lists stay as light as the live records.

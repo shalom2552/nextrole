@@ -2,7 +2,7 @@
 
 _Cap: 80 lines._
 
-When a test is worth writing, and how it stays true on slow CI. jsdom and fake traps: [gotchas-tests](gotchas-tests.md).
+When a test is worth writing, and how it stays true on slow CI. jsdom and fake traps: [gotchas/tests](gotchas/tests.md).
 
 ## When
 

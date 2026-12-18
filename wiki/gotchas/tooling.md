@@ -24,10 +24,10 @@ Traps in Docker, compose, Vite, TypeScript config, the service worker, Tailscale
 - The dev proxy stays in object form (`apiProxy`, `apps/web/vite.config.ts`): Vite's string shorthand rewrites `Host`, and the api's Origin check needs the browser's.
 - The production build writes `280ms` as `.28s`: read a duration token with `durationOf` (`settings/motion.ts`), or slides run in a fraction of a millisecond.
 - A package installed while `web-dev` runs leaves Vite's prebundled deps stale (blank page, 504 "Outdated Optimize Dep"): `docker compose restart web-dev`.
-- Vite's watcher in `web-dev` misses some edits made by `sed -i` or a script, and then serves the old module (`index.css` too): `touch` the file (as of 2026-12-05).
+- Vite's watcher in `web-dev` misses some edits made by `sed -i` or a script and serves the old module (`index.css` too): `touch` the file (as of 2026-12-05).
 - A new `@tiptap/*` package must pin `@tiptap/core`'s exact version, or it nests a second core.
 - `public/theme.js` and `public/startup.js` are files, not inline scripts: the built app's CSP blocks inline scripts and the dev server's does not.
-- A page module (a registry `load` target) exports only its page: a path or nav piece the shell imports from it drags the whole page into startup. Put those in `paths.ts` or `sections*.ts`.
+- A page module (a registry `load` target) exports only its page: a path or nav piece the shell imports from it drags the page into startup. Put those in `paths.ts` or `sections*.ts`.
 - `libraryChunks` (`apps/web/vite.config.ts`): a group takes its modules' dependencies too, so a shared dependency belongs to a higher-priority group, or a page-only chunk (`table`, `drag`) loads at startup.
 
 ## Service worker and PWA
@@ -43,4 +43,4 @@ Traps in Docker, compose, Vite, TypeScript config, the service worker, Tailscale
 - The scroll probe swipes the descendant with most room to scroll, so a Widget's inner scroller can win: a page scroll must ask for the page (`wholePage`, `scripts/perf/web.mjs`).
 - The speed seed ends with `VACUUM ANALYZE`: without planner statistics, timings are quietly wrong.
 - The harness's `reset` ages journal timestamps by a minute, so undo and expiry behave on the first measured write.
-- CPU throttling slows only the page's main thread, so scrolling the compositor does stays smooth: compare probe numbers within one profile only.
+- CPU throttling slows only the page's main thread, so compositor scrolling stays smooth: compare probe numbers within one profile only.

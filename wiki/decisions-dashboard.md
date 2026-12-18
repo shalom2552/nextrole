@@ -23,7 +23,7 @@ Format and numbering: [decisions](decisions.md).
 
 ## D85 A Saved View Widget's rows are the list page's own function run by the api, which answers only the rows shown
 - Why: the Widget must match its list exactly, and bytes on `/` must not grow with the records (D84).
-- Rejected: a second, database-side copy of the list function now, because two copies drift; moving it to the database is #101.
+- Rejected: a second, database-side copy of the list function, because two copies drift.
 
 ## D86 A Widget row acts on every member of its thread in one write and one undo step
 - Why: a Follow-Up set from a merged row came back as two Follow-Ups Due rows, cleared by two Dones (#100).

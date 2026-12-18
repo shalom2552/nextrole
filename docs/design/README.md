@@ -7,10 +7,10 @@ For the Dashboard, `dashboard/` is newer and wins over `reference/screens/dashbo
 ## How to treat it
 
 - Match the look of every piece we build: cards, controls, hints, spacing. Behavior and layout may differ where a wiki decision says so; improve only where it is clearly better, and say so.
-- The wiki's decisions (`wiki/decisions.md`) and the user win over it.
+- The wiki's decisions (`wiki/decisions*.md`) and the user win over it.
 - Write app code fresh. The prototype code is buggy; read it only to understand intended behavior.
-- Read-only: the folder stays exactly as exported. Record anything you learn from it in the wiki.
-- Tokens in `reference/tokens.md` are the prototype's values. The app's own tokens live in code (see `wiki/ui.md`, "Tokens").
+- Read-only: the folder stays exactly as exported.
+- Tokens in `reference/tokens.md` are the prototype's values. The app's own tokens live in code (see `wiki/ui.md`, "Pieces").
 
 ## How to read it
 
