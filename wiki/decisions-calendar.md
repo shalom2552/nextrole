@@ -14,8 +14,10 @@ Format and numbering: [decisions](decisions.md).
 - A Routine day's notes and links save on a linked `routine` part (`occurrenceWrite`), so it stays on the Routine and follows future Planner edits. (user)
 - Changing a Routine day's time, name or color detaches it into a one-off Block carrying its notes and links.
 - Removing a Routine day's weekday or its Routine detaches noted future days too.
+- A Planner note shows on every Routine day from today on; a day with its own note, or one emptied (`notesCleared`), keeps it.
+- Ended copies of a Routine Block are left out of backlinks, so a mention made in the Planner lists once.
+- Remind belongs to the Block or series: one alert at a time, the newest day replacing the last; a Routine sets it only in the Planner.
 - Rejected: one record per weekday for the Routine, as the design draws it, because a rename or new time would be a write and an Undo per day.
-- Rejected: notes and links on the Routine template in the Planner, because each cut copies the record, so a mention would list twice.
 - Rejected: a row per day, because a repeating item must not cost a row per day; a day table, because it needs its own routes, undo and export.
 - Rejected: Routine versions with a draft, Apply and history, because they need more tables and rewrite stored copies.
 
@@ -24,12 +26,14 @@ Format and numbering: [decisions](decisions.md).
 - A past open Task stays on its day; nothing rolls forward. (user)
 - A Task's Links is a fixed field, not a starter field: a linked record's Tasks section reads it, so the user cannot delete it away. (user)
 - Blocks and Tasks hold Links of any linkable type in one generic table, per decisions D12. (user, 2026-12-13)
-- Rejected: a per-date tick table or a new Task per Done, because Done already moves a repeating Task.
-- Rejected: Tasks for a week or inside a Block, because the Calendar's all-day strip covers them.
+- A timed Task draws as a strip at its time on Week and Day, its tick over the strip; untimed ones stay in the day's head.
+- Rejected: a per-date Done record or a new Task per Done, because Done already moves a repeating Task; `task_ticks` only counts Goals (D97).
+- Rejected: Tasks for a week or held by a Block, because the day's head and the grid strips already place them.
 
 ## D97 A Goal is a weekly number: one per countable activity, counted on read, or one the user names and counts by hand
 - Why: each Goal can be switched off and its number changed. (user)
 - A hand Goal saves each + as a row in `goal_ticks` with its time, so its weeks follow week start and time zone and past weeks stay. (user, 2026-12-13)
+- Tasks Done counts `task_ticks` rows, one per tick, with no foreign key: deleting or archiving a Task must not lower a past week's count.
 - No per-week numbers: last week is scored against today's number.
 - Replies Received is not a Goal, since the user cannot make it happen. (user, 2026-12-13)
 - Rejected: Targets on Blocks and a per-week override, because each adds a number to keep or reconcile.

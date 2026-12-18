@@ -50,7 +50,7 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 - An animation that skips to its end, or a slide that freezes under a render: see [motion](motion.md).
 - Chrome scroll snap: mandatory snapping re-snaps after a layout change, so the phone board stops snapping during a drag; any `scroll-snap-type` stops a fling at the next point, so a swipe across Stages needs JS (as of 2026-11-30).
 - `[data-pager] { translate: 0 }` keeps each sliding part a containing block, so a swipe's per-frame translate does no layout; a switch from `none` cost a 60 ms layout at 4x CPU (as of 2026-12-07).
-- A phone tab page clips its panel sideways (`TabPages`): a tab dragged right widened the page, so it could scroll sideways.
+- A phone tab page clips its panel sideways (`TabPages`, `SlidePanel`): a tab dragged right widened the page, so it could scroll sideways.
 - The desktop root font is 112.5%, so a rem threshold on the main width counts 18px rems.
 - Chrome drops focus to `body` when a focused element's row is moved in the DOM; jsdom keeps it, so a test of a moved row blurs as Chrome does (`blurIfMoved`, `kinds/reminders.test.tsx`). React then refocuses it after its commit.
 - `[data-tint]` clamps lightness with `oklab(from …)`: Chrome read `oklch(from …)` at chroma near 0.02 as hue `none` and drew it red (as of 2026-11-29).

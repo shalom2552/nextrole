@@ -32,7 +32,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 ## React
 
 - The Calendar draws the weeks either side inert: find the shown week's items with `shownOnly`, not `querySelector`. An item's `data-item-id` is `pieceKey`, `id:day` for a day of a repeating Block.
-- A page reads only its own route's search (`useSearchOn`): while a lazy next route loads, the location already holds its search. On a phone a swiped tab's inert neighbor (`TabPages`) must not navigate, focus or save on mount either.
+- A page reads only its own route's search (`useSearchOn`): while a lazy next route loads, the location already holds its search. On a phone a swiped tab's inert neighbor (`TabPages`, `SlidePanel`) must not navigate, focus or save on mount either.
 - `crypto.randomUUID` is missing over plain http (no secure context), so adding a Widget failed silently in dev: use `newId` (`lib/new-id.ts`).
 - React bubbles events from a portaled menu to its React parents: row handlers skip targets outside the row (`outsideRowOnly`).
 - `ResponsiveDialog` clears its dirty map with `flushSync`, as a view often navigates right after closing, and blurs a `data-editing` field inside as it closes, so every close route but Escape saves it. A `routed` one has no Back layer (its owner's close pops its entry); unsaved, it blocks same-page traversals.

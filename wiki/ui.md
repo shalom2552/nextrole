@@ -15,7 +15,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 - Undo in a toast where a change leaves its old state off screen, or comes from a gesture, a tick or a bulk action; a plain field edit shows none; `undoToasts` decides; Ctrl+Z undoes any change. (user)
 - Act at once and offer Undo. Confirm only before a loss Undo cannot restore or the user cannot see coming. (user)
 - Errors show at the field; the client checks only what the server cannot. (user)
-- Toasts sit at the bottom center of the window, not of the main panel. (user)
+- Toasts sit at the bottom center of the window, not of the main panel; at the top while a phone sheet or a desktop bottom bar is up, so neither covers them (`toastPosition`). (user)
 - Press the thing to edit it: a value saves in place, with no Save button. (user) The exceptions are Dashboard Edit mode (decisions-dashboard D92) and a repeating Block's panel.
 - New opens the record's full page as a draft, never a create dialog; Tasks also have a one-line add row. (user, 2026-12-06)
 
@@ -41,7 +41,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 
 ## Look
 
-- Page bar: only the primary button is filled, with a label from `sm` up and icon only below; the Search or Create bar has the field look; other controls are bordered icon buttons; no floating button. Order: title, then at the end the bar, page controls, bell; with no room for the bar, page controls, icon, bell. The title truncates only once the bar is at its narrowest. (user, 2026-12-07)
+- Page bar: only the primary button is filled, with a label from `sm` up and icon only below; the Search or Create bar has the field look; other controls are bordered icon buttons; no floating button. Order: title, then at the end the bar, page controls, bell; on wide pages the bar sits centered; with no room for the bar, page controls, icon, bell. The title truncates only once the bar is at its narrowest. (user, 2026-12-07)
 - Page bar stays clean: a page's switch, tabs and buttons sit in the page body, as in Settings, so every page has one shape; the one bar action is the Dashboard's Edit. (user, 2026-12-14)
 - The default accent is Neutral: white in dark, near-black in light; not the design's purple. (user)
 - Motion stays calm, never jumpy. (user) Floating surfaces fade and move a little, with no zoom. Nothing moves on press.

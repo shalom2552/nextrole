@@ -63,7 +63,7 @@ Terms are the user's. Terms for features not built yet say what the user asked f
 **Fields & Lists**: the config page for fields and lists. _Avoid_: Customize (its old name in the design).
 **Profile**: the user's own details (name, links, targets, salary) in Settings, Profile, one per install (decisions D87). Not a Contact. _Avoid_: Account, About Me.
 **Colors**: the editable set every colored thing picks from; `palette` in code. _Avoid_: Theme.
-**Search or Create**: the menu opened by Ctrl+K or a page bar, sidebar or phone button: finds records, runs New, Go to and Actions rows. Code: `commands/`, `CommandMenu`. `palette` there means Colors. _Avoid_: Command palette.
+**Search or Create**: the menu opened by Ctrl+K, a page bar, the sidebar or the phone tab bar's round button: finds records, Option lists and saved views, runs New, Go to and Actions rows; a prefix (`list:`, `view:`, a type's such as `note:`) narrows it; on a phone the prefixes are chips a tap sets or clears. Code: `commands/`, `CommandMenu`. `palette` there means Colors. _Avoid_: Command palette.
 **UI label**: a UI word that differs from the code name (`kind` is "Type", `several` is "Allow Multiple"). Code names never show as text.
 **Mention**: an @ reference to a record in rich text. _Avoid_: Tag, Link.
 **Links**: a Block's or Task's field holding any number of records of any linkable type, in order (`recordLinks` kind, `record_links` table). _Avoid_: Relation, Linked records.

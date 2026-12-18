@@ -81,6 +81,7 @@ Notifications and the Dashboard are on [decisions-dashboard](decisions-dashboard
 ## D73 Saved views are rows that store the whole list state except Search
 - Search lives only in the URL, as on the Pipeline: typing it is no edit; a search stored by an older view is ignored.
 - A view keeps parts naming deleted fields, for Undo; an unreadable part is skipped, never rewritten.
+- Tab order is `saved_views.position`, All included; a list URL with no `view` opens the first tab, so the All tab always links `?view=all`.
 
 ## D74 An Application's Stage is its newest Stage history entry
 - So editing history can move the Stage, and the last entry cannot be deleted.

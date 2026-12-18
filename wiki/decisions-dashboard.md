@@ -52,3 +52,10 @@ Format and numbering: [decisions](decisions.md).
 - Why: with Tasks in it, overdue Tasks led and the row cut hid the day's Blocks, so Today read as a Tasks list. (user)
 - The Tasks Widget is tied to no saved view, so editing or deleting To Do cannot break it. (user)
 - Today has no time grid: a grid in a Widget is tall, mostly empty and traps the page scroll on a phone. (user)
+
+## D111 Every Widget has one gear, the same in and out of Edit mode: Width, Hide When Empty, Remove
+- Why: Remove in one place; a header trash in Edit took the title's room on narrow Widgets. (user, 2026-12-18)
+- Out of Edit a gear change saves at once with a journal Undo; in Edit it changes the draft (D92), and the toast's Undo or Ctrl+Z restores it.
+- Hide When Empty is `hideEmpty` in the Widget's options (D83); Edit mode still shows the Widget, dashed with a Hidden tag, so it can be found. (user)
+- The band line under the greeting is the next timed thing still ahead today, empty when the day is clear. (user)
+- The band has four numbers, Applied added, so wrapped boxes pair up and none is left alone. (user)
