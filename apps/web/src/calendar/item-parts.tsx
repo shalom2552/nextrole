@@ -89,7 +89,7 @@ export function ChipText({ item }: { item: DatedItem }) {
   const Icon = entityLooks[item.type as EntitySlug]?.icon;
   return (
     <>
-      {Icon && <Icon aria-hidden className="size-icon shrink-0 text-muted-foreground max-md:hidden" />}
+      {Icon && <Icon aria-hidden data-slot="calendar-chip-icon" className="size-icon shrink-0 text-muted-foreground" />}
       <ChipTitle item={item} />
     </>
   );

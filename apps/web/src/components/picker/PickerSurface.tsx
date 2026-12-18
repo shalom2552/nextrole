@@ -26,6 +26,7 @@ export interface PickerSurfaceBase {
   title: string;
   shortTitle?: string;
   slot: string;
+  popup?: "menu";
   align?: "start" | "end";
   className?: string;
   hold?: boolean;
@@ -103,6 +104,7 @@ export function PickerSurface({
   trigger,
   anchor,
   slot,
+  popup,
   align = "start",
   className,
   hold = false,
@@ -161,7 +163,7 @@ export function PickerSurface({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       {anchor === undefined ? (
-        <PopoverPrimitive.Trigger ref={triggerRef} asChild>
+        <PopoverPrimitive.Trigger ref={triggerRef} asChild aria-haspopup={popup}>
           {trigger}
         </PopoverPrimitive.Trigger>
       ) : (

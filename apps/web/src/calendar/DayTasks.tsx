@@ -258,6 +258,7 @@ export function DayTasksSurface({ opened, title, tasks, others, onGrid, adds, to
     <PickerSurface open={opened.open} onOpenChange={onOpenChange} anchor={opened.anchor} title={title} slot="day-tasks" className="w-picker-menu-max">
       {(inSheet) => (
         <MenuScroller className={cn(bleedVar, "-mx-(--bleed)", inSheet && "[--spacing-card:var(--spacing-dialog-x)]")}>
+          {opened.adding && !inSheet && <h2 className="truncate px-card pt-picker-item-y font-heading text-body text-foreground">{title}</h2>}
           {others.length > 0 ? (
             <div className="flex flex-col gap-calendar-panel-gap pt-calendar-panel-gap">
               {(adds || tasks.length > 0) && <RowsGroup label={taskType.labels.title.many}>{rows}</RowsGroup>}

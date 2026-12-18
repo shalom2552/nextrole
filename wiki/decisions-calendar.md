@@ -55,7 +55,9 @@ Format and numbering: [decisions](decisions.md).
 - Rejected: one request per day or per screen of days, because it adds a request shape and splits the cache.
 - Rejected: one long read cut to a few items a day on the api (#107), because it cut before Show and the Routine were applied, and only the browser knows how many fit.
 
-## D113 Month leaves Routine Blocks out, with a note in the Show menu
-- Why: they fill every weekday and push the rest into "+N more"; Day, Week and the Planner show them.
+## D113 A Month cell lists timed items first, then untimed, done last, and leaves Routine Blocks out with a note in the Show menu
+- Why: timed items (calls, interviews, Blocks) are set commitments and untimed ones (Tasks, notes) can move, so a full cell gives its rows to what cannot.
+- Why: Routine Blocks fill every weekday and push the rest into "+N more"; Day, Week and the Planner show them.
+- Rejected: untimed first, as Week's day order has it, because a full cell then hid the day's calls behind "+N more".
 - Rejected: leaving them out with no note, because data never disappears without notice (`wiki/ui.md`).
 - Rejected: a Routine row in Show that starts off in Month, because it is more state for the same result.

@@ -32,6 +32,7 @@ import { showErrorToast } from "../undo/undo";
 import { type DatedWeek, itemValues, placedKind, placedOn, useBlockWrites } from "./api";
 import { type BlockEdits, editValues, hasScopedEdits, pendingEdits, type SavedBlock, scopesFor, wholeEdits } from "./block-draft";
 import { BlockPanel, type PanelBlock, type PanelKey } from "./BlockPanel";
+import { focusLost } from "@/lib/focus-lost";
 import { blockButton, type Search, useBlockRoute, useGoneClose, useRevealed, withoutBlock } from "./block-route";
 import { type CalendarEdits, inSight } from "./Calendar";
 import { itemAfter } from "./item-parts";
@@ -90,6 +91,7 @@ interface BlockEditingOptions {
 
 type GridEdits = Pick<CalendarEdits, "draft" | "onDraft" | "onPlace" | "onLift" | "onDelete"> & {
   selected: string | null;
+  placed: string | null;
   onOpen: (item: DatedItem) => void;
 };
 
@@ -240,6 +242,35 @@ export function useBlockEditing({ dated, shown, days, lead, today, timeZone, wee
     },
     [here],
   );
+  const movedKey = useCallback(
+    (changed: DatedItem, scope: OccurrenceScope, written: EntityRecord, from: string) => {
+      if (isDetachedDay(changed, written)) return written.id;
+      const opened = scope !== "day" && repeatingDay(written, from, timeZone, weekStart);
+      return opened ? `${written.id}:${opened}` : pieceKey(changed);
+    },
+    [timeZone, weekStart],
+  );
+  const [placed, setPlaced] = useState<{ key: string; focus: boolean } | null>(null);
+  const refocus = placed?.focus === true;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the moved item can draw, or draw again in a new cell, renders after its write ends, so each new set of items looks again.
+  useEffect(() => {
+    if (!placed?.focus) return;
+    const button = blockButton(placed.key);
+    const lost = focusLost();
+    if (button && lost) button.focus({ preventScroll: true });
+    else if (lost || document.activeElement === button || document.activeElement?.closest("[role=alertdialog]")) return;
+    setPlaced({ key: placed.key, focus: false });
+  }, [placed, items]);
+  useEffect(() => {
+    if (!refocus) return;
+    const stop = () => setPlaced((was) => was && { key: was.key, focus: false });
+    document.addEventListener("pointerdown", stop, true);
+    document.addEventListener("keydown", stop, true);
+    return () => {
+      document.removeEventListener("pointerdown", stop, true);
+      document.removeEventListener("keydown", stop, true);
+    };
+  }, [refocus]);
   const followOccurrence = useCallback(
     (changed: DatedItem, written: EntityRecord | null, from: string, { day, onFollow }: Pick<OccurrenceChange, "day" | "onFollow">) => {
       if (!written || !isOpen(changed)) return;
@@ -253,15 +284,18 @@ export function useBlockEditing({ dated, shown, days, lead, today, timeZone, wee
     async (changed: DatedItem, { scope, values, whole, kind, ...follow }: OccurrenceChange) => {
       const written = await writes.occurrence(changed, scope, values, kind, whole);
       const moved = readReminder(values[startKey]);
-      if (scope !== "day" || (written && isDetachedDay(changed, written))) followOccurrence(changed, written, moved ? reminderDay(moved, timeZone) : (changed.occurrence ?? today), follow);
+      const from = moved ? reminderDay(moved, timeZone) : (changed.occurrence ?? today);
+      if (scope !== "day" || (written && isDetachedDay(changed, written))) followOccurrence(changed, written, from, follow);
+      return written ? movedKey(changed, scope, written, from) : pieceKey(changed);
     },
-    [writes, followOccurrence, timeZone, today],
+    [writes, followOccurrence, timeZone, today, movedKey],
   );
   const seriesRule = useCallback(async (of: DatedItem) => readReminder((await seriesOf(of)).values[startKey]), [seriesOf]);
   const onPlace = useCallback(
     (placed: DatedItem, times: BlockTimes) => {
       if (placed.occurrence === undefined) {
         writes.place(placed, times);
+        setPlaced({ key: pieceKey(placed), focus: false });
         return undefined;
       }
       const moved = Date.parse(times.start) !== Date.parse(placed.at ?? "");
@@ -269,7 +303,10 @@ export function useBlockEditing({ dated, shown, days, lead, today, timeZone, wee
         if (!scope) return false;
         const send = async () =>
           changeOccurrence(placed, { scope, values: moved ? blockValues(times, scope === "day" ? null : await seriesRule(placed)) : { end: times.end }, kind: placedKind(placed, times) });
-        send().catch((error: unknown) => showErrorToast(error, moved ? words.moveError(placed.title) : words.timeError(placed.title)));
+        setPlaced({ key: pieceKey(placed), focus: false });
+        send()
+          .then((key) => setPlaced({ key, focus: true }))
+          .catch((error: unknown) => showErrorToast(error, moved ? words.moveError(placed.title) : words.timeError(placed.title)));
         return true;
       });
     },
@@ -488,7 +525,7 @@ export function useBlockEditing({ dated, shown, days, lead, today, timeZone, wee
 
   return {
     items,
-    grid: { selected: selectedKey, draft: draftTimes, onOpen, onDraft, onPlace, onLift: writes.pause, onDelete },
+    grid: { selected: selectedKey, placed: placed?.key ?? null, draft: draftTimes, onOpen, onDraft, onPlace, onLift: writes.pause, onDelete },
     open: block !== null,
     unsaved: panelDraft.unsaved,
     blockDay,

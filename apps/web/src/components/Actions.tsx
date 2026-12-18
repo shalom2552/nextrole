@@ -8,7 +8,7 @@ import { useBelow } from "../hooks/use-below";
 import { IconButton } from "./IconButton";
 import { ActionRow } from "./page-parts";
 import { MenuRowIcon, MenuRows, MenuRule, menuHeading, menuRow, PickerAction } from "./picker/PickerMenu";
-import { PickerSurface } from "./picker/PickerSurface";
+import { type PickerOpener, PickerSurface } from "./picker/PickerSurface";
 
 interface ActionLook {
   id?: string;
@@ -85,15 +85,41 @@ interface MoreMenuProps {
 
 export function MoreMenu({ actions, label = copy.common.moreActions, look = "outline", icon, trigger }: MoreMenuProps) {
   const [open, setOpen] = useState(false);
-  const after = useRef<(() => void) | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const ghost = look === "ghost";
   const short = icon ? label : copy.common.moreActions;
+  return (
+    <ActionsMenu
+      actions={actions}
+      label={label}
+      short={short}
+      open={open}
+      onOpenChange={setOpen}
+      opener={() => opener.current}
+      at={{
+        trigger: <IconButton ref={opener} label={label} tooltip={short} icon={icon ?? EllipsisIcon} variant={look} size={ghost ? "icon-sm" : "icon"} tone={ghost ? "muted" : "default"} {...trigger} />,
+      }}
+    />
+  );
+}
+
+interface ActionsMenuProps {
+  actions: readonly MenuEntry[];
+  label: string;
+  short: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  opener: () => HTMLElement | null;
+  at: PickerOpener;
+}
+
+export function ActionsMenu({ actions, label, short, open, onOpenChange, opener, at }: ActionsMenuProps) {
+  const after = useRef<(() => void) | null>(null);
 
   function choose(run: (() => void) | undefined, next: ((opener: HTMLElement) => void) | undefined) {
-    const button = opener.current;
+    const button = opener();
     after.current = next && button ? () => next(button) : null;
-    setOpen(false);
+    onOpenChange(false);
     run?.();
   }
 
@@ -106,16 +132,7 @@ export function MoreMenu({ actions, label = copy.common.moreActions, look = "out
   }
 
   return (
-    <PickerSurface
-      open={open}
-      onOpenChange={setOpen}
-      title={label}
-      shortTitle={short}
-      slot="more-menu"
-      align="end"
-      afterClose={afterClose}
-      trigger={<IconButton ref={opener} label={label} tooltip={short} icon={icon ?? EllipsisIcon} variant={look} size={ghost ? "icon-sm" : "icon"} tone={ghost ? "muted" : "default"} {...trigger} />}
-    >
+    <PickerSurface open={open} onOpenChange={onOpenChange} title={label} shortTitle={short} slot="more-menu" popup="menu" align="end" afterClose={afterClose} {...at}>
       {(touch) => (
         <MenuRows label={label}>
           {actions.map((entry) => (

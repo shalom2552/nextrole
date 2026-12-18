@@ -247,12 +247,16 @@ const startOf = (item: DatedItem) => (item.at === null ? Number.NEGATIVE_INFINIT
 
 export const dayOrder = (a: DatedItem, b: DatedItem) => Number(a.done === true) - Number(b.done === true) || startOf(a) - startOf(b) || a.title.localeCompare(b.title);
 
+const untimed = (item: DatedItem) => item.at === null || item.allDay === true;
+
+export const monthOrder = (a: DatedItem, b: DatedItem) => Number(a.done === true) - Number(b.done === true) || Number(untimed(a)) - Number(untimed(b)) || dayOrder(a, b);
+
 const carried = (item: DatedItem, timeZone: string) => isBlockItem(item) && item.at !== null && (localDay(item.at, timeZone) ?? item.day) < item.day;
 
 export function monthCells(items: readonly DatedItem[], days: readonly string[], timeZone: string): ReadonlyMap<string, DatedItem[]> {
   const cells = new Map(days.map((day) => [day, [] as DatedItem[]]));
   for (const item of items) if (!carried(item, timeZone)) cells.get(item.day)?.push(item);
-  for (const list of cells.values()) list.sort(dayOrder);
+  for (const list of cells.values()) list.sort(monthOrder);
   return cells;
 }
 
@@ -260,4 +264,12 @@ export function cellFit(count: number, rows: number): { shown: number; more: num
   if (rows === 0 || count <= rows) return { shown: count, more: 0 };
   const shown = Math.max(rows - 1, 0);
   return { shown, more: count - shown };
+}
+
+export function cellPick(items: readonly DatedItem[], rows: number, kept: ReadonlySet<string>): { shown: readonly DatedItem[]; more: number } {
+  const { shown, more } = cellFit(items.length, rows);
+  if (more === 0) return { shown: items, more };
+  const keep = items.filter((item) => kept.has(pieceKey(item))).slice(0, shown);
+  const rest = items.filter((item) => !keep.includes(item)).slice(0, shown - keep.length);
+  return { shown: items.filter((item) => keep.includes(item) || rest.includes(item)), more };
 }

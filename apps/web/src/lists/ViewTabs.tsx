@@ -262,7 +262,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
                     aria-selected={on}
                     tabIndex={key === rovingKey ? 0 : -1}
                     aria-describedby={[on && marked && changedId, menu && optionsId].filter(Boolean).join(" ") || undefined}
-                    aria-haspopup={menu ? "dialog" : undefined}
+                    aria-haspopup={menu ? (tab.id === null ? "menu" : "dialog") : undefined}
                     aria-expanded={menu ? open : undefined}
                     {...(menu ? {} : { "aria-controls": undefined })}
                     onClick={() => choose(tab.id)}

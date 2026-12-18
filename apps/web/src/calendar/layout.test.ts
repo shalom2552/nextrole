@@ -9,6 +9,9 @@ import {
   grabOf,
   minutesAt,
   monthCells,
+  monthOrder,
+  cellPick,
+  pieceKey,
   cellFit,
   dayOrder,
   moveTimes,
@@ -593,13 +596,29 @@ test("a day orders untimed items first, then by time, then by title, with done o
   expect(items.toSorted(dayOrder).map((item) => item.title)).toEqual(["Bills", "Rent", "Early", "Late", "Sent"]);
 });
 
+test("a month cell orders timed items first by time, then untimed ones, with done ones last", () => {
+  const done = { ...chip("Sent", "2026-12-08T08:00:00.000Z"), done: true as const };
+  const items = [allDay("Rent", "2026-12-08"), done, chip("Late", "2026-12-08T15:00:00.000Z"), allDay("Bills", "2026-12-08"), chip("Early", "2026-12-08T09:00:00.000Z")];
+
+  expect(items.toSorted(monthOrder).map((item) => item.title)).toEqual(["Early", "Late", "Bills", "Rent", "Sent"]);
+});
+
+test("a cell keeps the open or just-moved item among the shown rows, in order, and leaves the rest to more", () => {
+  const items = ["A", "B", "C", "D", "E"].map((title, index) => chip(title, `2026-12-08T0${index + 1}:00:00.000Z`));
+  const keys = (picked: readonly DatedItem[]) => picked.map((item) => item.title);
+  expect(keys(cellPick(items, 3, new Set()).shown)).toEqual(["A", "B"]);
+  expect(keys(cellPick(items, 3, new Set([pieceKey(items[3] as DatedItem)])).shown)).toEqual(["A", "D"]);
+  expect(cellPick(items, 3, new Set([pieceKey(items[3] as DatedItem)])).more).toBe(3);
+  expect(keys(cellPick(items, 0, new Set()).shown)).toHaveLength(5);
+});
+
 test("a month cell lists the items starting that day; a Block carried in from before the grid stays out", () => {
   const days = daysFrom("2026-11-30", 35);
   const night = block("Night", "2026-11-29T22:00:00.000Z", "2026-11-30T02:00:00.000Z");
   const cells = monthCells([{ ...night, day: "2026-11-30" }, chip("Call", "2026-12-08T10:00:00.000Z"), allDay("Rent", "2026-12-08"), allDay("Far", "2027-02-01")], days, "UTC");
 
   expect(cells.get("2026-11-30")).toEqual([]);
-  expect(cells.get("2026-12-08")?.map((item) => item.title)).toEqual(["Rent", "Call"]);
+  expect(cells.get("2026-12-08")?.map((item) => item.title)).toEqual(["Call", "Rent"]);
   expect(cells.has("2027-02-01")).toBe(false);
   expect(cells.size).toBe(35);
 });

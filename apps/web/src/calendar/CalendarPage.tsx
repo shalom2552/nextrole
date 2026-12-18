@@ -191,17 +191,19 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const pickPanelDay = useCallback((picked: string) => setPanelPick({ start, day: picked }), [start]);
   const openTasks = useCallback<CalendarHead["openTasks"]>((on, anchor, overBlocks) => (panelShown ? pickPanelDay(on) : press(on, anchor, overBlocks)), [panelShown, pickPanelDay, press]);
   const historyIndex = useLocation({ select: (location) => location.state.__TSR_index });
-  const drilled = useRef<{ historyIndex: number; selector: string } | null>(null);
+  const drilled = useRef<{ historyIndex: number; selector: string; on: string } | null>(null);
   const drill = (on: string, opener: HTMLElement) => {
-    drilled.current = { historyIndex, selector: `[data-slot="${opener.dataset.slot}"][data-day="${on}"]` };
+    drilled.current = { historyIndex, selector: `[data-slot="${opener.dataset.slot}"][data-day="${on}"]`, on };
     pickView("day", on, true);
   };
   useEffect(() => {
     const from = drilled.current;
-    if (from?.historyIndex !== historyIndex) return;
-    drilled.current = null;
+    if (!from) return;
+    const back = from.historyIndex === historyIndex;
+    if (back) drilled.current = null;
+    const target = back ? from.selector : `[data-slot=calendar-day-summary][data-day="${from.on}"]`;
     const frame = requestAnimationFrame(() => {
-      if (focusLost()) shownOnly(document, `[data-slot=calendar] ${from.selector}`)[0]?.focus({ preventScroll: true });
+      if (focusLost()) shownOnly(document, `[data-slot=calendar] ${target}`)[0]?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
   }, [historyIndex]);

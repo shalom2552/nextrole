@@ -82,6 +82,7 @@ interface CalendarView extends WeekItems {
   today: string;
   hours: { from: number; to: number };
   selected: string | null;
+  placed?: string | null;
   labelOf: (item: DatedItem) => string;
   onOpen: (item: DatedItem, opener: HTMLElement) => void;
   plan?: CalendarPlan;

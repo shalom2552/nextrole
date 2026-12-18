@@ -83,11 +83,12 @@ test("several actions: the primary keeps its label, the others are icon buttons"
   expect(within(bar).queryByRole("button", { name: copy.common.moreActions })).toBeNull();
 });
 
-test("past three actions the rest go into the more menu", async () => {
+test("past three actions the rest go into the more menu, whose button says it opens a menu", async () => {
   const onClick = vi.fn();
   const bar = renderPage(five(onClick));
 
   expect(names(bar)).toEqual(["New thing", copy.common.edit, "Share", copy.common.moreActions]);
+  expect(within(bar).getByRole("button", { name: copy.common.moreActions }).getAttribute("aria-haspopup")).toBe("menu");
   fireEvent.click(within(bar).getByRole("button", { name: copy.common.moreActions }));
   const menu = await screen.findByRole("menu");
   expect(

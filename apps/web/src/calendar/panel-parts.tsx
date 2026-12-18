@@ -324,7 +324,7 @@ function DayChip({ id, day, onChange, onPick }: { id: string; day: string; onCha
       className="relative inline-flex h-chip shrink-0 items-center rounded-chip bg-muted px-chip-x text-chip text-muted-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
     >
       <span aria-hidden className="truncate">
-        {readDate(day, today)}
+        {readDate(day, today, { dated: true })}
       </span>
       <input
         ref={picks.ref}

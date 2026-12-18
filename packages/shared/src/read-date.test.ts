@@ -20,6 +20,13 @@ test("the coming week reads as a weekday, past days and later ones as a short da
   expect(readDate("2026-11-24", today)).toBe("Nov 24");
 });
 
+test("with the date asked for, a day past the near words reads as a short weekday and date, the year only when not this year", () => {
+  expect(readDate("2026-12-01", today, { dated: true })).toBe(copy.common.when.tomorrow);
+  expect(readDate("2026-12-02", today, { dated: true })).toBe("Wed, Dec 2");
+  expect(readDate("2026-11-24", today, { dated: true })).toBe("Tue, Nov 24");
+  expect(readDate("2027-01-05", today, { dated: true })).toBe("Tue, Jan 5, 2027");
+});
+
 test("the year shows only when it is not this year", () => {
   expect(readDate("2026-01-01", today)).toBe("Jan 1");
   expect(readDate("2025-12-31", "2026-01-01")).toBe(copy.common.when.yesterday);

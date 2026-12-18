@@ -126,7 +126,7 @@ test("on a phone Back on the which-days question closes the question only, puts 
   }
 });
 
-test("This Block moves that day alone in one write, and one Ctrl+Z asks for one undo", async () => {
+test("This Block moves that day alone in one write with focus on the moved piece, and one Ctrl+Z asks for one undo", async () => {
   const piece = await openDay();
   drag(piece, 910, 1110);
   fireEvent.click(within(await question(scope.moveTitle("Outreach"))).getByRole("button", { name: scope.day }));
@@ -138,6 +138,7 @@ test("This Block moves that day alone in one write, and one Ctrl+Z asks for one 
   );
   await waitFor(() => expect(pieces()[0]?.getAttribute("aria-label")).toContain(copy.calendar.timeRange("11:00 AM", "12:00 PM")));
   expect(api.records.blocks?.find((record) => record.id === outreach.id)?.values.start).toEqual(outreach.values.start);
+  await waitFor(() => expect(document.activeElement).toBe(pieces()[0]));
 
   const undo = vi.fn(async () => Response.json({ undone: { id: "change-1", label: "undone" } }));
   const rest = globalThis.fetch;
@@ -183,7 +184,7 @@ test("This and Following Blocks moves the repeat from that day with the series' 
   expect(within(toast).getByRole("button", { name: copy.common.undo })).toBeDefined();
 });
 
-test("All Blocks on a drop moves every day of the series with its own rule", async () => {
+test("All Blocks on a drop moves every day of the series with its own rule, with focus on the moved day", async () => {
   const piece = await openDay();
   drag(piece, 910, 1110);
   fireEvent.click(within(await question(scope.moveTitle("Outreach"))).getByRole("button", { name: scope.all }));
@@ -198,6 +199,7 @@ test("All Blocks on a drop moves every day of the series with its own rule", asy
     ]),
   );
   await waitFor(() => expect(pieces().every((each) => each.getAttribute("aria-label")?.includes(copy.calendar.timeRange("11:00 AM", "12:00 PM")))).toBe(true));
+  await waitFor(() => expect(document.activeElement?.getAttribute("data-item-id")).toBe(`${outreach.id}:2026-12-10`));
 });
 
 test("a drop on a past day asks This Block or All Blocks", async () => {

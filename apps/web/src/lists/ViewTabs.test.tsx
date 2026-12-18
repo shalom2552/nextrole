@@ -334,6 +334,7 @@ test("All has a menu with only Make Default when it is not first, and none when 
   const allRow = testView(5, { id: "v5", name: copy.lists.views.all, key: allViewKey });
   const reorder = vi.fn(async () => undefined);
   const { unmount } = render(<ViewTabs views={handle({ views: loaded([berlin, allRow]), reorder })} />, { wrapper: WithQueries });
+  expect(tab(all).getAttribute("aria-haspopup")).toBe("menu");
   fireEvent.click(tab(all));
   const menu = await screen.findByRole("dialog", { name: copy.lists.views.options });
   expect(
