@@ -30,6 +30,7 @@ import { lockOrder } from "./db/lock-order.js";
 import { createReferences } from "./db/references.js";
 import { dependentRoutes } from "./entities/dependent-routes.js";
 import { linkedTaskRoutes, openTaskRoutes } from "./tasks/routes.js";
+import { doneOptionOnWrite } from "./tasks/done-option.js";
 import { taskTicksOnWrite } from "./tasks/ticks.js";
 import { applicationStageHistory, entityRegistrations } from "./entities/parts.js";
 import { entityRoutes } from "./entities/routes.js";
@@ -131,7 +132,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
       now,
       settings: settings.read,
       ...(registration.type.slug === applicationType.slug && { afterWrite: stageHistory.afterWrite }),
-      ...(registration.type.slug === taskType.slug && { beforeWrite: taskTicksOnWrite(parts.entities, now) }),
+      ...(registration.type.slug === taskType.slug && { beforeWrite: taskTicksOnWrite(parts.entities, now), syncWrite: doneOptionOnWrite(apiOptionListParts) }),
     });
     return { registration, store };
   });

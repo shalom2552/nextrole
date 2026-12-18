@@ -1,5 +1,17 @@
-import { type EntitySlug, entityTypes, isNewList, type OptionListRef, optionLists, type StarterList, type StarterOption, starterFields, starterOptions, switchesOff } from "@nextrole/shared";
-import { sql } from "drizzle-orm";
+import {
+  type CustomFieldDraft,
+  type EntitySlug,
+  entityTypes,
+  isNewList,
+  type OptionListRef,
+  optionLists,
+  type StarterList,
+  type StarterOption,
+  starterFields,
+  starterOptions,
+  switchesOff,
+} from "@nextrole/shared";
+import { and, sql } from "drizzle-orm";
 import { journaledTables } from "../db/journaled-tables.js";
 import { entityRegistrations } from "../entities/parts.js";
 import { linkRegistrations } from "../links/parts.js";
@@ -7,7 +19,7 @@ import { Refusal } from "../errors.js";
 import { createFieldStores, multiPickLinks } from "../field-stores.js";
 import { type JournalDb, type JournalTx, withoutJournal } from "../journal/journal.js";
 import { palette } from "../option-lists/palette.js";
-import { apiOptionListParts } from "../option-lists/parts.js";
+import { apiOptionListParts, optionSource } from "../option-lists/parts.js";
 import type { OptionTable } from "../option-lists/store.js";
 import { readDefinitions } from "./store.js";
 import { installedStarterFields } from "./table.js";
@@ -39,6 +51,22 @@ export async function writeStarters(tx: JournalTx): Promise<void> {
     return made.id;
   }
 
+  async function optionNamed(list: OptionListRef, name: string): Promise<string | undefined> {
+    const { table, scope } = optionSource(apiOptionListParts, list);
+    const [found] = await tx
+      .select({ id: table.id })
+      .from(table)
+      .where(and(scope, sql`lower(${table.name}) = lower(${name})`));
+    return found?.id as string | undefined;
+  }
+
+  async function draftOf({ key: _, marksDone, ...field }: (typeof starterFields)[EntitySlug][number]): Promise<CustomFieldDraft> {
+    if (field.kind !== "list") return { ...switchesOff, ...field };
+    const list = await listOf(field.list);
+    const done = marksDone === undefined ? undefined : await optionNamed(list, marksDone);
+    return { ...switchesOff, ...field, list, ...(done !== undefined && { done }) };
+  }
+
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('installed_starter_fields'))`);
   const installed = await tx.select().from(installedStarterFields);
   if (installed.length === 0) await installStarterOptions(tx);
@@ -51,9 +79,9 @@ export async function writeStarters(tx: JournalTx): Promise<void> {
     const pending = starterFields[type.slug].filter((field) => !done.get(type.slug)?.has(field.key));
     if (pending.length === 0) continue;
     const names = [...type.fields, ...(await readDefinitions(tx, type.slug))].map((field) => field.label.toLowerCase());
-    for (const { key, ...draft } of pending) {
-      if (!names.includes(draft.label.toLowerCase())) await customFields.create(tx, type.slug, { ...switchesOff, ...draft }, listOf);
-      await tx.insert(installedStarterFields).values({ entityType: type.slug, key });
+    for (const field of pending) {
+      if (!names.includes(field.label.toLowerCase())) await customFields.create(tx, type.slug, await draftOf(field), async (list) => list);
+      await tx.insert(installedStarterFields).values({ entityType: type.slug, key: field.key });
     }
   }
 }

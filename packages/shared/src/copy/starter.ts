@@ -1,3 +1,5 @@
+const taskDone = "Done";
+
 export const starter = {
   fields: {
     industry: "Industry",
@@ -21,6 +23,7 @@ export const starter = {
     deadline: "Deadline",
     employmentType: "Employment Type",
     level: "Level",
+    progress: "Progress",
   },
   lists: {
     priorities: { title: "Priorities", options: ["High", "Medium", "Low"] },
@@ -38,6 +41,7 @@ export const starter = {
     sourceChannels: { title: "Source Channels", options: ["Referral", "LinkedIn", "Academy", "Agency", "Direct", "Meetup"] },
     employmentTypes: { title: "Employment Types", options: ["Full-Time", "Part-Time", "Contract", "Freelance", "Internship"] },
     levels: { title: "Levels", options: ["Junior", "Mid", "Senior", "Lead", "Staff", "Principal"] },
+    taskStatuses: { title: "Task Statuses", options: ["To Do", "In Progress", "Waiting", taskDone], done: taskDone },
   },
   options: {
     palette: {

@@ -7,7 +7,7 @@ const { fields: names, lists: starterLists } = copy.starter;
 
 export type StarterList = NewList & { options: readonly string[] };
 
-type StarterField = { key: string } & Pick<CustomFieldBase, "label"> & Partial<CustomFieldSwitches> & CustomFieldSettings<OptionListRef | StarterList>;
+type StarterField = { key: string; marksDone?: string } & Pick<CustomFieldBase, "label"> & Partial<CustomFieldSwitches> & CustomFieldSettings<OptionListRef | StarterList>;
 
 const priorities: StarterList = { new: starterLists.priorities.title, options: starterLists.priorities.options };
 
@@ -89,6 +89,16 @@ export const starterFields: EntityParts<readonly StarterField[]> = {
   ],
   interactions: [],
   notes: [],
-  tasks: [{ key: "priority", label: names.priority, kind: "list", list: priorities, several: false, showInTable: true }],
+  tasks: [
+    { key: "priority", label: names.priority, kind: "list", list: priorities, several: false, showInTable: true },
+    {
+      key: "status",
+      label: names.progress,
+      kind: "list",
+      list: { new: starterLists.taskStatuses.title, options: starterLists.taskStatuses.options },
+      several: false,
+      marksDone: starterLists.taskStatuses.done,
+    },
+  ],
   blocks: [],
 };

@@ -95,6 +95,10 @@ function fieldPatched(current: CustomFieldDefinition<ListChoice>, next: CustomFi
   const [was, now] = [current, next] as unknown as Record<string, unknown>[];
   const setting = (Object.keys(customFieldSettingLabels) as (keyof typeof customFieldSettingLabels)[]).find((key) => JSON.stringify(was?.[key]) !== JSON.stringify(now?.[key]));
   if (!setting) return changeLabel.edited(copy.terms.field, next.label);
+  if (setting === "done")
+    return now?.done === undefined
+      ? changeLabel.set({ text: customFieldSettingLabels.done, user: false }, next.label, changes.settingValue.none)
+      : changeLabel.changed({ text: customFieldSettingLabels.done, user: false }, next.label);
   return changeLabel.set({ text: customFieldSettingLabels[setting], user: false }, next.label, settingValue(now?.[setting], userListTitle));
 }
 

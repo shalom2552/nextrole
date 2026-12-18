@@ -15,6 +15,7 @@ import {
   datedQuery,
   dayMs,
   defaultDashboard,
+  doneFieldOf,
   inViewOrder,
   isEmptyValue,
   type Dashboard,
@@ -249,6 +250,11 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(repeatingTasks.some((values) => values.day?.until !== undefined && values.day.until > today && values.day.until <= daysOff(7))).toBe(true);
   expect(new Set(ownTasks.flatMap(linkTypes))).toEqual(new Set(["applications", "contacts", "organizations", "notes"]));
   expect(ownTasks.some((values) => values.links.length > 1 && JSON.stringify(values.notes).includes('"mention"'))).toBe(true);
+  const doneField = doneFieldOf((await testApp.app.inject({ url: "/api/custom-fields?entityType=tasks" })).json<CustomFieldDefinition[]>());
+  const statusOf = (values: Ticked["values"]) => values[doneField?.id ?? ""] ?? null;
+  expect(new Set(openTasks.map(statusOf).filter((status) => status !== null)).size).toBeGreaterThan(1);
+  expect(openTasks.some((values) => statusOf(values) === doneField?.done)).toBe(false);
+  expect(ownTasks.filter((values) => values.state === "done").every((values) => statusOf(values) === doneField?.done)).toBe(true);
 
   const contactFields = (await testApp.app.inject({ url: "/api/custom-fields?entityType=contacts" })).json<CustomFieldDefinition[]>();
   expect(contactFields.some((field) => field.kind === "date" && field.time && field.showOnCalendar)).toBe(true);

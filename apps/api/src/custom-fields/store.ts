@@ -16,13 +16,13 @@ import {
   seedOptionNames,
   switchesOf,
 } from "@nextrole/shared";
-import { and, asc, eq, max, sql } from "drizzle-orm";
+import { and, asc, eq, max, ne, type SQL, sql } from "drizzle-orm";
 import { compareKeys, inIdOrder } from "../db/lock-order.js";
 import { updateChanged } from "../db/update.js";
 import { Refusal } from "../errors.js";
 import { type EntityRegistration, recordsTable, registrationOf, relatedRecords } from "../entities/registration.js";
 import type { JournalReader, JournalTx } from "../journal/journal.js";
-import { type ApiOptionListPart, optionSource } from "../option-lists/parts.js";
+import { type ApiOptionListPart, holdOptions, optionSource } from "../option-lists/parts.js";
 import { customFieldDefinitions as table } from "./table.js";
 import { hasValue, isFilled, type KnownIds, storedValue, withValue, without } from "./values-sql.js";
 
@@ -48,6 +48,12 @@ class OrderStale extends Refusal {
 class LossesChanged extends Refusal {
   constructor(lost: number) {
     super(409, copy.server.fields.lossesChangedError(lost));
+  }
+}
+
+class DoneOptionGone extends Refusal {
+  constructor() {
+    super(400, copy.fields.errors.doneOption, { done: copy.fields.errors.doneOption });
   }
 }
 
@@ -100,7 +106,7 @@ export async function readDefinitions(db: JournalReader, entityType?: EntitySlug
 function sameSettings(a: CustomFieldDefinition, b: CustomFieldDefinition<ListChoice>): boolean {
   const left = toRow(a).settings;
   const right = toRow(b).settings;
-  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)].filter((key) => key !== "done"));
   return a.kind === b.kind && [...keys].every((key) => Object.is(left[key], right[key]));
 }
 
@@ -162,6 +168,21 @@ export function createCustomFieldStore(entities: readonly EntityRegistration[], 
 
   const list = (db: JournalReader, entityType?: EntitySlug) => readDefinitions(db, entityType);
 
+  const newDone = (next: CustomFieldSettings<ListChoice>, was?: CustomFieldDefinition) =>
+    next.kind === "list" && next.done !== undefined && !(was?.kind === "list" && was.done === next.done) ? next.done : undefined;
+
+  async function unlinkOthers(tx: JournalTx, entityType: EntitySlug, ownId?: string) {
+    const others = and(eq(table.entityType, entityType), ownId === undefined ? undefined : ne(table.id, ownId), sql`${table.settings} ? 'done'`) as SQL;
+    await tx
+      .update(table)
+      .set({ settings: sql`${table.settings} - 'done'`, updatedAt: sql`now()` })
+      .where(inIdOrder(table, others));
+  }
+
+  async function holdDone(tx: JournalTx, list: OptionListRef, done: string) {
+    if (!(await holdOptions(tx, lists, list, [done]))) throw new DoneOptionGone();
+  }
+
   async function get(db: JournalReader, id: string) {
     const [row] = await db.select().from(table).where(eq(table.id, id));
     return row && toDefinition(row);
@@ -188,7 +209,10 @@ export function createCustomFieldStore(entities: readonly EntityRegistration[], 
 
     async create(tx, entityType, draft, listRef) {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`custom_field_definitions:${entityType}`}))`);
+      const done = newDone(draft);
+      if (done !== undefined) await unlinkOthers(tx, entityType);
       const resolved: CustomFieldDraft = draft.kind === "list" ? { ...draft, list: await listRef(draft.list) } : draft;
+      if (done !== undefined && resolved.kind === "list") await holdDone(tx, resolved.list, done);
       const [last] = await tx
         .select({ position: max(table.position) })
         .from(table)
@@ -207,9 +231,12 @@ export function createCustomFieldStore(entities: readonly EntityRegistration[], 
     },
 
     async update(tx, current, value, timeZone, expected, listRef) {
+      const done = newDone(value, current);
+      if (done !== undefined) await unlinkOthers(tx, current.entityType, current.id);
       const converts = !sameSettings(current, value);
       const read = converts ? await stored(tx, current) : { rows: [], from: [] };
       const next: CustomFieldDefinition = value.kind === "list" ? { ...value, list: await listRef(value.list, async () => seedNames(read, current, value.several, timeZone)) } : value;
+      if (done !== undefined && next.kind === "list") await holdDone(tx, next.list, done);
       await updateChanged(tx, table, next.id, toRow(next));
       const updated = await get(tx, next.id);
       if (!updated) throw new CustomFieldGone();

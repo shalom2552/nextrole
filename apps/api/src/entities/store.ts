@@ -36,7 +36,7 @@ import {
 import { and, asc, count, desc, eq, inArray, isNotNull, type SQL, sql } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
-import { merged } from "../custom-fields/values-sql.js";
+import { emptiedWhere, merged } from "../custom-fields/values-sql.js";
 import { anyOf, type References } from "../db/references.js";
 import { inBatches, rowParameters } from "../db/batches.js";
 import { compareKeys, inIdOrder } from "../db/lock-order.js";
@@ -109,6 +109,13 @@ export type AfterWrite = (tx: JournalTx, records: readonly EntityRecord[], value
 
 export type BeforeWrite = (tx: JournalTx, ids: readonly string[], values: EntityValues) => Promise<((records: readonly EntityRecord[]) => Promise<void>) | undefined>;
 
+export interface SyncedWrite {
+  values: EntityValues;
+  emptied?: { key: string; option: string };
+}
+
+export type SyncWrite = (tx: JournalTx, values: EntityValues, mode: EntityWriteMode, resolve: () => Promise<ResolvedEntityType>) => Promise<SyncedWrite>;
+
 interface StoreContext extends ListsContext {
   references: References;
   relations: Relations;
@@ -118,6 +125,7 @@ interface StoreContext extends ListsContext {
   settings: (db: JournalReader) => Promise<Settings>;
   afterWrite?: AfterWrite;
   beforeWrite?: BeforeWrite;
+  syncWrite?: SyncWrite;
 }
 
 interface SideTable extends LinkSide {
@@ -125,7 +133,10 @@ interface SideTable extends LinkSide {
   options?: ReturnType<typeof builtInOptions>;
 }
 
-export function createEntityStore(registration: EntityRegistration, { lists, references, relations, dependents, sweeps, now, settings, afterWrite, beforeWrite }: StoreContext): EntityStore {
+export function createEntityStore(
+  registration: EntityRegistration,
+  { lists, references, relations, dependents, sweeps, now, settings, afterWrite, beforeWrite, syncWrite }: StoreContext,
+): EntityStore {
   const { type, table, optionLinks } = registration;
   const columnFields = type.fields.filter(hasColumn);
   const linkFields = type.fields.filter((field): field is FieldOfKind<"multiOption"> => field.kind === "multiOption");
@@ -434,13 +445,21 @@ export function createEntityStore(registration: EntityRegistration, { lists, ref
     });
   }
 
-  async function updateMany(tx: JournalTx, ids: readonly string[], values: EntityValues): Promise<EntityRecord[]> {
+  const synced = async (tx: JournalTx, values: EntityValues, mode: EntityWriteMode): Promise<SyncedWrite> => (syncWrite ? syncWrite(tx, values, mode, () => resolve(tx, true)) : { values });
+
+  function customWrite(custom: CustomValues | null, emptied: SyncedWrite["emptied"]): SQL | undefined {
+    const next = custom ? merged(custom.set, custom.cleared) : undefined;
+    if (!emptied) return next;
+    return emptiedWhere(emptied.key, emptied.option, next ?? sql`custom`);
+  }
+
+  async function updateMany(tx: JournalTx, ids: readonly string[], given: EntityValues): Promise<EntityRecord[]> {
+    const { values, emptied } = await synced(tx, given, "update");
     const custom = await holdBeforeRow(tx, values);
     const sorted = [...new Set(ids)].toSorted(compareKeys);
     const follow = await beforeWrite?.(tx, sorted, values);
-    const written = new Set(
-      await refusingViolations(violations, () => updateChangedMany(tx, table, sorted, { ...columnValues(values), ...(custom && { custom: merged(custom.set, custom.cleared) }) })),
-    );
+    const customValue = customWrite(custom, emptied);
+    const written = new Set(await refusingViolations(violations, () => updateChangedMany(tx, table, sorted, { ...columnValues(values), ...(customValue && { custom: customValue }) })));
     const unwritten = sorted.filter((id) => !written.has(id));
     const unchanged = new Set(
       (await inBatches(unwritten, 1, (batch) => tx.select({ id: table.id }).from(table).where(inArray(table.id, batch)).orderBy(asc(table.id)).for("no key update"))).map((row) => row.id as string),
@@ -465,7 +484,7 @@ export function createEntityStore(registration: EntityRegistration, { lists, ref
   }
 
   async function insert(tx: JournalTx, given: EntityValues): Promise<EntityRecord> {
-    const values = await withInitial(tx, given);
+    const values = await withInitial(tx, (await synced(tx, given, "create")).values);
     const custom = await holdBeforeRow(tx, values);
     const follow = await beforeWrite?.(tx, [], values);
     const written = { ...columnValues(values), ...(custom && { custom: custom.set }) };

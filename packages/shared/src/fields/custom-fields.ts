@@ -1,4 +1,5 @@
 import { copy } from "../copy/index.js";
+import { taskType } from "../entities/tasks.js";
 import type { EntityType, FieldDefinition, FieldKind } from "../entity-types.js";
 import { isUuid } from "../ids.js";
 import { isBuiltInList, type OptionListRef, optionListDefinition } from "../option-lists/registry.js";
@@ -40,7 +41,7 @@ export type CustomFieldSettings<List extends ListChoice = OptionListRef> =
   | { kind: "text" | "longText" | "checkbox" | "url" | "email" | "phone" | "salary" }
   | { kind: "number"; min: number | null; max: number | null }
   | { kind: "date"; time: boolean }
-  | { kind: "list"; list: List; several: boolean }
+  | { kind: "list"; list: List; several: boolean; done?: string }
   | { kind: "relation"; target: EntitySlug; several: boolean };
 
 const switchErrors = { showInTable: copy.fields.errors.showInTableOnOff, showOnCards: copy.fields.errors.showOnCardsOnOff, showOnCalendar: copy.fields.errors.showOnCalendarOnOff } as const;
@@ -82,7 +83,7 @@ const settingKeys: { readonly [K in CustomFieldKind]: readonly string[] } = {
   salary: [],
   number: ["min", "max"],
   date: ["time"],
-  list: ["list", "several"],
+  list: ["list", "several", "done"],
   relation: ["target", "several"],
 };
 
@@ -129,7 +130,35 @@ function readSwitches(input: Record<string, unknown>, current: CustomFieldSwitch
 
 const readBound = (value: unknown) => (value === null ? null : typeof value === "number" && Number.isFinite(value) ? value : undefined);
 
-function parseSettings(kind: CustomFieldKind, input: Record<string, unknown>, current: CustomFieldSettings | undefined, errors: Errors): CustomFieldSettings<ListChoice> | null {
+export const canMarkDone = (entityType: string): boolean => entityType === taskType.slug;
+
+export type DoneField = CustomFieldDefinition & { kind: "list"; done: string };
+
+export const doneFieldOf = (definitions: readonly CustomFieldDefinition[]): DoneField | undefined =>
+  definitions.find((field): field is DoneField => field.kind === "list" && !field.several && field.done !== undefined && canMarkDone(field.entityType));
+
+function readDone(
+  input: Record<string, unknown>,
+  entityType: string,
+  base: { list: ListChoice; several: boolean; done?: string } | undefined,
+  list: ListChoice | undefined,
+  several: boolean | undefined,
+  errors: Errors,
+): string | null | undefined {
+  if (!Object.hasOwn(input, "done")) return base?.done !== undefined && base.list === list && several === false ? base.done : null;
+  const value = input.done;
+  if (value === null) return null;
+  const fail = (message: string) => {
+    errors.done = message;
+    return undefined;
+  };
+  if (!canMarkDone(entityType)) return fail(copy.fields.errors.doneTasksOnly);
+  if (several === true) return fail(copy.fields.errors.doneSeveral);
+  if (!isUuid(value) || list === undefined || isNewList(list)) return fail(copy.fields.errors.doneOption);
+  return value;
+}
+
+function parseSettings(kind: CustomFieldKind, entityType: string, input: Record<string, unknown>, current: CustomFieldSettings | undefined, errors: Errors): CustomFieldSettings<ListChoice> | null {
   const same = current?.kind === kind ? current : undefined;
   switch (kind) {
     case "number": {
@@ -160,7 +189,8 @@ function parseSettings(kind: CustomFieldKind, input: Record<string, unknown>, cu
         }
         list.new = title.value;
       }
-      return list === undefined || several === undefined ? null : { kind, list, several };
+      const done = readDone(input, entityType, base, list, several, errors);
+      return list === undefined || several === undefined || done === undefined ? null : { kind, list, several, ...(done !== null && { done }) };
     }
     case "relation": {
       const base = same?.kind === "relation" ? same : undefined;
@@ -213,7 +243,7 @@ export function parseCustomFieldCreate(type: EntityType, definitions: readonly C
     return failFields(errors);
   }
   checkKeys(input, input.kind, errors);
-  const settings = parseSettings(input.kind, input, undefined, errors);
+  const settings = parseSettings(input.kind, type.slug, input, undefined, errors);
   if (label === undefined || switches === undefined || settings === null) return failFields(errors);
   return finish({ label, ...switches, ...settings }, errors);
 }
@@ -234,7 +264,7 @@ export function parseCustomFieldPatch(
     return failFields(errors);
   }
   checkKeys(input, kind, errors);
-  const settings = parseSettings(kind, input, current, errors);
+  const settings = parseSettings(kind, type.slug, input, current, errors);
   if (label === undefined || switches === undefined || settings === null) return failFields(errors);
   const { id, entityType, position } = current;
   return finish({ id, entityType, position, label, ...switches, ...settings }, errors);

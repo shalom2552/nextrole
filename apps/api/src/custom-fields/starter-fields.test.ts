@@ -45,8 +45,10 @@ async function asDeclared(field: CustomFieldDefinition) {
   const lists = await request<UserOptionList[]>("GET", "/api/option-lists");
   const title = lists.find((list) => list.id === rest.list)?.title;
   if (!title) return rest;
-  const options = (await request<Option[]>("GET", `/api/option-lists/${rest.list}`)).map((option) => option.name);
-  return { ...rest, list: { new: title, options } };
+  const found = await request<Option[]>("GET", `/api/option-lists/${rest.list}`);
+  const { done, ...settings } = rest;
+  const marksDone = found.find((option) => option.id === done)?.name;
+  return { ...settings, list: { new: title, options: found.map((option) => option.name) }, ...(marksDone !== undefined && { marksDone }) };
 }
 
 describe("a fresh install", () => {

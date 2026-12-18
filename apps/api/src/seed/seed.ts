@@ -707,19 +707,23 @@ async function main() {
   while (lastDateOf(thisYear, thisMonth - 1 + monthsAhead) !== 31 || monthDay(thisYear, thisMonth - 1 + monthsAhead, 31) < today) monthsAhead++;
   const taskPriority = taskStarter.list(names.priority);
   const ranked = (at: number) => ({ [taskPriority.id]: pick(priorities, priorityNames[at] as string) });
+  const taskProgress = taskStarter.list(names.progress);
+  const progressOptions = await optionIds(taskProgress.list, []);
+  const [toDo, inProgress, waiting] = copy.starter.lists.taskStatuses.options;
+  const progress = (name: string) => ({ [taskProgress.id]: pick(progressOptions, name) });
   const ownTasks: Json[] = [
     { title: "Sort the bookmarks folder", ...ranked(2) },
     { title: "Read the Cobalt engineering blog", links: [{ type: "applications", id: applicationNamed("Cobalt Robotics", "Embedded Development") }] },
-    { title: "Update the LinkedIn headline", day: taskDay(0), links: [{ type: "notes", id: ownNoteIds[2] }] },
+    { title: "Update the LinkedIn headline", day: taskDay(0), ...progress(inProgress), links: [{ type: "notes", id: ownNoteIds[2] }] },
     { title: "Prepare questions for the Brightwave call", day: todayTimed(Date.now() + 2 * 60 * 60_000), links: [{ type: "applications", id: applicationIds[0] }] },
-    { title: "Reply to the recruiter", day: todayTimed(Date.now() - 60 * 60_000), links: [{ type: "contacts", id: contactNamed("Maya Collins") }] },
+    { title: "Reply to the recruiter", day: todayTimed(Date.now() - 60 * 60_000), ...progress(waiting), links: [{ type: "contacts", id: contactNamed("Maya Collins") }] },
     { title: "Renew the portfolio certificate", day: taskDay(-3), ...ranked(0) },
     {
       title: "Send the take-home to Northpeak",
       day: { at: wallInstant(daysFromNow(-2), 15 * 60, zone), timed: true },
       links: [{ type: "applications", id: applicationNamed("Northpeak Software", "Platform Engineering") }],
     },
-    { title: "Plan next week's outreach", day: taskDay(7), ...ranked(1), links: [{ type: "organizations", id: orgIds[1] }] },
+    { title: "Plan next week's outreach", day: taskDay(7), ...ranked(1), ...progress(toDo), links: [{ type: "organizations", id: orgIds[1] }] },
     { title: "Check the job boards", day: { ...taskDay(-2), repeat: "daily", every: 3 } },
     { title: "Scan the new job alerts", day: { ...taskDay(0), repeat: "daily" } },
     { title: "Practice a coding problem", day: { ...taskDay(-3), repeat: "daily" } },
