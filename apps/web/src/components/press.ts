@@ -25,6 +25,22 @@ export function edgeScroll(shown: { top: number; bottom: number }, y: number, st
   return toward > dragStart.tolerance ? Math.sign(depth) * Math.min(Math.abs(depth), toward) * edgeSpeed : 0;
 }
 
+export function swallowClick(afterRelease: boolean) {
+  const off = new AbortController();
+  const stop = (event: Event) => {
+    event.stopPropagation();
+    event.preventDefault();
+    off.abort();
+  };
+  const arm = () => {
+    window.addEventListener("click", stop, { capture: true, signal: off.signal });
+    window.setTimeout(() => off.abort(), 0);
+  };
+  if (!afterRelease) return arm();
+  window.addEventListener("pointerup", arm, { capture: true, once: true, signal: off.signal });
+  window.addEventListener("pointercancel", () => off.abort(), { capture: true, signal: off.signal });
+}
+
 export function pressOn(down: PointerEvent, root: HTMLElement, handlers: PressHandlers): Press {
   const touch = down.pointerType === "touch";
   const holds = touch && !onGrip(down.target);

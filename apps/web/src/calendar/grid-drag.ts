@@ -1,7 +1,7 @@
 import { type BlockTimes, blockType, copy, type DatedItem, formatClock, formatClockRange, formatShortClockRange, isBlockItem, zonedWall } from "@nextrole/shared";
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import { shownSpan } from "../components/page-scroller";
-import { edgeScroll, keepTouchesCancelable, type Press, type PressEnd, pressOn } from "../components/press";
+import { edgeScroll, keepTouchesCancelable, type Press, type PressEnd, pressOn, swallowClick } from "../components/press";
 import { tokenWidth } from "../hooks/use-main-reaches";
 import { clickSpan, dayAt, grabOf, minutesAt, moveTimes, pieceKey, type Placed, rangeSpan, resizeTimes, type Span, snapTo, spanTimes } from "./layout";
 
@@ -53,22 +53,6 @@ const ghostTitle = "[data-slot=calendar-ghost-title]";
 const ghostClock = (length: "long" | "short") => `[data-slot=calendar-item-time] [data-clock=${length}]`;
 
 const sameTimes = (a: BlockTimes, b: BlockTimes) => Date.parse(a.start) === Date.parse(b.start) && Date.parse(a.end) === Date.parse(b.end);
-
-function swallowClick(afterRelease: boolean) {
-  const off = new AbortController();
-  const stop = (event: Event) => {
-    event.stopPropagation();
-    event.preventDefault();
-    off.abort();
-  };
-  const arm = () => {
-    window.addEventListener("click", stop, { capture: true, signal: off.signal });
-    window.setTimeout(() => off.abort(), 0);
-  };
-  if (!afterRelease) return arm();
-  window.addEventListener("pointerup", arm, { capture: true, once: true, signal: off.signal });
-  window.addEventListener("pointercancel", () => off.abort(), { capture: true, signal: off.signal });
-}
 
 function pieceAt(timed: ReadonlyMap<string, Placed[]>, day: string, pressed: HTMLElement, selector: string): Placed | null {
   const key = pressed.dataset.itemId ?? "";

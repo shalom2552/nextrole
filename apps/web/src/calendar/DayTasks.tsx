@@ -24,6 +24,7 @@ export interface OpenDay {
   anchor: HTMLElement;
   open: boolean;
   overBlocks: boolean;
+  adding?: boolean;
 }
 
 export const dayValues = (day: string): EntityValues => ({ [taskDayField.key]: reminderOf({ at: placed(day, null), timed: false }, "never") });
@@ -241,12 +242,14 @@ export function DayTasksSurface({ opened, title, tasks, others, onGrid, adds, to
   const rows = (
     <>
       {adds && (
-        <AddTaskRow
-          values={dayValues(opened.day)}
-          inCard
-          ruled={false}
-          empty={tasks.length === 0 && others.length === 0 && !onGrid ? <p className={cn(pickerNote, "px-card")}>{copy.lists.empty.none(taskType.labels.title.many)}</p> : undefined}
-        />
+        <div data-picker-start={opened.adding ? "" : undefined} className="contents">
+          <AddTaskRow
+            values={dayValues(opened.day)}
+            inCard
+            ruled={false}
+            empty={tasks.length === 0 && others.length === 0 && !onGrid ? <p className={cn(pickerNote, "px-card")}>{copy.lists.empty.none(taskType.labels.title.many)}</p> : undefined}
+          />
+        </div>
       )}
       <DayTaskRows tasks={tasks} today={today} timeZone={timeZone} />
     </>

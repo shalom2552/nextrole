@@ -1,12 +1,17 @@
-import { copy, type DatedItem, formatDay, formatShortClock, formatWeekdayOf, monthStart, weekDays, weekdayOf } from "@nextrole/shared";
-import { type CSSProperties, type RefObject, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { blockType, type BlockTimes, copy, taskType, type DatedItem, formatDay, formatShortClock, formatWeekdayOf, monthStart, weekDays, weekdayOf } from "@nextrole/shared";
+import { type CSSProperties, type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { PlusIcon } from "lucide-react";
+import { createPortal } from "react-dom";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { MoreMenu } from "../components/Actions";
+import { entityLooks } from "../entities/look";
 import { usePaletteHex } from "../option-lists/colors";
 import { ColorDot } from "../option-lists/OptionBadge";
 import type { CalendarHead, WeekItems } from "./Calendar";
 import { ChipText, dayName, ItemButton, type ItemParts, Pane, pressLook, type Slot } from "./item-parts";
 import { cellFit, monthCells, pieceKey } from "./layout";
+import { useMonthDrag } from "./month-drag";
 
 export interface MonthProps extends WeekItems {
   previous?: WeekItems | null | undefined;
@@ -18,6 +23,14 @@ export interface MonthProps extends WeekItems {
   onOpen: (item: DatedItem, opener: HTMLElement) => void;
   onDelete?: ((item: DatedItem) => boolean) | undefined;
   head?: CalendarHead | undefined;
+  onPlace?: ((item: DatedItem, times: BlockTimes) => Promise<boolean> | undefined) | undefined;
+  onLift?: (() => () => void) | undefined;
+  add?: MonthAdd | undefined;
+}
+
+export interface MonthAdd {
+  block: (day: string) => void;
+  task?: ((day: string, opener: HTMLElement) => void) | undefined;
 }
 
 const phoneDots = 3;
@@ -61,7 +74,7 @@ function usePane(step: Slot, read: WeekItems | null | undefined, timeZone: strin
   return useMemo(() => (days ? { step, month: monthOf(days), days, busy, cells } : null), [step, days, busy, cells]);
 }
 
-export function MonthGrid({ days, items, busy, previous, next, timeZone, today, selected, labelOf, onOpen, onDelete = noDelete, head }: MonthProps) {
+export function MonthGrid({ days, items, busy, previous, next, timeZone, today, selected, labelOf, onOpen, onDelete = noDelete, head, onPlace, onLift, add }: MonthProps) {
   const hexOf = usePaletteHex();
   const section = useRef<HTMLElement>(null);
   const current = useMemo(() => ({ days, items, busy }), [days, items, busy]);
@@ -73,6 +86,12 @@ export function MonthGrid({ days, items, busy, previous, next, timeZone, today, 
   const parts = useMemo<ItemParts>(() => ({ timeZone, labelOf, onOpen, onDelete, hexOf }), [timeZone, labelOf, onOpen, onDelete, hexOf]);
   const dots = head?.look === "counts";
   const openDay = head?.openDay;
+  const ghost = useRef<HTMLDivElement>(null);
+  const said = useRef<HTMLParagraphElement>(null);
+  const dragParts = useMemo(() => ({ root: section, ghost, said }), []);
+  const dayLabel = useCallback((day: string) => dayName(day, today), [today]);
+  const moves = !dots && onPlace !== undefined && onLift !== undefined;
+  useMonthDrag(dragParts, moves ? { cells: shown.cells, timeZone, dayLabel, onPlace, onLift } : null);
 
   return (
     <section
@@ -82,7 +101,7 @@ export function MonthGrid({ days, items, busy, previous, next, timeZone, today, 
       aria-label={monthTitle(shown.month)}
       aria-busy={busy}
       style={{ "--calendar-days": weekDays } as CSSProperties}
-      className="flex min-h-0 min-w-0 flex-1 flex-col"
+      className="flex min-h-0 min-w-0 flex-1 flex-col data-dragging:cursor-grabbing"
     >
       {busy && (
         <span role="status" className="sr-only">
@@ -119,13 +138,19 @@ export function MonthGrid({ days, items, busy, previous, next, timeZone, today, 
                 return dots ? (
                   <DotCell key={day} {...cell} hexOf={hexOf} onPick={openDay} />
                 ) : (
-                  <MonthCell key={day} {...cell} rows={rows} selected={pane.step === 0 ? selected : null} parts={parts} onPick={openDay} />
+                  <MonthCell key={day} {...cell} rows={rows} selected={pane.step === 0 ? selected : null} parts={parts} onPick={openDay} add={add} />
                 );
               })}
             </Pane>
           ))}
         </div>
       </div>
+      {moves && (
+        <>
+          {createPortal(<div ref={ghost} hidden aria-hidden inert data-slot="calendar-month-ghost" className="pointer-events-none fixed top-0 left-0 z-50 rounded-item shadow-lg" />, document.body)}
+          <p ref={said} aria-live="polite" className="sr-only" />
+        </>
+      )}
     </section>
   );
 }
@@ -140,7 +165,8 @@ interface CellProps {
   onPick: ((day: string, opener: HTMLElement) => void) | undefined;
 }
 
-const cellLook = "flex min-h-0 min-w-0 flex-col gap-calendar-rows overflow-hidden border-b border-l bg-background p-calendar-cell data-outside:bg-calendar-outside";
+const cellLook =
+  "group/cell flex min-h-0 min-w-0 flex-col gap-calendar-rows overflow-hidden border-b border-l bg-background p-calendar-cell data-outside:bg-calendar-outside data-drop:ring-2 data-drop:ring-ring data-drop:ring-inset";
 
 function DateMark({ day, today, outside }: { day: string; today: boolean; outside: boolean }) {
   return (
@@ -153,20 +179,36 @@ function DateMark({ day, today, outside }: { day: string; today: boolean; outsid
   );
 }
 
-function MonthCell({ day, name, today, outside, items, busy, rows, selected, parts, onPick }: CellProps & { rows: number; selected: string | null; parts: ItemParts }) {
+function CellAdd({ day, name, add }: { day: string; name: string; add: MonthAdd }) {
+  const { block, task } = add;
+  const actions = [
+    { label: copy.records.page.new(copy.terms.block), icon: entityLooks[blockType.slug].icon, onClick: () => block(day) },
+    ...(task ? [{ label: copy.records.tasks.add, icon: entityLooks[taskType.slug].icon, afterClose: (opener: HTMLElement) => task(day, opener) }] : []),
+  ];
+  return (
+    <span className="-m-calendar-chips flex shrink-0 pointer-fine:opacity-0 pointer-fine:group-hover/cell:opacity-100 pointer-fine:focus-within:opacity-100 pointer-fine:has-aria-expanded:opacity-100">
+      <MoreMenu actions={actions} label={copy.calendar.addOn(name)} look="ghost" icon={PlusIcon} trigger={{ "data-day": day }} />
+    </span>
+  );
+}
+
+function MonthCell({ day, name, today, outside, items, busy, rows, selected, parts, onPick, add }: CellProps & { rows: number; selected: string | null; parts: ItemParts; add: MonthAdd | undefined }) {
   const { shown, more } = cellFit(items.length, rows);
   return (
     <fieldset aria-label={name} data-slot="calendar-month-cell" data-day={day} data-today={today ? "" : undefined} data-outside={outside ? "" : undefined} className={cellLook}>
-      <button
-        type="button"
-        data-slot="calendar-month-date"
-        data-day={day}
-        aria-label={name}
-        onClick={(event) => onPick?.(day, event.currentTarget)}
-        className={cn("-m-calendar-chips self-start rounded-full p-calendar-chips", pressLook)}
-      >
-        <DateMark day={day} today={today} outside={outside} />
-      </button>
+      <div className="flex shrink-0 items-start justify-between">
+        <button
+          type="button"
+          data-slot="calendar-month-date"
+          data-day={day}
+          aria-label={name}
+          onClick={(event) => onPick?.(day, event.currentTarget)}
+          className={cn("-m-calendar-chips self-start rounded-full p-calendar-chips", pressLook)}
+        >
+          <DateMark day={day} today={today} outside={outside} />
+        </button>
+        {add && <CellAdd day={day} name={name} add={add} />}
+      </div>
       <div data-slot="calendar-month-items" className="flex min-h-0 flex-1 flex-col gap-calendar-rows">
         {busy ? (
           <Skeleton aria-hidden className="h-calendar-task w-full shrink-0 rounded-item" />

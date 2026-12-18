@@ -29,7 +29,7 @@ import { type GridDragOptions, type GridDragParts, useGridDrag } from "./grid-dr
 import { TaskTick, useShownDone } from "../tasks/TaskTick";
 import { DayCount, HeadTasks, tickableOf, useDayCounts } from "./DayTasks";
 import { ChipText, dayName, type ItemParts, ItemButton, itemLook, Pane, pressLook, type Slot } from "./item-parts";
-import { MonthGrid } from "./MonthGrid";
+import { MonthGrid, type MonthAdd } from "./MonthGrid";
 import { chipLanes, chipsFit, clickSpan, type HeadDay, headDays, minutesAt, pieceKey, type Placed, placeTimed, shortestMinutes as shortest, spanTimes } from "./layout";
 
 export interface WeekItems {
@@ -86,6 +86,7 @@ interface CalendarView extends WeekItems {
   onOpen: (item: DatedItem, opener: HTMLElement) => void;
   plan?: CalendarPlan;
   month?: boolean;
+  add?: MonthAdd;
 }
 
 export type CalendarProps = CalendarView & ((CalendarEdits & { glance?: undefined }) | ({ [Key in keyof CalendarEdits]?: undefined } & { glance: CalendarGlance }));

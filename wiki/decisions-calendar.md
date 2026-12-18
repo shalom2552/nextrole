@@ -49,6 +49,11 @@ Format and numbering: [decisions](decisions.md).
 - A delete outranks pending writes; one gate holds refetches until writes settle (`calendar/write-lines.ts`).
 - Rejected: restoring a cache snapshot on failure, because it undid other drops made meanwhile.
 
-## D108 Day view and List view read the Week's own week reads
+## D108 Day, List and Month views read the Week's own week reads
 - Why: no new request shape, the cache is shared, and a Block over midnight from the day before still draws.
+- Month reads the 4, 5 or 6 weeks its grid covers; a cell's fit and "+N more" are worked out in the browser, after Show and the Routine are taken out.
+- Once the shown month is in, the months before and after are read too, so a swipe or step lands drawn.
+- Month leaves Routine Blocks out: they fill every weekday and push the rest into "+N more". Day, Week and the Planner show them, and Show says so in Month.
+- The dated read takes at most 7 days.
 - Rejected: one request per day or per screen of days, because it adds a request shape and splits the cache.
+- Rejected: a 42-day read cut to 3 items a day on the api (#107), because it cut before Show and the Routine were applied, and only the browser knows how many fit.

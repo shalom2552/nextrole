@@ -1,4 +1,4 @@
-import { type DatedItem, daysAfter } from "@nextrole/shared";
+import { type DatedItem, daysAfter, zonedWall } from "@nextrole/shared";
 import { expect, test } from "vitest";
 import {
   chipLanes,
@@ -483,6 +483,15 @@ test("a move keeps the length, snaps the start and stays inside the day it lands
   expect(moveTimes(utc("2026-12-07", 0, 1440), "2026-12-08", 300, 15, "UTC").span).toEqual({ day: "2026-12-08", top: 0, bottom: 1440 });
   const empty = { start: "2026-12-07T10:00:00.000Z", end: "2026-12-07T10:00:00.000Z" };
   expect(moveTimes(empty, "2026-12-07", 600, 15, "UTC").span).toEqual({ day: "2026-12-07", top: 600, bottom: 615 });
+});
+
+test("a move to another day keeps the wall time across a clock change, and the length", () => {
+  const zone = "America/New_York";
+  const times = { start: "2027-03-12T14:00:00.000Z", end: "2027-03-12T15:30:00.000Z" };
+  const moved = moveTimes(times, "2027-03-15", zonedWall(times.start, zone).minutes, 1, zone).times;
+  expect(moved).toEqual({ start: "2027-03-15T13:00:00.000Z", end: "2027-03-15T14:30:00.000Z" });
+  const odd = { start: "2027-03-12T14:07:00.000Z", end: "2027-03-12T14:52:00.000Z" };
+  expect(moveTimes(odd, "2027-03-15", zonedWall(odd.start, zone).minutes, 1, zone).times).toEqual({ start: "2027-03-15T13:07:00.000Z", end: "2027-03-15T13:52:00.000Z" });
 });
 
 test("a resize keeps the start, snaps the end and never ends at or before the start or after the day", () => {

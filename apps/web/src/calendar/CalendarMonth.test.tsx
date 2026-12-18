@@ -1,7 +1,7 @@
-import { blockValues, contactType, copy, emptyEntityValues } from "@nextrole/shared";
+import { blockType, blockValues, changeToast, contactType, copy, emptyEntityValues, formatClock, reminderOf } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { hold, openAddress } from "../entities/entity-pages-fixtures";
+import { api, hold, openAddress, toastOf } from "../entities/entity-pages-fixtures";
 import { testRecord } from "../entities/fake-api";
 import { address, application, at, blockName, calendarPageHooks, datedReads, onPhone, openCalendar, outreach, prep, setup, zone } from "./calendar-page-fixtures";
 
@@ -189,4 +189,103 @@ test("while its weeks load the month draws its dates and says it is loading; a w
   expect(await screen.findByRole("button", { name: blockName("Side Project") })).toBeDefined();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(region.getAttribute("aria-busy")).toBe("false");
+});
+
+const thursday = "Thursday, December 10";
+const addTo = (name: string) => within(cell(name)).getByRole("button", { name: copy.calendar.addOn(name) });
+
+test("a cell's Add menu drafts a Block on that day, or opens the day's sheet to add a Task; no Task action with Tasks hidden", async () => {
+  await openCalendar("/calendar?view=month");
+  await screen.findByRole("button", { name: blockName("Outreach") });
+
+  fireEvent.click(addTo(thursday));
+  fireEvent.click(await screen.findByRole("menuitem", { name: copy.records.page.new(copy.terms.block) }));
+  const draft = await screen.findByRole("dialog", { name: copy.records.page.new(copy.terms.block) });
+  expect((screen.getByLabelText(copy.common.date) as HTMLInputElement).value).toBe("2026-12-10");
+  fireEvent.click(within(draft).getByRole("button", { name: copy.common.close }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: copy.records.page.new(copy.terms.block) })).toBeNull());
+
+  fireEvent.click(addTo(thursday));
+  fireEvent.click(await screen.findByRole("menuitem", { name: copy.records.tasks.add }));
+  const sheet = await screen.findByRole("dialog", { name: thursday });
+  await waitFor(() => expect(document.activeElement).toBe(within(sheet).getByRole("textbox", { name: copy.records.tasks.add })));
+  fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: thursday })).toBeNull());
+
+  fireEvent.click(screen.getByRole("button", { name: copy.calendar.show }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: copy.terms.task.title.many }));
+  fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+  fireEvent.click(addTo(thursday));
+  await screen.findByRole("menuitem", { name: copy.records.page.new(copy.terms.block) });
+  expect(screen.queryByRole("menuitem", { name: copy.records.tasks.add })).toBeNull();
+});
+
+function aimAt(target: () => HTMLElement) {
+  const before = Object.getOwnPropertyDescriptor(document, "elementFromPoint");
+  Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => target() });
+  restores.push(() => {
+    if (before) Object.defineProperty(document, "elementFromPoint", before);
+    else Reflect.deleteProperty(document, "elementFromPoint");
+  });
+}
+
+function lift(chip: HTMLElement, pointerType = "mouse") {
+  fireEvent.pointerDown(chip, { pointerId: 1, pointerType, isPrimary: true, button: 0, clientX: 10, clientY: 10 });
+  fireEvent.pointerMove(window, { pointerId: 1, pointerType, clientX: 300, clientY: 40 });
+}
+
+const drop = () => fireEvent.pointerUp(window, { pointerId: 1, clientX: 300, clientY: 40 });
+const blockPatches = () => api.writes.filter((write) => write.method === "PATCH" && write.url.startsWith(`/api/entities/${blockType.slug}/`));
+const said = () => document.querySelector("[data-slot=calendar][data-month] [aria-live]")?.textContent;
+
+test("a drag of a Block chip to another day keeps its time and says it moved with Undo; a repeating Block's day asks the scope; Escape puts it back", async () => {
+  const weekly = reminderOf({ at: at("2026-11-30", 15), timed: true }, "weekly", { days: [1] });
+  const calls = testRecord(85, { ...emptyEntityValues(blockType), name: "Calls", color: null, ...blockValues({ start: at("2026-11-30", 15), end: at("2026-11-30", 16) }, weekly) });
+  setup({ blocks: [outreach, calls] });
+  await openCalendar("/calendar?view=month");
+  aimAt(() => cell(thursday));
+  const chipOf = (title: string) => within(cell("Monday, December 7")).getByRole("button", { name: blockName(title) });
+  await waitFor(() => chipOf("Calls"));
+
+  lift(chipOf("Outreach"));
+  expect(cell(thursday).dataset.drop).toBe("");
+  expect(chipOf("Outreach").dataset.dragged).toBe("");
+  fireEvent.keyDown(window, { key: "Escape" });
+  drop();
+  expect(cell(thursday).dataset.drop).toBeUndefined();
+  expect(chipOf("Outreach").dataset.dragged).toBeUndefined();
+  expect(said()).toBe(copy.calendar.putBack("Outreach"));
+  expect(blockPatches()).toEqual([]);
+
+  lift(chipOf("Outreach"));
+  drop();
+  await waitFor(() => expect(blockPatches()).toEqual([{ method: "PATCH", url: `/api/entities/blocks/${outreach.id}`, body: blockValues({ start: at("2026-12-10", 9), end: at("2026-12-10", 10) }) }]));
+  expect(said()).toBe(copy.calendar.movedTo("Outreach", thursday, copy.calendar.timeRange(formatClock(at("2026-12-10", 9), zone), formatClock(at("2026-12-10", 10), zone))));
+  const toast = toastOf(await screen.findByText(changeToast({ kind: "moved", thing: copy.terms.block }) as string));
+  expect(within(toast).getByRole("button", { name: copy.common.undo })).toBeDefined();
+
+  lift(chipOf("Calls"));
+  drop();
+  const asked = await screen.findByRole("alertdialog", { name: copy.calendar.repeatScope.moveTitle("Calls") });
+  fireEvent.click(within(asked).getByRole("button", { name: copy.calendar.repeatScope.day }));
+  await waitFor(() =>
+    expect(blockPatches().at(-1)).toEqual({
+      method: "PATCH",
+      url: `/api/entities/blocks/${calls.id}/days/2026-12-07`,
+      body: { scope: "day", values: blockValues({ start: at("2026-12-10", 15), end: at("2026-12-10", 16) }), timeZone: zone, weekStart: "monday" },
+    }),
+  );
+});
+
+test("a touch on a chip opens it and drags nothing", async () => {
+  await openCalendar("/calendar?view=month");
+  aimAt(() => cell(thursday));
+  const chip = await within(cell("Monday, December 7")).findByRole("button", { name: blockName("Outreach") });
+  lift(chip, "touch");
+  expect(cell(thursday).dataset.drop).toBeUndefined();
+  expect(chip.dataset.dragged).toBeUndefined();
+  fireEvent.pointerUp(window, { pointerId: 1, pointerType: "touch", clientX: 300, clientY: 40 });
+  fireEvent.click(chip);
+  expect(await screen.findByRole("dialog", { name: "Outreach" })).toBeDefined();
+  expect(blockPatches()).toEqual([]);
 });

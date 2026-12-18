@@ -231,6 +231,10 @@ function CalendarDays({ settings }: { settings: Settings }) {
     });
     return () => cancelAnimationFrame(frame);
   }, [at]);
+  const monthAdd = useMemo(
+    () => ({ block: editing.addOn, task: tasksShown ? (on: string, anchor: HTMLElement) => setOpenDay({ day: on, anchor, open: true, overBlocks: false, adding: true }) : undefined }),
+    [editing.addOn, tasksShown],
+  );
   const head: CalendarHead = { openDay: length > 1 ? drill : undefined, openMore: press, openTasks, look: headLook };
   const sheet = useMemo(() => {
     if (!openDay) return null;
@@ -400,6 +404,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
               previous={month ? previousMonth : previousWeek}
               next={month ? nextMonth : nextWeek}
               month={month}
+              add={month ? monthAdd : undefined}
               timeZone={timeZone}
               today={today}
               hours={hours}

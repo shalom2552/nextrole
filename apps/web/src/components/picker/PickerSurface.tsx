@@ -301,6 +301,7 @@ function focusList(content: HTMLElement) {
   (
     start?.querySelector<HTMLElement>(chosenRadio) ??
     start?.querySelector<HTMLElement>("[role=radio]") ??
+    start?.querySelector<HTMLElement>(":is(input, textarea):not([tabindex='-1'])") ??
     content.querySelector<HTMLElement>(pickerStart) ??
     content.querySelector<HTMLElement>(chosenRadio) ??
     content.querySelector<HTMLElement>("[role=menu] [role^=menuitem]") ??
