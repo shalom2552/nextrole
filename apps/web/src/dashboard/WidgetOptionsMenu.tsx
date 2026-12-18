@@ -46,9 +46,10 @@ export function WidgetOptionsMenu({ shown, parts, pick, card, hideEmpty, open, o
       className="w-filter-menu"
       afterClose={() => {
         pick.afterClose();
-        if (!removing.current) return;
+        if (!removing.current) return false;
         removing.current = false;
         card.remove();
+        return true;
       }}
       trigger={<IconButton label={name} icon={SettingsIcon} data-edit-control="options" />}
     >
@@ -143,7 +144,7 @@ function OptionsBody({ shown: { kind }, parts, pick, inSheet, close, cardItems, 
   return Menu ? (
     <Menu {...parts} save={save} touch={inSheet} close={close} openOption={openOption} cardItems={cardItems} cardFooter={cardFooter} />
   ) : (
-    <PickLists name={name} picks={picks} options={options} touch={inSheet} onPick={change} first={queries[0] && queryValue(queries[0][0])} after={cardItems} footer={cardFooter}>
+    <PickLists name={name} picks={picks} options={options} touch={inSheet} onPick={change} after={cardItems} footer={cardFooter}>
       {queries.map(([key, option]) => (
         <QueryItem key={key} name={key} option={option} value={options[key]} touch={inSheet} onOpen={() => openOption(key)} />
       ))}
@@ -184,15 +185,14 @@ interface PickListsProps {
   options: Readonly<Record<string, unknown>>;
   touch: boolean;
   onPick: (key: string, value: unknown) => void;
-  first?: string | undefined;
   after: ReactNode;
   footer: ReactNode;
   children?: ReactNode;
 }
 
-function PickLists({ name, picks, options, touch, onPick, first, after, footer, children }: PickListsProps) {
+function PickLists({ name, picks, options, touch, onPick, after, footer, children }: PickListsProps) {
   return (
-    <PickerCommand defaultValue={first}>
+    <PickerCommand unlit>
       <PickerList label={name} touch={touch}>
         {children}
         {picks.map(([key, option]) => (

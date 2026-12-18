@@ -1,8 +1,6 @@
-import { copy, type Widget, type Width } from "@nextrole/shared";
-import { Trash2Icon } from "lucide-react";
+import type { Widget, Width } from "@nextrole/shared";
 import { type CSSProperties, memo, useState } from "react";
 import { cn } from "@/lib/utils";
-import { IconButton } from "../../components/IconButton";
 import type { Place } from "../drag/board-move";
 import { hidesWhenEmpty, type WidgetKind } from "../kind";
 import { EmptyReport } from "../WidgetEmpty";
@@ -41,8 +39,6 @@ interface WidgetCardProps {
 
 export const slotLook = "rounded-card outline outline-dashed outline-rule-strong -outline-offset-1";
 
-const words = copy.dashboard.edit;
-
 export const WidgetCard = memo(function WidgetCard({ widget, kind, title, width, register, acts, edit, columns = 1, lifted = false, held = false }: WidgetCardProps) {
   const shown = { widget, kind, title };
   const [empty, setEmpty] = useState(false);
@@ -68,13 +64,7 @@ export const WidgetCard = memo(function WidgetCard({ widget, kind, title, width,
       className={cn("col-span-(--card-width) grid min-w-0 rounded-card data-lifted:shadow-lg", held && [slotLook, "*:invisible"])}
     >
       <EmptyReport.Provider value={setEmpty}>
-        <WidgetFrame
-          shown={shown}
-          menu={menu}
-          empty={empty}
-          editControls={edit && <IconButton label={words.named.remove(title)} tooltip={words.remove} icon={Trash2Icon} data-edit-control="remove" onClick={menu.remove} />}
-          saveInDraft={edit && ((options) => edit.setOptions(widget.id, options))}
-        />
+        <WidgetFrame shown={shown} menu={menu} empty={empty} editing={edit !== undefined} saveInDraft={edit && ((options) => edit.setOptions(widget.id, options))} />
       </EmptyReport.Provider>
     </div>
   );

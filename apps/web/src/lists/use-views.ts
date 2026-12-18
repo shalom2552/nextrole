@@ -18,7 +18,7 @@ export interface ViewsHandle {
   reset: () => void;
   rename: (id: string, name: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
-  reorder: (tabs: readonly (string | null)[]) => Promise<void>;
+  reorder: (tabs: readonly (string | null)[], madeDefault?: boolean) => Promise<void>;
 }
 
 const viewName = (n: number) => copy.lists.views.defaultName(n);
@@ -82,10 +82,10 @@ export function useViews(type: EntityType, views: LoadingQuery<readonly SavedVie
   );
 
   const reorder = useCallback(
-    async (tabs: readonly (string | null)[]) => {
+    async (tabs: readonly (string | null)[], madeDefault = false) => {
       const all = loaded?.find(({ key }) => key === allViewKey)?.id;
       pin();
-      await sendOrder(tabs.flatMap((id) => id ?? all ?? []));
+      await sendOrder({ ids: tabs.flatMap((id) => id ?? all ?? []), madeDefault });
     },
     [loaded, pin, sendOrder],
   );

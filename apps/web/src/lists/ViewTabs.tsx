@@ -202,10 +202,10 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
     (slide?.pick ?? onSwitch)(id);
   }
 
-  async function arrange(keys: string[], name: string): Promise<boolean> {
+  async function arrange(keys: string[], name: string, madeDefault = false): Promise<boolean> {
     setOrder(keys);
     try {
-      await onReorder(keys.map(idOf));
+      await onReorder(keys.map(idOf), madeDefault);
       return true;
     } catch (error) {
       showErrorToast(error, copy.lists.views.moveError(name));
@@ -217,7 +217,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
 
   function makeDefault(tab: Tab) {
     const key = keyOf(tab.id);
-    return arrange([key, ...tabKeys.filter((other) => other !== key)], tab.name);
+    return arrange([key, ...tabKeys.filter((other) => other !== key)], tab.name, true);
   }
 
   function move({ active, over }: DragEndEvent) {
@@ -286,14 +286,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
                       </span>
                     </span>
                     {on && marked && <span aria-hidden data-slot="unsaved-cue" className="size-cue shrink-0 rounded-chip bg-primary-ink" />}
-                    {menu && (
-                      <span
-                        aria-hidden
-                        className="absolute inset-y-0 right-0 flex items-center rounded-r-item bg-linear-to-r from-transparent to-segment-thumb to-25% pr-segment-x pl-segment-x opacity-0 transition-opacity group-hover/tab:opacity-100"
-                      >
-                        <ChevronDownIcon className="size-icon text-faint" />
-                      </span>
-                    )}
+                    {menu && <ChevronDownIcon aria-hidden className="hidden size-icon shrink-0 text-faint opacity-0 transition-opacity group-hover/tab:opacity-100 pointer-fine:block" />}
                   </button>
                 );
                 const onOpenChange = (next: boolean) => {

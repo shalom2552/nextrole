@@ -228,14 +228,14 @@ test("Show in the settings sends one options edit and reads that many rows", asy
   await waitFor(() => expect(asked.some((url) => url.includes("show=10&"))).toBe(true));
 });
 
-test("the settings list View first, highlighted when they open, and picking the Show a Widget already has writes nothing", async () => {
+test("the settings list View first, with no row highlighted when they open, and picking the Show a Widget already has writes nothing", async () => {
   const api = await openDashboard([placed(1, { view: recruiters.id })], { cuts: { [recruiters.id]: cutOf(recruiters) } });
 
   fireEvent.click(await screen.findByRole("button", { name: kinds.settings(recruiters.name) }));
   const menu = await screen.findByRole("dialog", { name: kinds.settings(recruiters.name) });
   const options = await within(menu).findAllByRole("option");
   expect(options[0]?.textContent).toBe(`${words.options.view}${recruiters.name}`);
-  expect(options[0]?.getAttribute("aria-selected")).toBe("true");
+  expect(options.some((option) => option.getAttribute("aria-selected") === "true")).toBe(false);
   fireEvent.click(within(menu).getByRole("radio", { name: "5" }));
   await act(async () => {});
 

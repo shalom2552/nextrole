@@ -7,6 +7,7 @@ import {
   dayOnlyAt,
   emptyEntityValues,
   type EntityRecord,
+  followUpsPath,
   interactionType,
   nextReminder,
   noteType,
@@ -285,6 +286,22 @@ test("a failed Done on a Note's row shows one error, and the row and the focus o
   expect(document.activeElement).toBe(within(rowOf(panel, "Update CV")).getByRole("button", { name: done.label("Update CV") }));
 });
 
+test("a due Follow-Up's row has the Follow-Ups Due Done beside Dismiss and no read toggle, and Done clears the Follow-Up and the row leaves", async () => {
+  const due = new Date(Date.now() - 2 * hourMs).toISOString();
+  const lena = contact(1, "Lena Hartmann", { followUp: { at: due, timed: true, note: null } });
+  serveRecords({ contacts: [lena] });
+  const panel = await openInboxOnContacts(1);
+  const title = words.followUpDue.title("Lena Hartmann");
+  const done = copy.dashboard.kinds.followUpsDue.done;
+
+  expect(actionOrder(rowOf(panel, title))).toEqual([done.label("Lena Hartmann"), words.dismiss]);
+  fireEvent.click(within(rowOf(panel, title)).getByRole("button", { name: done.label("Lena Hartmann") }));
+
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: followUpsPath, body: { records: [{ type: "contacts", id: lena.id }], followUp: null } }));
+  await waitFor(() => expect(within(panel).queryByText(title)).toBeNull());
+  expect(await screen.findByText(changeToast({ kind: "done", thing: copy.terms.followUp }) as string)).toBeDefined();
+});
+
 test("an open Task with a time rings as a Task and opens it, a day-only one does not, and Done ticks the Task and the row leaves", async () => {
   const task = (n: number, title: string, day: object) => testRecord(n, { ...emptyEntityValues(taskType), title, state: "open", day });
   const portfolio = task(30, "Send the portfolio", { at: new Date(Date.now() - hourMs).toISOString(), timed: true, repeat: "never", days: [], anchor: null });
@@ -327,16 +344,26 @@ test("a ringing Task's row opens the Task", async () => {
 
 const controlName = (control: Element) => (control.tagName === "A" ? "A" : (control.getAttribute("aria-label") ?? control.textContent));
 
+const actionOrder = (row: HTMLElement) => within(row).getAllByRole("button").map(controlName);
+
 const rowOf = (panel: HTMLElement, title: string) => within(panel).getByText(title).closest('[data-slot="notification-row"]') as HTMLElement;
 
 const stateWrites = () => api.writes.filter((write) => write.url === "/api/notifications/state").map((write) => write.body);
 
-const dueContact = (n: number, name: string) => contact(n, name, { followUp: { at: new Date(Date.now() - (n + 1) * hourMs).toISOString(), timed: true, note: null } });
+const soonCall = (n: number, name: string) => ({
+  person: contact(n, name),
+  call: interaction(n + 10, { occurredAt: new Date(Date.now() + (30 - n) * 60_000).toISOString(), contacts: [testId(n)] }, new Date(Date.now() - dayMs).toISOString()),
+});
+
+const serveCalls = (calls: ReturnType<typeof soonCall>[], settings?: Record<string, unknown>) =>
+  serveRecords({ contacts: calls.map(({ person }) => person), interactions: calls.map(({ call }) => call) }, settings);
+
+const callTitle = (name: string) => copy.records.interactions.name("call", "outgoing", [name]);
 
 test("a row's check marks it read and then unread again, and the bell and tabs follow", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  serveCalls([soonCall(1, "Lena Hartmann"), soonCall(2, "Amit Levi")]);
   const panel = await openInboxOnContacts(2);
-  const lena = words.followUpDue.title("Lena Hartmann");
+  const lena = callTitle("Lena Hartmann");
   await within(panel).findByText(lena);
 
   expect(rowOf(panel, lena).querySelector('[data-slot="notification-dot"][aria-hidden="true"]')).not.toBeNull();
@@ -348,7 +375,7 @@ test("a row's check marks it read and then unread again, and the bell and tabs f
   expect(rowOf(panel, lena).querySelector('[data-slot="notification-dot"]')).toBeNull();
   expect(within(panel).getByRole("radio", { name: `${words.unread} 1` })).toBeDefined();
   expect(screen.getByRole("button", { name: words.named(1) })).toBeDefined();
-  expect(stateWrites().at(-1)).toMatchObject({ items: [{ key: expect.stringContaining("followUpDue:contacts:") }], read: true });
+  expect(stateWrites().at(-1)).toMatchObject({ items: [{ key: expect.stringContaining("planned:") }], read: true });
 
   fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.markUnread }));
 
@@ -359,9 +386,9 @@ test("a row's check marks it read and then unread again, and the bell and tabs f
 });
 
 test("a row's check shows it read and counts it at once, before the server answers", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  serveCalls([soonCall(1, "Lena Hartmann"), soonCall(2, "Amit Levi")]);
   const panel = await openInboxOnContacts(2);
-  const lena = words.followUpDue.title("Lena Hartmann");
+  const lena = callTitle("Lena Hartmann");
   await within(panel).findByText(lena);
   const served = globalThis.fetch;
   let answer = () => {};
@@ -384,7 +411,7 @@ test("a row's check shows it read and counts it at once, before the server answe
 });
 
 test("Mark All Read marks every Notification on the server, then waits for something unread", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  serveCalls([soonCall(1, "Lena Hartmann"), soonCall(2, "Amit Levi")]);
   const panel = await openInboxOnContacts(2);
   const markAll = await within(panel).findByRole("button", { name: words.markAllRead });
   expect(markAll.getAttribute("aria-disabled")).toBeNull();
@@ -404,9 +431,9 @@ test("Mark All Read marks every Notification on the server, then waits for somet
 });
 
 test("Dismiss takes the row out at once with Undo, and Undo brings it back as read as it was", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi"), dueContact(3, "Noa Cohen")] });
+  serveCalls([soonCall(1, "Lena Hartmann"), soonCall(2, "Amit Levi"), soonCall(3, "Noa Cohen")]);
   const panel = await openInboxOnContacts(3);
-  const lena = words.followUpDue.title("Lena Hartmann");
+  const lena = callTitle("Lena Hartmann");
   await within(panel).findByText(lena);
   fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.markRead }));
   await within(rowOf(panel, lena)).findByRole("button", { name: words.markUnread });
@@ -419,13 +446,13 @@ test("Dismiss takes the row out at once with Undo, and Undo brings it back as re
   expect(stateWrites().at(-1)).toMatchObject({ dismissed: true });
   expect(stateWrites().at(-1)).not.toHaveProperty("read");
   expect(within(panel).getByRole("radio", { name: `${words.all} 2` })).toBeDefined();
-  expect(document.activeElement).toBe(within(panel).getByRole("link", { name: named(words.followUpDue.title("Amit Levi")) }));
+  expect(document.activeElement).toBe(within(panel).getByRole("link", { name: named(callTitle("Amit Levi")) }));
   const toast = await screen.findByText(words.dismissed);
 
   fireEvent.click(within(toast.closest("[data-sonner-toast]") as HTMLElement).getByRole("button", { name: copy.app.undo.button }));
 
   expect(await within(panel).findByText(lena)).toBeDefined();
-  expect(stateWrites().at(-1)).toMatchObject({ items: [{ key: expect.stringContaining("followUpDue:contacts:") }], dismissed: false });
+  expect(stateWrites().at(-1)).toMatchObject({ items: [{ key: expect.stringContaining("planned:") }], dismissed: false });
   expect(within(rowOf(panel, lena)).getByRole("button", { name: words.markUnread })).toBeDefined();
   expect(within(panel).getByRole("radio", { name: `${words.unread} 2` })).toBeDefined();
 });
@@ -456,7 +483,7 @@ test("It Happened takes the row out with a toast that says it happened, and its 
 });
 
 test("after the last row of a list leaves, focus goes to the row before it, then to the tabs", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  serveCalls([soonCall(1, "Lena Hartmann"), soonCall(2, "Amit Levi")]);
   const panel = await openInboxOnContacts(2);
   fireEvent.click(await within(panel).findByRole("radio", { name: `${words.unread} 2` }));
   const last = rows(panel).at(-1) as HTMLElement;
@@ -484,9 +511,9 @@ function intercept(url: string, answer: () => Response) {
 }
 
 test("Tab goes from a row's link to its read toggle and Dismiss, then on to the next row", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  serveCalls([soonCall(1, "Lena Hartmann"), soonCall(2, "Amit Levi")]);
   const panel = await openInboxOnContacts(2);
-  await within(panel).findByText(words.followUpDue.title("Lena Hartmann"));
+  await within(panel).findByText(callTitle("Lena Hartmann"));
 
   const list = panel.querySelector("ul") as HTMLElement;
   const order = [...list.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")].map(controlName);
@@ -495,10 +522,10 @@ test("Tab goes from a row's link to its read toggle and Dismiss, then on to the 
 });
 
 test("after a read change, Ctrl+Z still asks the server to undo its last change, and no toast offers Undo", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] });
+  serveCalls([soonCall(1, "Lena Hartmann")]);
   const undone = intercept("/api/changes/undo-latest", () => Response.json({ undone: { id: "c1", label: "Name changed" } }));
   const panel = await openInboxOnContacts(1);
-  const lena = words.followUpDue.title("Lena Hartmann");
+  const lena = callTitle("Lena Hartmann");
   await within(panel).findByText(lena);
   const read = within(rowOf(panel, lena)).getByRole("button", { name: words.markRead });
 
@@ -513,10 +540,10 @@ test("after a read change, Ctrl+Z still asks the server to undo its last change,
 });
 
 test("a failed change keeps the list as the server has it and says what failed", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] });
+  serveCalls([soonCall(1, "Lena Hartmann")]);
   intercept("/api/notifications/state", () => Response.json({ message: "Nope." }, { status: 400 }));
   const panel = await openInboxOnContacts(1);
-  const lena = words.followUpDue.title("Lena Hartmann");
+  const lena = callTitle("Lena Hartmann");
   await within(panel).findByText(lena);
 
   fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.dismiss }));
@@ -528,9 +555,9 @@ test("a failed change keeps the list as the server has it and says what failed",
 });
 
 test("an Undo the server could not carry out says so", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  serveCalls([soonCall(1, "Lena Hartmann"), soonCall(2, "Amit Levi")]);
   const panel = await openInboxOnContacts(2);
-  const lena = words.followUpDue.title("Lena Hartmann");
+  const lena = callTitle("Lena Hartmann");
   await within(panel).findByText(lena);
   fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.dismiss }));
   const toast = await screen.findByText(words.dismissed);
@@ -548,9 +575,9 @@ test("an Undo the server could not carry out says so", async () => {
 });
 
 test("a dismiss the server skipped keeps its row and says nothing was dismissed", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] });
+  serveCalls([soonCall(1, "Lena Hartmann")]);
   const panel = await openInboxOnContacts(1);
-  const lena = words.followUpDue.title("Lena Hartmann");
+  const lena = callTitle("Lena Hartmann");
   await within(panel).findByText(lena);
   const served = globalThis.fetch;
   let posted = 0;
@@ -569,14 +596,14 @@ test("a dismiss the server skipped keeps its row and says nothing was dismissed"
 });
 
 test("the Unread tab reads unread ones again after a change, and a row read there leaves at once", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  serveCalls([soonCall(1, "Lena Hartmann"), soonCall(2, "Amit Levi")]);
   const served = globalThis.fetch;
   const calls = vi.fn((url: string, init?: RequestInit) => served(url, init));
   vi.stubGlobal("fetch", calls);
   const unreadReads = () => calls.mock.calls.filter(([url]) => url.startsWith("/api/notifications?") && url.includes("unread=true")).length;
   const panel = await openInboxOnContacts(2);
   fireEvent.click(await within(panel).findByRole("radio", { name: `${words.unread} 2` }));
-  const lena = words.followUpDue.title("Lena Hartmann");
+  const lena = callTitle("Lena Hartmann");
   await within(panel).findByText(lena);
   const before = unreadReads();
 
@@ -588,9 +615,9 @@ test("the Unread tab reads unread ones again after a change, and a row read ther
 });
 
 test("a status by the bell says the unread count when a Notification arrives, not on load nor when the user's own action raises it", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] });
+  serveCalls([soonCall(1, "Lena Hartmann")]);
   const panel = await openInboxOnContacts(1);
-  const lena = words.followUpDue.title("Lena Hartmann");
+  const lena = callTitle("Lena Hartmann");
   await within(panel).findByText(lena);
   const said = () => document.querySelector('[data-slot="notifications-said"][aria-live="polite"]')?.textContent;
   expect(said()).toBe("");
@@ -605,7 +632,9 @@ test("a status by the bell says the unread count when a Notification arrives, no
   await screen.findByRole("button", { name: words.named(1) });
   expect(said()).toBe("");
 
-  api.records.contacts?.push(dueContact(2, "Amit Levi"));
+  const amit = soonCall(2, "Amit Levi");
+  api.records.contacts?.push(amit.person);
+  api.records.interactions?.push(amit.call);
   focusManager.setFocused(false);
   focusManager.setFocused(true);
 
@@ -613,7 +642,7 @@ test("a status by the bell says the unread count when a Notification arrives, no
 });
 
 test("the digest opens the Dashboard, closes the inbox and marks it read, and its detail may take two lines", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] }, { notifyDigest: true, digestTime: "00:00" });
+  serveCalls([soonCall(1, "Lena Hartmann")], { notifyDigest: true, digestTime: "00:00" });
   const panel = await openInboxOnContacts(2);
   const digest = await within(panel).findByRole("link", { name: named(words.digest.title) });
   expect(digest.getAttribute("href")).toBe("/");
@@ -628,12 +657,10 @@ test("the digest opens the Dashboard, closes the inbox and marks it read, and it
   expect(await screen.findByRole("button", { name: words.named(1) })).toBeDefined();
 });
 
-const actionOrder = (row: HTMLElement) => within(row).getAllByRole("button").map(controlName);
-
 test("on desktop a row shows its read toggle, then Dismiss, each described by the row's title", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] });
+  serveCalls([soonCall(1, "Lena Hartmann")]);
   const panel = await openInboxOnContacts(1);
-  const lena = words.followUpDue.title("Lena Hartmann");
+  const lena = callTitle("Lena Hartmann");
   await within(panel).findByText(lena);
 
   expect(actionOrder(rowOf(panel, lena))).toEqual([words.markRead, words.dismiss]);
@@ -642,10 +669,10 @@ test("on desktop a row shows its read toggle, then Dismiss, each described by th
 });
 
 test("on a phone a row shows its read toggle, then Dismiss, and a digest's wrapped detail is clamped to the row and opens the Dashboard", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] }, { notifyDigest: true, digestTime: "00:00" });
+  serveCalls([soonCall(1, "Lena Hartmann")], { notifyDigest: true, digestTime: "00:00" });
   window.innerWidth = 360;
   const sheet = await openInboxOnContacts(2);
-  const lena = words.followUpDue.title("Lena Hartmann");
+  const lena = callTitle("Lena Hartmann");
   await within(sheet).findByText(lena);
 
   expect(actionOrder(rowOf(sheet, lena))).toEqual([words.markRead, words.dismiss]);
@@ -677,10 +704,10 @@ const swipe = (row: HTMLElement, by: number) => {
 };
 
 test("on a phone a row swiped right is marked read and stays open, and one swiped left is dismissed with Undo", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] });
+  serveCalls([soonCall(1, "Lena Hartmann")]);
   window.innerWidth = 360;
   const sheet = await openInboxOnContacts(1);
-  const lena = words.followUpDue.title("Lena Hartmann");
+  const lena = callTitle("Lena Hartmann");
   await within(sheet).findByText(lena);
 
   swipe(rowOf(sheet, lena), 300);
@@ -694,10 +721,10 @@ test("on a phone a row swiped right is marked read and stays open, and one swipe
 });
 
 test("on a phone a short swipe, a vertical drag and a drag from a row's buttons do nothing", async () => {
-  serveRecords({ contacts: [dueContact(2, "Mara Lind")] });
+  serveCalls([soonCall(2, "Mara Lind")]);
   window.innerWidth = 360;
   const sheet = await openInboxOnContacts(1);
-  const mara = words.followUpDue.title("Mara Lind");
+  const mara = callTitle("Mara Lind");
   await within(sheet).findByText(mara);
   const row = rowOf(sheet, mara);
 
@@ -717,9 +744,9 @@ test("on a phone a short swipe, a vertical drag and a drag from a row's buttons 
 });
 
 test("on desktop a row does not swipe", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] });
+  serveCalls([soonCall(1, "Lena Hartmann")]);
   const panel = await openInboxOnContacts(1);
-  const lena = words.followUpDue.title("Lena Hartmann");
+  const lena = callTitle("Lena Hartmann");
   await within(panel).findByText(lena);
 
   drag(rowOf(panel, lena), rowOf(panel, lena).firstElementChild as HTMLElement, [
@@ -744,9 +771,9 @@ test("the popover keeps the tallest height it reached while open", async () => {
     disconnect() {}
   } as unknown as typeof ResizeObserver;
   try {
-    serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+    serveCalls([soonCall(1, "Lena Hartmann"), soonCall(2, "Amit Levi")]);
     const panel = await openInboxOnContacts(2);
-    await within(panel).findByText(words.followUpDue.title("Lena Hartmann"));
+    await within(panel).findByText(callTitle("Lena Hartmann"));
     let height = 420;
     panel.getBoundingClientRect = () => new DOMRect(0, 0, 0, height);
     const resized = () => {
@@ -766,9 +793,9 @@ test("the popover keeps the tallest height it reached while open", async () => {
 });
 
 test("Dismiss All dismisses every Notification with one Undo that brings back only those, and waits for something to dismiss", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi"), dueContact(3, "Noa Cohen")] });
+  serveCalls([soonCall(1, "Lena Hartmann"), soonCall(2, "Amit Levi"), soonCall(3, "Noa Cohen")]);
   const panel = await openInboxOnContacts(3);
-  const noa = words.followUpDue.title("Noa Cohen");
+  const noa = callTitle("Noa Cohen");
   await within(panel).findByText(noa);
   fireEvent.click(within(rowOf(panel, noa)).getByRole("button", { name: words.dismiss }));
   await waitFor(() => expect(rows(panel)).toHaveLength(2));
@@ -796,9 +823,9 @@ test("Dismiss All dismisses every Notification with one Undo that brings back on
 });
 
 test("a list read already on its way when a change lands does not bring the dismissed rows back", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  serveCalls([soonCall(1, "Lena Hartmann"), soonCall(2, "Amit Levi")]);
   const panel = await openInboxOnContacts(2);
-  await within(panel).findByText(words.followUpDue.title("Lena Hartmann"));
+  await within(panel).findByText(callTitle("Lena Hartmann"));
   const served = globalThis.fetch;
   let release = () => {};
   let held = false;
@@ -833,9 +860,9 @@ function answerStateWith(change: (body: { items?: unknown[] }) => object) {
 }
 
 test("a Dismiss All Undo that brings back fewer than it dismissed says how many it could not restore", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  serveCalls([soonCall(1, "Lena Hartmann"), soonCall(2, "Amit Levi")]);
   const panel = await openInboxOnContacts(2);
-  await within(panel).findByText(words.followUpDue.title("Lena Hartmann"));
+  await within(panel).findByText(callTitle("Lena Hartmann"));
   fireEvent.click(within(panel).getByRole("button", { name: words.dismissAll }));
   const toast = await screen.findByText(words.dismissedAll(2));
   answerStateWith((body) => ({ ...body, items: body.items?.slice(0, 1) }));
@@ -848,9 +875,9 @@ test("a Dismiss All Undo that brings back fewer than it dismissed says how many 
 });
 
 test("a Dismiss All Undo that brings back none says the undo failed", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  serveCalls([soonCall(1, "Lena Hartmann"), soonCall(2, "Amit Levi")]);
   const panel = await openInboxOnContacts(2);
-  await within(panel).findByText(words.followUpDue.title("Lena Hartmann"));
+  await within(panel).findByText(callTitle("Lena Hartmann"));
   fireEvent.click(within(panel).getByRole("button", { name: words.dismissAll }));
   const toast = await screen.findByText(words.dismissedAll(2));
   answerStateWith((body) => ({ ...body, items: [] }));
@@ -886,10 +913,10 @@ test("a dismiss the server skipped on the Unread tab, of a row the All list does
 });
 
 test("Mark All Read offers Undo, which marks unread again only the ones it marked, outside Ctrl+Z's history", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi"), dueContact(3, "Noa Cohen")] });
+  serveCalls([soonCall(1, "Lena Hartmann"), soonCall(2, "Amit Levi"), soonCall(3, "Noa Cohen")]);
   const undone = intercept("/api/changes/undo-latest", () => Response.json({ undone: { id: "c1", label: "Name changed" } }));
   const panel = await openInboxOnContacts(3);
-  const lena = words.followUpDue.title("Lena Hartmann");
+  const lena = callTitle("Lena Hartmann");
   await within(panel).findByText(lena);
   fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.markRead }));
   await screen.findByRole("button", { name: words.named(2) });
@@ -907,10 +934,10 @@ test("Mark All Read offers Undo, which marks unread again only the ones it marke
 });
 
 test("Ctrl+Z while a dismiss's Undo toast shows runs that Undo and nothing else, then works on the history again", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  serveCalls([soonCall(1, "Lena Hartmann"), soonCall(2, "Amit Levi")]);
   const undone = intercept("/api/changes/undo-latest", () => Response.json({ undone: { id: "c1", label: "Name changed" } }));
   const panel = await openInboxOnContacts(2);
-  const lena = words.followUpDue.title("Lena Hartmann");
+  const lena = callTitle("Lena Hartmann");
   await within(panel).findByText(lena);
   fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.dismiss }));
   await screen.findByText(words.dismissed);

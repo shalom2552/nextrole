@@ -125,7 +125,7 @@ export function DashboardPage() {
         const at = dashboard.widgets.findIndex((widget) => widget.id === id);
         const widget = dashboard.widgets[at];
         if (!widget) return;
-        focusAfter(dashboard, id, "remove");
+        focusAfter(dashboard, id, "options");
         change((current) => removeCard(current, id));
         showUndoToast(changeToast(removedSaid) ?? "", () => change((current) => restored(current, widget, at)), { outsideJournal: true });
       },

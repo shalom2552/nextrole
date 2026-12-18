@@ -247,7 +247,7 @@ test("the list opens on the first tab; Make Default moves the current tab first 
   await waitFor(() => expect(order()).toEqual(["Mine", copy.lists.views.all]));
   expect(names()).toEqual(["Mine", copy.lists.views.all]);
   expect(selected()).toBe("Mine");
-  const toast = toastOf(await screen.findByText(changeToast({ kind: "reordered", thing: copy.terms.view }) as string));
+  const toast = toastOf(await screen.findByText(changeToast({ kind: "madeDefault", thing: copy.terms.view }) as string));
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(api.fetch.mock.calls.map(([url]) => String(url))).toContain("/api/changes/view-change-1/undo"));
 

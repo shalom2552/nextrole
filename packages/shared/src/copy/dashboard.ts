@@ -232,13 +232,11 @@ export const dashboard = {
     discarded: "Changes discarded",
     resetDone: "Layout reset",
     width: "Width",
-    remove: "Remove",
     removeWidget: `Remove ${widget.title.one}`,
     hideEmpty: "Hide When Empty",
     hidden: "Hidden",
     hiddenNote: "It shows again when it has something.",
     named: {
-      remove: (title: string) => `Remove ${title}`,
       move: (title: string) => `Move ${title}`,
     },
     moving: {

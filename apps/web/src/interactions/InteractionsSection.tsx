@@ -284,10 +284,10 @@ function LogButtons({ of, record, linkKey }: { of: EntityType; record: EntityRec
   const them = entityTitle(of, record);
   const [from, to] = direction === "outgoing" ? [words.you, them] : [them, words.you];
   const side = (name: string) => <span className={name === words.you ? "shrink-0 text-muted-foreground" : "min-w-0 truncate leading-(--spacing-stacked-line)"}>{name}</span>;
-  const logButton = (kind: InteractionKind, className: string) => {
+  const logButton = (kind: InteractionKind) => {
     const Icon = interactionIcon(kind, direction);
     return (
-      <Button key={kind} variant="outline" aria-disabled={shownBusy.has(kind) || undefined} className={className} onClick={tap(kind)}>
+      <Button key={kind} variant="outline" aria-disabled={shownBusy.has(kind) || undefined} className="pointer-coarse:h-button-hit" onClick={tap(kind)}>
         <Icon data-icon="inline-start" />
         <span className="truncate leading-(--spacing-stacked-line)">{words.logShown[kind]}</span>
       </Button>
@@ -297,7 +297,11 @@ function LogButtons({ of, record, linkKey }: { of: EntityType; record: EntityRec
     // biome-ignore lint/a11y/useSemanticElements: Chrome neither scrolls nor lets shrink what a fieldset holds.
     <div role="group" aria-label={words.logButtons} className="@container/log-row border-b">
       <div className="flex min-w-0 px-card py-card-hint">
-        <div data-slot="log-direction" data-joined="" className="grid w-full min-w-0 grid-cols-[repeat(3,auto)] @log-row/log-row:flex @log-row/log-row:w-auto">
+        <div
+          data-slot="log-direction"
+          data-joined=""
+          className="grid w-full min-w-0 grid-cols-[repeat(3,1fr)] @log-row/log-row:w-auto @log-row/log-row:grid-cols-[minmax(0,max-content)_repeat(3,1fr)]"
+        >
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -305,7 +309,7 @@ function LogButtons({ of, record, linkKey }: { of: EntityType; record: EntityRec
                 aria-label={words.directionLine(from, to)}
                 aria-describedby={hint}
                 data-slot="direction-line"
-                className="col-span-3 min-w-0 shrink justify-start pointer-coarse:h-button-hit @max-log-row/log-row:w-0 @max-log-row/log-row:min-w-full"
+                className="col-span-3 min-w-0 justify-start @log-row/log-row:col-span-1 pointer-coarse:h-button-hit @max-log-row/log-row:w-0 @max-log-row/log-row:min-w-full"
                 onClick={() => setDirection(direction === "outgoing" ? "incoming" : "outgoing")}
               >
                 {side(from)}
@@ -318,9 +322,9 @@ function LogButtons({ of, record, linkKey }: { of: EntityType; record: EntityRec
             </TooltipTrigger>
             <TooltipContent>{words.swapDirection}</TooltipContent>
           </Tooltip>
-          {logButton("message", "min-w-0 pointer-coarse:h-button-hit")}
-          {logButton("call", "min-w-0 pointer-coarse:h-button-hit")}
-          {logButton("meeting", "min-w-0 pointer-coarse:h-button-hit")}
+          {logButton("message")}
+          {logButton("call")}
+          {logButton("meeting")}
         </div>
         <span id={hint} hidden>
           {words.swapDirection}

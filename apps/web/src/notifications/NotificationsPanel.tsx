@@ -18,6 +18,7 @@ import { SubViewHeader } from "../lists/SubViews";
 import { settingsSections } from "../settings/layout";
 import { settingsSectionPath } from "../settings/paths";
 import { useDueDones } from "../entities/parts";
+import { useWaitingFollowUp } from "../interactions/api";
 import { refocusIfLost, showErrorToast, showMessageToast, showUndoToast } from "../undo/undo";
 import { useNotificationState, useUnreadNotifications } from "./api";
 import { NotificationRow } from "./NotificationRow";
@@ -25,6 +26,8 @@ import { NotificationRow } from "./NotificationRow";
 type Tab = "all" | "unread";
 
 const words = copy.app.notifications;
+
+const followUpDone = copy.dashboard.kinds.followUpsDue.done;
 
 interface TabLook {
   label: string;
@@ -75,6 +78,7 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
   const today = useToday();
   const state = useNotificationState();
   const dueDones = useDueDones();
+  const { mutateAsync: setFollowUp } = useWaitingFollowUp("followUpDue");
   const unreadQuery = useUnreadNotifications();
   const list = query.data;
   const shownQuery = tabs[tab].unreadOnly ? unreadQuery : query;
@@ -125,17 +129,23 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
       .catch(cancelLeave);
   };
 
-  const done = (notification: Notification) => {
-    if (notification.kind !== "reminderDue" || !notification.record) return;
-    const { title, ...reminder } = notification.facts;
-    const { type, id } = notification.record;
-    const dueDone = dueDones.get(type);
-    if (!dueDone) return;
+  const run = (notification: Notification, write: () => Promise<unknown>, error: string) => {
     focusNextOnLeave(notification, "done");
-    dueDone.run({ id, title, reminder: { ...reminder, at: notification.cause } }).catch((error: unknown) => {
+    write().catch((caught: unknown) => {
       cancelLeave();
-      showErrorToast(error, dueDone.error);
+      showErrorToast(caught, error);
     });
+  };
+
+  const done = (notification: Notification) => {
+    const { record } = notification;
+    if (!record) return;
+    if (notification.kind === "followUpDue") return run(notification, () => setFollowUp({ row: { record, records: [record] }, followUp: null }), followUpDone.error);
+    if (notification.kind !== "reminderDue") return;
+    const { title, ...reminder } = notification.facts;
+    const dueDone = dueDones.get(record.type);
+    if (!dueDone) return;
+    run(notification, () => dueDone.run({ id: record.id, title, reminder: { ...reminder, at: notification.cause } }), dueDone.error);
   };
 
   return (

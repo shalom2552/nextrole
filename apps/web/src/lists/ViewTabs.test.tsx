@@ -326,7 +326,7 @@ test("the tabs follow the order of the views, All included, and Make Default sen
 
   fireEvent.click(tab("Remote roles"));
   fireEvent.click(within(await screen.findByRole("dialog", { name: copy.lists.views.options })).getByRole("menuitem", { name: copy.lists.views.makeDefault }));
-  await waitFor(() => expect(reorder).toHaveBeenCalledWith(["v1", "v2", null]));
+  await waitFor(() => expect(reorder).toHaveBeenCalledWith(["v1", "v2", null], true));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
@@ -343,7 +343,7 @@ test("All has a menu with only Make Default when it is not first, and none when 
   ).toEqual([copy.lists.views.makeDefault]);
   expect(within(menu).queryByRole("textbox")).toBeNull();
   fireEvent.click(within(menu).getByRole("menuitem", { name: copy.lists.views.makeDefault }));
-  await waitFor(() => expect(reorder).toHaveBeenCalledWith([null, "v2"]));
+  await waitFor(() => expect(reorder).toHaveBeenCalledWith([null, "v2"], true));
   unmount();
 
   render(<ViewTabs views={handle({ views: loaded([allRow, berlin]) })} />, { wrapper: WithQueries });

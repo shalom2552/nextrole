@@ -4,7 +4,7 @@ import { slideOf } from "../drag/target";
 
 export interface CardAim {
   id: string;
-  control?: "remove" | "move" | "options";
+  control?: "move" | "options";
 }
 
 export interface CardFocus {

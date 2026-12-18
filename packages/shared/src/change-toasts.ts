@@ -16,6 +16,7 @@ export const undoToasts: Readonly<Record<ChangeKind, boolean>> = {
   moved: true,
   resized: true,
   reordered: true,
+  madeDefault: true,
   done: true,
   reopened: true,
   pushed: true,

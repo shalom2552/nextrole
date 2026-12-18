@@ -55,7 +55,12 @@ export const waitingPath = "/api/waiting";
 
 const waitingKey = [...entitiesKey, "waiting"];
 
-const leavingKey = (state: WaitingState, row: Pick<WaitingRow, "record">) => `${state}/${recordKey(row.record)}`;
+interface RowRef {
+  record: RecordRef;
+  records: readonly RecordRef[];
+}
+
+const leavingKey = (state: WaitingState, row: Pick<RowRef, "record">) => `${state}/${recordKey(row.record)}`;
 
 function withoutLeaving(data: WaitingRows, keys: ReadonlySet<string>): WaitingRows {
   const kept = <Row extends WaitingRow>(state: WaitingState, { rows, total }: WaitingCut<Row>): WaitingCut<Row> => {
@@ -70,7 +75,7 @@ export function useWaitingRows() {
   return useQueryRefetchedAtNext<WaitingRows>(waitingKey, waitingPath, { select: useLeftOut(withoutLeaving) });
 }
 
-function dropWaitingRow(queryClient: QueryClient, state: WaitingState, row: WaitingRow) {
+function dropWaitingRow(queryClient: QueryClient, state: WaitingState, row: Pick<RowRef, "record">) {
   queryClient.setQueryData<WaitingRows>(waitingKey, (data) => {
     const cut = data?.states[state];
     if (!data || !cut) return data;
@@ -82,7 +87,7 @@ function dropWaitingRow(queryClient: QueryClient, state: WaitingState, row: Wait
 
 interface RowLeaving {
   state: WaitingState;
-  row: WaitingRow;
+  row: RowRef;
 }
 
 const rowWrite = <Answer>(queryClient: QueryClient, { state, row }: RowLeaving, leaves: boolean, write: () => Promise<Answer>): Promise<Answer> =>
@@ -94,7 +99,7 @@ function hasLeft(queryClient: QueryClient, { state, row }: RowLeaving) {
 }
 
 interface WaitingFollowUp {
-  row: WaitingRow;
+  row: RowRef;
   followUp: FollowUp | null;
 }
 

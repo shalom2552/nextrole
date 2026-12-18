@@ -25,11 +25,17 @@ const press = "col-span-2 col-start-1 row-span-2 row-start-1 grid grid-cols-subg
 
 const chip = "px-chip-x text-caption";
 
+function doneLabel(notification: Notification, title: string): string | undefined {
+  if (notification.kind === "followUpDue") return copy.dashboard.kinds.followUpsDue.done.label(notification.facts.name);
+  if (notification.kind === "reminderDue") return copy.records.notes.markDone.label(title);
+  return undefined;
+}
+
 export function NotificationRow({ notification, index, measure, today, touch, onOpen, onToggleRead, onDismiss, onDone }: NotificationRowProps) {
   const titleId = useId();
   const unread = !notification.read;
   const passedPlanned = notification.kind === "planned" && notification.facts.passed;
-  const doable = notification.kind === "reminderDue";
+  const doable = notification.kind === "reminderDue" || notification.kind === "followUpDue";
   const main: RowAction | undefined = doable
     ? { label: words.done, icon: CheckIcon, run: () => onDone(notification), leaves: true }
     : passedPlanned
@@ -93,7 +99,7 @@ export function NotificationRow({ notification, index, measure, today, touch, on
           variant="outline"
           size="sm"
           className={chip}
-          aria-label={doable ? copy.records.notes.markDone.label(text.title) : undefined}
+          aria-label={doneLabel(notification, text.title)}
           aria-describedby={doable ? undefined : titleId}
           data-row-action={doable ? "done" : undefined}
           onClick={first.run}

@@ -48,6 +48,7 @@ export const changes = {
       moved: "moved",
       resized: "resized",
       reordered: "reordered",
+      madeDefault: "made default",
       done: "done",
       reopened: "reopened",
       pushed: "pushed",

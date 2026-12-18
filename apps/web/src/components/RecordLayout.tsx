@@ -74,7 +74,7 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
   );
   return (
     <div className="flex min-w-0 flex-col gap-cards">
-      <div ref={header} data-slot="record-header" className="grid min-w-0 grid-cols-[var(--spacing-tile)_minmax(0,1fr)_auto] grid-rows-[auto_1fr] items-start gap-x-tile-gap gap-y-label">
+      <div ref={header} data-slot="record-header" className="grid min-w-0 grid-cols-[var(--spacing-tile)_minmax(0,1fr)_auto] items-start gap-x-tile-gap gap-y-label md:grid-rows-[auto_1fr]">
         {initials !== undefined ? (
           <span aria-hidden className="flex size-tile md:row-span-2 items-center justify-center rounded-full bg-primary-tint text-page-title text-primary-ink">
             {initials}
@@ -84,12 +84,12 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
             <Icon className="size-tile-icon" />
           </span>
         )}
-        <div ref={nameRef} data-slot="record-name" className="col-start-2 row-start-1 min-w-0 pt-(--record-name-top)">
+        <div ref={nameRef} data-slot="record-name" className="col-span-full row-start-2 min-w-0 md:col-span-1 md:col-start-2 md:row-start-1 md:pt-(--record-name-top)">
           {name}
         </div>
         {!switches && actions}
         {facts && (
-          <div data-slot="record-facts" className="col-start-1 col-end-4 row-start-2 flex flex-wrap md:col-start-2 items-start gap-x-fact-gap gap-y-fact-row-gap max-md:items-center">
+          <div data-slot="record-facts" className="col-start-1 col-end-4 row-start-3 flex flex-wrap items-start gap-x-fact-gap gap-y-fact-row-gap max-md:items-center md:col-start-2 md:row-start-2">
             {facts}
           </div>
         )}
@@ -97,7 +97,7 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
           <div
             data-slot="record-switches"
             data-fill-row=""
-            className="col-span-full row-start-3 mt-(--record-switches-top) flex min-w-0 flex-col gap-buttons md:flex-row md:flex-wrap md:gap-x-fact-gap"
+            className="col-span-full row-start-4 mt-(--record-switches-top) flex min-w-0 flex-col gap-buttons md:row-start-3 md:flex-row md:flex-wrap md:gap-x-fact-gap"
           >
             {switches}
           </div>

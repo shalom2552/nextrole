@@ -205,7 +205,7 @@ function NoteMenu({ title, options, save, touch, close, openOption, cardItems, c
       touch={touch}
       returnTo="[cmdk-list]"
       list={(openView) => (
-        <PickerCommand>
+        <PickerCommand unlit>
           <PickerList label={copy.dashboard.settings(title)} touch={touch}>
             <SubViewItem id={noteRow} label={noteType.labels.title.one} value={chosen} touch={touch} onOpen={() => openOption("note")} />
             {record && <NoteColorItem record={record} touch={touch} onOpen={() => openView(colorView)} />}

@@ -63,7 +63,7 @@ function GoalCount({ count, number }: { count: number; number: number }) {
       <span aria-hidden className="text-end text-row-title">
         {count}
       </span>
-      <span aria-hidden className="ps-inline text-faint">
+      <span aria-hidden className="ps-inline text-end text-faint">
         / {number}
       </span>
     </span>

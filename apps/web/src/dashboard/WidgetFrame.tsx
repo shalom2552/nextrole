@@ -1,7 +1,7 @@
 import { copy, hideEmptyKey, type Said } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { GripVerticalIcon } from "lucide-react";
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { grip } from "../components/drag-start";
 import { InCard } from "../components/EmptyState";
@@ -24,13 +24,13 @@ interface WidgetFrameProps {
   shown: ShownWidget;
   menu: CardMenu;
   empty?: boolean;
-  editControls?: ReactNode;
+  editing?: boolean;
   saveInDraft?: ((options: Readonly<Record<string, unknown>>) => void) | undefined;
 }
 
 const hiddenSaid: Said = { kind: "hidden", thing: copy.terms.widget, note: copy.dashboard.edit.hiddenNote };
 
-export function WidgetFrame({ shown, menu: card, empty = false, editControls, saveInDraft }: WidgetFrameProps) {
+export function WidgetFrame({ shown, menu: card, empty = false, editing = false, saveInDraft }: WidgetFrameProps) {
   const { widget, kind, title } = shown;
   const options = readOptions(kind, widget.options);
   const useTint = kind.useTint ?? noTint;
@@ -66,18 +66,6 @@ export function WidgetFrame({ shown, menu: card, empty = false, editControls, sa
   const body = useRef<HTMLDivElement>(null);
   const pick = useWindowPick(body, save, widget.options);
   const gear = <WidgetOptionsMenu shown={shown} parts={parts} pick={pick} card={card} hideEmpty={hideEmpty} open={menu} onOpenChange={setMenu} />;
-  const editing = editControls !== undefined;
-  const actions = editing ? (
-    <>
-      {gear}
-      {editControls}
-    </>
-  ) : (
-    <>
-      {Action && <Action {...parts} />}
-      {gear}
-    </>
-  );
   const pickers = Object.entries(all).flatMap(([key, option]) => (isWindowOption(option) ? [[key, option] as const] : []));
 
   return (
@@ -90,7 +78,8 @@ export function WidgetFrame({ shown, menu: card, empty = false, editControls, sa
         hint={gone ? <Tag>{copy.dashboard.edit.hidden}</Tag> : undefined}
         control={
           <div data-slot="widget-header-actions" className="flex shrink-0 items-center">
-            {actions}
+            {Action && !editing && <Action {...parts} />}
+            {gear}
           </div>
         }
         flush

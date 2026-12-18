@@ -146,10 +146,15 @@ export function useDeleteView(type: EntityType) {
   });
 }
 
+interface ViewOrder {
+  ids: string[];
+  madeDefault: boolean;
+}
+
 export function useReorderViews(type: EntityType) {
   return useUndoableMutation({
-    mutationFn: (ids: string[]) => apiRequest<Written<SavedView[]>>(viewOrderPath, { method: "PUT", body: { entityType: type.slug, ids } }),
-    said: { kind: "reordered", thing: copy.terms.view },
+    mutationFn: ({ ids }: ViewOrder) => apiRequest<Written<SavedView[]>>(viewOrderPath, { method: "PUT", body: { entityType: type.slug, ids } }),
+    said: ({ madeDefault }) => ({ kind: madeDefault ? "madeDefault" : "reordered", thing: copy.terms.view }),
     cache: (queryClient, views) => queryClient.setQueryData(typeKey(type), views),
     refetch: [typeKey(type)],
   });

@@ -120,7 +120,9 @@ function useHighlightedRow(root: RefObject<HTMLDivElement | null>, value: string
   });
 }
 
-export function PickerCommand({ className, onValueChange, ...props }: ComponentProps<typeof Command>) {
+const noRow = " ";
+
+export function PickerCommand({ className, onValueChange, unlit = false, ...props }: ComponentProps<typeof Command> & { unlit?: boolean }) {
   const [shown, setShown] = useState(false);
   const searchBox = useMemo(() => ({ shown, setShown }), [shown]);
   const root = useRef<HTMLDivElement>(null);
@@ -135,6 +137,7 @@ export function PickerCommand({ className, onValueChange, ...props }: ComponentP
           picked.current = value;
           onValueChange?.(value);
         }}
+        {...(unlit && { defaultValue: noRow })}
         {...props}
       />
     </SearchBox.Provider>
@@ -166,7 +169,7 @@ export function PickerList({ label, touch, children }: PickerListProps) {
       label={label}
       data-more={more || undefined}
       onScroll={measure}
-      className={cn("min-h-0 scroll-py-scroll-fade edge-fade-y", uncapped ? "max-h-none" : !touch && "max-h-picker-list")}
+      className={cn(bleed, "min-h-0 scroll-py-scroll-fade edge-fade-y", uncapped ? "max-h-none" : !touch && "max-h-picker-list")}
     >
       {children}
     </CommandList>
@@ -373,12 +376,7 @@ export function PickerAction({ label, icon, touch, disabled = false, destructive
         };
         ran.then(release, release);
       }}
-      className={cn(
-        menuRow(touch),
-        "aria-disabled:cursor-default aria-disabled:hover:bg-transparent",
-        destructive && "text-destructive",
-        className,
-      )}
+      className={cn(menuRow(touch), "aria-disabled:cursor-default aria-disabled:hover:bg-transparent", destructive && "text-destructive", className)}
     >
       <span className={cn("flex shrink-0", dim)}>
         <MenuRowIcon icon={icon} />
