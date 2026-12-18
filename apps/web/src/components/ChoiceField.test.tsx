@@ -60,7 +60,7 @@ test("a footer action runs only once the menu has closed, so the menu never show
       value={null}
       choices={choices}
       footer={{
-        label: "Edit List",
+        label: "Footer Action",
         onSelect: () => {
           menuOpenOnAction = screen.queryByRole("option", { name: "Engineer" }) !== null;
         },
@@ -71,7 +71,7 @@ test("a footer action runs only once the menu has closed, so the menu never show
   );
 
   fireEvent.click(screen.getByRole("combobox", { name: "List" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Edit List" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Footer Action" }));
 
   await waitFor(() => expect(menuOpenOnAction).toBe(false));
 });

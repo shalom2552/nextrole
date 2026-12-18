@@ -118,7 +118,7 @@ function useMeasuredBox(table: RefObject<HTMLTableElement | null>, widths: numbe
 
 const stackedSecondary = 3;
 
-const stackedRow = "flex items-start gap-x-stacked-gap border-b px-edge py-stacked-y";
+const stackedRow = "flex items-start gap-x-stacked-gap row-rule px-edge py-stacked-y";
 
 const stackedLine = "h-stacked-line truncate leading-(--spacing-stacked-line)";
 
@@ -256,7 +256,7 @@ export function DataTable<Row extends RowData>({
         onScrollCapture={scrolled}
         className="relative md:flex md:min-h-0 md:flex-1 md:flex-col *:data-[slot=table-container]:scroll-pt-table-head"
       >
-        {hasAddRow && !inTable && <MovingPlace node={add.node} className="border-b" />}
+        {hasAddRow && !inTable && <MovingPlace node={add.node} className="row-rule rule-start-stacked-lead" />}
         <Loaded
           query={groups}
           title={errorTitle}
@@ -528,7 +528,7 @@ function TableRows<Row extends RowData>({
       )}
       <TableHeader ref={head} className="sticky top-0 z-10 bg-background [&_tr]:border-b-0">
         {table.getHeaderGroups().map((group) => (
-          <TableRow key={group.id} aria-rowindex={headIndex} className="hover:bg-transparent has-aria-expanded:bg-transparent">
+          <TableRow key={group.id} aria-rowindex={headIndex}>
             {group.headers.map((header) => {
               const column = columns.find(({ id }) => id === header.column.id);
               const title = isTitle(header.column.id);
@@ -602,7 +602,7 @@ function TableRows<Row extends RowData>({
       {loading && (
         <TableBody role="status" aria-label={copy.common.loadingLabel}>
           {loadingRows.map((row) => (
-            <TableRow key={row} aria-hidden className="h-table-row hover:bg-transparent">
+            <TableRow key={row} aria-hidden className="h-table-row">
               {columns.map((column) => (
                 <TableCell key={column.id} data-pinned={isTitle(column.id) || undefined} className={cn("py-0", cellPadding, isTitle(column.id) && pinned)}>
                   <div className={cn(oneLine, "flex items-center", led(column.id) && boxedLine)}>
@@ -809,7 +809,12 @@ const StackedRow = memo(function StackedRow<Row>({
       aria-setsize={of}
       data-slot="stacked-row"
       data-state={selected ? "selected" : undefined}
-      className={cn(stackedRow, "cursor-pointer transition-colors hover:bg-row-hover active:not-has-[button:active]:bg-muted data-[state=selected]:bg-primary-tint")}
+      data-last={position === of || undefined}
+      className={cn(
+        stackedRow,
+        (picking && boxed) || lead ? "rule-start-stacked-lead" : "rule-start-edge",
+        "cursor-pointer transition-colors hover:bg-row-hover active:not-has-[button:active]:bg-muted data-[state=selected]:bg-primary-tint",
+      )}
       {...openRow(row)}
       {...picking?.press(id)}
     >
@@ -873,7 +878,7 @@ function StackedLoading({ boxed, led }: { boxed: boolean; led: boolean }) {
   return (
     <ul role="status" aria-label={copy.common.loadingLabel} data-slot="stacked-loading">
       {loadingRows.map((row) => (
-        <li key={row} aria-hidden className={stackedRow}>
+        <li key={row} aria-hidden className={cn(stackedRow, boxed || led ? "rule-start-stacked-lead" : "rule-start-edge")}>
           {(boxed || led) && (
             <div className="flex h-stacked-line shrink-0 items-center">
               {boxed && <Checkbox disabled />}

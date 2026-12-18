@@ -48,6 +48,8 @@ function scrollsWhenWide(box: HTMLDivElement | null) {
   return () => observer.disconnect();
 }
 
+const ruleStart = (colored: boolean) => (colored ? "rule-start-led-colored" : "rule-start-led");
+
 export function OptionListRows({ draft, readout }: { draft: OptionListDraft; readout?: OptionReadout }) {
   const { definition, list, rows } = draft;
   const extras = Object.entries(definition.extras);
@@ -88,7 +90,7 @@ export function OptionListRows({ draft, readout }: { draft: OptionListDraft; rea
             <div ref={scrollsWhenWide} className="relative -my-focus-ring overflow-x-clip py-focus-ring data-wide:overflow-x-auto">
               <div className="grid min-w-min grid-cols-(--option-grid) overflow-x-clip gap-x-option-columns" style={{ "--option-grid": tracks.join(" ") } as CSSProperties}>
                 {(extras.length > 0 || readout) && (
-                  <div className={cn(row, "text-field-label text-faint")}>
+                  <div className={cn(row, ruleStart(draft.colored), "text-field-label text-faint")}>
                     <span aria-hidden className="justify-self-start ps-input-x" style={{ gridColumnStart: tracks.indexOf(nameTrack) + 1 }}>
                       {copy.optionLists.name}
                     </span>
@@ -167,7 +169,7 @@ function OptionRow({ draft, option, helpId, readout, onDelete }: OptionRowProps)
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild disabled={editingName || adding} onPointerDown={outsideRowOnly} onContextMenu={outsideRowOnly}>
-        <li {...rowProps} data-row data-slot="option-row" tabIndex={-1} className={cn(row, "bg-card outline-none", isDragging && "relative z-10 rounded-control shadow-md")}>
+        <li {...rowProps} data-row data-slot="option-row" tabIndex={-1} className={cn(row, ruleStart(draft.colored), "bg-card outline-none", isDragging && "relative z-10 rounded-control shadow-md")}>
           {handle}
           {!draft.colored ? null : (
             <span className="flex max-md:ml-option-columns">

@@ -4,7 +4,6 @@ import { CheckIcon, MailIcon, MailOpenIcon, XIcon } from "lucide-react";
 import { type CSSProperties, type ReactNode, useId } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { IconButton } from "../components/IconButton";
 import { notificationIcon } from "./look";
 import { type RowAction, useRowSwipe } from "./row-swipe";
 
@@ -36,9 +35,10 @@ export function NotificationRow({ notification, index, measure, today, touch, on
     : passedPlanned
       ? { label: words.itHappened, icon: CheckIcon, run: () => onDismiss(notification), leaves: true }
       : undefined;
-  const dismiss: RowAction | undefined = passedPlanned ? undefined : { label: words.dismiss, icon: XIcon, run: () => onDismiss(notification), leaves: true };
+  const dismiss: RowAction = { label: words.dismiss, icon: XIcon, run: () => onDismiss(notification), leaves: true };
   const read: RowAction = { label: unread ? words.markRead : words.markUnread, icon: unread ? MailOpenIcon : MailIcon, run: () => onToggleRead(notification) };
-  const swipe = useRowSwipe({ enabled: touch, left: dismiss, right: main ?? read });
+  const first = main ?? read;
+  const swipe = useRowSwipe({ enabled: touch, left: dismiss, right: first });
   const text = notificationWords(notification, { today });
   if (!text) return null;
   const opens = notificationOpens(notification);
@@ -76,7 +76,7 @@ export function NotificationRow({ notification, index, measure, today, touch, on
       data-row
       style={swipe.offset ? ({ "--notification-swipe": `${swipe.offset}px` } as CSSProperties) : undefined}
       data-swiping={swipe.dragging || undefined}
-      className="relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] gap-x-buttons gap-y-chips overflow-hidden border-b px-[calc(var(--bleed)+var(--spacing-picker-item-x))] py-inbox-row-y transition-colors last:border-b-0"
+      className="relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] gap-x-buttons gap-y-chips overflow-hidden row-rule rule-start-inbox px-[calc(var(--bleed)+var(--spacing-picker-item-x))] py-inbox-row-y transition-colors"
       {...swipe.handlers}
     >
       {opens ? (
@@ -89,27 +89,22 @@ export function NotificationRow({ notification, index, measure, today, touch, on
         </button>
       )}
       <span data-slot="notification-controls" className="relative col-start-2 row-start-2 flex items-center gap-buttons">
-        {main && (
-          <Button
-            variant="outline"
-            size="sm"
-            className={chip}
-            aria-label={doable ? copy.records.notes.markDone.label(text.title) : undefined}
-            aria-describedby={doable ? undefined : titleId}
-            data-row-action={doable ? "done" : undefined}
-            onClick={main.run}
-          >
-            <main.icon aria-hidden />
-            {main.label}
-          </Button>
-        )}
-        {dismiss && (
-          <Button variant="outline" size="sm" className={cn(chip, "text-muted-foreground")} aria-describedby={titleId} onClick={dismiss.run}>
-            <dismiss.icon aria-hidden />
-            {dismiss.label}
-          </Button>
-        )}
-        {!main && <IconButton label={read.label} icon={read.icon} variant="outline" aria-describedby={titleId} onClick={read.run} />}
+        <Button
+          variant="outline"
+          size="sm"
+          className={chip}
+          aria-label={doable ? copy.records.notes.markDone.label(text.title) : undefined}
+          aria-describedby={doable ? undefined : titleId}
+          data-row-action={doable ? "done" : undefined}
+          onClick={first.run}
+        >
+          <first.icon aria-hidden />
+          {first.label}
+        </Button>
+        <Button variant="outline" size="sm" className={cn(chip, "text-muted-foreground")} aria-describedby={titleId} onClick={dismiss.run}>
+          <dismiss.icon aria-hidden />
+          {dismiss.label}
+        </Button>
       </span>
       {swipe.reveal}
     </li>

@@ -2,7 +2,6 @@ import { copy, type EntityRecord, type EntityType, type RecordIdentity, readDate
 import type { UseQueryResult } from "@tanstack/react-query";
 import { ArchiveIcon, ArchiveRestoreIcon } from "lucide-react";
 import { type ComponentProps, memo, type ReactNode, useCallback, useMemo } from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { allLoaded, loadFailure } from "../api/query-client";
 import { EmptyState } from "../components/EmptyState";
@@ -19,7 +18,6 @@ import { useResolvedType } from "../custom-fields/api";
 import { OptionSources } from "../entities/fields/cells";
 import { SubtitleCell } from "../entities/SubtitleCell";
 import { useRecordIdentity } from "../entities/use-record-identity";
-import { useBelow } from "../hooks/use-below";
 import { useToday } from "../hooks/use-today";
 import { type RowPlace, samePlace, type TimelineItem, TimelineRows } from "../components/TimelineRows";
 import { LinkedRecordRow } from "../links/LinkedRecordRow";
@@ -142,7 +140,6 @@ type Archived = ReturnType<typeof useArchived>;
 type Restore = ReturnType<typeof useArchiveRow>;
 
 function ArchivedRows({ type, archived: { data, records, counted, selection }, restore }: { type: EntityType; archived: Archived; restore: Restore }) {
-  const phone = useBelow("md");
   const today = useToday();
   return (
     <RowsBody
@@ -157,7 +154,6 @@ function ArchivedRows({ type, archived: { data, records, counted, selection }, r
           type={type}
           record={record}
           identify={identify}
-          phone={phone}
           today={today}
           place={place}
           busy={restore.busyId === record.id}
@@ -229,30 +225,21 @@ const placed = (id: string, { index, position, total }: RowPlace, selected: bool
 
 interface RestoreButtonProps {
   label: string;
-  phone: boolean;
   busy: boolean;
   onClick: () => void;
 }
 
-function RestoreButton({ label, phone, busy, onClick }: RestoreButtonProps) {
+function RestoreButton({ label, busy, onClick }: RestoreButtonProps) {
   const press = () => {
     if (!busy) onClick();
   };
-  if (phone)
-    return <IconButton label={label} tooltip={copy.common.restore} icon={ArchiveRestoreIcon} tone="default" data-edge="end" data-row-action="" aria-disabled={busy || undefined} onClick={press} />;
-  return (
-    <Button variant="ghost" size="sm" aria-label={label} data-row-action="" aria-disabled={busy || undefined} onClick={press}>
-      <ArchiveRestoreIcon />
-      {copy.common.restore}
-    </Button>
-  );
+  return <IconButton label={label} tooltip={copy.common.restore} icon={ArchiveRestoreIcon} data-edge="end" data-row-action="" aria-disabled={busy || undefined} onClick={press} />;
 }
 
 interface ArchivedRowProps {
   type: EntityType;
   record: EntityRecord;
   identify: Identify;
-  phone: boolean;
   today: string;
   place: RowPlace;
   busy: boolean;
@@ -262,7 +249,7 @@ interface ArchivedRowProps {
   boxed: boolean;
 }
 
-const ArchivedRow = memo(function ArchivedRow({ type, record, identify, phone, today, place, busy, onRestore, picking, selected, boxed }: ArchivedRowProps) {
+const ArchivedRow = memo(function ArchivedRow({ type, record, identify, today, place, busy, onRestore, picking, selected, boxed }: ArchivedRowProps) {
   const { title, subtitle, oneLine } = identify(type, record);
   return (
     <LinkedRecordRow
@@ -271,7 +258,7 @@ const ArchivedRow = memo(function ArchivedRow({ type, record, identify, phone, t
       title={title}
       subtitle={subtitle ? <SubtitleCell subtitle={subtitle} values={record.values} today={today} /> : undefined}
       note={record.archivedAt ? copy.records.archived.on(readDate(record.archivedAt, today, { near: copy.common.near })) : undefined}
-      actions={<RestoreButton label={words.restoreRow(oneLine)} phone={phone} busy={busy} onClick={() => onRestore({ id: record.id, name: oneLine })} />}
+      actions={<RestoreButton label={words.restoreRow(oneLine)} busy={busy} onClick={() => onRestore({ id: record.id, name: oneLine })} />}
       box={boxed && <RowBox picking={picking} row={record} id={record.id} checked={selected} />}
       inCard
       ref={place.measure}

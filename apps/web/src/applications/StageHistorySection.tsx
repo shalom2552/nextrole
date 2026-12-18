@@ -101,7 +101,7 @@ function EntryRow({ id, entry, nextEnteredAt, now, onEdit }: EntryRowProps) {
   const day = readDate(entry.enteredAt, useToday());
   const length = timeInStage(entry, nextEnteredAt, now);
   return (
-    <li data-slot="card-row" className="flex min-h-linked-row-min min-w-0 border-b transition-colors last:border-b-0 hover:bg-row-hover has-[>button:active]:bg-muted">
+    <li data-slot="card-row" className="flex min-h-linked-row-min min-w-0 row-rule rule-start-card transition-colors hover:bg-row-hover has-[>button:active]:bg-muted">
       <button
         id={id}
         type="button"

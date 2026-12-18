@@ -62,7 +62,12 @@ function SegmentedNavLink({ item, current, shown, pick, thumb }: { item: PageNav
     >
       {thumb}
       {item.label}
-      {item.count !== undefined && <span className="ms-chips tabular-nums">{item.count}</span>}
+      {item.count !== undefined && (
+        <>
+          {" "}
+          <span className="ms-chips text-count text-faint tabular-nums">{item.count}</span>
+        </>
+      )}
     </Link>
   );
 }

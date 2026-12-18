@@ -27,7 +27,7 @@ type Tab = "all" | "unread";
 const words = copy.app.notifications;
 
 interface TabLook {
-  label: (n?: number) => string;
+  label: string;
   count: (list: NotificationList) => number;
   empty: { title: string; description: string };
   icon: LucideIcon;
@@ -36,7 +36,7 @@ interface TabLook {
 
 const tabs: Record<Tab, TabLook> = {
   all: { label: words.all, count: (list) => list.total, empty: words.empty, icon: BellIcon, unreadOnly: false },
-  unread: { label: words.unreadTab, count: (list) => list.unread, empty: words.emptyUnread, icon: CheckCheckIcon, unreadOnly: true },
+  unread: { label: words.unread, count: (list) => list.unread, empty: words.emptyUnread, icon: CheckCheckIcon, unreadOnly: true },
 };
 
 const settingsPath = settingsSectionPath(settingsSections.notifications);
@@ -147,8 +147,8 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
             <SegmentedControl<Tab>
               label={words.show}
               options={[
-                { value: "all", label: tabs.all.label(list?.total) },
-                { value: "unread", label: tabs.unread.label(list?.unread) },
+                { value: "all", label: tabs.all.label, count: list?.total },
+                { value: "unread", label: tabs.unread.label, count: list?.unread },
               ]}
               value={tab}
               onChange={setTab}
@@ -253,7 +253,7 @@ function Loading({ touch, rows = loadingRows }: { touch: boolean; rows?: readonl
   return (
     <div role="status" aria-label={copy.common.loadingLabel} className={cn("flex flex-col", listBleed, !touch && "min-h-0 overflow-hidden", !touch && rows === loadingRows && "grow basis-0")}>
       {rows.map((row) => (
-        <div key={row} className="flex shrink-0 flex-col gap-y-chips border-b px-[calc(var(--bleed)+var(--spacing-picker-item-x))] py-inbox-row-y last:border-b-0">
+        <div key={row} className="flex shrink-0 flex-col gap-y-chips row-rule rule-start-inbox px-[calc(var(--bleed)+var(--spacing-picker-item-x))] py-inbox-row-y">
           <SkeletonLines />
           <div className="flex h-control-sm items-center">
             <Skeleton className="h-inbox-skeleton-detail w-loading-short" />

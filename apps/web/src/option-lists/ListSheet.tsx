@@ -92,7 +92,7 @@ function UsedByRow({ listRef }: { listRef: OptionListRef }) {
 
   if (empty) {
     return (
-      <div className={cn(usedByRowLook, "justify-between border-b last:border-b-0")}>
+      <div className={cn(usedByRowLook, "justify-between row-rule rule-start-card")}>
         <span>{copy.optionLists.sheet.usedByTitle}</span>
         <span className="text-help text-muted-foreground">{copy.optionLists.sheet.unused}</span>
       </div>
@@ -110,7 +110,7 @@ function UsedByRow({ listRef }: { listRef: OptionListRef }) {
   );
 
   return (
-    <div className="border-b last:border-b-0">
+    <div className="row-rule rule-start-card">
       <FoldButton
         row
         open={shown}

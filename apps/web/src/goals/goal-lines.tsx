@@ -112,7 +112,7 @@ function GoalRow({ line, counting, bar }: { line: GoalLine; counting: HandCount 
   return (
     <li
       data-slot="goal-row"
-      className={cn("col-span-full grid min-h-compact-row grid-cols-subgrid pointer-coarse:min-h-button-hit items-center border-b px-card last:border-b-0", bar && "gap-y-label py-linked-row-y")}
+      className={cn("col-span-full grid min-h-compact-row grid-cols-subgrid pointer-coarse:min-h-button-hit items-center row-rule rule-start-card px-card", bar && "gap-y-label py-linked-row-y")}
     >
       <span className={cn("flex min-w-0 items-center pe-inline", !counting && "col-span-2")}>
         {!bar && (
