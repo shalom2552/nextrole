@@ -388,7 +388,7 @@ function RowsLoading({ show, narrow, banded }: { show: number; narrow: boolean; 
       {!narrow && <div className="h-table-head shadow-rule-under" />}
       {banded && <GroupBand />}
       {rows.map((row) => (
-        <div key={row} className={cn("flex items-center gap-stacked-gap row-rule rule-start-card px-card", narrow ? "py-stacked-y" : "h-table-row")}>
+        <div key={row} className={cn("flex items-center gap-stacked-gap border-b px-card last:border-b-0", narrow ? "py-stacked-y" : "h-table-row")}>
           {narrow ? <SkeletonLines stacked className="flex-1" /> : <Skeleton className="h-loading-line w-loading-name max-w-full" />}
         </div>
       ))}

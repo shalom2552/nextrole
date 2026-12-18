@@ -82,7 +82,7 @@ export function LinkedRecordRow({
       data-boxed={box ? "" : undefined}
       className={cn(
         "relative flex min-w-0 items-center transition-colors hover:bg-row-hover has-[>a:active,>button:active]:bg-muted data-[state=selected]:bg-primary-tint",
-        ruled && !compact && cn("row-rule", lead || avatar ? "rule-start-avatar" : "rule-start-card"),
+        ruled && !compact && "border-b last:border-b-0",
         !inCard && "-mx-linked-row-x rounded-item",
         compact ? "min-h-compact-row" : inCard && !second && !twoLines ? "min-h-option-row" : "min-h-linked-row-min",
       )}

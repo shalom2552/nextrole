@@ -130,7 +130,7 @@ test("it lists the Applications past Quiet After, longest quiet first, each with
   const box = await region();
 
   await waitFor(() => expect(rowTitles(box)).toEqual(["Globex", "Acme"]));
-  const [first, second] = within(within(box).getByRole("list")).getAllByRole("link") as [HTMLElement, HTMLElement];
+  const [first, second] = within(box).getAllByRole("link") as [HTMLElement, HTMLElement];
   expect(first.getAttribute("href")).toBe(`/applications/${frontend.id}`);
   expect(within(first).getByText(words.since(14))).toBeDefined();
   expect(first.querySelectorAll("[title]")).toHaveLength(2);
@@ -143,7 +143,7 @@ test("a Contact and their Application quiet on one message are one row that open
   const box = await region();
 
   await waitFor(() => expect(within(box).getAllByRole("listitem")).toHaveLength(1));
-  const row = within(within(box).getByRole("list")).getByRole("link");
+  const row = within(box).getByRole("link");
   expect(row.getAttribute("href")).toBe(`/applications/${backend.id}`);
   expect(rowTitles(box)[0]).toContain("Acme");
   expect(within(row).getByText(copy.records.interactions.name("message", "outgoing", ["Maya Collins"]))).toBeDefined();
@@ -154,7 +154,7 @@ test("an Application quiet since a Stage move counts days from the move and has 
   renderWidgets({ applications: [frontend] }, [widget(1)], { [frontend.id]: daysAgo(8) });
   const box = await region();
 
-  const row = within(await within(box).findByRole("list")).getByRole("link");
+  const row = await within(box).findByRole("link");
   expect(row.getAttribute("href")).toBe(`/applications/${frontend.id}`);
   expect(within(row).getByText(words.since(8))).toBeDefined();
   expect(row.querySelectorAll("[title]")).toHaveLength(1);
@@ -165,7 +165,7 @@ test("on a phone the days since go on the second line, alone when there is no me
   renderWidgets({ applications: [frontend] }, [widget(1)], { [frontend.id]: daysAgo(8) });
   const box = await region();
 
-  const row = within(await within(box).findByRole("list")).getByRole("link");
+  const row = await within(box).findByRole("link");
   expect(row.querySelector("[data-slot=linked-row-title]")?.nextElementSibling?.textContent).toBe(words.since(8));
   expect(row.children).toHaveLength(1);
 });

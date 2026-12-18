@@ -1,9 +1,11 @@
 import { copy, type Width, widthChoices } from "@nextrole/shared";
 import { SettingsIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
-import { CommandGroup } from "@/components/ui/command";
+import { CommandGroup, CommandItem } from "@/components/ui/command";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
-import { MenuRule, PickerChoiceItem, PickerCommand, PickerFooterAction, PickerItemName, PickerList, PickerSegment, pickerGroup } from "../components/picker/PickerMenu";
+import { MenuRowIcon, MenuRule, PickerCommand, PickerItemName, PickerList, PickerSegment, pickerGroup, pickerItem } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { useDialogStack } from "../components/ResponsiveDialog";
 import type { CardMenu } from "./board/WidgetCard";
@@ -43,7 +45,6 @@ export function WidgetOptionsMenu({ shown, parts, pick, card, hideEmpty, open, o
       title={name}
       slot="widget-options"
       align="end"
-      className="w-filter-menu"
       afterClose={() => {
         pick.afterClose();
         if (!removing.current) return false;
@@ -60,14 +61,12 @@ export function WidgetOptionsMenu({ shown, parts, pick, card, hideEmpty, open, o
           pick={pick}
           inSheet={inSheet}
           close={close}
-          cardItems={<CardItems card={card} hideEmpty={hideEmpty} touch={inSheet} />}
-          cardFooter={
-            <PickerFooterAction
-              label={words.removeWidget}
-              icon={Trash2Icon}
+          cardItems={
+            <CardItems
+              card={card}
+              hideEmpty={hideEmpty}
               touch={inSheet}
-              destructive
-              onSelect={() => {
+              onRemove={() => {
                 removing.current = true;
                 close();
               }}
@@ -79,7 +78,14 @@ export function WidgetOptionsMenu({ shown, parts, pick, card, hideEmpty, open, o
   );
 }
 
-function CardItems({ card, hideEmpty, touch }: { card: CardMenu; hideEmpty: HideEmpty | undefined; touch: boolean }) {
+interface CardItemsProps {
+  card: CardMenu;
+  hideEmpty: HideEmpty | undefined;
+  touch: boolean;
+  onRemove: () => void;
+}
+
+function CardItems({ card, hideEmpty, touch, onRemove }: CardItemsProps) {
   return (
     <>
       {card.columns > 1 && (
@@ -93,14 +99,19 @@ function CardItems({ card, hideEmpty, touch }: { card: CardMenu; hideEmpty: Hide
           />
         </>
       )}
-      {hideEmpty && (
-        <>
-          <MenuRule />
-          <CommandGroup className={pickerGroup}>
-            <PickerChoiceItem value="hideEmpty" name={words.hideEmpty} checked={hideEmpty.on} toggle touch={touch} onSelect={() => hideEmpty.set(!hideEmpty.on)} />
-          </CommandGroup>
-        </>
-      )}
+      <MenuRule />
+      <CommandGroup className={pickerGroup}>
+        {hideEmpty && (
+          <CommandItem value="hideEmpty" aria-checked={hideEmpty.on} onSelect={() => hideEmpty.set(!hideEmpty.on)} className={pickerItem(touch)}>
+            <PickerItemName name={words.hideEmpty} />
+            <Switch checked={hideEmpty.on} tabIndex={-1} aria-hidden className="pointer-events-none ml-auto" />
+          </CommandItem>
+        )}
+        <CommandItem value="remove" onSelect={onRemove} className={cn(pickerItem(touch), "text-destructive")}>
+          <MenuRowIcon icon={Trash2Icon} />
+          <PickerItemName name={words.removeWidget} />
+        </CommandItem>
+      </CommandGroup>
     </>
   );
 }
@@ -112,10 +123,9 @@ interface OptionsBodyProps {
   inSheet: boolean;
   close: () => void;
   cardItems: ReactNode;
-  cardFooter: ReactNode;
 }
 
-function OptionsBody({ shown: { kind }, parts, pick, inSheet, close, cardItems, cardFooter }: OptionsBodyProps) {
+function OptionsBody({ shown: { kind }, parts, pick, inSheet, close, cardItems }: OptionsBodyProps) {
   const { title, options, save, openMenu } = parts;
   const stack = useDialogStack();
   const name = copy.dashboard.settings(title);
@@ -142,9 +152,9 @@ function OptionsBody({ shown: { kind }, parts, pick, inSheet, close, cardItems, 
   }
 
   return Menu ? (
-    <Menu {...parts} save={save} touch={inSheet} close={close} openOption={openOption} cardItems={cardItems} cardFooter={cardFooter} />
+    <Menu {...parts} save={save} touch={inSheet} close={close} openOption={openOption} cardItems={cardItems} />
   ) : (
-    <PickLists name={name} picks={picks} options={options} touch={inSheet} onPick={change} after={cardItems} footer={cardFooter}>
+    <PickLists name={name} picks={picks} options={options} touch={inSheet} onPick={change} after={cardItems}>
       {queries.map(([key, option]) => (
         <QueryItem key={key} name={key} option={option} value={options[key]} touch={inSheet} onOpen={() => openOption(key)} />
       ))}
@@ -186,11 +196,10 @@ interface PickListsProps {
   touch: boolean;
   onPick: (key: string, value: unknown) => void;
   after: ReactNode;
-  footer: ReactNode;
   children?: ReactNode;
 }
 
-function PickLists({ name, picks, options, touch, onPick, after, footer, children }: PickListsProps) {
+function PickLists({ name, picks, options, touch, onPick, after, children }: PickListsProps) {
   return (
     <PickerCommand unlit>
       <PickerList label={name} touch={touch}>
@@ -200,7 +209,6 @@ function PickLists({ name, picks, options, touch, onPick, after, footer, childre
         ))}
         {after}
       </PickerList>
-      {footer}
     </PickerCommand>
   );
 }

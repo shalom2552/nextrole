@@ -118,7 +118,7 @@ function useMeasuredBox(table: RefObject<HTMLTableElement | null>, widths: numbe
 
 const stackedSecondary = 3;
 
-const stackedRow = "flex items-start gap-x-stacked-gap row-rule px-edge py-stacked-y";
+const stackedRow = "flex items-start gap-x-stacked-gap border-b px-edge py-stacked-y";
 
 const stackedLine = "h-stacked-line truncate leading-(--spacing-stacked-line)";
 
@@ -256,7 +256,7 @@ export function DataTable<Row extends RowData>({
         onScrollCapture={scrolled}
         className="relative md:flex md:min-h-0 md:flex-1 md:flex-col *:data-[slot=table-container]:scroll-pt-table-head"
       >
-        {hasAddRow && !inTable && <MovingPlace node={add.node} className="row-rule rule-start-stacked-lead" />}
+        {hasAddRow && !inTable && <MovingPlace node={add.node} className="border-b" />}
         <Loaded
           query={groups}
           title={errorTitle}
@@ -528,7 +528,7 @@ function TableRows<Row extends RowData>({
       )}
       <TableHeader ref={head} className="sticky top-0 z-10 bg-background [&_tr]:border-b-0">
         {table.getHeaderGroups().map((group) => (
-          <TableRow key={group.id} aria-rowindex={headIndex}>
+          <TableRow key={group.id} aria-rowindex={headIndex} className="hover:bg-transparent has-aria-expanded:bg-transparent">
             {group.headers.map((header) => {
               const column = columns.find(({ id }) => id === header.column.id);
               const title = isTitle(header.column.id);
@@ -602,7 +602,7 @@ function TableRows<Row extends RowData>({
       {loading && (
         <TableBody role="status" aria-label={copy.common.loadingLabel}>
           {loadingRows.map((row) => (
-            <TableRow key={row} aria-hidden className="h-table-row">
+            <TableRow key={row} aria-hidden className="h-table-row hover:bg-transparent">
               {columns.map((column) => (
                 <TableCell key={column.id} data-pinned={isTitle(column.id) || undefined} className={cn("py-0", cellPadding, isTitle(column.id) && pinned)}>
                   <div className={cn(oneLine, "flex items-center", led(column.id) && boxedLine)}>
@@ -809,12 +809,7 @@ const StackedRow = memo(function StackedRow<Row>({
       aria-setsize={of}
       data-slot="stacked-row"
       data-state={selected ? "selected" : undefined}
-      data-last={position === of || undefined}
-      className={cn(
-        stackedRow,
-        (picking && boxed) || lead ? "rule-start-stacked-lead" : "rule-start-edge",
-        "cursor-pointer transition-colors hover:bg-row-hover active:not-has-[button:active]:bg-muted data-[state=selected]:bg-primary-tint",
-      )}
+      className={cn(stackedRow, "cursor-pointer transition-colors hover:bg-row-hover active:not-has-[button:active]:bg-muted data-[state=selected]:bg-primary-tint")}
       {...openRow(row)}
       {...picking?.press(id)}
     >
@@ -853,7 +848,7 @@ const StackedRow = memo(function StackedRow<Row>({
               {fact?.cell(row, true)}
             </div>
           )}
-          {second && (
+          {(second || day) && (
             <div data-slot="stacked-fact" className={cn("text-caption text-muted-foreground", stackedLine)}>
               {second}
             </div>
@@ -878,7 +873,7 @@ function StackedLoading({ boxed, led }: { boxed: boolean; led: boolean }) {
   return (
     <ul role="status" aria-label={copy.common.loadingLabel} data-slot="stacked-loading">
       {loadingRows.map((row) => (
-        <li key={row} aria-hidden className={cn(stackedRow, boxed || led ? "rule-start-stacked-lead" : "rule-start-edge")}>
+        <li key={row} aria-hidden className={stackedRow}>
           {(boxed || led) && (
             <div className="flex h-stacked-line shrink-0 items-center">
               {boxed && <Checkbox disabled />}
@@ -900,8 +895,7 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
       column?.id === groupedBy ? undefined : column,
     );
     const shown = new Set([subtitle, fact, fact2].map((column) => column?.id));
-    const day = days?.find((one) => !shown.has(one.id));
-    return { primary, subtitle, fact, fact2: day ? undefined : fact2, day };
+    return { primary, subtitle, fact, fact2, day: days?.find((day) => !shown.has(day.id)) };
   }, [columns, primary, groupedBy, days]);
   const openRow = useOpenRow(rowLink);
   const picking = selection?.picking;

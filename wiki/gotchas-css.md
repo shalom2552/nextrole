@@ -45,8 +45,7 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 - Android Chrome draws date inputs as a menu with its own arrow, unseen in emulation: date boxes take `appearance: none`.
 - Chrome Autofill ignores `autocomplete="off"` when it guesses a field from its name: keep names scoped (`inputName`).
 - Chromium's datetime-local AM/PM field sits in a UA shadow root: measure it with CDP `DOM.getDocument({ pierce: true })`.
-- A worded date box (`[data-worded]`) has no color transition: with one, the typed date faded out under the words and both showed at once.
-- An empty date input fires no change for a partly typed day, so the filter's date box is read again on blur.
+- Date boxes: a worded one (`[data-worded]`) has no color transition, or the typed date faded under the words; an empty one fires no change for a partly typed day, so the filter's box is read again on blur.
 - An animation that skips to its end, or a slide that freezes under a render: see [motion](motion.md).
 - Chrome scroll snap: mandatory snapping re-snaps after a layout change, so the phone board stops snapping during a drag; any `scroll-snap-type` stops a fling at the next point, so a swipe across Stages needs JS (as of 2026-11-30).
 - `[data-pager] { translate: 0 }` keeps each sliding part a containing block, so a swipe's per-frame translate does no layout; a switch from `none` cost a 60 ms layout at 4x CPU (as of 2026-12-07).
@@ -54,6 +53,7 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 - The desktop root font is 112.5%, so a rem threshold on the main width counts 18px rems.
 - Chrome drops focus to `body` when a focused element's row is moved in the DOM; jsdom keeps it, so a test of a moved row blurs as Chrome does (`blurIfMoved`, `kinds/reminders.test.tsx`). React then refocuses it after its commit.
 - `[data-tint]` clamps lightness with `oklab(from …)`: Chrome read `oklch(from …)` at chroma near 0.02 as hue `none` and drew it red (as of 2026-11-29).
+- Lines are borders, not 1px fills (`MenuRule`, `ui/separator`, card headers): a Firefox-based browser dropped the fills in menus while Chrome drew them (as of 2026-12-18).
 - In forced colors only borders draw: the thumb's transparent border marks the chosen choice.
 - Chrome draws a border under 1px as 1px, so animating `border-width` to 0 jumps at the end: `row-motion.ts` animates height down to the border with a matching negative margin.
 - Page-wide restyles: Radix sets `--removed-body-scroll-bar-size` on `body` (0px on `:root` stops it; `--held-height` is `inherits: false`); a `:root:has()` rule ran on every DOM insert (`markedOnRoot` sets an attribute instead).

@@ -455,7 +455,6 @@ function measure(viewport) {
   for (const name of document.querySelectorAll("[data-slot=record-name] :is([data-slot=line-input], [data-slot=option-picker-trigger])")) {
     if (!visible(name) || name === document.activeElement) continue;
     const s = getComputedStyle(name);
-    if (s.maxHeight === "none") continue;
     const lines = (name.clientHeight - Number.parseFloat(s.paddingTop) - Number.parseFloat(s.paddingBottom)) / Number.parseFloat(s.lineHeight);
     const text = (name.value ?? name.textContent).slice(0, 30);
     if (lines > 1.05) add("name-lines", `record name "${text}" shows ${tenths(lines)} lines at rest, more than 1`);
@@ -561,10 +560,8 @@ function measureContrast() {
     const c = rgba(value);
     if (c.a === 1 && !tokens.has(key(c))) tokens.set(key(c), name);
   }
-  const covers = (size) => size.split(" ").every((part) => part === "auto" || part === "100%" || part === "cover");
-  const solidGradient = (image, size) => {
+  const solidGradient = (image) => {
     const m = /^linear-gradient\((.*)\)$/.exec(image);
-    if (m && !covers(size)) return "transparent";
     if (!m) return null;
     const stops = m[1].split(/,(?![^(]*\))/).map((s) => s.trim());
     return stops.every((s) => s === stops[0]) ? stops[0] : undefined;
@@ -581,7 +578,7 @@ function measureContrast() {
     if (!e) return blank;
     if (layers.has(e)) return layers.get(e);
     const s = getComputedStyle(e);
-    const image = s.backgroundImage === "none" ? "transparent" : solidGradient(s.backgroundImage, s.backgroundSize);
+    const image = s.backgroundImage === "none" ? "transparent" : solidGradient(s.backgroundImage);
     let result = null;
     if (image) {
       const fill = rgba(s.backgroundColor);

@@ -1,11 +1,8 @@
 import { copy, type DatedItem, formatDay, formatWeekdayOf, taskType, type WeekStart, weekdayOf, weekOf } from "@nextrole/shared";
-import { ArrowUpRightIcon } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useId } from "react";
-import { IconButton } from "../components/IconButton";
 import { LoadingBlock } from "../components/LoadError";
 import { DockedPanel, PanelHead } from "../components/page-parts";
-import { listPath } from "../entities/paths";
 import { WeekGoals } from "../goals/WeekGoals";
 import type { Exit } from "../hooks/use-exit";
 import { AddTaskRow } from "../tasks/AddTaskRow";
@@ -32,8 +29,6 @@ interface CalendarPanelProps {
 
 const noTasks: readonly DatedItem[] = [];
 
-const openWords = copy.dashboard.kinds.tasks;
-
 export function CalendarPanel({ exit, days, picked, onPick, read, adds, today, timeZone, weekStart }: CalendarPanelProps) {
   const titleId = useId();
   const tasksId = useId();
@@ -54,12 +49,9 @@ export function CalendarPanel({ exit, days, picked, onPick, read, adds, today, t
       <WeekGoals asked={{ day: first, timeZone, weekStart }} counts={thisWeek} />
       {adds && (
         <section aria-labelledby={tasksId} className="flex flex-col gap-label">
-          <div className="flex items-center justify-between gap-buttons px-card">
-            <h3 id={tasksId} className="text-field-label text-faint">
-              {taskType.labels.title.many}
-            </h3>
-            <IconButton label={openWords.open(taskType.labels.title.many)} tooltip={openWords.openIn(taskType.labels.title.many)} icon={ArrowUpRightIcon} to={listPath(taskType)} />
-          </div>
+          <h3 id={tasksId} className="px-card text-field-label text-faint">
+            {taskType.labels.title.many}
+          </h3>
           {oneDay ? (
             <div className="mx-card overflow-hidden rounded-card border">{body(first)}</div>
           ) : (

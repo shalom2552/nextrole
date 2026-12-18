@@ -180,7 +180,7 @@ function renderMenu(entries: MenuEntry[], label?: string) {
   return trigger;
 }
 
-test("a menu named for its object draws a choice as a radio group under its label, sets Delete after a rule, and a choice made calls back with its value", async () => {
+test("a menu named for its object draws a choice as a radio group under its label, and a choice made calls back with its value", async () => {
   const onChoose = vi.fn();
   renderMenu(
     [
@@ -195,7 +195,7 @@ test("a menu named for its object draws a choice as a radio group under its labe
         onChoose,
         separated: true,
       },
-      { label: copy.common.delete, icon: Trash2Icon, variant: "destructive", onClick: () => {} },
+      { label: copy.common.delete, icon: Trash2Icon, onClick: () => {}, separated: true },
     ],
     "More Actions for Box",
   );

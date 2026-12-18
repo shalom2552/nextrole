@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { article, capitalized, count, formatClock, formatClockRange, formatShortClockRange, formatWallClock, list, quote } from "./format.js";
+import { article, capitalized, count, formatClock, formatClockRange, formatShortClockRange, list, quote } from "./format.js";
 
 const records = { one: "record", many: "records" };
 
@@ -52,9 +52,4 @@ test("a short time range drops the minutes when both ends are on the hour, and i
     formatClockRange("2026-12-07T04:00:00.000Z", "2026-12-07T05:00:00.000Z", "Asia/Kolkata").replace(/\s/g, " "),
   );
   expect(short("2026-12-07T23:00:00.000Z", "2026-12-08T01:00:00.000Z")).toBe(formatClockRange("2026-12-07T23:00:00.000Z", "2026-12-08T01:00:00.000Z", "UTC").replace(/\s/g, " "));
-});
-
-test("a wall clock time reads as the app writes times, with no leading zero", () => {
-  expect(formatWallClock("08:00")).toBe("8:00 AM");
-  expect(formatWallClock("17:30")).toBe("5:30 PM");
 });

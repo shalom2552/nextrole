@@ -2,7 +2,7 @@ import { PlusIcon } from "lucide-react";
 import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export const cardRow = "min-h-option-row row-rule";
+export const cardRow = "min-h-option-row border-b";
 export const cardRowText = "px-card";
 export const cardRowLed = "ps-option-row-x pe-card";
 
@@ -18,7 +18,7 @@ type CardRowProps = HTMLAttributes<HTMLElement> & { lead?: ReactNode; as?: "div"
 
 export function CardRow({ lead, as: Row = "div", className, children, ...props }: CardRowProps) {
   return (
-    <Row className={cn(cardRow, "flex items-center gap-option-columns", lead ? cn(cardRowLed, "rule-start-led") : cn(cardRowText, "rule-start-card"), className)} {...props}>
+    <Row className={cn(cardRow, "flex items-center gap-option-columns last:border-b-0", lead ? cardRowLed : cardRowText, className)} {...props}>
       {lead && <CardRowLead>{lead}</CardRowLead>}
       {children}
     </Row>

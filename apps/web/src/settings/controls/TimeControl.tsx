@@ -1,11 +1,11 @@
-import { formatWallClock, type TimeSetting } from "@nextrole/shared";
+import type { TimeSetting } from "@nextrole/shared";
 import { Input } from "@/components/ui/input";
 import { DateBox } from "../../components/DateBox";
 import type { ControlProps } from "./types";
 
 export function TimeControl({ id, name, value, invalid, describedBy, onChange }: ControlProps<TimeSetting>) {
   return (
-    <DateBox time words={value === "" ? null : formatWallClock(value)}>
+    <DateBox time>
       <Input
         id={id}
         name={name}

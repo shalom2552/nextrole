@@ -18,7 +18,6 @@ import { SubViewHeader } from "../lists/SubViews";
 import { settingsSections } from "../settings/layout";
 import { settingsSectionPath } from "../settings/paths";
 import { useDueDones } from "../entities/parts";
-import { useWaitingFollowUp } from "../interactions/api";
 import { refocusIfLost, showErrorToast, showMessageToast, showUndoToast } from "../undo/undo";
 import { useNotificationState, useUnreadNotifications } from "./api";
 import { NotificationRow } from "./NotificationRow";
@@ -27,10 +26,8 @@ type Tab = "all" | "unread";
 
 const words = copy.app.notifications;
 
-const followUpDone = copy.dashboard.kinds.followUpsDue.done;
-
 interface TabLook {
-  label: string;
+  label: (n?: number) => string;
   count: (list: NotificationList) => number;
   empty: { title: string; description: string };
   icon: LucideIcon;
@@ -39,7 +36,7 @@ interface TabLook {
 
 const tabs: Record<Tab, TabLook> = {
   all: { label: words.all, count: (list) => list.total, empty: words.empty, icon: BellIcon, unreadOnly: false },
-  unread: { label: words.unread, count: (list) => list.unread, empty: words.emptyUnread, icon: CheckCheckIcon, unreadOnly: true },
+  unread: { label: words.unreadTab, count: (list) => list.unread, empty: words.emptyUnread, icon: CheckCheckIcon, unreadOnly: true },
 };
 
 const settingsPath = settingsSectionPath(settingsSections.notifications);
@@ -78,7 +75,6 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
   const today = useToday();
   const state = useNotificationState();
   const dueDones = useDueDones();
-  const { mutateAsync: setFollowUp } = useWaitingFollowUp("followUpDue");
   const unreadQuery = useUnreadNotifications();
   const list = query.data;
   const shownQuery = tabs[tab].unreadOnly ? unreadQuery : query;
@@ -129,23 +125,17 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
       .catch(cancelLeave);
   };
 
-  const run = (notification: Notification, write: () => Promise<unknown>, error: string) => {
-    focusNextOnLeave(notification, "done");
-    write().catch((caught: unknown) => {
-      cancelLeave();
-      showErrorToast(caught, error);
-    });
-  };
-
   const done = (notification: Notification) => {
-    const { record } = notification;
-    if (!record) return;
-    if (notification.kind === "followUpDue") return run(notification, () => setFollowUp({ row: { record, records: [record] }, followUp: null }), followUpDone.error);
-    if (notification.kind !== "reminderDue") return;
+    if (notification.kind !== "reminderDue" || !notification.record) return;
     const { title, ...reminder } = notification.facts;
-    const dueDone = dueDones.get(record.type);
+    const { type, id } = notification.record;
+    const dueDone = dueDones.get(type);
     if (!dueDone) return;
-    run(notification, () => dueDone.run({ id: record.id, title, reminder: { ...reminder, at: notification.cause } }), dueDone.error);
+    focusNextOnLeave(notification, "done");
+    dueDone.run({ id, title, reminder: { ...reminder, at: notification.cause } }).catch((error: unknown) => {
+      cancelLeave();
+      showErrorToast(error, dueDone.error);
+    });
   };
 
   return (
@@ -157,8 +147,8 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
             <SegmentedControl<Tab>
               label={words.show}
               options={[
-                { value: "all", label: tabs.all.label, count: list?.total },
-                { value: "unread", label: tabs.unread.label, count: list?.unread },
+                { value: "all", label: tabs.all.label(list?.total) },
+                { value: "unread", label: tabs.unread.label(list?.unread) },
               ]}
               value={tab}
               onChange={setTab}
@@ -263,7 +253,7 @@ function Loading({ touch, rows = loadingRows }: { touch: boolean; rows?: readonl
   return (
     <div role="status" aria-label={copy.common.loadingLabel} className={cn("flex flex-col", listBleed, !touch && "min-h-0 overflow-hidden", !touch && rows === loadingRows && "grow basis-0")}>
       {rows.map((row) => (
-        <div key={row} className="flex shrink-0 flex-col gap-y-chips row-rule rule-start-inbox px-[calc(var(--bleed)+var(--spacing-picker-item-x))] py-inbox-row-y">
+        <div key={row} className="flex shrink-0 flex-col gap-y-chips border-b px-[calc(var(--bleed)+var(--spacing-picker-item-x))] py-inbox-row-y last:border-b-0">
           <SkeletonLines />
           <div className="flex h-control-sm items-center">
             <Skeleton className="h-inbox-skeleton-detail w-loading-short" />

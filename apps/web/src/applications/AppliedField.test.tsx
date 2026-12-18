@@ -80,12 +80,11 @@ test("a day after the entry behind it is refused, naming that entry", async () =
   expect(historyWrites()).toEqual([]);
 });
 
-test("while the Application is in an open Stage, Applied has no box, reads as not applied yet and says why, and its label points at nothing", async () => {
+test("while the Application is in an open Stage, Applied has no box, reads as not applied yet, and its label points at nothing", async () => {
   await openAddress(`/applications/${elsewhere.id}`);
 
   const row = (await screen.findByText(copy.records.applied.none)).closest("[data-slot=record-property]") as HTMLElement;
   expect(within(row).getByText(label).getAttribute("for")).toBeNull();
-  expect(within(row).getByText(copy.records.applied.openHint)).toBeDefined();
   expect(screen.queryByLabelText(label)).toBeNull();
 });
 

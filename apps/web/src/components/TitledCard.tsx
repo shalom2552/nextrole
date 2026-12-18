@@ -21,13 +21,7 @@ interface TitledCardProps {
 export function TitledCard({ title, icon: Icon, count, hint, control, heading, tint, flush = false, fill = false, children, ref }: TitledCardProps) {
   const headingId = useId();
   const titleText = (
-    <CardTitle
-      id={headingId}
-      role="heading"
-      aria-level={2}
-      title={title}
-      className={cn("min-w-0 truncate text-card-title", hint !== undefined && "shrink-0 max-w-full", heading !== undefined && "sr-only")}
-    >
+    <CardTitle id={headingId} role="heading" aria-level={2} title={title} className={cn("min-w-0 truncate text-card-title", heading !== undefined && "sr-only")}>
       {title}
     </CardTitle>
   );
@@ -40,7 +34,7 @@ export function TitledCard({ title, icon: Icon, count, hint, control, heading, t
       style={tint === undefined ? undefined : colorStyle(tint)}
       className={cn("rounded-card pt-0", (flush || !children) && "gap-0 pb-0")}
     >
-      <CardHeader className={cn("flex h-card-header items-center justify-between gap-buttons", children && "shadow-rule-under")}>
+      <CardHeader className={cn("flex h-card-header items-center justify-between gap-buttons", children && "border-b")}>
         <div className={cn("flex min-w-0 items-center gap-icon-label", heading !== undefined && "flex-1")}>
           {isValidElement(Icon) ? Icon : Icon && <Icon aria-hidden data-slot="card-icon" className="size-icon shrink-0 text-faint" />}
           {count === undefined && hint === undefined ? (

@@ -70,7 +70,7 @@ function FileDropBody({ warning: openingWarning, kind, multiple = false, actionL
     <DialogViewBody
       footer={
         <>
-          <Button type="button" variant="ghost" onClick={view.close}>
+          <Button type="button" variant="outline" onClick={view.close}>
             {copy.common.cancel}
           </Button>
           <Button type="button" disabled={files.length === 0} aria-disabled={pending || undefined} onClick={submit}>

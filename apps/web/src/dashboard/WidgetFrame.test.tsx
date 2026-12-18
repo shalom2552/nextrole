@@ -3,6 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { BoxIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../api/query-client";
@@ -60,13 +61,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderFrame(kind: WidgetKind, options: Record<string, unknown> = {}, props: { width?: number; editing?: boolean } = {}) {
+function renderFrame(kind: WidgetKind, options: Record<string, unknown> = {}, props: { width?: number; editControls?: ReactNode } = {}) {
   window.innerWidth = props.width ?? 1024;
   const widget: Widget = { id: testId(1), kind: kind.slug, width: kind.width, home: "main", stack: 0, options };
   api = fakeDashboardApi({ ...defaultDashboard, widgets: [widget] });
   vi.stubGlobal("fetch", api.fetch);
   const shown = shownWidgets([widget], [kind])[0] as ShownWidget;
-  const component = () => <WidgetFrame menu={soleCard} shown={shown} editing={props.editing} />;
+  const component = () => <WidgetFrame menu={soleCard} shown={shown} editControls={props.editControls} />;
   const router = createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() });
   render(
     <QueryClientProvider client={createQueryClient()}>
@@ -102,7 +103,7 @@ test("a kind with no options still has a gear, holding Remove Widget and no Widt
   renderFrame(plain);
   const menu = await openMenu(plain.words.title);
 
-  expect(within(menu).getByRole("button", { name: copy.dashboard.edit.removeWidget })).toBeDefined();
+  expect(within(menu).getByRole("option", { name: copy.dashboard.edit.removeWidget })).toBeDefined();
   expect(within(menu).queryByRole("radiogroup", { name: copy.dashboard.edit.width })).toBeNull();
   expect(within(menu).queryByRole("option", { name: copy.dashboard.edit.hideEmpty })).toBeNull();
 });
@@ -233,21 +234,20 @@ test("a kind's own heading takes the title's place, and the region keeps its nam
   expect(within(region).getByRole("heading", { name: noted.words.title })).toBeDefined();
 });
 
-test("in Edit mode the header holds the Move grip, the title and its Settings, and the body is inert", async () => {
-  renderFrame(headed, { line: "first" }, { editing: true });
+test("in Edit mode the header holds the Move grip, the title, its Settings and the edit controls, and the body is inert", async () => {
+  renderFrame(headed, { line: "first" }, { editControls: <button type="button">Edit Control</button> });
 
   const region = await screen.findByRole("region", { name: noted.words.title });
   expect(within(region).queryByRole("textbox")).toBeNull();
   const outsideBody = within(region)
     .getAllByRole("button")
     .filter((button) => !button.closest("[data-slot=widget-body]"));
-  expect(outsideBody.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([copy.dashboard.edit.named.move(noted.words.title), copy.dashboard.settings(noted.words.title)]);
-  expect(
-    within(region)
-      .getByRole("button", { name: copy.dashboard.settings(noted.words.title) })
-      .closest("[data-slot=widget-header-actions]")
-      ?.closest("[data-slot=card-header]"),
-  ).not.toBeNull();
+  expect(outsideBody.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
+    copy.dashboard.edit.named.move(noted.words.title),
+    copy.dashboard.settings(noted.words.title),
+    "Edit Control",
+  ]);
+  expect(within(region).getByRole("button", { name: "Edit Control" }).closest("[data-slot=widget-header-actions]")?.closest("[data-slot=card-header]")).not.toBeNull();
   expect(region.querySelector("[data-slot=widget-body]")?.hasAttribute("inert")).toBe(true);
 });
 

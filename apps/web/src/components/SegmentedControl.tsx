@@ -8,7 +8,7 @@ import { thumbChoice, useSlidingThumb } from "./sliding-thumb";
 interface SegmentedControlProps<V extends string> extends Pick<ComponentProps<"div">, "onPointerDown" | "onKeyDown"> {
   id?: string;
   label: string;
-  options: readonly { value: V; label: string; count?: number; icon?: LucideIcon; leading?: LucideIcon; short?: string }[];
+  options: readonly { value: V; label: string; icon?: LucideIcon; leading?: LucideIcon; short?: string }[];
   value: V;
   onChange: (value: V) => void;
   disabled?: boolean;
@@ -82,12 +82,6 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
               {thumbMark}
               {Leading && <Leading aria-hidden className="mr-button-gap size-icon shrink-0" />}
               <span className="truncate">{option.label}</span>
-              {option.count !== undefined && (
-                <>
-                  {" "}
-                  <span className="ms-chips text-count text-faint tabular-nums">{option.count}</span>
-                </>
-              )}
             </RadioGroup.Item>
           );
         return (

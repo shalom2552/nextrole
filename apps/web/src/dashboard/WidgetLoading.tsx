@@ -17,7 +17,7 @@ export function WidgetLoading({ show }: { show: number }) {
     <WidgetLoadingBox>
       <div role="status" aria-label={copy.common.loadingLabel} className="flex flex-col">
         {Array.from({ length: show }, (_, at) => at).map((row) => (
-          <div key={row} className="flex min-h-linked-row-min flex-col justify-center row-rule rule-start-card px-card py-linked-row-y">
+          <div key={row} className="flex min-h-linked-row-min flex-col justify-center border-b px-card py-linked-row-y last:border-b-0">
             <SkeletonLines />
           </div>
         ))}

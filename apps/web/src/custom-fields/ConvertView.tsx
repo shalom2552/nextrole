@@ -83,7 +83,7 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
     <DialogViewBody
       footer={
         <>
-          <Button type="button" variant="ghost" onClick={view.close}>
+          <Button type="button" variant="outline" onClick={view.close}>
             {copy.common.cancel}
           </Button>
           <Button type="button" variant={count > 0 ? "destructive" : "default"} disabled={!ready} onClick={() => void confirm()}>

@@ -204,6 +204,7 @@ function OptionKanban({ list, columns, onToggleHidden, ...props }: Omit<MenuKanb
         label: copy.common.delete,
         icon: Trash2Icon,
         variant: "destructive",
+        separated: true,
         onClick: () => {
           removing.current = row.name;
           removal = draft.remove(row);

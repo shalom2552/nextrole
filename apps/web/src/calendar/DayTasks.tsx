@@ -150,8 +150,8 @@ export function Trailing({ task, today, timeZone }: { task: DatedItem; today: st
     <span className="flex min-w-0 flex-1 items-center justify-end gap-inline">
       {linked && (
         <span data-slot="task-linked" title={copy.calendar.linked(linked.title, linked.more)} className="flex min-w-0 flex-1 gap-inline text-faint">
-          <span className="@container/task-linked flex min-w-0 flex-1 justify-end">
-            <span className="truncate @max-task-linked/task-linked:hidden">{linked.title}</span>
+          <span className="flex min-w-0 flex-1 justify-end contain-inline-size">
+            <span className="truncate">{linked.title}</span>
           </span>
           {linked.more > 0 && <span className="shrink-0">{copy.calendar.linkedMore(linked.more)}</span>}
         </span>

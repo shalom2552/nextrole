@@ -3,7 +3,6 @@ import { Command as CommandPrimitive } from "cmdk";
 import { CheckIcon, ChevronsDownIcon, type LucideIcon, PlusIcon, RotateCwIcon } from "lucide-react";
 import { type ComponentProps, createContext, type KeyboardEvent, type ReactNode, type RefObject, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
-import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { errorReason } from "../../api/client";
 import { SegmentedControl, segmentedFill } from "../SegmentedControl";
@@ -260,7 +259,6 @@ interface PickerChoiceItemProps {
   checked?: boolean | undefined;
   disabled?: boolean;
   box?: boolean;
-  toggle?: boolean;
   keywords?: string[];
   lead?: ReactNode;
   name?: string;
@@ -270,15 +268,14 @@ interface PickerChoiceItemProps {
   children?: ReactNode;
 }
 
-export function PickerChoiceItem({ value, checked, disabled, box = false, toggle = false, keywords, lead, name, touch, className, onSelect, children }: PickerChoiceItemProps) {
+export function PickerChoiceItem({ value, checked, disabled, box = false, keywords, lead, name, touch, className, onSelect, children }: PickerChoiceItemProps) {
   return (
     <CommandItem value={value} disabled={disabled} keywords={keywords} aria-checked={checked} onSelect={onSelect} className={cn(pickerItem(touch), className)}>
       {box && <PickerCheckBox checked={checked === true} />}
       {lead !== undefined && <PickerLead>{lead}</PickerLead>}
       {name !== undefined && <PickerItemName name={name} />}
       {children}
-      {toggle && <Switch checked={checked === true} tabIndex={-1} aria-hidden className="pointer-events-none ml-auto" />}
-      {!box && !toggle && checked !== undefined && <CheckIcon aria-hidden className={cn("ml-auto", !checked && "opacity-0")} />}
+      {!box && checked !== undefined && <CheckIcon aria-hidden className={cn("ml-auto", !checked && "opacity-0")} />}
     </CommandItem>
   );
 }
@@ -398,7 +395,7 @@ export function PickerAction({ label, icon, touch, disabled = false, destructive
 }
 
 export function MenuRule() {
-  return <hr data-slot="menu-rule" className="-mx-menu-pad my-menu-pad h-px shrink-0 border-0 bg-border" />;
+  return <hr data-slot="menu-rule" className="-mx-menu-pad my-menu-pad shrink-0 border-0 border-t" />;
 }
 
 export function PickerFooterAction(props: PickerActionProps) {

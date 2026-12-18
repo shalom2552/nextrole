@@ -85,7 +85,6 @@ export const dashboard = {
     },
     quiet: {
       title: quietApplications,
-      ...opens,
       description: `${capitalized(application.sentence.many)} gone ${quiet.sentence}, longest first.`,
       since: since(quiet.sentence),
       empty: { title: `No ${quietApplications}`, description: `${capitalized(application.sentence.many)} that go ${quiet.sentence} show here.` },
@@ -232,11 +231,13 @@ export const dashboard = {
     discarded: "Changes discarded",
     resetDone: "Layout reset",
     width: "Width",
+    remove: "Remove",
     removeWidget: `Remove ${widget.title.one}`,
     hideEmpty: "Hide When Empty",
     hidden: "Hidden",
     hiddenNote: "It shows again when it has something.",
     named: {
+      remove: (title: string) => `Remove ${title}`,
       move: (title: string) => `Move ${title}`,
     },
     moving: {

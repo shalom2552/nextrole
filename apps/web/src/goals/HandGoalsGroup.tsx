@@ -96,7 +96,11 @@ function HandGoalRow({ goal }: { goal: HandGoal }) {
               />
             )}
           </InlineField>
-        ) : undefined
+        ) : (
+          <span aria-hidden>
+            <span className="block w-input-digits-min" />
+          </span>
+        )
       }
     >
       {(field) => (

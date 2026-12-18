@@ -49,7 +49,7 @@ export function GoalsThisWeek({ asked }: { asked: WeekAsked }) {
     <Loaded query={bothLoaded(settings, week)} title={words.loadError} loading={<LoadingBlock size="card" />}>
       {([values, shown]) => {
         const lines = goalLines(values, shown);
-        if (lines.length > 0) return <GoalRows lines={lines} counting={week.isPlaceholderData ? undefined : counting} className={box} />;
+        if (lines.length > 0) return <GoalRows lines={lines} counting={week.isPlaceholderData ? undefined : counting} bar className={box} />;
         return (
           <div className={box}>
             <CardState title={empty.title} description={empty.description}>

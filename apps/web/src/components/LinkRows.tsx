@@ -88,7 +88,7 @@ function LinkRowItem({ row, icon: Icon, detailed, marked }: { row: LinkRow; icon
   );
   const described = [row.note !== undefined && ids.note, row.details !== undefined && ids.details].filter(Boolean).join(" ") || undefined;
   return (
-    <li data-slot="card-row" className={cn(cardRow, Icon ? "rule-start-led" : "rule-start-card", "col-span-full grid grid-cols-subgrid")}>
+    <li data-slot="card-row" className={cn(cardRow, "col-span-full grid grid-cols-subgrid last:border-b-0")}>
       {row.to === undefined ? (
         <div className={inner}>
           {content}

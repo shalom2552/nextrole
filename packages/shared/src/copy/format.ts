@@ -50,8 +50,6 @@ const dayNoon = (day: string) => new Date(`${day}T12:00:00.000Z`);
 
 export const formatClock = (at: string, timeZone: string) => dateFormat({ timeStyle: "short", timeZone }).format(new Date(at));
 
-export const formatWallClock = (clock: string) => formatClock(`1970-01-01T${clock}:00.000Z`, "UTC");
-
 const dayIn = (at: string, timeZone: string) => dateFormat({ year: "numeric", month: "numeric", day: "numeric", timeZone }).format(new Date(at));
 
 function rangeGap(): string {

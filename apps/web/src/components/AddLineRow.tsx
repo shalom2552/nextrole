@@ -23,7 +23,7 @@ const rowLook = (inCard: boolean, compact: boolean) =>
 
 export function AddLineRow({ line: { error, errorId, input }, label, name, slot, inCard = false, compact = false, ruled = true, input: more, children }: AddLineRowProps) {
   return (
-    <div data-slot={slot} className={cn("flex flex-col justify-center", ruled && cn("row-rule", inCard ? "rule-start-avatar" : "rule-start-stacked-lead"), rowLook(inCard, compact))}>
+    <div data-slot={slot} className={cn("flex flex-col justify-center", ruled && "border-b last:border-b-0", rowLook(inCard, compact))}>
       <div className={cn("grid grid-cols-[auto_minmax(0,1fr)] items-center", inCard ? "gap-x-linked-row" : "gap-x-lead-title")}>
         <span aria-hidden className={cn("flex shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-icon", inCard ? "w-avatar" : "w-row-lead")}>
           <PlusIcon />

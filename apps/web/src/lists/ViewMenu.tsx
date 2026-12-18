@@ -5,7 +5,7 @@ import { ApiError } from "../api/client";
 import { InlineField } from "../components/InlineField";
 import { isComposing, LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
-import { MenuRows, PickerAction, PickerFooterAction } from "../components/picker/PickerMenu";
+import { MenuRows, PickerAction } from "../components/picker/PickerMenu";
 import { pickerBox } from "../components/picker/PickerSearch";
 import { PickerSurface, usePickerSheet } from "../components/picker/PickerSurface";
 import { showErrorToast } from "../undo/undo";
@@ -158,7 +158,7 @@ function ViewMenuBody({ view, naming, touch, close, commitName, onMakeDefault, o
       </InlineField>
       <MenuRows label={title}>
         {onMakeDefault && <PickerAction icon={StarIcon} label={copy.lists.views.makeDefault} touch={touch} disabled={busy} onSelect={() => void run(onMakeDefault, true)} />}
-        <PickerFooterAction icon={Trash2Icon} label={copy.lists.views.delete} touch={touch} disabled={busy} destructive onSelect={() => void run(onDelete, true)} />
+        <PickerAction icon={Trash2Icon} label={copy.lists.views.delete} touch={touch} disabled={busy} destructive onSelect={() => void run(onDelete, true)} />
       </MenuRows>
     </div>
   );

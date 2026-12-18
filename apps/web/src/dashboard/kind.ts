@@ -85,7 +85,6 @@ export interface WidgetBodyProps<Values extends WidgetOptionValues = WidgetOptio
 export interface WidgetMenuProps<Values extends WidgetOptionValues = WidgetOptionValues> extends WidgetBodyProps<Values> {
   touch: boolean;
   cardItems: ReactNode;
-  cardFooter: ReactNode;
   close(): void;
   openOption(option: string): void;
 }

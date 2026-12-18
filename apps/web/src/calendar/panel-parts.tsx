@@ -1,17 +1,4 @@
-import {
-  type BlockTimes,
-  blockType,
-  clockMinutes,
-  copy,
-  formatWallClock,
-  type EntityRecord,
-  type FieldDefinition,
-  minutesInDay,
-  type RelatedRecord,
-  readDate,
-  wallClock,
-  wallInstant,
-} from "@nextrole/shared";
+import { type BlockTimes, blockType, clockMinutes, copy, type EntityRecord, type FieldDefinition, minutesInDay, type RelatedRecord, readDate, wallClock, wallInstant } from "@nextrole/shared";
 import { Trash2Icon } from "lucide-react";
 import { type ReactNode, type Ref, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
@@ -377,7 +364,7 @@ function ClockBox({ id, label, name, minutes, ends = false, invalid = false, des
   };
   const picks = usePicks((clock) => onPick(read(clock)));
   return (
-    <DateBox time words={formatWallClock(wallClock(minutes))} className="flex-1">
+    <DateBox time className="flex-1">
       <Input
         aria-label={label}
         ref={picks.ref}

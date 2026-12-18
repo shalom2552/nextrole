@@ -208,7 +208,7 @@ export function localDateTime(value: unknown): string {
 
 export const fromLocalDateTime = (text: string): string | null => (text === "" ? null : new Date(text).toISOString());
 
-interface DateTimeInputProps extends Pick<ComponentProps<"input">, "onBlur" | "onKeyDown"> {
+interface DateTimeInputProps extends Pick<ComponentProps<"input">, "onFocus" | "onBlur" | "onKeyDown"> {
   ref?: Ref<HTMLInputElement>;
   id: string;
   name: string;
@@ -219,10 +219,11 @@ interface DateTimeInputProps extends Pick<ComponentProps<"input">, "onBlur" | "o
   onChange: (value: string | null) => void;
 }
 
-export function DateTimeInput({ ref, id, name, value, max, invalid, describedBy, onChange, onBlur, onKeyDown }: DateTimeInputProps) {
+export function DateTimeInput({ ref, id, name, value, max, invalid, describedBy, onChange, onFocus, onBlur, onKeyDown }: DateTimeInputProps) {
   return (
     <Input
       ref={ref}
+      onFocus={onFocus}
       onBlur={onBlur}
       onKeyDown={onKeyDown}
       id={id}
@@ -278,12 +279,15 @@ interface DateControlProps extends FieldControlProps<"date"> {
 }
 
 export function DateControl({ id, name, field, value, invalid, placeholder, describedBy, required, inPlace, min, max, picksSave, onChange, onCommit, onLeave }: DateControlProps) {
+  const [focused, setFocused] = useState(false);
   const today = useToday();
   const shown = field.time ? localDateTime(value) : asText(value);
   const fromBox = (text: string) => (field.time ? fromLocalDateTime(text) : fromText(text));
   const picks = usePicks(picksSave ? (text) => void (onCommit ?? onChange)(fromBox(text)) : undefined);
   const focus = {
+    onFocus: () => setFocused(true),
     onBlur: () => {
+      setFocused(false);
       picks.onBlur();
       onLeave?.();
     },
@@ -291,12 +295,23 @@ export function DateControl({ id, name, field, value, invalid, placeholder, desc
   };
   const read = inPlace && shown !== "" && !invalid ? readDate(field.time ? String(value) : shown, today, { time: field.time }) : null;
   const text = read ?? (inPlace && shown === "" ? (placeholder ?? "") : null);
+  const words = focused ? null : text;
   function clear() {
     void (onCommit ?? onChange)(null);
     picks.box.current?.focus();
   }
   return (
-    <DateBox clearable={!required} words={text} faint={read === null}>
+    <DateBox clearable={!required} worded={words !== null}>
+      {text !== null && (
+        <span
+          data-slot="date-words"
+          data-date-words=""
+          aria-hidden
+          className={cn("pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate", read === null && "text-faint", focused && "invisible")}
+        >
+          {text}
+        </span>
+      )}
       {field.time ? (
         <DateTimeInput ref={picks.ref} id={id} name={name} value={value} invalid={invalid} describedBy={describedBy} onChange={onChange} {...focus} />
       ) : (
@@ -341,6 +356,7 @@ type DayTimeBoxesProps = Omit<FieldControlProps<"followUp">, "field" | "value" |
 };
 
 export function DayTimeBoxes({ id, name, field, value, invalid, placeholder, describedBy, required, inPlace, picksSave, onChange, onCommit }: DayTimeBoxesProps) {
+  const [timeFocused, setTimeFocused] = useState(false);
   const [dayTyped, setDayTyped] = useState(false);
   const [cleared, setCleared] = useState(false);
   const day = value && whenDay(value);
@@ -348,7 +364,8 @@ export function DayTimeBoxes({ id, name, field, value, invalid, placeholder, des
   const timeLabel = copy.fields.dayTime.timeLabel(field.label);
   const onDay = (next: unknown): DayTime | null => (typeof next === "string" ? { at: placed(next, time), timed: time !== null } : null);
   const onTime = (next: string | null): DayTime | null => (value && day ? { at: placed(day, next), timed: next !== null } : null);
-  const timeText = time === null || value === null ? copy.records.fields.timePlaceholder : formatTime(value.at);
+  const timeText = time === null ? copy.records.fields.timePlaceholder : inPlace && value ? formatTime(value.at) : null;
+  const timeWords = timeFocused ? null : timeText;
   const clearShown = time !== null || cleared;
   const timePicks = usePicks(picksSave ? (text) => void (onCommit ?? onChange)(onTime(text)) : undefined);
 
@@ -384,7 +401,17 @@ export function DayTimeBoxes({ id, name, field, value, invalid, placeholder, des
         onLeave={() => setDayTyped(false)}
       />
       {day !== null && (
-        <DateBox time clearable={clearShown} words={timeText} faint={time === null}>
+        <DateBox time clearable={clearShown} worded={timeWords !== null}>
+          {timeText !== null && (
+            <span
+              data-slot="date-words"
+              data-date-words=""
+              aria-hidden
+              className={cn("pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate", time === null && "text-faint", timeFocused && "invisible")}
+            >
+              {timeText}
+            </span>
+          )}
           <Input
             ref={timePicks.ref}
             name={inputName(name, "time")}
@@ -393,7 +420,11 @@ export function DayTimeBoxes({ id, name, field, value, invalid, placeholder, des
             value={time ?? ""}
             aria-label={timeLabel}
             aria-describedby={describedBy}
-            onBlur={timePicks.onBlur}
+            onFocus={() => setTimeFocused(true)}
+            onBlur={() => {
+              setTimeFocused(false);
+              timePicks.onBlur();
+            }}
             onKeyDown={timePicks.onKeyDown}
             onChange={(event) => onChange(onTime(fromText(event.target.value)))}
           />

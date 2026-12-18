@@ -327,7 +327,7 @@ function PhonePrefixes({ active, onPrefix }: { active?: string; onPrefix: (prefi
       data-slot="command-prefixes"
       data-more={more}
       onScroll={measure}
-      className="edge-fade flex min-w-0 gap-keys overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] pointer-coarse:-mx-[calc(var(--spacing-keys)/2)] pointer-coarse:-my-[calc((var(--spacing-button-hit)-var(--spacing-key))/2)] pointer-coarse:gap-0"
+      className="edge-fade flex min-w-0 gap-keys overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none]"
     >
       {searchPrefixes.map(({ prefix, label }) => (
         <button
@@ -337,7 +337,7 @@ function PhonePrefixes({ active, onPrefix }: { active?: string; onPrefix: (prefi
           aria-pressed={prefix === active}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => onPrefix(prefix)}
-          className="group flex shrink-0 rounded-key pointer-coarse:px-[calc(var(--spacing-keys)/2)] pointer-coarse:py-[calc((var(--spacing-button-hit)-var(--spacing-key))/2)]"
+          className="group shrink-0 rounded-key"
         >
           <Kbd typed={prefix} className="group-aria-pressed:border-primary group-aria-pressed:bg-primary group-aria-pressed:text-primary-foreground" />
         </button>

@@ -48,7 +48,7 @@ export function NameFormView<Input, Data>({ inputName, maxLength, initialName = 
     <DialogViewBody
       footer={
         <>
-          <Button type="button" variant="ghost" onClick={view.close}>
+          <Button type="button" variant="outline" onClick={view.close}>
             {copy.common.cancel}
           </Button>
           <Button type="submit" form={formId} disabled={write.isPending}>

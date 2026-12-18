@@ -109,18 +109,21 @@ function DisplayPanel({ touch, fixed, switchable, board, select, ...controls }: 
         const box = (id: DisplayPicker) => ({ ...subViewRow(id), onClick: () => open(id) });
         return (
           <>
-            <div className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-picker-x gap-y-buttons px-picker-item-x">
-              {select && (
-                <Button variant="outline" className="col-span-3" onClick={select.onSelect}>
-                  <SquareCheckIcon aria-hidden />
-                  {select.label}
-                </Button>
-              )}
-              {switchable && (
-                <div className="col-span-3">
-                  <ViewTypeSwitch state={state} onChange={controls.onChange} disabled={false} text />
+            {(select || switchable) && (
+              <>
+                <div className="flex shrink-0 flex-col gap-buttons px-picker-item-x">
+                  {select && (
+                    <Button variant="outline" onClick={select.onSelect}>
+                      <SquareCheckIcon aria-hidden />
+                      {select.label}
+                    </Button>
+                  )}
+                  {switchable && <ViewTypeSwitch state={state} onChange={controls.onChange} disabled={false} text />}
                 </div>
-              )}
+                <MenuRule />
+              </>
+            )}
+            <div className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-picker-x gap-y-buttons px-picker-item-x">
               <span aria-hidden className={label}>
                 {copy.lists.display.sort}
               </span>

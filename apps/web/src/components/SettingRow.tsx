@@ -71,11 +71,11 @@ export function SettingRow({ label, name, htmlFor, description, descriptionId, l
       inert={inert}
       className={cn(
         settingRowLook,
-        "@container/setting-row row-rule gap-y-0 has-[>[data-slot=field-content]]:items-center",
+        "@container/setting-row gap-y-0 border-b last:border-b-0 has-[>[data-slot=field-content]]:items-center",
         classes.row,
         description && "max-md:flex-wrap",
         below && "flex-wrap",
-        inCard && "px-card rule-start-card",
+        inCard && "px-card",
         className,
       )}
     >

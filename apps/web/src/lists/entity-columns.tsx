@@ -40,7 +40,7 @@ export function entityColumns(type: ResolvedEntityType, fields: readonly ListFie
       field.key === type.titleField ? (
         <MarkedName name={recordIdentity(type, record).title} archived={isArchived(record)} compact />
       ) : (
-        <Cell field={field} value={record.values[field.key]} plain={plain && field.kind !== "singleOption"} related={record.related} values={record.values} today={today} />
+        <Cell field={field} value={record.values[field.key]} plain={plain} related={record.related} values={record.values} today={today} />
       ),
   }));
 }

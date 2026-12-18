@@ -21,7 +21,6 @@ export {
   count,
   formatClock,
   formatClockRange,
-  formatWallClock,
   formatDay,
   formatDayDate,
   formatDayRange,
