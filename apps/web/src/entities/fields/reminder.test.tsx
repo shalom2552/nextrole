@@ -85,6 +85,17 @@ test("the switch on writes a Reminder for today with no time and no repeat, and 
   noDays();
 });
 
+test("pressing the card's name works the switch, on and then off", async () => {
+  const onSave = renderReminder(null);
+  const name = () => within(screen.getByRole("region", { name: field.label })).getByRole("heading", { name: field.label });
+  fireEvent.click(name());
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(field, once(todayAt())));
+  expect(toggle().getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(name());
+  await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(field, null));
+  expect(toggle().getAttribute("aria-checked")).toBe("false");
+});
+
 test("Monthly shows Monthly on the row and the start day in its well", () => {
   renderReminder({ ...once(dec3), repeat: "monthly" });
   expect(repeatRow().textContent).toContain(copy.optionLists.fixed.repeats.monthly);

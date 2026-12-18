@@ -37,6 +37,7 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
       ref={card}
       title={field.label}
       icon={reminderIcon}
+      controlId={id}
       hint={
         state ? (
           <span data-slot="reminder-state" className={cn("min-w-0 truncate text-field-label", whenTones[state.tone])}>
@@ -57,11 +58,14 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
       }
     >
       {reminder && (
-        <div data-slot="reminder-fields" className="grid grid-cols-2 gap-x-buttons gap-y-label">
-          <label htmlFor={dateId} className="text-field-label text-faint">
+        <div
+          data-slot="reminder-fields"
+          className="grid grid-cols-[var(--spacing-property-label)_minmax(0,1fr)] items-center gap-x-property-gap [&>[data-slot=day-time]>*]:col-start-2 [&>[data-slot=day-time]>*]:min-h-property"
+        >
+          <label htmlFor={dateId} className="col-start-1 row-start-1 text-field-label text-faint">
             {words.date}
           </label>
-          <span aria-hidden className="text-field-label text-faint">
+          <span aria-hidden className="col-start-1 row-start-2 text-field-label text-faint">
             {words.time}
           </span>
           <DayTimeBoxes
@@ -77,8 +81,8 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
             onChange={(when) => onChange(fromWhen(when))}
             onCommit={async (when) => (onCommit ? onCommit(fromWhen(when)) : true)}
           />
-          <div className="col-span-full mt-label">
-            <RepeatFields id={`${id}-repeat`} name={name} reminder={reminder} instant={draft} offSwitch={offSwitch} onSave={(next) => on.current && save(next)} />
+          <div className="col-span-full">
+            <RepeatFields id={`${id}-repeat`} name={name} reminder={reminder} property instant={draft} offSwitch={offSwitch} onSave={(next) => on.current && save(next)} />
           </div>
         </div>
       )}
