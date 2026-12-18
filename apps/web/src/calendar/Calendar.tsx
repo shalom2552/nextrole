@@ -43,7 +43,7 @@ export type HeadLook = "names" | "counts" | "summary";
 type OpenFromHead = (day: string, opener: HTMLElement, overBlocks: boolean) => void;
 
 export interface CalendarHead {
-  openDay?: ((day: string) => void) | undefined;
+  openDay?: ((day: string, opener: HTMLElement) => void) | undefined;
   openMore: OpenFromHead;
   openTasks: OpenFromHead;
   look: HeadLook;
@@ -387,7 +387,7 @@ function DateFace({ day, today }: { day: string; today: boolean }) {
   );
 }
 
-function DayDate({ day, name, today, openDay }: { day: string; name: string; today: boolean; openDay: ((day: string) => void) | undefined }) {
+function DayDate({ day, name, today, openDay }: { day: string; name: string; today: boolean; openDay: CalendarHead["openDay"] }) {
   const face = <DateFace day={day} today={today} />;
   const look = "flex min-w-0 items-center gap-calendar-day-head-gap self-start rounded-item px-calendar-head-x py-calendar-date-y";
   if (!openDay)
@@ -397,7 +397,7 @@ function DayDate({ day, name, today, openDay }: { day: string; name: string; tod
       </div>
     );
   return (
-    <button type="button" data-slot="calendar-day-head" aria-label={name} onClick={() => openDay(day)} className={cn(look, pressLook)}>
+    <button type="button" data-slot="calendar-day-head" data-day={day} aria-label={name} onClick={(event) => openDay(day, event.currentTarget)} className={cn(look, pressLook)}>
       {face}
     </button>
   );

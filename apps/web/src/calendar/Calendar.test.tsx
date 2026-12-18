@@ -146,7 +146,7 @@ test("in Week a day's date opens that day; in Day view the date is no button", (
   const openDay = vi.fn();
   const week = render(<Calendar {...props({ head: { openDay, openMore: nothing, openTasks: nothing, look: "names" } })} />, { wrapper: WithQueries });
   fireEvent.click(week.getByRole("button", { name: "Wednesday, December 9" }));
-  expect(openDay).toHaveBeenCalledWith("2026-12-09");
+  expect(openDay).toHaveBeenCalledWith("2026-12-09", expect.any(HTMLButtonElement));
   week.unmount();
 
   const day = render(<Calendar {...props({ days: days.slice(0, 1) })} />, { wrapper: WithQueries });

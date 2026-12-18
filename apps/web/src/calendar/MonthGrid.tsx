@@ -1,4 +1,4 @@
-import { copy, type DatedItem, formatClock, formatDay, formatWeekdayOf, monthStart, weekDays, weekdayOf } from "@nextrole/shared";
+import { copy, type DatedItem, formatDay, formatShortClock, formatWeekdayOf, monthStart, weekDays, weekdayOf } from "@nextrole/shared";
 import { type CSSProperties, type RefObject, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -137,10 +137,10 @@ interface CellProps {
   outside: boolean;
   items: readonly DatedItem[];
   busy: boolean;
-  onPick: ((day: string) => void) | undefined;
+  onPick: ((day: string, opener: HTMLElement) => void) | undefined;
 }
 
-const cellLook = "flex min-h-0 min-w-0 flex-col gap-calendar-rows overflow-hidden border-b border-l bg-background p-calendar-cell data-outside:bg-sidebar";
+const cellLook = "flex min-h-0 min-w-0 flex-col gap-calendar-rows overflow-hidden border-b border-l bg-background p-calendar-cell data-outside:bg-calendar-outside";
 
 function DateMark({ day, today, outside }: { day: string; today: boolean; outside: boolean }) {
   return (
@@ -157,7 +157,14 @@ function MonthCell({ day, name, today, outside, items, busy, rows, selected, par
   const { shown, more } = cellFit(items.length, rows);
   return (
     <fieldset aria-label={name} data-slot="calendar-month-cell" data-day={day} data-today={today ? "" : undefined} data-outside={outside ? "" : undefined} className={cellLook}>
-      <button type="button" aria-label={name} onClick={() => onPick?.(day)} className={cn("-m-calendar-chips self-start rounded-full p-calendar-chips", pressLook)}>
+      <button
+        type="button"
+        data-slot="calendar-month-date"
+        data-day={day}
+        aria-label={name}
+        onClick={(event) => onPick?.(day, event.currentTarget)}
+        className={cn("-m-calendar-chips self-start rounded-full p-calendar-chips", pressLook)}
+      >
         <DateMark day={day} today={today} outside={outside} />
       </button>
       <div data-slot="calendar-month-items" className="flex min-h-0 flex-1 flex-col gap-calendar-rows">
@@ -173,7 +180,7 @@ function MonthCell({ day, name, today, outside, items, busy, rows, selected, par
                 type="button"
                 data-slot="calendar-more"
                 data-day={day}
-                onClick={() => onPick?.(day)}
+                onClick={(event) => onPick?.(day, event.currentTarget)}
                 className={cn(
                   "relative flex h-calendar-task shrink-0 items-center self-start rounded-item px-calendar-chip-x text-calendar-chip text-muted-foreground tabular-nums hover:text-foreground",
                   pressLook,
@@ -202,7 +209,9 @@ function MonthChip({ item, selected, parts }: { item: DatedItem; selected: boole
         <ChipText item={item} />
       ) : (
         <>
-          <span className="shrink-0 text-muted-foreground tabular-nums">{formatClock(item.at, parts.timeZone)}</span>
+          <span data-slot="calendar-chip-clock" className="shrink-0 text-muted-foreground tabular-nums">
+            {formatShortClock(item.at, parts.timeZone)}
+          </span>
           <span className={cn("min-w-0 truncate", item.done && "text-faint line-through")}>{item.title}</span>
         </>
       )}
@@ -220,7 +229,7 @@ function DotCell({ day, name, today, outside, items, busy, hexOf, onPick }: Cell
       data-today={today ? "" : undefined}
       data-outside={outside ? "" : undefined}
       aria-label={copy.calendar.dayItems(name, items.length)}
-      onClick={() => onPick?.(day)}
+      onClick={(event) => onPick?.(day, event.currentTarget)}
       className={cn(cellLook, "items-center outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset")}
     >
       <DateMark day={day} today={today} outside={outside} />

@@ -38,7 +38,7 @@ function fitRows(rows: number) {
   });
 }
 
-test("Month sits in the switch after Week, stays in the address, and reads only the weeks its grid covers that Week has not read, each a week", async () => {
+test("Month sits in the switch after Week, stays in the address, and reads the weeks its grid covers that Week has not read, each a week, then its neighbours", async () => {
   await openCalendar("/calendar?day=2026-12-10");
   await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
   await waitFor(() => expect(datedReads()).toHaveLength(3));
@@ -55,11 +55,18 @@ test("Month sits in the switch after Week, stays in the address, and reads only 
   expect(within(cell("Tuesday, December 15")).getByRole("button", { name: blockName("Side Project") })).toBeDefined();
   expect(headerDates()).toBe(december);
 
-  await waitFor(() => expect(datedReads()).toHaveLength(5));
-  expect(datedReads().slice(3)).toEqual([
+  await waitFor(() => expect(datedReads().length).toBeGreaterThan(5));
+  expect(datedReads().slice(3, 5)).toEqual([
     { from: "2026-12-21", to: "2026-12-27", timeZone: zone, weekStart: "monday" },
     { from: "2026-12-28", to: "2027-01-03", timeZone: zone, weekStart: "monday" },
   ]);
+  await waitFor(() =>
+    expect(
+      datedReads()
+        .map(({ from }) => from)
+        .slice(5),
+    ).toEqual(["2026-10-26", "2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23", "2027-01-04", "2027-01-11", "2027-01-18", "2027-01-25"]),
+  );
   expect(screen.getAllByRole("group").filter((group) => group.dataset.slot === "calendar-month-cell")).toHaveLength(35);
 });
 
@@ -95,13 +102,13 @@ test("a cell lists untimed items first, then by time; Routine Blocks stay out an
   expect(chips[0]).toMatch(followUpName);
   expect(chips.slice(1)).toEqual([expect.stringMatching(blockName("Early Call")), expect.stringMatching(blockName("Late Call"))]);
   expect(tuesday.queryByRole("button", { name: blockName("Deep Work") })).toBeNull();
-  await waitFor(() => expect(datedReads()).toHaveLength(5));
+  await waitFor(() => expect(datedReads()).toHaveLength(14));
 
   fireEvent.click(screen.getByRole("button", { name: copy.calendar.show }));
   expect(await screen.findByText(copy.calendar.routineInMonth)).toBeDefined();
   fireEvent.click(await screen.findByRole("checkbox", { name: copy.terms.block.title.many }));
   await waitFor(() => expect(within(cell("Tuesday, December 8")).queryByRole("button", { name: blockName("Late Call"), hidden: true })).toBeNull());
-  expect(datedReads()).toHaveLength(5);
+  expect(datedReads()).toHaveLength(14);
 });
 
 test("a day's date and its +N more open that day in Day view, and Back comes back to the month", async () => {
@@ -118,9 +125,13 @@ test("a day's date and its +N more open that day in Day view, and Back comes bac
   expect(await screen.findByRole("region", { name: "Friday, December 11" })).toBeDefined();
   act(() => window.history.back());
   await waitFor(() => expect(searchOf()).toEqual({ view: "month" }));
+  await waitFor(() => expect(document.activeElement?.textContent).toBe(copy.calendar.moreShown(3)));
 
-  fireEvent.click(await within(await screen.findByRole("group", { name: "Thursday, December 10" })).findByRole("button", { name: "Thursday, December 10" }));
+  const date = () => within(screen.getByRole("group", { name: "Thursday, December 10" })).getByRole("button", { name: "Thursday, December 10" });
+  fireEvent.click(date());
   await waitFor(() => expect(searchOf()).toEqual({ view: "day", day: "2026-12-10" }));
+  act(() => window.history.back());
+  await waitFor(() => expect(document.activeElement).toBe(date()));
 });
 
 test("a chip opens an item's page and Back puts focus on the chip; a Block's chip opens its panel", async () => {

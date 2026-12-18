@@ -419,6 +419,7 @@
   --container-calendar-day-tasks: 8.5rem;
   --container-calendar-plan-short: 5.125rem;
   --container-calendar-item-clock: 7rem;
+  --container-calendar-chip-clock: 6rem;
   --container-calendar-item-mark: 3rem;
   --container-dashboard-panel: 54rem;
   --spacing-goal-count: 6ch;
@@ -2536,6 +2537,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   --color-row-hover: var(--row-hover);
   --color-segment-thumb: var(--segment-thumb);
   --color-panel-tint: var(--panel-tint);
+  --color-calendar-outside: var(--calendar-outside);
   --color-primary-ink: var(--primary-ink);
   --color-primary-tint: var(--primary-tint);
   --color-surface-2: var(--surface-2);
@@ -2601,6 +2603,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   --segment-thumb: #ffffff;
   --segment-thumb-shadow: 0 1px 2px rgba(15, 20, 35, 0.1), 0 0 0 1px rgba(15, 20, 35, 0.06);
   --panel-tint: rgba(129, 139, 152, 0.08);
+  --calendar-outside: rgba(129, 139, 152, 0.16);
   --card-shadow: 0 1px 1px rgba(31, 35, 40, 0.04), 0 1px 2px rgba(31, 35, 40, 0.03);
   --scrolled-under-shadow: 0 2px 4px rgba(15, 20, 35, 0.06);
   --kanban-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
@@ -2675,6 +2678,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   --segment-thumb: #34353b;
   --segment-thumb-shadow: none;
   --panel-tint: rgba(255, 255, 255, 0.04);
+  --calendar-outside: var(--sidebar);
   --card-shadow: none;
   --scrolled-under-shadow: 0 2px 4px color-mix(in oklab, var(--scrim) 55%, transparent);
   --field-fill: rgba(255, 255, 255, 0.027);
@@ -3014,6 +3018,20 @@ html[data-theme-switching] {
 }
 [data-slot="calendar-day-cell"] {
   container: calendar-day / inline-size;
+}
+[data-slot="calendar-chip"] {
+  container: calendar-chip / inline-size;
+}
+[data-slot="calendar-chip"]:hover {
+  background-image: linear-gradient(var(--row-hover), var(--row-hover));
+}
+[data-slot="calendar-chip"][data-selected] {
+  box-shadow: inset 0 0 0 var(--spacing-hairline) var(--foreground);
+}
+@container calendar-chip (width < --theme(--container-calendar-chip-clock)) {
+  [data-slot="calendar-chip-clock"] {
+    display: none;
+  }
 }
 [data-slot="calendar"][data-one-day] [data-slot="calendar-plan-head"] > button {
   margin-block: min(0px, (var(--spacing-calendar-today) + 2 * var(--spacing-calendar-date-y) - var(--spacing-control-sm)) / 2);

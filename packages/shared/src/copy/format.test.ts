@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { article, capitalized, count, formatClock, formatClockRange, formatShortClockRange, list, quote } from "./format.js";
+import { article, capitalized, count, formatClock, formatClockRange, formatShortClock, formatShortClockRange, list, quote } from "./format.js";
 
 const records = { one: "record", many: "records" };
 
@@ -52,4 +52,12 @@ test("a short time range drops the minutes when both ends are on the hour, and i
     formatClockRange("2026-12-07T04:00:00.000Z", "2026-12-07T05:00:00.000Z", "Asia/Kolkata").replace(/\s/g, " "),
   );
   expect(short("2026-12-07T23:00:00.000Z", "2026-12-08T01:00:00.000Z")).toBe(formatClockRange("2026-12-07T23:00:00.000Z", "2026-12-08T01:00:00.000Z", "UTC").replace(/\s/g, " "));
+});
+
+test("a short clock drops the minutes on the hour, and is the full clock otherwise", () => {
+  const short = (at: string, timeZone = "UTC") => formatShortClock(at, timeZone).replace(/\s/g, " ");
+  expect(short("2026-12-07T07:00:00.000Z")).toBe("7 AM");
+  expect(short("2026-12-07T12:00:00.000Z")).toBe("12 PM");
+  expect(short("2026-12-07T07:15:00.000Z")).toBe(formatClock("2026-12-07T07:15:00.000Z", "UTC").replace(/\s/g, " "));
+  expect(short("2026-12-07T04:00:00.000Z", "Asia/Kolkata")).toBe(formatClock("2026-12-07T04:00:00.000Z", "Asia/Kolkata").replace(/\s/g, " "));
 });

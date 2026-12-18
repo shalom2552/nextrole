@@ -66,6 +66,9 @@ const twelveHour = () => dateFormat({ hour: "numeric", timeZone: "UTC" }).resolv
 
 const onTheHour = (at: string, timeZone: string) => dateFormat({ minute: "numeric", timeZone }).format(new Date(at)) === "0";
 
+export const formatShortClock = (at: string, timeZone: string) =>
+  twelveHour() && onTheHour(at, timeZone) ? dateFormat({ hour: "numeric", timeZone }).format(new Date(at)) : formatClock(at, timeZone);
+
 export function formatShortClockRange(start: string, end: string, timeZone: string): string {
   const hourly = twelveHour() && onTheHour(start, timeZone) && onTheHour(end, timeZone) && dayIn(start, timeZone) === dayIn(end, timeZone);
   return hourly ? dateFormat({ hour: "numeric", timeZone }).formatRange(new Date(start), new Date(end)) : formatClockRange(start, end, timeZone);

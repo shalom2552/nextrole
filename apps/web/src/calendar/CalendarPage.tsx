@@ -21,7 +21,7 @@ import {
   weekDays,
   weekOf,
 } from "@nextrole/shared";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { CalendarRangeIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -45,7 +45,7 @@ import { useToday } from "../hooks/use-today";
 import { ToolbarShell } from "../lists/ToolbarShell";
 import { useSettings } from "../settings/api";
 import { SearchField } from "../lists/SearchField";
-import { useBesideDated, useDated, useDatedTicksForgotten, useDatedWeeks } from "./api";
+import { useBesideDated, useDated, useDatedAhead, useDatedTicksForgotten, useDatedWeeks } from "./api";
 import { useBlockEditing } from "./block-editing";
 import { Calendar, type CalendarHead, type HeadLook, itemLabel, nounsOf, type WeekItems } from "./Calendar";
 import { dayName, shownOnly } from "./item-parts";
@@ -160,6 +160,11 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const listDated = useDatedWeeks(listRanges);
   const monthRanges = useMemo(() => weeks.map((each) => ({ ...each, timeZone, weekStart })), [weeks, timeZone, weekStart]);
   const monthDated = useDatedWeeks(monthRanges);
+  const monthsBeside = useMemo(
+    () => (month ? [-1, 1].flatMap((by) => monthWeeks(monthsAfter(start, by), weekStart)).map((each) => ({ ...each, timeZone, weekStart })) : []),
+    [month, start, timeZone, weekStart],
+  );
+  useDatedAhead(monthDated.data !== undefined && !monthDated.reading, monthsBeside);
   const weeksRead = listing ? listDated : month ? monthDated : null;
   const later = useCallback((weeks: number) => setListWeeks((was) => ({ ...was, count: was.count + weeks })), []);
   const [query, setQuery] = useState("");
@@ -211,7 +216,22 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const panelDay = panelPick.start === start && days.includes(panelPick.day) ? panelPick.day : lead;
   const pickPanelDay = useCallback((picked: string) => setPanelPick({ start, day: picked }), [start]);
   const openTasks = useCallback<CalendarHead["openTasks"]>((on, anchor, overBlocks) => (panelShown ? pickPanelDay(on) : press(on, anchor, overBlocks)), [panelShown, pickPanelDay, press]);
-  const head: CalendarHead = { openDay: length > 1 ? (on) => pickView("day", on, true) : undefined, openMore: press, openTasks, look: headLook };
+  const at = useLocation({ select: (location) => location.state.__TSR_index });
+  const drilled = useRef<{ at: number; selector: string } | null>(null);
+  const drill = (on: string, opener: HTMLElement) => {
+    drilled.current = { at, selector: `[data-slot="${opener.dataset.slot}"][data-day="${on}"]` };
+    pickView("day", on, true);
+  };
+  useEffect(() => {
+    const from = drilled.current;
+    if (from?.at !== at) return;
+    drilled.current = null;
+    const frame = requestAnimationFrame(() => {
+      if (focusLost()) shownOnly(document, `[data-slot=calendar] ${from.selector}`)[0]?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [at]);
+  const head: CalendarHead = { openDay: length > 1 ? drill : undefined, openMore: press, openTasks, look: headLook };
   const sheet = useMemo(() => {
     if (!openDay) return null;
     const { chips, tasks } = headDays(items, [openDay.day], timeZone, openDay.overBlocks).get(openDay.day) ?? { chips: [], tasks: [] };
@@ -254,7 +274,6 @@ function CalendarDays({ settings }: { settings: Settings }) {
     target?.focus({ preventScroll: true });
   }, [returned, answered]);
 
-  const panelExit = useExit(panelShown || null);
   const panelRead = useMemo(
     () =>
       answered && {
@@ -263,6 +282,8 @@ function CalendarDays({ settings }: { settings: Settings }) {
       },
     [answered, items, days, timeZone],
   );
+  const panelView = useMemo(() => (panelShown ? { days, picked: panelDay, read: panelRead ?? null, adds: tasksShown } : null), [panelShown, days, panelDay, panelRead, tasksShown]);
+  const panelExit = useExit(panelView);
 
   const labelOf = useCallback((labelled: DatedItem) => itemLabel(labelled, kinds.nounOf(labelled), timeZone), [kinds, timeZone]);
   const fit = useFitHeight(frame, phone, "var(--spacing-calendar-min)");
@@ -392,11 +413,11 @@ function CalendarDays({ settings }: { settings: Settings }) {
         {panelExit.value && (
           <CalendarPanel
             exit={panelExit.props}
-            days={days}
-            picked={panelDay}
+            days={panelExit.value.days}
+            picked={panelExit.value.picked}
             onPick={pickPanelDay}
-            read={panelRead ?? null}
-            adds={tasksShown}
+            read={panelExit.value.read}
+            adds={panelExit.value.adds}
             today={today}
             timeZone={timeZone}
             weekStart={weekStart}

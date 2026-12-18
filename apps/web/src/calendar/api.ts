@@ -117,14 +117,18 @@ export function useDatedWeeks(ranges: readonly DatedRange[], enabled = true): Da
   return useQueries({ queries: ranges.map((range) => ({ ...datedOptions(queryClient, range), enabled })), combine: joinWeeks });
 }
 
-export function useDated(range: DatedRange, ahead: readonly DatedRange[] = []) {
+export function useDatedAhead(loaded: boolean, ahead: readonly DatedRange[]) {
   const queryClient = useQueryClient();
-  const query = useQuery(datedOptions(queryClient, range));
-  const loaded = query.data !== undefined;
   useEffect(() => {
     if (!loaded || gateOf(queryClient).holds > 0) return;
     for (const next of ahead) void queryClient.prefetchQuery(datedOptions(queryClient, next));
   }, [loaded, ahead, queryClient]);
+}
+
+export function useDated(range: DatedRange, ahead: readonly DatedRange[] = []) {
+  const queryClient = useQueryClient();
+  const query = useQuery(datedOptions(queryClient, range));
+  useDatedAhead(query.data !== undefined, ahead);
   return query;
 }
 

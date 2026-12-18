@@ -1,4 +1,4 @@
-import { blockValues, type HandGoal, changeToast, contactType, copy, emptyEntityValues, formatDay, formatDayRange, noteType, taskType } from "@nextrole/shared";
+import { blockValues, goalWeekPath, type HandGoal, changeToast, contactType, copy, emptyEntityValues, formatDay, formatDayRange, noteType, taskType } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { api, hold, openAddress, toastOf, watchUndo } from "../entities/entity-pages-fixtures";
@@ -779,6 +779,20 @@ test("in Week a day's date opens that day in Day view, and Back comes back to th
   act(() => window.history.back());
   await waitFor(() => expect(address()).toBe("/calendar"));
   expect(await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") })).toBeDefined();
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Thursday, December 10" })));
+});
+
+test("the day panel leaving for Month keeps its own week and reads no goals for another", async () => {
+  await openCalendar("/calendar?view=day");
+  await screen.findByRole("complementary", { name: "Wednesday, Dec 9" });
+  const goalReads = () => api.fetch.mock.calls.filter(([url]) => url.startsWith(goalWeekPath)).map(([url]) => url);
+  await waitFor(() => expect(goalReads().length).toBeGreaterThan(0));
+  const before = new Set(goalReads());
+
+  fireEvent.click(within(screen.getByRole("radiogroup", { name: copy.calendar.view })).getByRole("radio", { name: copy.calendar.monthView }));
+  await screen.findByRole("region", { name: "December 2026" });
+  await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
+  expect(goalReads().filter((url) => !before.has(url))).toEqual([]);
 });
 
 const dayCount = (group: HTMLElement) => group.querySelector<HTMLElement>("[data-slot=calendar-day-count]");

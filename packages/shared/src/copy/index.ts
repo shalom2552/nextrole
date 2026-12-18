@@ -27,6 +27,7 @@ export {
   formatDays,
   formatLongDay,
   formatHour,
+  formatShortClock,
   formatShortClockRange,
   formatLocal,
   formatTime,
