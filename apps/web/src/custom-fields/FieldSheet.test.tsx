@@ -1,6 +1,6 @@
 import { changeToast, copy, type EntityType, entityTypes, type FieldDefinition, type Option, optionLists, taskType } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -8,6 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../api/query-client";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { UndoProvider } from "../undo/undo";
+import { fieldPath } from "../option-lists/paths";
 import { fakeCustomFieldsApi, testCustomField } from "./fake-api";
 import { FieldRows } from "./FieldRows";
 import { BuiltInFieldSheet, CustomFieldSheet } from "./FieldSheet";
@@ -43,8 +44,9 @@ function Harness({ type }: { type: EntityType }) {
   );
 }
 
-function renderHarness(type: EntityType = organizations) {
-  const router = createRouter({ routeTree: createRootRoute({ component: () => <Harness type={type} /> }), history: createMemoryHistory() });
+function renderHarness(type: EntityType = organizations, at = "/") {
+  const root = createRootRoute({ component: () => <Harness type={type} /> });
+  const router = createRouter({ routeTree: root.addChildren([createRoute({ getParentRoute: () => root, path: "$" })]), history: createMemoryHistory({ initialEntries: [at] }) });
   render(
     <QueryClientProvider client={createQueryClient()}>
       <UndoProvider>
@@ -56,8 +58,8 @@ function renderHarness(type: EntityType = organizations) {
   );
 }
 
-async function openSheet(name: string, type?: EntityType) {
-  renderHarness(type);
+async function openSheet(name: string, type?: EntityType, at?: string) {
+  renderHarness(type, at);
   fireEvent.click(await screen.findByRole("button", { name }));
   return screen.findByRole("dialog");
 }
@@ -595,7 +597,7 @@ test("Edit list from a field shows what uses the list, with no Delete; a built-i
   expect(screen.getByRole("img", { name: copy.optionLists.sheet.builtInLabel })).toBeDefined();
 });
 
-test("setting Marks Done on one Tasks field reads every Tasks field again, so the one that had it shows None", async () => {
+test("setting Marks Done on one Tasks field says the one that had it no longer marks done, and reads every Tasks field again, so that one shows None", async () => {
   const steps: Option[] = ["Planned", "Done"].map((name, position) => ({ id: testId(70 + position), name, position, color: "", extras: {} }));
   options.lists.locations = steps;
   const [toDo, finished] = steps as [Option, Option];
@@ -610,10 +612,38 @@ test("setting Marks Done on one Tasks field reads every Tasks field again, so th
   fireEvent.click(await screen.findByRole("option", { name: toDo.name }));
 
   await waitFor(() => expect(patches()).toEqual([{ done: toDo.id, timeZone: expect.any(String) }]));
+  expect(await screen.findByText(copy.fields.doneTakenFrom("Progress"))).toBeDefined();
   await waitFor(() => expect(reads("/api/custom-fields?entityType=tasks")).toBe(before + 1));
   fireEvent.click(within(sheet).getByRole("button", { name: copy.common.close }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   fireEvent.click(screen.getByRole("button", { name: "Progress" }));
   const other = await screen.findByRole("dialog");
   await waitFor(() => expect(within(other).getByRole("combobox", { name: copy.fields.settings.done }).textContent).toBe(copy.common.none));
+});
+
+test("Used By leaves the field the sheet came from as plain text, so pressing it adds no step back to the same sheet", async () => {
+  const sources = { id: testId(500), title: "Sources", colored: false };
+  options.userLists.push(sources);
+  const workMode = testCustomField(3, { entityType: "organizations", label: "Work mode", kind: "list", list: sources.id, several: false });
+  api.definitions = [...api.definitions, workMode, testCustomField(4, { entityType: "organizations", label: "Lead source", kind: "list", list: sources.id, several: false })];
+  const sheet = await openSheet("Work mode", organizations, fieldPath(organizations.slug, workMode.id));
+
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.list }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.fields.list.editFooter }));
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${copy.optionLists.sheet.usedByTitle}`) }));
+
+  expect(await screen.findByRole("link", { name: /Lead source/ })).toBeDefined();
+  expect(screen.queryByRole("link", { name: /Work mode/ })).toBeNull();
+  expect(screen.getAllByText("Work mode").length).toBeGreaterThan(0);
+});
+
+test("Marks Done on a field whose list is empty offers to add an option and to edit the list", async () => {
+  options.lists.locations = [];
+  api.definitions = [testCustomField(6, { entityType: "tasks", label: "Stage two", kind: "list", list: "locations", several: false })];
+  const sheet = await openSheet("Stage two", taskType);
+
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.done }));
+
+  expect(await screen.findByPlaceholderText(copy.optionLists.picker.searchOrCreate)).toBeDefined();
+  expect(screen.getByRole("button", { name: copy.optionLists.picker.editList })).toBeDefined();
 });

@@ -39,6 +39,7 @@ interface FieldCellProps<K extends DeclaredFieldKind> {
   field: FieldOfKind<K>;
   value: unknown;
   plain?: boolean;
+  colorless?: boolean;
   related?: Record<string, RelatedRecord>;
   values?: EntityValues;
   today?: string;
@@ -190,7 +191,7 @@ export function OptionCell(props: FieldCellProps<"singleOption" | "multiOption">
   return sourceOf ? <OptionValue {...props} source={sourceOf(props.field.list)} /> : <OwnOptionCell {...props} />;
 }
 
-function OptionValue({ value, plain, source: { definition, options, hexOf } }: FieldCellProps<"singleOption" | "multiOption"> & { source: OptionSource }) {
+function OptionValue({ value, plain, colorless, source: { definition, options, hexOf } }: FieldCellProps<"singleOption" | "multiOption"> & { source: OptionSource }) {
   const ids = idsOf(value);
   if (ids.length === 0) return null;
   if (options.data === undefined) {
@@ -198,9 +199,11 @@ function OptionValue({ value, plain, source: { definition, options, hexOf } }: F
     return <Skeleton aria-busy="true" className="h-loading-line w-loading-value max-w-full" />;
   }
   const chosen = options.data.filter((option) => ids.includes(option.id));
-  if (plain || !isColored(definition)) return chosen.map((option) => option.name).join(", ");
+  const names = chosen.map((option) => option.name).join(", ");
+  if (colorless || !isColored(definition)) return names;
   const [only] = chosen;
   if (chosen.length === 1 && only) return <ColorOption name={only.name} hex={hexOf(only.color)} />;
+  if (plain) return names;
   return <BadgeLine dots items={chosen.map((option) => ({ id: option.id, name: option.name, hex: hexOf(option.color) }))} />;
 }
 

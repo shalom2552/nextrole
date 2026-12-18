@@ -5,6 +5,7 @@ import {
   type CustomFieldLoss,
   type CustomFieldPreview,
   type CustomFieldSwitch,
+  doneFieldOf,
   type EntitySlug,
   type EntityType,
   type FieldsOnCards,
@@ -15,7 +16,7 @@ import {
   resolveEntityType,
   type Written,
 } from "@nextrole/shared";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { dropRow, putRow } from "../api/cache";
 import { apiRequest, browserTimeZone } from "../api/client";
@@ -90,11 +91,21 @@ export function useCreateCustomField(type: EntityType) {
 
 type PatchVariables = { id: string; patch: CustomFieldPatch; lost?: readonly CustomFieldLoss[] };
 
+function doneTakenFrom(queryClient: QueryClient, type: EntityType, id: string, patch: CustomFieldPatch): string | undefined {
+  if (typeof patch.done !== "string") return undefined;
+  return doneFieldOf((queryClient.getQueryData<CustomFieldDefinition[]>(typeKey(type)) ?? []).filter((field) => field.id !== id))?.label;
+}
+
 export function usePatchCustomField(type: EntityType) {
+  const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: ({ id, patch, lost }: PatchVariables) =>
       apiRequest<Written<CustomFieldDefinition>>(`/api/custom-fields/${id}`, { method: "PATCH", body: { ...patch, lost, timeZone: browserTimeZone() } }),
-    said: ({ patch, lost }) => ({ kind: typeof patch.kind === "string" || (lost?.length ?? 0) > 0 ? "changed" : "edited", thing: copy.terms.field }),
+    said: ({ id, patch, lost }) => {
+      const taken = doneTakenFrom(queryClient, type, id, patch);
+      if (taken) return { kind: "changed", thing: copy.terms.field, note: copy.fields.doneTakenFrom(taken) };
+      return { kind: typeof patch.kind === "string" || (lost?.length ?? 0) > 0 ? "changed" : "edited", thing: copy.terms.field };
+    },
     cache: (queryClient, field) => putRow(queryClient, typeKey(type), field),
     refetch: ({ patch }) => (keepsValues(patch) ? fieldWrites(type) : typeWrites(type)),
   });

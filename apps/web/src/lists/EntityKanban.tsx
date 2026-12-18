@@ -69,7 +69,7 @@ function LabeledValue({ field, record, today }: { field: Listed; record: EntityR
   if (one.kind === "checkbox") return one.label;
   const text = labeledText[one.kind];
   if (text) return copy.lists.board.cardLabeled(one.label, text(one, record.values[one.key], today) ?? "");
-  return <Cell field={one} value={record.values[one.key]} plain related={record.related} values={record.values} today={today} />;
+  return <Cell field={one} value={record.values[one.key]} plain colorless related={record.related} values={record.values} today={today} />;
 }
 
 function OwnValue({ field, record, today }: { field: Listed; record: EntityRecord; today: string }) {
@@ -77,7 +77,7 @@ function OwnValue({ field, record, today }: { field: Listed; record: EntityRecor
     field: one,
     list: { Cell },
   } = field;
-  return <Cell field={one} value={record.values[one.key]} plain related={record.related} values={record.values} today={today} />;
+  return <Cell field={one} value={record.values[one.key]} plain colorless related={record.related} values={record.values} today={today} />;
 }
 
 export function EntityKanban({ type, field, context, columns, rowLink, name, move, errorTitle, empty, allHidden, cards, own, lead, done, ...menu }: EntityKanbanProps) {

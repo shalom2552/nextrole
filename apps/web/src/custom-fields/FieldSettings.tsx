@@ -1,6 +1,5 @@
-import { useId, useMemo } from "react";
+import { useId } from "react";
 import { canMarkDone, copy, customFieldSettingLabels, type CustomFieldDefinition, type OptionListDefinition } from "@nextrole/shared";
-import { ChoiceField } from "../components/ChoiceField";
 import { numberBoxSize } from "../components/LineInput";
 import { NumberBox, parseNumber } from "../components/NumberBox";
 import { InlineField } from "../components/InlineField";
@@ -9,8 +8,7 @@ import { SettingRow } from "../components/SettingRow";
 import { useDialogStack } from "../components/ResponsiveDialog";
 import { listEditView } from "../option-lists/ListEditView";
 import { useListDefinition, useOptionList } from "../option-lists/api";
-import { useOptionHex } from "../option-lists/colors";
-import { ColorDot } from "../option-lists/OptionBadge";
+import { OptionPicker } from "../option-lists/OptionPicker";
 import { LinksToRow } from "./KindFields";
 import { ListPicker } from "./ListPicker";
 import { SwitchRow } from "../components/SwitchRow";
@@ -111,29 +109,21 @@ function DoneRow({ field, definition, onSetting }: { field: CustomFieldDefinitio
   const id = useId();
   const descriptionId = `${id}-description`;
   const options = useOptionList(definition);
-  const hexOf = useOptionHex(definition);
-  const choices = useMemo(
-    () =>
-      (options.data ?? []).map((option) => {
-        const hex = hexOf(option.color);
-        return { value: option.id, label: option.name, lead: hex && <ColorDot hex={hex} className="size-option-dot" /> };
-      }),
-    [options.data, hexOf],
-  );
-  const gone = options.data !== undefined && !choices.some((choice) => choice.value === field.done);
+  const gone = options.data !== undefined && !options.data.some((option) => option.id === field.done);
   return (
     <SettingRow label={customFieldSettingLabels.done} htmlFor={id} description={copy.fields.settingDescriptions.done} descriptionId={descriptionId}>
-      <ChoiceField
-        id={id}
-        label={customFieldSettingLabels.done}
-        value={gone ? null : (field.done ?? null)}
-        placeholder={copy.common.none}
-        choices={choices}
-        describedBy={descriptionId}
-        more={{ load: options, failed: copy.optionLists.options.loadError(definition.labels) }}
-        onSave={(done) => onSetting({ done })}
-        onClear={() => onSetting({ done: null })}
-      />
+      <InlineField id={id} value={gone ? null : (field.done ?? null)} saveOn="change" onSave={(done) => onSetting({ done })}>
+        {(control) => (
+          <OptionPicker
+            definition={definition}
+            id={control.id}
+            label={customFieldSettingLabels.done}
+            describedBy={[descriptionId, control.describedBy].filter(Boolean).join(" ")}
+            value={control.value}
+            onChange={control.onChange}
+          />
+        )}
+      </InlineField>
     </SettingRow>
   );
 }

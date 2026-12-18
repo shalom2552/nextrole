@@ -36,7 +36,7 @@ function useNameCut() {
     let height = 0;
     const check = () => {
       const box = slot.querySelector<HTMLElement>(clampedName);
-      slot.toggleAttribute("data-cut", box !== null && !box.matches("[data-slot=line-input]:focus") && box.scrollHeight > box.clientHeight + 1);
+      slot.toggleAttribute("data-cut", box !== null && !box.matches("[data-slot=line-input]:focus") && (box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1));
       height = box?.getBoundingClientRect().height ?? 0;
       return box;
     };

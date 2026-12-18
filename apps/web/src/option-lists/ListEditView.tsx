@@ -1,4 +1,5 @@
 import { copy, count, isBuiltInList, maxListTitleLength, type OptionListDefinition, type OptionListRef, shownTypes } from "@nextrole/shared";
+import { useLocation } from "@tanstack/react-router";
 import { LockIcon, Trash2Icon } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -99,6 +100,7 @@ const usedByRowLook = cn(settingRowLook, "flex w-full px-card text-setting-title
 function UsedByRow({ listRef }: { listRef: OptionListRef }) {
   const [open, setOpen] = useState(false);
   const contentId = useId();
+  const here = useLocation({ select: (location) => location.pathname });
   const custom = useAllCustomFields(shownTypes);
   const users = custom.data && (listUsage(shownTypes, custom.data).get(listRef) ?? []);
   const empty = users !== undefined && users.length === 0;
@@ -144,7 +146,7 @@ function UsedByRow({ listRef }: { listRef: OptionListRef }) {
           className="px-card py-option-row-y"
           loading={<LoadingBlock size="row" className="mx-card my-option-row-y w-auto" />}
         >
-          {() => <LinkRows rows={(users ?? []).map((user) => ({ key: `${user.group}/${user.label}`, to: user.to, label: user.label, note: user.group }))} />}
+          {() => <LinkRows rows={(users ?? []).map((user) => ({ key: `${user.group}/${user.label}`, to: user.to === here ? undefined : user.to, label: user.label, note: user.group }))} />}
         </Loaded>
       </FoldWell>
     </div>

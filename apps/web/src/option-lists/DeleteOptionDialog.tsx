@@ -1,8 +1,9 @@
-import { copy, type OptionListDefinition, type OptionUsers } from "@nextrole/shared";
+import { copy, doneFieldOf, type OptionListDefinition, type OptionUsers, taskType } from "@nextrole/shared";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ChoicePicker } from "../components/ChoiceField";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
+import { useCustomFields } from "../custom-fields/api";
 import { ColorDot } from "./OptionBadge";
 import type { OptionListDraft } from "./use-option-list-draft";
 
@@ -17,6 +18,7 @@ export type DeleteChoice = { replacement: string; clear?: undefined } | { clear:
 interface DeleteOptionDialogProps {
   definition: OptionListDefinition;
   name: string;
+  doneBy: string | undefined;
   users: OptionUsers;
   clearable: boolean;
   candidates: readonly ReplacementCandidate[];
@@ -26,7 +28,7 @@ interface DeleteOptionDialogProps {
 
 const clearValue = "clear";
 
-export function DeleteOptionDialog({ definition, name, users, clearable, candidates, onConfirm, onCancel }: DeleteOptionDialogProps) {
+export function DeleteOptionDialog({ definition, name, doneBy, users, clearable, candidates, onConfirm, onCancel }: DeleteOptionDialogProps) {
   const [chosen, setChosen] = useState<string | null>(null);
   const hasChoice = candidates.length > 0 || clearable;
   const text = copy.optionLists.deleteOption;
@@ -40,7 +42,7 @@ export function DeleteOptionDialog({ definition, name, users, clearable, candida
     <ConfirmDialog
       open
       title={text.confirmTitle(name)}
-      body={hasChoice ? text.moveBody(users) : text.noReplacementBody(users, definition.labels)}
+      body={[hasChoice ? text.moveBody(users) : text.noReplacementBody(users, definition.labels), doneBy && text.endsDone(doneBy)].filter(Boolean).join(" ")}
       confirmLabel={text.confirmButton}
       confirmDisabled={!chosen}
       onConfirm={() => chosen && onConfirm(chosen === clearValue ? { clear: true } : { replacement: chosen })}
@@ -75,12 +77,19 @@ interface DraftDeleteDialogProps {
   onConfirm?: (choice: DeleteChoice) => void;
 }
 
+function useDoneBy(list: string, option: string | undefined): string | undefined {
+  const field = doneFieldOf(useCustomFields(taskType).data ?? []);
+  return field && field.list === list && field.done === option ? field.label : undefined;
+}
+
 export function DraftDeleteDialog({ draft, onCancel, onConfirm }: DraftDeleteDialogProps) {
+  const doneBy = useDoneBy(draft.definition.slug, draft.deleting?.option.id);
   if (!draft.deleting) return null;
   return (
     <DeleteOptionDialog
       definition={draft.definition}
       name={draft.deleting.option.name}
+      doneBy={doneBy}
       users={draft.deleting.users}
       clearable={draft.deleting.clearable}
       candidates={draft.candidates}

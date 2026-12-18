@@ -37,18 +37,18 @@ function renderCell(colored: boolean, plain?: boolean) {
 
 const dot = () => document.querySelector("[data-slot=color-dot]");
 
-test.each([
-  ["a list with its color off", false, undefined],
-  ["a colored list in plain mode", true, true],
-])("an option of %s shows as plain text, with no color dot", async (_case, colored, plain) => {
-  renderCell(colored, plain);
+test("an option of a list with its color off shows as plain text, with no color dot", async () => {
+  renderCell(false);
   await screen.findByText("Employer");
   expect(document.querySelector("[data-slot=color-option]")).toBeNull();
   expect(dot()).toBeNull();
 });
 
-test("an option of a colored list shows as its color's dot and its name", async () => {
-  renderCell(true);
+test.each([
+  ["in a table cell", undefined],
+  ["in plain mode, as a phone's stacked row shows it", true],
+])("an option of a colored list shows as its color's dot and its name %s", async (_case, plain) => {
+  renderCell(true, plain);
   const name = await screen.findByText("Employer");
   await waitFor(() => expect(name.closest("[data-slot=color-option]")?.querySelector("[data-slot=color-dot]")).not.toBeNull());
 });

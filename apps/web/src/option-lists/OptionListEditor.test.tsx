@@ -4,7 +4,9 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { customFieldsOf } from "../api/keys";
 import { createQueryClient } from "../api/query-client";
+import { testCustomField } from "../custom-fields/fake-api";
 import { UndoProvider } from "../undo/undo";
 import { fakeOptionListsApi, testId, testPalette } from "./fake-api";
 import { listEditView } from "./ListEditView";
@@ -478,4 +480,23 @@ test("on a phone, in the list's sheet, the replacement list opens above the dele
   } finally {
     window.innerWidth = desktopWidth;
   }
+});
+
+test("deleting the option a Tasks field marks done with says that field stops marking done", async () => {
+  api = fakeOptionListsApi([paletteList, workModes], { palette: structuredClone(testPalette), "work-modes": structuredClone(modes) }, { [testId(10)]: 2, [testId(11)]: 1 }, true);
+  vi.stubGlobal("fetch", api.fetch);
+  const client = createQueryClient();
+  client.setQueryData(customFieldsOf("tasks"), [testCustomField(5, { entityType: "tasks", label: "Progress", kind: "list", list: workModes.slug, several: false, done: testId(10) })]);
+  const card = await renderEditor(client);
+  await within(card).findAllByRole("textbox", { name: copy.optionLists.name });
+
+  fireEvent.click(rowDelete(card, "Remote"));
+
+  const dialog = await screen.findByRole("alertdialog", { name: copy.optionLists.deleteOption.confirmTitle("Remote") });
+  expect(within(dialog).getByText(new RegExp(copy.optionLists.deleteOption.endsDone("Progress")))).toBeDefined();
+  fireEvent.click(within(dialog).getByRole("button", { name: copy.common.cancel }));
+
+  fireEvent.click(rowDelete(card, "Office"));
+  const other = await screen.findByRole("alertdialog", { name: copy.optionLists.deleteOption.confirmTitle("Office") });
+  expect(within(other).queryByText(new RegExp(copy.optionLists.deleteOption.endsDone("Progress")))).toBeNull();
 });

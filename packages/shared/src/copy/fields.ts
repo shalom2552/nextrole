@@ -46,6 +46,7 @@ export const fields = {
     max: "The highest number allowed. Leave empty for no limit.",
     done: `Choosing this ${option.sentence.one} marks the ${terms.task.sentence.one} done.`,
   },
+  doneTakenFrom: (label: string) => `${label} no longer marks done.`,
   kindWith: (kind: string, detail: string) => `${kind}: ${detail}`,
   automaticKind: (kind: string) => `${kind} (Automatic)`,
   yes: "Yes",
