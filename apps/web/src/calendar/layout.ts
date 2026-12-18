@@ -36,6 +36,8 @@ export const chipLanes = (timed: ReadonlyMap<string, readonly Placed[]>) => Math
 
 export const pieceKey = (item: Pick<DatedItem, "id" | "series" | "occurrence">) => (item.occurrence === undefined ? item.id : `${item.series ?? item.id}:${item.occurrence}`);
 
+export const itemKey = (item: DatedItem) => `${item.type}:${pieceKey(item)}:${item.field}`;
+
 const draftMinutes = 60;
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
@@ -216,6 +218,16 @@ export function moveTimes(times: BlockTimes, day: string, top: number, step: num
   const start = wallInstant(day, clamp(snapTo(top, step), 0, minutesInDay - length), timeZone);
   const moved = { start, end: later(start, length) };
   return { span: spanOf(moved, timeZone), times: moved };
+}
+
+export function shiftDays(times: BlockTimes, by: number, timeZone: string): BlockTimes {
+  const shifted = (at: string) => {
+    const wall = zonedWall(at, timeZone);
+    return wallInstant(daysAfter(wall.day, by), wall.minutes, timeZone);
+  };
+  const start = shifted(times.start);
+  const end = shifted(times.end);
+  return { start, end: Date.parse(end) > Date.parse(start) ? end : later(start, Math.max(1, Math.round((Date.parse(times.end) - Date.parse(times.start)) / minuteMs))) };
 }
 
 export function resizeTimes(times: BlockTimes, piece: Span, bottom: number, step: number, timeZone: string): { span: Span; times: BlockTimes } {

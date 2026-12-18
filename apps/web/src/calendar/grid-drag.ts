@@ -3,6 +3,7 @@ import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import { shownSpan } from "../components/page-scroller";
 import { edgeScroll, keepTouchesCancelable, type Press, type PressEnd, pressOn, swallowClick } from "../components/press";
 import { tokenWidth } from "../hooks/use-main-reaches";
+import { movedWords, type Say, type Settle, sayInto, settled, useSettle, waitPlaced } from "./drag-place";
 import { clickSpan, dayAt, grabOf, minutesAt, moveTimes, pieceKey, type Placed, rangeSpan, resizeTimes, type Span, snapTo, spanTimes } from "./layout";
 
 export interface GridDragOptions {
@@ -87,12 +88,7 @@ export function useGridDrag(parts: GridDragParts, options: GridDragOptions) {
   useLayoutEffect(() => {
     latest.current = options;
   });
-  const settle = useRef<(() => void) | null>(null);
-  const { timed, drafted } = options;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new layout or draft is drawn, so the dropped preview can go.
-  useLayoutEffect(() => {
-    settle.current?.();
-  }, [timed, drafted]);
+  const settle = useSettle(options.timed, options.drafted);
   const { grid: gridRef, scroller, ghost, said } = parts;
 
   useEffect(() => {
@@ -154,7 +150,7 @@ export function useGridDrag(parts: GridDragParts, options: GridDragOptions) {
       active?.end("gone");
       settle.current?.();
     };
-  }, [gridRef, scroller, ghost, said]);
+  }, [gridRef, scroller, ghost, said, settle]);
 }
 
 interface Drag {
@@ -162,7 +158,7 @@ interface Drag {
   end: (how: PressEnd) => void;
 }
 
-function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDragParts, options: GridDragOptions, settle: RefObject<(() => void) | null>, back: () => void): Drag | null {
+function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDragParts, options: GridDragOptions, settle: Settle, back: () => void): Drag | null {
   const ghost = parts.ghost.current;
   const scroller = parts.scroller.current;
   if (!ghost || !scroller) return null;
@@ -301,14 +297,11 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
   const release = options.onLift();
   if (aim.kind === "new" && touch) options.onHeld(null);
 
-  const said = (text: string) => {
-    if (parts.said.current) parts.said.current.textContent = text;
-  };
-  const clear = () => {
+  const said: Say = sayInto(parts.said);
+  const clear = settled(settle, () => {
     ghost.hidden = true;
     aim.original?.removeAttribute("data-dragged");
-    if (settle.current === clear) settle.current = null;
-  };
+  });
 
   return {
     move: (x, y) => {
@@ -328,18 +321,8 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
       const landed = how === "drop" ? drawn : null;
       const placed = landed && item && times && changed && !sameTimes(landed.times, times) ? landed : null;
       if (placed && item) {
-        settle.current = clear;
-        const placing = options.onPlace(item, placed.times);
-        void placing?.then((kept) => {
-          if (kept || settle.current !== clear) return;
-          clear();
-          said(words.putBack(item.title));
-        });
-        said(
-          aim.kind === "move"
-            ? words.movedTo(item.title, dayLabel(placed.span.day), words.timeRange(formatClock(placed.times.start, timeZone), formatClock(placed.times.end, timeZone)))
-            : words.endsAt(item.title, formatClock(placed.times.end, timeZone)),
-        );
+        waitPlaced(settle, clear, item, () => options.onPlace(item, placed.times), said);
+        said(aim.kind === "move" ? movedWords(item, dayLabel(placed.span.day), placed.times, timeZone) : words.endsAt(item.title, formatClock(placed.times.end, timeZone)));
       } else if (landed && aim.kind === "new") {
         settle.current = clear;
         options.onDraft(landed.times);

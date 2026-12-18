@@ -70,17 +70,17 @@ test("Month sits in the switch after Week, stays in the address, and reads the w
   expect(screen.getAllByRole("group").filter((group) => group.dataset.slot === "calendar-month-cell")).toHaveLength(35);
 });
 
-test("Previous Month, Next Month and Today step by month, with the year once it is not this year", async () => {
+test("Previous Month, Next Month and Today step by month to its 1st, with the year once it is not this year", async () => {
   await openCalendar("/calendar?view=month&day=2027-01-31");
   expect(await screen.findByRole("region", { name: "January 2027" })).toBeDefined();
   expect(headerDates()).toBe("January 2027");
 
   fireEvent.click(screen.getByRole("button", { name: copy.calendar.nextMonth }));
-  await waitFor(() => expect(searchOf()).toEqual({ view: "month", day: "2027-02-28" }));
+  await waitFor(() => expect(searchOf()).toEqual({ view: "month", day: "2027-02-01" }));
   expect(await screen.findByRole("region", { name: "February 2027" })).toBeDefined();
 
   fireEvent.click(screen.getByRole("button", { name: copy.calendar.previousMonth }));
-  await waitFor(() => expect(searchOf()).toEqual({ view: "month", day: "2027-01-28" }));
+  await waitFor(() => expect(searchOf()).toEqual({ view: "month", day: "2027-01-01" }));
 
   fireEvent.click(screen.getByRole("button", { name: copy.common.when.today }));
   await waitFor(() => expect(address()).toBe("/calendar?view=month"));
@@ -288,4 +288,150 @@ test("a touch on a chip opens it and drags nothing", async () => {
   fireEvent.click(chip);
   expect(await screen.findByRole("dialog", { name: "Outreach" })).toBeDefined();
   expect(blockPatches()).toEqual([]);
+});
+
+test("Month to Day opens today when the month holds it, else the month's 1st", async () => {
+  await openCalendar("/calendar?view=month&day=2026-12-20");
+  await screen.findByRole("region", { name: "December 2026" });
+  fireEvent.click(within(viewSwitch()).getByRole("radio", { name: copy.calendar.dayView }));
+  await waitFor(() => expect(searchOf()).toEqual({ view: "day", day: "2026-12-09" }));
+
+  fireEvent.click(within(viewSwitch()).getByRole("radio", { name: copy.calendar.monthView }));
+  await screen.findByRole("region", { name: "December 2026" });
+  fireEvent.click(screen.getByRole("button", { name: copy.calendar.nextMonth }));
+  await screen.findByRole("region", { name: "January 2027" });
+  fireEvent.click(within(viewSwitch()).getByRole("radio", { name: copy.calendar.dayView }));
+  await waitFor(() => expect(searchOf()).toEqual({ view: "day", day: "2027-01-01" }));
+});
+
+test("a drag of an overnight Block chip moves it by whole days and keeps its times", async () => {
+  const night = testRecord(86, { ...emptyEntityValues(blockType), name: "Night Shift", color: null, ...blockValues({ start: at("2026-12-07", 22), end: at("2026-12-08", 1, 30) }) });
+  setup({ blocks: [night] });
+  await openCalendar("/calendar?view=month");
+  aimAt(() => cell(thursday));
+  lift(await within(cell("Monday, December 7")).findByRole("button", { name: blockName("Night Shift") }));
+  drop();
+  await waitFor(() => expect(blockPatches()).toEqual([{ method: "PATCH", url: `/api/entities/blocks/${night.id}`, body: blockValues({ start: at("2026-12-10", 22), end: at("2026-12-11", 1, 30) }) }]));
+});
+
+test("a faint day of the grid belongs to the month: a drop, a date edit or a new Block there stays on it, and the toolbar's New Block drafts on today, else the 1st", async () => {
+  const newBlock = copy.records.page.new(copy.terms.block);
+  const draftDay = () => (screen.getByLabelText(copy.common.date) as HTMLInputElement).value;
+  const closeDraft = async () => {
+    fireEvent.click(within(screen.getByRole("dialog", { name: newBlock })).getByRole("button", { name: copy.common.close }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: newBlock })).toBeNull());
+  };
+  const anyCell = (day: string) => document.querySelector<HTMLElement>(`[data-step="0"] [data-slot=calendar-month-cell][data-day="${day}"]`) as HTMLElement;
+  const chipIn = (name: string) => within(anyCell(name)).findByRole("button", { name: blockName("Outreach"), hidden: true });
+  await openCalendar("/calendar?view=month");
+  aimAt(() => anyCell("2027-01-01"));
+  lift(await within(cell("Monday, December 7")).findByRole("button", { name: blockName("Outreach") }));
+  drop();
+  await waitFor(() => expect(blockPatches()).toHaveLength(1));
+  fireEvent.click(await chipIn("2027-01-01"));
+  await screen.findByRole("dialog", { name: "Outreach" });
+  const date = screen.getByLabelText(copy.common.date) as HTMLInputElement;
+  act(() => date.focus());
+  fireEvent.change(date, { target: { value: "2027-01-03" } });
+  fireEvent.keyDown(date, { key: "Enter" });
+  await waitFor(() => expect(blockPatches()).toHaveLength(2));
+  expect(await chipIn("2027-01-03")).toBeDefined();
+  expect(searchOf()).toMatchObject({ view: "month", block: outreach.id });
+  expect(searchOf().day).toBeUndefined();
+  expect(screen.getByRole("region", { name: "December 2026" })).toBeDefined();
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Outreach" })).getByRole("button", { name: copy.common.close }));
+  await waitFor(() => expect(searchOf()).toEqual({ view: "month" }));
+
+  fireEvent.click(addTo("Saturday, January 2"));
+  fireEvent.click(await screen.findByRole("menuitem", { name: newBlock }));
+  await screen.findByRole("dialog", { name: newBlock });
+  expect(draftDay()).toBe("2027-01-02");
+  expect(searchOf()).toEqual({ view: "month" });
+  await closeDraft();
+
+  fireEvent.click(screen.getByRole("button", { name: newBlock }));
+  await screen.findByRole("dialog", { name: newBlock });
+  expect(draftDay()).toBe("2026-12-09");
+  await closeDraft();
+
+  fireEvent.click(screen.getByRole("button", { name: copy.calendar.nextMonth }));
+  await screen.findByRole("region", { name: "January 2027" });
+  fireEvent.click(screen.getByRole("button", { name: newBlock }));
+  await screen.findByRole("dialog", { name: newBlock });
+  expect(draftDay()).toBe("2027-01-01");
+});
+
+test("a month beside whose read a write cut off reads itself again once the write is saved", async () => {
+  const january = testRecord(87, { ...emptyEntityValues(blockType), name: "January Plan", color: null, ...blockValues({ start: at("2027-01-13", 10), end: at("2027-01-13", 11) }) });
+  const february = testRecord(88, { ...emptyEntityValues(blockType), name: "February Plan", color: null, ...blockValues({ start: at("2027-02-10", 10), end: at("2027-02-10", 11) }) });
+  setup({ blocks: [outreach, january, february] });
+  const held = hold();
+  const rest = globalThis.fetch;
+  let asked = false;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url.startsWith("/api/dated?") && url.includes("from=2027-02-08") && !asked) {
+      asked = true;
+      await held.promise;
+    }
+    return rest(url, init);
+  });
+  await openCalendar("/calendar?view=month");
+  await screen.findByRole("button", { name: blockName("Outreach") });
+
+  fireEvent.click(screen.getByRole("button", { name: copy.calendar.nextMonth }));
+  const plan = await screen.findByRole("button", { name: blockName("January Plan") });
+  await waitFor(() => expect(asked).toBe(true));
+  plan.focus();
+  fireEvent.keyDown(plan, { key: "Delete" });
+  await waitFor(() => expect(api.writes.length).toBeGreaterThan(0));
+  await act(async () => held.release());
+
+  expect(await screen.findByRole("button", { name: blockName("February Plan"), hidden: true })).toBeDefined();
+});
+
+test("each month works out its own rows, so a six-week month beside a five-week one still shows its +N more", async () => {
+  const pitch = 18;
+  const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientHeight");
+  Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+    configurable: true,
+    get(this: HTMLElement) {
+      if (this.dataset.slot !== "calendar-month-items") return height?.get?.call(this) ?? 0;
+      const weeks = (this.closest("[data-step]")?.querySelectorAll("[data-slot=calendar-month-cell]").length ?? 0) / 7;
+      return (weeks > 5 ? 2 : 3) * pitch;
+    },
+  });
+  document.documentElement.style.setProperty("--calendar-month-pitch", `${pitch}px`);
+  restores.push(() => {
+    if (height) Object.defineProperty(HTMLElement.prototype, "clientHeight", height);
+    document.documentElement.style.removeProperty("--calendar-month-pitch");
+  });
+  setup({ contacts: followUps("2027-05-12", ["Alpha", "Bravo", "Charlie", "Delta", "Echo"]) });
+  await openCalendar("/calendar?view=month&day=2027-04-01");
+  await screen.findByRole("region", { name: "April 2027" });
+
+  const mayMore = () => within(screen.getByRole("group", { name: "Wednesday, May 12", hidden: true })).getByRole("button", { name: copy.calendar.moreShown(4), hidden: true });
+  await waitFor(() => expect(mayMore()).toBeDefined());
+  fireEvent.click(screen.getByRole("button", { name: copy.calendar.nextMonth }));
+  await screen.findByRole("region", { name: "May 2027" });
+  await waitFor(() => expect(mayMore().closest("[inert]")).toBeNull());
+});
+
+test("a detached day of a Routine Block shows in Month while the Routine's other days stay out", async () => {
+  const weekdays = reminderOf({ at: at("2026-11-30", 7), timed: true }, "weekly", { days: [1, 2, 3, 4, 5] });
+  const routine = testRecord(95, {
+    ...emptyEntityValues(blockType),
+    name: "Deep Work",
+    color: null,
+    routine: true,
+    ...blockValues({ start: at("2026-11-30", 7), end: at("2026-11-30", 8) }, weekdays),
+  });
+  setup({ blocks: [routine] });
+  await api.fetch(`/api/entities/blocks/${routine.id}/days/2026-12-10`, {
+    method: "PATCH",
+    body: JSON.stringify({ scope: "day", values: { name: "Moved Work" }, timeZone: zone, weekStart: "monday" }),
+  });
+  await openCalendar("/calendar?view=month");
+
+  expect(await within(cell(thursday)).findByRole("button", { name: blockName("Moved Work") })).toBeDefined();
+  expect(screen.queryByRole("button", { name: blockName("Deep Work") })).toBeNull();
 });

@@ -8,13 +8,8 @@ import {
   daysAfter,
   entityTypeOf,
   entityTypes,
-  formatDay,
-  formatDayRange,
   isBlockItem,
   isCalendarDay,
-  monthStart,
-  monthsAfter,
-  monthWeeks,
   resolveEntityType,
   type Settings,
   shownTypes,
@@ -45,11 +40,10 @@ import { useToday } from "../hooks/use-today";
 import { ToolbarShell } from "../lists/ToolbarShell";
 import { useSettings } from "../settings/api";
 import { SearchField } from "../lists/SearchField";
-import { useBesideDated, useDated, useDatedAhead, useDatedTicksForgotten, useDatedWeeks } from "./api";
+import { useBesideWeeks, useDated, useDatedAhead, useDatedTicksForgotten, useDatedWeeks } from "./api";
 import { useBlockEditing } from "./block-editing";
 import { Calendar, type CalendarHead, type HeadLook, itemLabel, nounsOf, type WeekItems } from "./Calendar";
 import { dayName, shownOnly } from "./item-parts";
-import { monthTitle } from "./MonthGrid";
 import { CalendarList, listWeeksAtStart } from "./CalendarList";
 import { CalendarPanel } from "./CalendarPanel";
 import { type DayGroup, DayTasksSurface, type OpenDay } from "./DayTasks";
@@ -57,16 +51,16 @@ import { dayTasks, headDays } from "./layout";
 import { useSearchOn } from "./block-route";
 import { calendarPath } from "./paths";
 import { ShowMenu } from "./ShowMenu";
+import { daysOf, type ViewShape, viewShape, weekRanges } from "./views";
 import { useHiddenGroups } from "./shown-groups";
 import { type CalendarView, isCalendarView, ViewSwitch } from "./ViewSwitch";
 
 type Search = Record<string, unknown>;
 
 const noItems: readonly DatedItem[] = [];
-const daysOf = (from: string, length: number) => Array.from({ length }, (_, index) => daysAfter(from, index));
+const noRanges: ReturnType<typeof weekRanges> = [];
 const viewOnly = (search: Search): Search => (isCalendarView(search.view) ? { view: search.view } : {});
 const dayOf = (search: Search, today: string) => (isCalendarDay(search.day) ? search.day : today);
-const lengthOf = (view: CalendarView) => (view === "day" ? 1 : weekDays);
 const settleNothing = () => {};
 
 export function CalendarPage() {
@@ -95,33 +89,16 @@ function useDatedKinds() {
 
 type ItemsOf = (all: readonly DatedItem[] | undefined) => readonly DatedItem[];
 
-interface BesideRange {
+interface Beside {
   start: string;
-  length: number;
   drawn: boolean;
 }
 
-function useBesideRange({ start, length, drawn }: BesideRange, settings: Settings, timeZone: string, itemsOf: ItemsOf): WeekItems | null {
-  const { from, to } = weekOf(start, settings.weekStart);
-  const { weekStart } = settings;
-  const range = useMemo(() => ({ from, to, timeZone, weekStart }), [from, to, timeZone, weekStart]);
-  const read = useBesideDated(range, drawn).data;
-  const answered = read?.items;
-  const days = useMemo(() => daysOf(start, length), [start, length]);
-  const items = useMemo(() => itemsOf(answered), [itemsOf, answered]);
-  const busy = answered === undefined;
-  return useMemo(() => (drawn ? { days, items, busy } : null), [drawn, days, items, busy]);
-}
-
-const gridDays = (weeks: readonly { from: string }[]) => daysOf(weeks[0]?.from ?? "", weeks.length * weekDays);
-
-function useBesideMonth({ start, drawn }: BesideRange, settings: Settings, timeZone: string, itemsOf: ItemsOf): WeekItems | null {
-  const { weekStart } = settings;
-  const weeks = useMemo(() => (drawn ? monthWeeks(start, weekStart) : []), [drawn, start, weekStart]);
-  const ranges = useMemo(() => weeks.map((week) => ({ ...week, timeZone, weekStart })), [weeks, timeZone, weekStart]);
-  const read = useDatedWeeks(ranges, false);
+function useBeside({ start, drawn }: Beside, shape: ViewShape, timeZone: string, itemsOf: ItemsOf): WeekItems | null {
+  const ranges = useMemo(() => (drawn ? weekRanges(shape.weeks(start), timeZone, shape.weekStart) : noRanges), [drawn, shape, start, timeZone]);
+  const read = useBesideWeeks(ranges, drawn);
   const answered = read.reading ? undefined : read.data?.items;
-  const days = useMemo(() => gridDays(weeks), [weeks]);
+  const days = useMemo(() => shape.days(start), [shape, start]);
   const items = useMemo(() => itemsOf(answered), [itemsOf, answered]);
   const busy = answered === undefined;
   return useMemo(() => (drawn ? { days, items, busy } : null), [drawn, days, items, busy]);
@@ -135,42 +112,40 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const search = useSearchOn(calendarPath);
   const day = dayOf(search, today);
   const view = isCalendarView(search.view) ? search.view : phone ? "day" : settings.calendarView;
-  const { from, to } = weekOf(day, settings.weekStart);
-  const length = lengthOf(view);
   const listing = view === "list";
   const month = view === "month";
   const { weekStart } = settings;
-  const start = listing || length === 1 ? day : month ? monthStart(day) : from;
-  const weeks = useMemo(() => (month ? monthWeeks(start, weekStart) : []), [month, start, weekStart]);
-  const days = useMemo(() => (month ? gridDays(weeks) : daysOf(start, length)), [month, weeks, start, length]);
-  const headLook: HeadLook = length === 1 ? "summary" : phone ? "counts" : "names";
+  const shape = useMemo(() => viewShape(view, weekStart), [view, weekStart]);
+  const { oneDay } = shape;
+  const start = shape.first(day);
+  const days = useMemo(() => shape.days(start), [shape, start]);
+  const headLook: HeadLook = oneDay ? "summary" : phone ? "counts" : "names";
   const timeZone = browserTimeZone();
-  const ahead = useMemo(
-    () => (listing || month ? [] : [-weekDays, weekDays]).map((by) => ({ from: daysAfter(from, by), to: daysAfter(to, by), timeZone, weekStart })),
-    [listing, month, from, to, timeZone, weekStart],
-  );
-  const week = useMemo(() => ({ from, to, timeZone, weekStart }), [from, to, timeZone, weekStart]);
-  const dated = useDated(week, ahead);
+  const ranges = useMemo(() => weekRanges(shape.weeks(start), timeZone, weekStart), [shape, start, timeZone, weekStart]);
+  const ahead = useMemo(() => weekRanges(shape.ahead(start), timeZone, weekStart), [shape, start, timeZone, weekStart]);
+  const week = useMemo(() => ({ ...weekOf(day, weekStart), timeZone, weekStart }), [day, timeZone, weekStart]);
+  const dated = useDated(week);
   const [listWeeks, setListWeeks] = useState({ start, count: listWeeksAtStart });
   if (listWeeks.start !== start) setListWeeks({ start, count: listWeeksAtStart });
   const listRanges = useMemo(
-    () => (listing ? Array.from({ length: listWeeks.count }, (_, index) => ({ from: daysAfter(from, index * weekDays), to: daysAfter(to, index * weekDays), timeZone, weekStart })) : []),
-    [listing, listWeeks.count, from, to, timeZone, weekStart],
+    () =>
+      listing
+        ? weekRanges(
+            Array.from({ length: listWeeks.count }, (_, index) => weekOf(daysAfter(start, index * weekDays), weekStart)),
+            timeZone,
+            weekStart,
+          )
+        : noRanges,
+    [listing, listWeeks.count, start, timeZone, weekStart],
   );
-  const listDated = useDatedWeeks(listRanges);
-  const monthRanges = useMemo(() => weeks.map((each) => ({ ...each, timeZone, weekStart })), [weeks, timeZone, weekStart]);
-  const monthDated = useDatedWeeks(monthRanges);
-  const monthsBeside = useMemo(
-    () => (month ? [-1, 1].flatMap((by) => monthWeeks(monthsAfter(start, by), weekStart)).map((each) => ({ ...each, timeZone, weekStart })) : []),
-    [month, start, timeZone, weekStart],
-  );
-  useDatedAhead(monthDated.data !== undefined && !monthDated.reading, monthsBeside);
-  const weeksRead = listing ? listDated : month ? monthDated : null;
+  const weeksRead = useDatedWeeks(listing ? listRanges : month ? ranges : noRanges);
+  const many = listing || month;
+  const read = many ? weeksRead : dated;
+  useDatedAhead(read.data !== undefined && !(many && weeksRead.reading), ahead);
   const later = useCallback((weeks: number) => setListWeeks((was) => ({ ...was, count: was.count + weeks })), []);
   const [query, setQuery] = useState("");
-  const read = weeksRead ?? dated;
   useDatedTicksForgotten();
-  const failure = loadFailure(read) ?? (weeksRead?.reading && !weeksRead.isFetching ? weeksRead.error : null);
+  const failure = loadFailure(read) ?? (many && weeksRead.reading && !weeksRead.isFetching ? weeksRead.error : null);
   const kinds = useDatedKinds();
   const { hidden, toggle, showAll } = useHiddenGroups();
   const answered = read.data?.items;
@@ -182,14 +157,15 @@ function CalendarDays({ settings }: { settings: Settings }) {
     [month, hidden, kinds.groups],
   );
   const shown = useMemo(() => itemsOf(answered), [itemsOf, answered]);
-  const through = listing ? (listDated.data?.range.to ?? null) : null;
-  const ownDays = useMemo(() => (month ? daysOf(start, dayNumber(monthsAfter(start, 1)) - dayNumber(start)) : days), [month, start, days]);
-  const editDays = useMemo(() => (through === null ? ownDays : daysOf(start, Math.max(1, dayNumber(through) - dayNumber(start) + 1))), [through, ownDays, start]);
-  const dockFrom = length === 1 || listing ? "lg" : "xl";
+  const through = listing ? (weeksRead.data?.range.to ?? null) : null;
+  const editDays = useMemo(() => (through === null ? days : daysOf(start, Math.max(1, dayNumber(through) - dayNumber(start) + 1))), [through, days, start]);
+  const own = useMemo(() => shape.own(start), [shape, start]);
+  const lead = own.includes(today) ? today : start;
+  const dockFrom = oneDay || listing ? "lg" : "xl";
   const docks = !useBelow(dockFrom);
   const hours = useMemo(() => ({ from: clockMinutes(settings.calendarFrom), to: clockMinutes(settings.calendarTo) }), [settings.calendarFrom, settings.calendarTo]);
   const snap = Number(settings.calendarSnap);
-  const editing = useBlockEditing({ dated: read, shown, days: editDays, today, timeZone, weekStart, hours, snap });
+  const editing = useBlockEditing({ dated: read, shown, days: editDays, lead, today, timeZone, weekStart, hours, snap });
   const { items, leavePanel } = editing;
 
   const goToday = () => {
@@ -197,10 +173,9 @@ function CalendarDays({ settings }: { settings: Settings }) {
     return navigate({ to: calendarPath, search: viewOnly, replace: true, resetScroll: false });
   };
   const pagerOptions = { can: () => !listing && !editing.unsaved };
-  const stepAt = (at: string, by: number) => (month ? monthsAfter(at, by) : daysAfter(at, by * length));
-  const goStep = (by: Step) => navigate({ to: calendarPath, search: (current: Search) => ({ ...viewOnly(current), day: stepAt(dayOf(current, today), by) }), replace: true, resetScroll: false });
+  const goStep = (by: Step) => navigate({ to: calendarPath, search: (current: Search) => ({ ...viewOnly(current), day: shape.step(dayOf(current, today), by) }), replace: true, resetScroll: false });
   const [switched, setSwitched] = useState<CalendarView | null>(null);
-  const pickView = (picked: CalendarView, on = picked === "day" ? editing.blockDay : null, push = false) => {
+  const pickView = (picked: CalendarView, on = picked === "day" ? (editing.blockDay ?? (month ? lead : null)) : null, push = false) => {
     setSwitched(picked);
     void navigate({
       to: calendarPath,
@@ -211,31 +186,30 @@ function CalendarDays({ settings }: { settings: Settings }) {
     });
   };
   const panelShown = docks && !editing.open && !listing && !month;
-  const lead = days.includes(today) ? today : start;
   const [panelPick, setPanelPick] = useState({ start, day: lead });
   const panelDay = panelPick.start === start && days.includes(panelPick.day) ? panelPick.day : lead;
   const pickPanelDay = useCallback((picked: string) => setPanelPick({ start, day: picked }), [start]);
   const openTasks = useCallback<CalendarHead["openTasks"]>((on, anchor, overBlocks) => (panelShown ? pickPanelDay(on) : press(on, anchor, overBlocks)), [panelShown, pickPanelDay, press]);
-  const at = useLocation({ select: (location) => location.state.__TSR_index });
-  const drilled = useRef<{ at: number; selector: string } | null>(null);
+  const historyIndex = useLocation({ select: (location) => location.state.__TSR_index });
+  const drilled = useRef<{ historyIndex: number; selector: string } | null>(null);
   const drill = (on: string, opener: HTMLElement) => {
-    drilled.current = { at, selector: `[data-slot="${opener.dataset.slot}"][data-day="${on}"]` };
+    drilled.current = { historyIndex, selector: `[data-slot="${opener.dataset.slot}"][data-day="${on}"]` };
     pickView("day", on, true);
   };
   useEffect(() => {
     const from = drilled.current;
-    if (from?.at !== at) return;
+    if (from?.historyIndex !== historyIndex) return;
     drilled.current = null;
     const frame = requestAnimationFrame(() => {
       if (focusLost()) shownOnly(document, `[data-slot=calendar] ${from.selector}`)[0]?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, [at]);
+  }, [historyIndex]);
   const monthAdd = useMemo(
     () => ({ block: editing.addOn, task: tasksShown ? (on: string, anchor: HTMLElement) => setOpenDay({ day: on, anchor, open: true, overBlocks: false, adding: true }) : undefined }),
     [editing.addOn, tasksShown],
   );
-  const head: CalendarHead = { openDay: length > 1 ? drill : undefined, openMore: press, openTasks, look: headLook };
+  const head: CalendarHead = { openDay: oneDay ? undefined : drill, openMore: press, openTasks, look: headLook };
   const sheet = useMemo(() => {
     if (!openDay) return null;
     const { chips, tasks } = headDays(items, [openDay.day], timeZone, openDay.overBlocks).get(openDay.day) ?? { chips: [], tasks: [] };
@@ -248,16 +222,14 @@ function CalendarDays({ settings }: { settings: Settings }) {
   }, [openDay, items, timeZone, kinds.groups]);
   const frame = useRef<HTMLDivElement>(null);
   const pager = usePager(frame, start, goStep, pagerOptions);
-  const besideOf = (step: Step, inMonth: boolean): BesideRange => {
-    const at = pager.beside?.step === step ? pager.beside.at : stepAt(start, step);
+  const besideOf = (step: Step): Beside => {
+    const at = pager.beside?.step === step ? pager.beside.at : shape.step(start, step);
     const { settled } = pager;
-    const drawn = settled === start || pager.beside?.at === at || (settled !== null && [-1, 0, 1].some((by) => stepAt(settled, by) === at));
-    return { start: at, length, drawn: drawn && month === inMonth };
+    const drawn = settled === start || pager.beside?.at === at || (settled !== null && [-1, 0, 1].some((by) => shape.step(settled, by) === at));
+    return { start: at, drawn };
   };
-  const previousWeek = useBesideRange(besideOf(-1, false), settings, timeZone, itemsOf);
-  const nextWeek = useBesideRange(besideOf(1, false), settings, timeZone, itemsOf);
-  const previousMonth = useBesideMonth(besideOf(-1, true), settings, timeZone, itemsOf);
-  const nextMonth = useBesideMonth(besideOf(1, true), settings, timeZone, itemsOf);
+  const previous = useBeside(besideOf(-1), shape, timeZone, itemsOf);
+  const next = useBeside(besideOf(1), shape, timeZone, itemsOf);
 
   const returned = useReturnedFrom();
   const refocused = useRef(false);
@@ -291,37 +263,15 @@ function CalendarDays({ settings }: { settings: Settings }) {
 
   const labelOf = useCallback((labelled: DatedItem) => itemLabel(labelled, kinds.nounOf(labelled), timeZone), [kinds, timeZone]);
   const fit = useFitHeight(frame, phone, "var(--spacing-calendar-min)");
-  const thisYear = today.slice(0, 4);
-  const last = days.at(-1) ?? start;
-  const twoYears = start.slice(0, 4) !== last.slice(0, 4);
-  const year = (start.slice(0, 4) !== thisYear || twoYears) && !(phone && twoYears);
-  const range = month
-    ? start.slice(0, 4) === thisYear
-      ? formatDay(start, { month: "long" })
-      : monthTitle(start)
-    : length === 1 || listing
-      ? formatDay(start, { weekday: "short", month: "short", day: "numeric", ...(year && { year: "numeric" }) })
-      : formatDayRange(start, last, year);
+  const range = shape.title(start, today.slice(0, 4), phone);
   const todayButton = (
-    <Button variant="outline" onClick={() => leavePanel(() => (listing ? goToday() : pager.to(month ? monthStart(today) : length === 1 ? today : weekOf(today, settings.weekStart).from, goToday)))}>
+    <Button variant="outline" onClick={() => leavePanel(() => (listing ? goToday() : pager.to(shape.first(today), goToday)))}>
       {copy.common.when.today}
     </Button>
   );
   const stepButton = (by: Step) => (
     <IconButton
-      label={
-        by < 0
-          ? month
-            ? copy.calendar.previousMonth
-            : length === 1
-              ? copy.calendar.previousDay
-              : copy.calendar.previousWeek
-          : month
-            ? copy.calendar.nextMonth
-            : length === 1
-              ? copy.calendar.nextDay
-              : copy.calendar.nextWeek
-      }
+      label={by < 0 ? shape.previous : shape.next}
       icon={by < 0 ? ChevronLeftIcon : ChevronRightIcon}
       variant="outline"
       size="icon"
@@ -371,7 +321,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
       </div>
       {failure && (
         <div className="border-b px-edge py-list-toolbar-y">
-          <LoadError inline title={month ? copy.calendar.monthLoadError : copy.calendar.loadError} error={failure} onRetry={() => void read.refetch()} />
+          <LoadError inline title={shape.loadError} error={failure} onRetry={() => void read.refetch()} />
         </div>
       )}
       <WithSidePanel dockFrom={dockFrom} className="relative min-h-0">
@@ -382,7 +332,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
               start={start}
               items={answered && items}
               through={through}
-              reading={listDated.reading && failure === null}
+              reading={weeksRead.reading && failure === null}
               search={query}
               today={today}
               timeZone={timeZone}
@@ -400,9 +350,9 @@ function CalendarDays({ settings }: { settings: Settings }) {
             <Calendar
               days={days}
               items={items}
-              busy={(month ? monthDated.reading : dated.data === undefined) && failure === null}
-              previous={month ? previousMonth : previousWeek}
-              next={month ? nextMonth : nextWeek}
+              busy={(month ? weeksRead.reading : dated.data === undefined) && failure === null}
+              previous={previous}
+              next={next}
               month={month}
               add={month ? monthAdd : undefined}
               timeZone={timeZone}

@@ -1,4 +1,4 @@
-import { type DatedItem, daysAfter, zonedWall } from "@nextrole/shared";
+import { type DatedItem, daysAfter, wallInstant, zonedWall } from "@nextrole/shared";
 import { expect, test } from "vitest";
 import {
   chipLanes,
@@ -12,6 +12,7 @@ import {
   cellFit,
   dayOrder,
   moveTimes,
+  shiftDays,
   headDays,
   nextHourSpan,
   type Placed,
@@ -492,6 +493,14 @@ test("a move to another day keeps the wall time across a clock change, and the l
   expect(moved).toEqual({ start: "2027-03-15T13:00:00.000Z", end: "2027-03-15T14:30:00.000Z" });
   const odd = { start: "2027-03-12T14:07:00.000Z", end: "2027-03-12T14:52:00.000Z" };
   expect(moveTimes(odd, "2027-03-15", zonedWall(odd.start, zone).minutes, 1, zone).times).toEqual({ start: "2027-03-15T13:07:00.000Z", end: "2027-03-15T13:52:00.000Z" });
+});
+
+test("a Month move shifts the start and end by whole days, so overnight and multi-day Blocks keep their wall times and length", () => {
+  expect(shiftDays({ start: "2026-12-07T22:00:00.000Z", end: "2026-12-08T01:30:00.000Z" }, 3, "UTC")).toEqual({ start: "2026-12-10T22:00:00.000Z", end: "2026-12-11T01:30:00.000Z" });
+  expect(shiftDays({ start: "2026-12-07T09:00:00.000Z", end: "2026-12-09T09:00:00.000Z" }, -2, "UTC")).toEqual({ start: "2026-12-05T09:00:00.000Z", end: "2026-12-07T09:00:00.000Z" });
+  const zone = "America/New_York";
+  expect(shiftDays({ start: "2027-03-12T14:00:00.000Z", end: "2027-03-12T15:30:00.000Z" }, 3, zone)).toEqual({ start: "2027-03-15T13:00:00.000Z", end: "2027-03-15T14:30:00.000Z" });
+  expect(shiftDays({ start: "2027-03-13T07:30:00.000Z", end: "2027-03-13T08:30:00.000Z" }, 1, zone)).toEqual({ start: wallInstant("2027-03-14", 150, zone), end: "2027-03-14T08:30:00.000Z" });
 });
 
 test("a resize keeps the start, snaps the end and never ends at or before the start or after the day", () => {

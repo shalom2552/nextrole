@@ -90,7 +90,11 @@ export function ChipText({ item }: { item: DatedItem }) {
   return (
     <>
       {Icon && <Icon aria-hidden className="size-icon shrink-0 text-muted-foreground max-md:hidden" />}
-      <span className={cn("min-w-0 truncate", item.done && "text-faint line-through")}>{item.title}</span>
+      <ChipTitle item={item} />
     </>
   );
+}
+
+export function ChipTitle({ item }: { item: DatedItem }) {
+  return <span className={cn("min-w-0 truncate", item.done && "text-faint line-through")}>{item.title}</span>;
 }

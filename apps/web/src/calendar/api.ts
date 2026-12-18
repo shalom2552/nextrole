@@ -36,7 +36,7 @@ import { focusMainColumnIfLost } from "../components/page-scroller";
 import { cacheRecord, recordKey } from "../entities/api";
 import { showErrorToast, useUndoableMutation } from "../undo/undo";
 import { useWeekStart } from "../settings/api";
-import { pieceKey } from "./layout";
+import { itemKey, pieceKey } from "./layout";
 import { answered, becameOf, becomes, enqueue, gateOf, hold, type Line, lineOf, markStale, settled } from "./write-lines";
 
 const weekFresh = 60_000;
@@ -75,11 +75,6 @@ export function placedOn(queryClient: QueryClient, week: DatedWeek | undefined, 
   return queryClient.getQueriesData<DatedWeek>({ queryKey: datedRoot }).some(([, each]) => holds(each?.items)) ? "drawn" : "gone";
 }
 
-export function useBesideDated(range: DatedRange, drawn: boolean) {
-  const queryClient = useQueryClient();
-  return useQuery({ ...datedOptions(queryClient, range), enabled: (query) => drawn && query.state.data === undefined });
-}
-
 export interface DatedWeeks {
   data: DatedWeek | undefined;
   isFetching: boolean;
@@ -89,7 +84,7 @@ export interface DatedWeeks {
   refetch: () => Promise<unknown>;
 }
 
-const joinKey = (item: DatedItem) => (isBlockItem(item) ? `${item.type}:${pieceKey(item)}:${item.field}` : datedRowKey(item));
+const joinKey = (item: DatedItem) => (isBlockItem(item) ? itemKey(item) : datedRowKey(item));
 
 function joinWeeks(answers: readonly UseQueryResult<DatedWeek>[]): DatedWeeks {
   const read: DatedWeek[] = [];
@@ -112,9 +107,17 @@ function joinWeeks(answers: readonly UseQueryResult<DatedWeek>[]): DatedWeeks {
   };
 }
 
-export function useDatedWeeks(ranges: readonly DatedRange[], enabled = true): DatedWeeks {
+export function useDatedWeeks(ranges: readonly DatedRange[]): DatedWeeks {
   const queryClient = useQueryClient();
-  return useQueries({ queries: ranges.map((range) => ({ ...datedOptions(queryClient, range), enabled })), combine: joinWeeks });
+  return useQueries({ queries: ranges.map((range) => datedOptions(queryClient, range)), combine: joinWeeks });
+}
+
+export function useBesideWeeks(ranges: readonly DatedRange[], drawn: boolean): DatedWeeks {
+  const queryClient = useQueryClient();
+  return useQueries({
+    queries: ranges.map((range) => ({ ...datedOptions(queryClient, range), enabled: (query: { state: { data: unknown } }) => drawn && query.state.data === undefined })),
+    combine: joinWeeks,
+  });
 }
 
 export function useDatedAhead(loaded: boolean, ahead: readonly DatedRange[]) {

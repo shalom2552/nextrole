@@ -80,6 +80,7 @@ interface BlockEditingOptions {
   dated: { data: DatedWeek | undefined; isFetching: boolean };
   shown: readonly DatedItem[];
   days: readonly string[];
+  lead: string;
   today: string;
   timeZone: string;
   weekStart: WeekStart;
@@ -105,7 +106,7 @@ export interface BlockEditing {
   dialog: ReactNode;
 }
 
-export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart, hours, snap }: BlockEditingOptions): BlockEditing {
+export function useBlockEditing({ dated, shown, days, lead, today, timeZone, weekStart, hours, snap }: BlockEditingOptions): BlockEditing {
   const navigate = useNavigate();
   const writes = useBlockWrites();
   const route = useBlockRoute<NewBlock>({
@@ -303,7 +304,7 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
     },
     [onDraft, timeZone, today, hours.from, snap],
   );
-  const newBlock = () => addOn(days.includes(today) ? today : (days[0] ?? today));
+  const newBlock = () => addOn(lead);
 
   function editNew(patch: Partial<NewBlock>, nextDay?: string) {
     route.editNew(patch);

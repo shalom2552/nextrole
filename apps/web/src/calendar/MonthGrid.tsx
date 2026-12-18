@@ -9,9 +9,10 @@ import { entityLooks } from "../entities/look";
 import { usePaletteHex } from "../option-lists/colors";
 import { ColorDot } from "../option-lists/OptionBadge";
 import type { CalendarHead, WeekItems } from "./Calendar";
-import { ChipText, dayName, ItemButton, type ItemParts, Pane, pressLook, type Slot } from "./item-parts";
-import { cellFit, monthCells, pieceKey } from "./layout";
+import { ChipText, ChipTitle, dayName, ItemButton, type ItemParts, Pane, pressLook, type Slot } from "./item-parts";
+import { cellFit, itemKey, monthCells, pieceKey } from "./layout";
 import { useMonthDrag } from "./month-drag";
+import { monthTitle } from "./views";
 
 export interface MonthProps extends WeekItems {
   previous?: WeekItems | null | undefined;
@@ -37,24 +38,29 @@ const phoneDots = 3;
 const noItems: readonly DatedItem[] = [];
 const noDelete = () => false;
 const monthOf = (days: readonly string[]) => monthStart(days[Math.floor(days.length / 2)] ?? "");
-export const monthTitle = (month: string) => formatDay(month, { month: "long", year: "numeric" });
 
-function useRows(section: RefObject<HTMLElement | null>, weeks: number) {
-  const [rows, setRows] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new week count changes the cell height while the section keeps its size.
+const noRows: readonly number[] = [0, 0, 0];
+const steps: readonly Slot[] = [-1, 0, 1];
+
+function useRows(section: RefObject<HTMLElement | null>, shape: string) {
+  const [rows, setRows] = useState(noRows);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a pane's week count changes its cell height while the section keeps its size.
   useLayoutEffect(() => {
     const box = section.current;
     if (!box) return;
     const measure = () => {
-      const items = box.querySelector<HTMLElement>("[data-step='0'] [data-slot=calendar-month-items]");
-      const pitch = items ? Number.parseFloat(getComputedStyle(items).getPropertyValue("--calendar-month-pitch")) : 0;
-      setRows(items && pitch > 0 ? Math.max(1, Math.floor(items.clientHeight / pitch)) : 0);
+      const next = steps.map((step) => {
+        const items = box.querySelector<HTMLElement>(`[data-step='${step}'] [data-slot=calendar-month-items]`);
+        const pitch = items ? Number.parseFloat(getComputedStyle(items).getPropertyValue("--calendar-month-pitch")) : 0;
+        return items && pitch > 0 ? Math.max(1, Math.floor(items.clientHeight / pitch)) : 0;
+      });
+      setRows((was) => (was.every((each, index) => each === next[index]) ? was : next));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(box);
     return () => observer.disconnect();
-  }, [section, weeks]);
+  }, [section, shape]);
   return rows;
 }
 
@@ -82,7 +88,7 @@ export function MonthGrid({ days, items, busy, previous, next, timeZone, today, 
   const before = usePane(-1, previous, timeZone);
   const after = usePane(1, next, timeZone);
   const panes = [before, shown, after].filter((pane) => pane !== null);
-  const rows = useRows(section, days.length / weekDays);
+  const rows = useRows(section, panes.map((pane) => `${pane.step}:${pane.days.length}`).join(" "));
   const parts = useMemo<ItemParts>(() => ({ timeZone, labelOf, onOpen, onDelete, hexOf }), [timeZone, labelOf, onOpen, onDelete, hexOf]);
   const dots = head?.look === "counts";
   const openDay = head?.openDay;
@@ -138,7 +144,7 @@ export function MonthGrid({ days, items, busy, previous, next, timeZone, today, 
                 return dots ? (
                   <DotCell key={day} {...cell} hexOf={hexOf} onPick={openDay} />
                 ) : (
-                  <MonthCell key={day} {...cell} rows={rows} selected={pane.step === 0 ? selected : null} parts={parts} onPick={openDay} add={add} />
+                  <MonthCell key={day} {...cell} rows={rows[pane.step + 1] ?? 0} selected={pane.step === 0 ? selected : null} parts={parts} onPick={openDay} add={add} />
                 );
               })}
             </Pane>
@@ -196,14 +202,14 @@ function MonthCell({ day, name, today, outside, items, busy, rows, selected, par
   const { shown, more } = cellFit(items.length, rows);
   return (
     <fieldset aria-label={name} data-slot="calendar-month-cell" data-day={day} data-today={today ? "" : undefined} data-outside={outside ? "" : undefined} className={cellLook}>
-      <div className="flex shrink-0 items-start justify-between">
+      <div className="flex shrink-0 items-center justify-between">
         <button
           type="button"
           data-slot="calendar-month-date"
           data-day={day}
           aria-label={name}
           onClick={(event) => onPick?.(day, event.currentTarget)}
-          className={cn("-m-calendar-chips self-start rounded-full p-calendar-chips", pressLook)}
+          className={cn("-m-calendar-chips rounded-full p-calendar-chips", pressLook)}
         >
           <DateMark day={day} today={today} outside={outside} />
         </button>
@@ -215,7 +221,7 @@ function MonthCell({ day, name, today, outside, items, busy, rows, selected, par
         ) : (
           <>
             {items.slice(0, shown).map((item) => (
-              <MonthChip key={`${item.type}:${pieceKey(item)}:${item.field}`} item={item} selected={pieceKey(item) === selected} parts={parts} />
+              <MonthChip key={itemKey(item)} item={item} selected={pieceKey(item) === selected} parts={parts} />
             ))}
             {more > 0 && (
               <button
@@ -254,7 +260,7 @@ function MonthChip({ item, selected, parts }: { item: DatedItem; selected: boole
           <span data-slot="calendar-chip-clock" className="shrink-0 text-muted-foreground tabular-nums">
             {formatShortClock(item.at, parts.timeZone)}
           </span>
-          <span className={cn("min-w-0 truncate", item.done && "text-faint line-through")}>{item.title}</span>
+          <ChipTitle item={item} />
         </>
       )}
     </ItemButton>
@@ -280,9 +286,9 @@ function DotCell({ day, name, today, outside, items, busy, hexOf, onPick }: Cell
       ) : (
         <span aria-hidden className="flex max-w-full flex-wrap items-center justify-center gap-calendar-chips">
           {items.slice(0, phoneDots).map((item) => (
-            <ColorDot key={`${item.type}:${pieceKey(item)}:${item.field}`} hex={hexOf(item.color)} className="size-option-dot" />
+            <ColorDot key={itemKey(item)} hex={hexOf(item.color)} className="size-option-dot" />
           ))}
-          {rest > 0 && <span className="text-calendar-weekday text-muted-foreground tabular-nums">{`+${rest}`}</span>}
+          {rest > 0 && <span className="text-calendar-weekday text-muted-foreground tabular-nums">{copy.calendar.linkedMore(rest)}</span>}
         </span>
       )}
     </button>

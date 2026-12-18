@@ -51,9 +51,11 @@ Format and numbering: [decisions](decisions.md).
 
 ## D108 Day, List and Month views read the Week's own week reads
 - Why: no new request shape, the cache is shared, and a Block over midnight from the day before still draws.
-- Month reads the 4, 5 or 6 weeks its grid covers; a cell's fit and "+N more" are worked out in the browser, after Show and the Routine are taken out.
-- Once the shown month is in, the months before and after are read too, so a swipe or step lands drawn.
-- Month leaves Routine Blocks out: they fill every weekday and push the rest into "+N more". Day, Week and the Planner show them, and Show says so in Month.
-- The dated read takes at most 7 days.
+- A Month cell's fit and "+N more" are worked out in the browser, after Show and the Routine are taken out.
 - Rejected: one request per day or per screen of days, because it adds a request shape and splits the cache.
-- Rejected: a 42-day read cut to 3 items a day on the api (#107), because it cut before Show and the Routine were applied, and only the browser knows how many fit.
+- Rejected: one long read cut to a few items a day on the api (#107), because it cut before Show and the Routine were applied, and only the browser knows how many fit.
+
+## D113 Month leaves Routine Blocks out, with a note in the Show menu
+- Why: they fill every weekday and push the rest into "+N more"; Day, Week and the Planner show them.
+- Rejected: leaving them out with no note, because data never disappears without notice (`wiki/ui.md`).
+- Rejected: a Routine row in Show that starts off in Month, because it is more state for the same result.

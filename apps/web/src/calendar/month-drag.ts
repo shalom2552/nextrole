@@ -1,7 +1,8 @@
-import { type BlockTimes, blockType, copy, type DatedItem, formatClock, zonedWall } from "@nextrole/shared";
+import { type BlockTimes, blockType, copy, type DatedItem, dayNumber } from "@nextrole/shared";
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import { type Press, type PressEnd, pressOn, swallowClick } from "../components/press";
-import { moveTimes, pieceKey } from "./layout";
+import { movedWords, sayInto, settled, useSettle, waitPlaced } from "./drag-place";
+import { pieceKey, shiftDays } from "./layout";
 
 export interface MonthDragOptions {
   cells: ReadonlyMap<string, readonly DatedItem[]>;
@@ -53,12 +54,7 @@ export function useMonthDrag(parts: MonthDragParts, options: MonthDragOptions | 
   useLayoutEffect(() => {
     latest.current = options;
   });
-  const settle = useRef<(() => void) | null>(null);
-  const cells = options?.cells;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new layout is drawn, so the dropped chip can come back.
-  useLayoutEffect(() => {
-    settle.current?.();
-  }, [cells]);
+  const settle = useSettle(options?.cells);
   const on = options !== null;
   const { root: rootRef, ghost: ghostRef, said: saidRef } = parts;
 
@@ -67,9 +63,7 @@ export function useMonthDrag(parts: MonthDragParts, options: MonthDragOptions | 
     if (!on || !root) return;
     const off = new AbortController();
     let active: Press | null = null;
-    const say = (text: string) => {
-      if (saidRef.current) saidRef.current.textContent = text;
-    };
+    const say = sayInto(saidRef);
 
     const onDown = (down: PointerEvent) => {
       const current = latest.current;
@@ -91,10 +85,7 @@ export function useMonthDrag(parts: MonthDragParts, options: MonthDragOptions | 
         target = next;
         target?.setAttribute("data-drop", "");
       };
-      const clear = () => {
-        held.chip.removeAttribute("data-dragged");
-        if (settle.current === clear) settle.current = null;
-      };
+      const clear = settled(settle, () => held.chip.removeAttribute("data-dragged"));
       const finish = (how: PressEnd) => {
         keys.abort();
         target?.removeAttribute("data-drop");
@@ -108,14 +99,9 @@ export function useMonthDrag(parts: MonthDragParts, options: MonthDragOptions | 
         const { item } = held;
         if (day && day !== held.day) {
           const { timeZone, dayLabel, onPlace } = latest.current ?? current;
-          const times = moveTimes({ start: item.at, end: item.end }, day, zonedWall(item.at, timeZone).minutes, 1, timeZone).times;
-          settle.current = clear;
-          void onPlace(item, times)?.then((kept) => {
-            if (kept || settle.current !== clear) return;
-            clear();
-            say(words.putBack(item.title));
-          });
-          say(words.movedTo(item.title, dayLabel(day), words.timeRange(formatClock(times.start, timeZone), formatClock(times.end, timeZone))));
+          const times = shiftDays({ start: item.at, end: item.end }, dayNumber(day) - dayNumber(held.day), timeZone);
+          waitPlaced(settle, clear, item, () => onPlace(item, times), say);
+          say(movedWords(item, dayLabel(day), times, timeZone));
         } else {
           clear();
           if (how !== "gone") say(words.putBack(item.title));
@@ -160,5 +146,5 @@ export function useMonthDrag(parts: MonthDragParts, options: MonthDragOptions | 
       active?.end("gone");
       settle.current?.();
     };
-  }, [on, rootRef, ghostRef, saidRef]);
+  }, [on, rootRef, ghostRef, saidRef, settle]);
 }

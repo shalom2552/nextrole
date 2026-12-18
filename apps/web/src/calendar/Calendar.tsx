@@ -30,7 +30,7 @@ import { TaskTick, useShownDone } from "../tasks/TaskTick";
 import { DayCount, HeadTasks, tickableOf, useDayCounts } from "./DayTasks";
 import { ChipText, dayName, type ItemParts, ItemButton, itemLook, Pane, pressLook, type Slot } from "./item-parts";
 import { MonthGrid, type MonthAdd } from "./MonthGrid";
-import { chipLanes, chipsFit, clickSpan, type HeadDay, headDays, minutesAt, pieceKey, type Placed, placeTimed, shortestMinutes as shortest, spanTimes } from "./layout";
+import { chipLanes, chipsFit, clickSpan, type HeadDay, headDays, itemKey, minutesAt, pieceKey, type Placed, placeTimed, shortestMinutes as shortest, spanTimes } from "./layout";
 
 export interface WeekItems {
   days: readonly string[];
@@ -503,7 +503,7 @@ function DayCell({ day, name, today, content, busy, selected, held, parts, head,
       ) : (
         <>
           {chips.map((item, index) => (
-            <div key={`${item.type}:${pieceKey(item)}:${item.field}`} className={cn(headLine, "gap-calendar-chips")}>
+            <div key={itemKey(item)} className={cn(headLine, "gap-calendar-chips")}>
               <AllDayChip item={item} selected={marked(item, selected, held)} parts={parts} />
               {index === chips.length - 1 && rest}
             </div>
@@ -811,14 +811,7 @@ const DayColumn = memo(function DayColumn({ day, name, today, pastUntil, placed,
   return (
     <fieldset aria-label={name} data-slot="calendar-day" data-day={day} data-today={today ? "" : undefined} className="relative min-w-0 overflow-x-clip border-l">
       {placed.map(({ item, ...place }) => (
-        <TimedItem
-          key={`${item.type}:${pieceKey(item)}:${item.field}:${item.day}`}
-          item={item}
-          place={place}
-          chosen={marked(item, selected, held)}
-          past={place.span.bottom <= pastUntil}
-          parts={parts}
-        />
+        <TimedItem key={`${itemKey(item)}:${item.day}`} item={item} place={place} chosen={marked(item, selected, held)} past={place.span.bottom <= pastUntil} parts={parts} />
       ))}
       {draft.map((piece) => (
         <div
