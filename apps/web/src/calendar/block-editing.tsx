@@ -256,9 +256,8 @@ export function useBlockEditing({ dated, shown, days, lead, today, timeZone, wee
   useEffect(() => {
     if (!placed?.focus) return;
     const button = blockButton(placed.key);
-    const lost = focusLost();
-    if (button && lost) button.focus({ preventScroll: true });
-    else if (lost || document.activeElement === button || document.activeElement?.closest("[role=alertdialog]")) return;
+    if (button && focusLost()) button.focus({ preventScroll: true });
+    if (focusLost() || document.activeElement === button || document.activeElement?.closest("[role=alertdialog]")) return;
     setPlaced({ key: placed.key, focus: false });
   }, [placed, items]);
   useEffect(() => {
@@ -295,7 +294,7 @@ export function useBlockEditing({ dated, shown, days, lead, today, timeZone, wee
     (placed: DatedItem, times: BlockTimes) => {
       if (placed.occurrence === undefined) {
         writes.place(placed, times);
-        setPlaced({ key: pieceKey(placed), focus: false });
+        setPlaced({ key: pieceKey(placed), focus: true });
         return undefined;
       }
       const moved = Date.parse(times.start) !== Date.parse(placed.at ?? "");

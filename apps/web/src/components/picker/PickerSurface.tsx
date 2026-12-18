@@ -172,7 +172,7 @@ export function PickerSurface({
       <PopoverContent
         ref={setContent}
         data-slot={slot}
-        aria-label={title}
+        {...(popup ? { role: "none" } : { "aria-label": title })}
         align={align}
         onOpenAutoFocus={(event) => {
           event.preventDefault();

@@ -94,7 +94,7 @@ Blocks and the Routine, Tasks and Goals on one editable Calendar (Day, Week, Mon
 - [x] #112 Focus on Applications (not planned)
 - [x] #32 Block notes
 - [x] #120 Task Status: one editable list, in step with the tick
-- [ ] #108 Calendar Month view
+- [x] #108 Calendar Month view
 - [ ] #121 Notifications on the phone and in the browser
 - [ ] #48 Calendar view type
 - [ ] #80 Busy times from another calendar

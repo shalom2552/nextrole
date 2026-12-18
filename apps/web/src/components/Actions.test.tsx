@@ -83,7 +83,7 @@ test("several actions: the primary keeps its label, the others are icon buttons"
   expect(within(bar).queryByRole("button", { name: copy.common.moreActions })).toBeNull();
 });
 
-test("past three actions the rest go into the more menu, whose button says it opens a menu", async () => {
+test("past three actions the rest go into the more menu, whose button says it opens a menu and whose surface is that menu, not a dialog", async () => {
   const onClick = vi.fn();
   const bar = renderPage(five(onClick));
 
@@ -91,6 +91,7 @@ test("past three actions the rest go into the more menu, whose button says it op
   expect(within(bar).getByRole("button", { name: copy.common.moreActions }).getAttribute("aria-haspopup")).toBe("menu");
   fireEvent.click(within(bar).getByRole("button", { name: copy.common.moreActions }));
   const menu = await screen.findByRole("menu");
+  expect(menu.closest("[role=dialog]")).toBeNull();
   expect(
     within(menu)
       .getAllByRole("menuitem")

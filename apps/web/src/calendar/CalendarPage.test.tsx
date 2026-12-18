@@ -319,7 +319,7 @@ test("in Day view a Block from the night before shows its part after midnight", 
   expect(piece.dataset.continues).toBe("");
 });
 
-test("in Day view a drag moves the Block", async () => {
+test("in Day view a drag moves the Block and leaves focus on it", async () => {
   await openCalendar("/calendar?view=day&day=2026-12-09");
   const block = await screen.findByRole("button", { name: blockName("Interview Prep") });
   const grid = document.querySelector<HTMLElement>("[data-slot=calendar-grid]") as HTMLElement;
@@ -334,6 +334,7 @@ test("in Day view a drag moves the Block", async () => {
       { method: "PATCH", url: `/api/entities/blocks/${prep.id}`, body: blockValues({ start: at("2026-12-09", 15), end: at("2026-12-09", 16) }) },
     ]),
   );
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: blockName("Interview Prep") })));
 });
 
 test("a drag of a Block says it moved, with Undo, and Undo takes back that change by its id", async () => {

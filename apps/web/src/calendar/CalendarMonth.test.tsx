@@ -266,6 +266,7 @@ test("a drag of a Block chip to another day keeps its time and says it moved wit
   expect(said()).toBe(copy.calendar.movedTo("Outreach", thursday, copy.calendar.timeRange(formatClock(at("2026-12-10", 9), zone), formatClock(at("2026-12-10", 10), zone))));
   const toast = toastOf(await screen.findByText(changeToast({ kind: "moved", thing: copy.terms.block }) as string));
   expect(within(toast).getByRole("button", { name: copy.common.undo })).toBeDefined();
+  await waitFor(() => expect(document.activeElement).toBe(within(cell(thursday)).getByRole("button", { name: blockName("Outreach") })));
 
   lift(chipOf("Calls"));
   drop();
