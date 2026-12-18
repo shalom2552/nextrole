@@ -5,6 +5,8 @@ import { terms } from "./terms.js";
 const taskCount = (count: number) => `${count} ${count === 1 ? terms.task.title.one : terms.task.title.many}`;
 const overdueCount = (count: number) => `${count} overdue`;
 const countJoin = ", ";
+const dayView = "Day";
+const weekView = "Week";
 
 export const calendar = {
   ofType: (type: string, label: string) => `${type} ${label}`,
@@ -12,10 +14,13 @@ export const calendar = {
   previousWeek: "Previous Week",
   nextWeek: "Next Week",
   previousDay: "Previous Day",
+  previousMonth: "Previous Month",
+  nextMonth: "Next Month",
   nextDay: "Next Day",
   view: "View",
-  dayView: "Day",
-  weekView: "Week",
+  dayView,
+  weekView,
+  monthView: "Month",
   listView: "List",
   addOn: (day: string) => `Add to ${day}`,
   showLater: "Show Later Days",
@@ -28,6 +33,9 @@ export const calendar = {
   showHidden: (hidden: number) => `Show, ${hidden} hidden`,
   showAll: "Show All",
   more: (hidden: number) => `${hidden} more`,
+  moreShown: (hidden: number) => `+${hidden} more`,
+  dayItems: (day: string, items: number) => `${day}, ${count(items, { one: "item", many: "items" })}`,
+  routineInMonth: `Routine ${terms.block.sentence.many} show in ${dayView} and ${weekView}.`,
   linkedMore: (more: number) => `+${more}`,
   linked: (title: string, more: number) => (more > 0 ? `${title} +${more}` : title),
   allDay: "all day",
@@ -61,6 +69,7 @@ export const calendar = {
   timeTo: "–",
   endsLater: (days: number) => (days === 1 ? "Ends the next day." : `Ends ${days} days later.`),
   loadError: common.loadError("This Week"),
+  monthLoadError: common.loadError("This Month"),
   repeatScope: {
     moveTitle: (name: string) => `Move ${quote(name)}?`,
     resizeTitle: (name: string) => `Resize ${quote(name)}?`,

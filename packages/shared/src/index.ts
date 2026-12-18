@@ -13,7 +13,7 @@ export * from "./goals/goals.js";
 export * from "./bytes.js";
 export * from "./data.js";
 export * from "./file-kinds.js";
-export { dayNumber, dayParts, daysAfter, lastDateOf, monthDay, type WeekStart, weekDays, weekdayOf, weekOf, weekStartOf } from "./days.js";
+export { dayNumber, dayParts, daysAfter, lastDateOf, monthDay, monthStart, monthsAfter, monthWeeks, type WeekStart, weekDays, weekdayOf, weekOf, weekStartOf } from "./days.js";
 export * from "./dashboard/index.js";
 export * from "./entities/applications.js";
 export * from "./entities/blocks.js";

@@ -112,9 +112,9 @@ function joinWeeks(answers: readonly UseQueryResult<DatedWeek>[]): DatedWeeks {
   };
 }
 
-export function useDatedWeeks(ranges: readonly DatedRange[]): DatedWeeks {
+export function useDatedWeeks(ranges: readonly DatedRange[], enabled = true): DatedWeeks {
   const queryClient = useQueryClient();
-  return useQueries({ queries: ranges.map((range) => datedOptions(queryClient, range)), combine: joinWeeks });
+  return useQueries({ queries: ranges.map((range) => ({ ...datedOptions(queryClient, range), enabled })), combine: joinWeeks });
 }
 
 export function useDated(range: DatedRange, ahead: readonly DatedRange[] = []) {

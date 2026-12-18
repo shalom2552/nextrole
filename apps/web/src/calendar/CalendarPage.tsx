@@ -12,6 +12,9 @@ import {
   formatDayRange,
   isBlockItem,
   isCalendarDay,
+  monthStart,
+  monthsAfter,
+  monthWeeks,
   resolveEntityType,
   type Settings,
   shownTypes,
@@ -44,7 +47,9 @@ import { useSettings } from "../settings/api";
 import { SearchField } from "../lists/SearchField";
 import { useBesideDated, useDated, useDatedTicksForgotten, useDatedWeeks } from "./api";
 import { useBlockEditing } from "./block-editing";
-import { Calendar, type CalendarHead, dayName, type HeadLook, itemLabel, nounsOf, shownOnly, type WeekItems } from "./Calendar";
+import { Calendar, type CalendarHead, type HeadLook, itemLabel, nounsOf, type WeekItems } from "./Calendar";
+import { dayName, shownOnly } from "./item-parts";
+import { monthTitle } from "./MonthGrid";
 import { CalendarList, listWeeksAtStart } from "./CalendarList";
 import { CalendarPanel } from "./CalendarPanel";
 import { type DayGroup, DayTasksSurface, type OpenDay } from "./DayTasks";
@@ -108,6 +113,20 @@ function useBesideRange({ start, length, drawn }: BesideRange, settings: Setting
   return useMemo(() => (drawn ? { days, items, busy } : null), [drawn, days, items, busy]);
 }
 
+const gridDays = (weeks: readonly { from: string }[]) => daysOf(weeks[0]?.from ?? "", weeks.length * weekDays);
+
+function useBesideMonth({ start, drawn }: BesideRange, settings: Settings, timeZone: string, itemsOf: ItemsOf): WeekItems | null {
+  const { weekStart } = settings;
+  const weeks = useMemo(() => (drawn ? monthWeeks(start, weekStart) : []), [drawn, start, weekStart]);
+  const ranges = useMemo(() => weeks.map((week) => ({ ...week, timeZone, weekStart })), [weeks, timeZone, weekStart]);
+  const read = useDatedWeeks(ranges, false);
+  const answered = read.reading ? undefined : read.data?.items;
+  const days = useMemo(() => gridDays(weeks), [weeks]);
+  const items = useMemo(() => itemsOf(answered), [itemsOf, answered]);
+  const busy = answered === undefined;
+  return useMemo(() => (drawn ? { days, items, busy } : null), [drawn, days, items, busy]);
+}
+
 function CalendarDays({ settings }: { settings: Settings }) {
   const today = useToday();
   const phone = useBelow("md");
@@ -119,14 +138,16 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const { from, to } = weekOf(day, settings.weekStart);
   const length = lengthOf(view);
   const listing = view === "list";
-  const start = listing || length === 1 ? day : from;
-  const days = useMemo(() => daysOf(start, length), [start, length]);
+  const month = view === "month";
+  const { weekStart } = settings;
+  const start = listing || length === 1 ? day : month ? monthStart(day) : from;
+  const weeks = useMemo(() => (month ? monthWeeks(start, weekStart) : []), [month, start, weekStart]);
+  const days = useMemo(() => (month ? gridDays(weeks) : daysOf(start, length)), [month, weeks, start, length]);
   const headLook: HeadLook = length === 1 ? "summary" : phone ? "counts" : "names";
   const timeZone = browserTimeZone();
-  const { weekStart } = settings;
   const ahead = useMemo(
-    () => (listing ? [] : [-weekDays, weekDays]).map((by) => ({ from: daysAfter(from, by), to: daysAfter(to, by), timeZone, weekStart })),
-    [listing, from, to, timeZone, weekStart],
+    () => (listing || month ? [] : [-weekDays, weekDays]).map((by) => ({ from: daysAfter(from, by), to: daysAfter(to, by), timeZone, weekStart })),
+    [listing, month, from, to, timeZone, weekStart],
   );
   const week = useMemo(() => ({ from, to, timeZone, weekStart }), [from, to, timeZone, weekStart]);
   const dated = useDated(week, ahead);
@@ -137,21 +158,28 @@ function CalendarDays({ settings }: { settings: Settings }) {
     [listing, listWeeks.count, from, to, timeZone, weekStart],
   );
   const listDated = useDatedWeeks(listRanges);
+  const monthRanges = useMemo(() => weeks.map((each) => ({ ...each, timeZone, weekStart })), [weeks, timeZone, weekStart]);
+  const monthDated = useDatedWeeks(monthRanges);
+  const weeksRead = listing ? listDated : month ? monthDated : null;
   const later = useCallback((weeks: number) => setListWeeks((was) => ({ ...was, count: was.count + weeks })), []);
   const [query, setQuery] = useState("");
-  const read = listing ? listDated : dated;
+  const read = weeksRead ?? dated;
   useDatedTicksForgotten();
-  const failure = loadFailure(read) ?? (listing && listDated.reading && !listDated.isFetching ? listDated.error : null);
+  const failure = loadFailure(read) ?? (weeksRead?.reading && !weeksRead.isFetching ? weeksRead.error : null);
   const kinds = useDatedKinds();
   const { hidden, toggle, showAll } = useHiddenGroups();
   const answered = read.data?.items;
   const [openDay, setOpenDay] = useState<OpenDay | null>(null);
   const tasksShown = kinds.tasks !== null && !hidden.has(kinds.tasks);
   const press = useCallback((pressed: string, anchor: HTMLElement, overBlocks: boolean) => setOpenDay({ day: pressed, anchor, open: true, overBlocks }), []);
-  const itemsOf = useCallback<ItemsOf>((all) => (all ? all.filter((each) => !hidden.has(datedGroupOf(each, kinds.groups)?.key ?? "")) : noItems), [hidden, kinds.groups]);
+  const itemsOf = useCallback<ItemsOf>(
+    (all) => (all ? all.filter((each) => !(month && each.routine) && !hidden.has(datedGroupOf(each, kinds.groups)?.key ?? "")) : noItems),
+    [month, hidden, kinds.groups],
+  );
   const shown = useMemo(() => itemsOf(answered), [itemsOf, answered]);
   const through = listing ? (listDated.data?.range.to ?? null) : null;
-  const editDays = useMemo(() => (through === null ? days : daysOf(start, Math.max(1, dayNumber(through) - dayNumber(start) + 1))), [through, days, start]);
+  const ownDays = useMemo(() => (month ? daysOf(start, dayNumber(monthsAfter(start, 1)) - dayNumber(start)) : days), [month, start, days]);
+  const editDays = useMemo(() => (through === null ? ownDays : daysOf(start, Math.max(1, dayNumber(through) - dayNumber(start) + 1))), [through, ownDays, start]);
   const dockFrom = length === 1 || listing ? "lg" : "xl";
   const docks = !useBelow(dockFrom);
   const hours = useMemo(() => ({ from: clockMinutes(settings.calendarFrom), to: clockMinutes(settings.calendarTo) }), [settings.calendarFrom, settings.calendarTo]);
@@ -164,26 +192,26 @@ function CalendarDays({ settings }: { settings: Settings }) {
     return navigate({ to: calendarPath, search: viewOnly, replace: true, resetScroll: false });
   };
   const pagerOptions = { can: () => !listing && !editing.unsaved };
-  const goStep = (by: Step) =>
-    navigate({ to: calendarPath, search: (current: Search) => ({ ...viewOnly(current), day: daysAfter(dayOf(current, today), by * length) }), replace: true, resetScroll: false });
+  const stepAt = (at: string, by: number) => (month ? monthsAfter(at, by) : daysAfter(at, by * length));
+  const goStep = (by: Step) => navigate({ to: calendarPath, search: (current: Search) => ({ ...viewOnly(current), day: stepAt(dayOf(current, today), by) }), replace: true, resetScroll: false });
   const [switched, setSwitched] = useState<CalendarView | null>(null);
-  const pickView = (picked: CalendarView, on = picked === "day" ? editing.blockDay : null) => {
+  const pickView = (picked: CalendarView, on = picked === "day" ? editing.blockDay : null, push = false) => {
     setSwitched(picked);
     void navigate({
       to: calendarPath,
       search: (current: Search) => ({ ...current, view: picked, ...(on && { day: on }) }),
       state: true,
-      replace: true,
+      replace: !push,
       resetScroll: false,
     });
   };
-  const panelShown = docks && !editing.open && !listing;
+  const panelShown = docks && !editing.open && !listing && !month;
   const lead = days.includes(today) ? today : start;
   const [panelPick, setPanelPick] = useState({ start, day: lead });
   const panelDay = panelPick.start === start && days.includes(panelPick.day) ? panelPick.day : lead;
   const pickPanelDay = useCallback((picked: string) => setPanelPick({ start, day: picked }), [start]);
   const openTasks = useCallback<CalendarHead["openTasks"]>((on, anchor, overBlocks) => (panelShown ? pickPanelDay(on) : press(on, anchor, overBlocks)), [panelShown, pickPanelDay, press]);
-  const head: CalendarHead = { openDay: length > 1 ? (on) => pickView("day", on) : undefined, openMore: press, openTasks, look: headLook };
+  const head: CalendarHead = { openDay: length > 1 ? (on) => pickView("day", on, true) : undefined, openMore: press, openTasks, look: headLook };
   const sheet = useMemo(() => {
     if (!openDay) return null;
     const { chips, tasks } = headDays(items, [openDay.day], timeZone, openDay.overBlocks).get(openDay.day) ?? { chips: [], tasks: [] };
@@ -196,14 +224,16 @@ function CalendarDays({ settings }: { settings: Settings }) {
   }, [openDay, items, timeZone, kinds.groups]);
   const frame = useRef<HTMLDivElement>(null);
   const pager = usePager(frame, start, goStep, pagerOptions);
-  const besideOf = (step: Step): BesideRange => {
-    const at = pager.beside?.step === step ? pager.beside.at : daysAfter(start, step * length);
+  const besideOf = (step: Step, inMonth: boolean): BesideRange => {
+    const at = pager.beside?.step === step ? pager.beside.at : stepAt(start, step);
     const { settled } = pager;
-    const drawn = settled === start || pager.beside?.at === at || (settled !== null && [-length, 0, length].some((by) => daysAfter(settled, by) === at));
-    return { start: at, length, drawn };
+    const drawn = settled === start || pager.beside?.at === at || (settled !== null && [-1, 0, 1].some((by) => stepAt(settled, by) === at));
+    return { start: at, length, drawn: drawn && month === inMonth };
   };
-  const previous = useBesideRange(besideOf(-1), settings, timeZone, itemsOf);
-  const next = useBesideRange(besideOf(1), settings, timeZone, itemsOf);
+  const previousWeek = useBesideRange(besideOf(-1, false), settings, timeZone, itemsOf);
+  const nextWeek = useBesideRange(besideOf(1, false), settings, timeZone, itemsOf);
+  const previousMonth = useBesideMonth(besideOf(-1, true), settings, timeZone, itemsOf);
+  const nextMonth = useBesideMonth(besideOf(1, true), settings, timeZone, itemsOf);
 
   const returned = useReturnedFrom();
   const refocused = useRef(false);
@@ -240,15 +270,33 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const last = days.at(-1) ?? start;
   const twoYears = start.slice(0, 4) !== last.slice(0, 4);
   const year = (start.slice(0, 4) !== thisYear || twoYears) && !(phone && twoYears);
-  const range = length === 1 || listing ? formatDay(start, { weekday: "short", month: "short", day: "numeric", ...(year && { year: "numeric" }) }) : formatDayRange(start, last, year);
+  const range = month
+    ? start.slice(0, 4) === thisYear
+      ? formatDay(start, { month: "long" })
+      : monthTitle(start)
+    : length === 1 || listing
+      ? formatDay(start, { weekday: "short", month: "short", day: "numeric", ...(year && { year: "numeric" }) })
+      : formatDayRange(start, last, year);
   const todayButton = (
-    <Button variant="outline" onClick={() => leavePanel(() => (listing ? goToday() : pager.to(length === 1 ? today : weekOf(today, settings.weekStart).from, goToday)))}>
+    <Button variant="outline" onClick={() => leavePanel(() => (listing ? goToday() : pager.to(month ? monthStart(today) : length === 1 ? today : weekOf(today, settings.weekStart).from, goToday)))}>
       {copy.common.when.today}
     </Button>
   );
   const stepButton = (by: Step) => (
     <IconButton
-      label={by < 0 ? (length === 1 ? copy.calendar.previousDay : copy.calendar.previousWeek) : length === 1 ? copy.calendar.nextDay : copy.calendar.nextWeek}
+      label={
+        by < 0
+          ? month
+            ? copy.calendar.previousMonth
+            : length === 1
+              ? copy.calendar.previousDay
+              : copy.calendar.previousWeek
+          : month
+            ? copy.calendar.nextMonth
+            : length === 1
+              ? copy.calendar.nextDay
+              : copy.calendar.nextWeek
+      }
       icon={by < 0 ? ChevronLeftIcon : ChevronRightIcon}
       variant="outline"
       size="icon"
@@ -276,7 +324,12 @@ function CalendarDays({ settings }: { settings: Settings }) {
       </div>
       {plannerButton}
       {!phone && <ViewSwitch view={view} onChange={pickView} />}
-      <ShowMenu {...showProps} view={phone ? { view, onChange: pickView } : undefined} goals={phone ? { day: today, timeZone, weekStart } : undefined} />
+      <ShowMenu
+        {...showProps}
+        note={month ? copy.calendar.routineInMonth : undefined}
+        view={phone ? { view, onChange: pickView } : undefined}
+        goals={phone ? { day: today, timeZone, weekStart } : undefined}
+      />
     </>
   );
 
@@ -293,7 +346,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
       </div>
       {failure && (
         <div className="border-b px-edge py-list-toolbar-y">
-          <LoadError inline title={copy.calendar.loadError} error={failure} onRetry={() => void read.refetch()} />
+          <LoadError inline title={month ? copy.calendar.monthLoadError : copy.calendar.loadError} error={failure} onRetry={() => void read.refetch()} />
         </div>
       )}
       <WithSidePanel dockFrom={dockFrom} className="relative min-h-0">
@@ -322,9 +375,10 @@ function CalendarDays({ settings }: { settings: Settings }) {
             <Calendar
               days={days}
               items={items}
-              busy={dated.data === undefined && failure === null}
-              previous={previous}
-              next={next}
+              busy={(month ? monthDated.reading : dated.data === undefined) && failure === null}
+              previous={month ? previousMonth : previousWeek}
+              next={month ? nextMonth : nextWeek}
+              month={month}
               timeZone={timeZone}
               today={today}
               hours={hours}

@@ -118,7 +118,7 @@ test("Default View starts on Week, saves Day as one change, and refuses anything
   expect(saved.json().change.label).toBe(changeLabel.changedFields([copy.app.settings.calendar.calendarView.label]));
   expect((await testApp.app.inject({ method: "GET", url: "/api/settings" })).json().calendarView).toBe("day");
 
-  const refused = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { calendarView: "month" } });
+  const refused = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { calendarView: "year" } });
   expect(refused.statusCode).toBe(400);
   expect(Object.keys(refused.json().errors)).toEqual(["calendarView"]);
 });

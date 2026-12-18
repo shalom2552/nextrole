@@ -3,12 +3,10 @@ import {
   blockType,
   copy,
   type DatedItem,
-  type EntitySlug,
   formatClock,
   formatClockRange,
   formatDay,
   formatHour,
-  formatLongDay,
   formatShortClockRange,
   formatWeekdayOf,
   isBlockItem,
@@ -18,19 +16,20 @@ import {
   weekdayOf,
   zonedWall,
 } from "@nextrole/shared";
-import { type ComponentProps, type CSSProperties, type KeyboardEvent, memo, type MouseEvent, type ReactNode, type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, memo, type MouseEvent, type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CalendarRangeIcon, ChevronRightIcon, PlusIcon, RepeatIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { grip } from "../components/drag-start";
 import { IconButton } from "../components/IconButton";
-import { entityLooks } from "../entities/look";
 import { useMinuteClock } from "../hooks/use-minute-clock";
 import { usePaletteHex } from "../option-lists/colors";
 import { colorStyle } from "../option-lists/OptionBadge";
 import { type GridDragOptions, type GridDragParts, useGridDrag } from "./grid-drag";
 import { TaskTick, useShownDone } from "../tasks/TaskTick";
 import { DayCount, HeadTasks, tickableOf, useDayCounts } from "./DayTasks";
+import { ChipText, dayName, type ItemParts, ItemButton, itemLook, Pane, pressLook, type Slot } from "./item-parts";
+import { MonthGrid } from "./MonthGrid";
 import { chipLanes, chipsFit, clickSpan, type HeadDay, headDays, minutesAt, pieceKey, type Placed, placeTimed, shortestMinutes as shortest, spanTimes } from "./layout";
 
 export interface WeekItems {
@@ -86,6 +85,7 @@ interface CalendarView extends WeekItems {
   labelOf: (item: DatedItem) => string;
   onOpen: (item: DatedItem, opener: HTMLElement) => void;
   plan?: CalendarPlan;
+  month?: boolean;
 }
 
 export type CalendarProps = CalendarView & ((CalendarEdits & { glance?: undefined }) | ({ [Key in keyof CalendarEdits]?: undefined } & { glance: CalendarGlance }));
@@ -98,21 +98,12 @@ interface GridEdits {
   onLift: () => () => void;
 }
 
-interface ItemParts {
-  timeZone: string;
-  labelOf: (item: DatedItem) => string;
-  onOpen: (item: DatedItem, opener: HTMLElement) => void;
-  onDelete: (item: DatedItem) => boolean;
-  hexOf: (id: string | null) => string | undefined;
-}
-
 const headChips = 2;
 const hourLabels = Array.from({ length: 24 }, (_, index) => index);
 const hourMarks = hourLabels.slice(1);
 const percent = (minutes: number) => `${(minutes / minutesInDay) * 100}%`;
 const noPieces: readonly Placed[] = [];
 
-const itemLook = "overflow-hidden rounded-item border border-rule-strong bg-surface-2 text-start text-foreground transition-colors [--tint-edge:var(--rule-strong)] data-dragged:opacity-idle";
 const timeLook = "w-full truncate text-calendar-time text-muted-foreground";
 
 function itemWhen(item: DatedItem, timeZone: string): string {
@@ -132,11 +123,6 @@ export function nounsOf(types: readonly ResolvedEntityType[]): (item: DatedItem)
   const nouns = new Map(types.flatMap((type) => type.fields.map((field) => [`${type.slug}:${field.key}`, field.calendarNoun?.title.one ?? field.label] as const)));
   return (item) => nouns.get(`${item.type}:${item.field}`) ?? "";
 }
-
-export const dayName = (day: string, today: string) => {
-  const name = formatLongDay(day);
-  return day === today ? copy.calendar.todayName(name) : name;
-};
 
 export const weekdayName = (day: string) => formatWeekdayOf(weekdayOf(day), "long");
 
@@ -162,10 +148,7 @@ const samePiece = (a: Placed, b: Placed | undefined) =>
 
 const samePieces = (a: readonly Placed[], b: readonly Placed[]) => a === b || (a.length === b.length && a.every((piece, index) => samePiece(piece, b[index])));
 
-export const shownOnly = (root: ParentNode, selector: string) => [...root.querySelectorAll<HTMLElement>(selector)].filter((element) => !element.closest("[inert]"));
-
 const noDays: readonly string[] = [];
-type Slot = -1 | 0 | 1;
 const noItems: readonly DatedItem[] = [];
 const noDelete = () => false;
 
@@ -231,28 +214,11 @@ function usePlaced(step: Slot, week: WeekItems | null | undefined, placed: Reado
   return useMemo(() => (week ? { step, days, busy, timed, head } : null), [week, step, days, busy, timed, head]);
 }
 
-function Pane({ step, fill = false, children }: { step: Slot; fill?: boolean; children: ReactNode }) {
-  const beside = step !== 0;
-  return (
-    <div
-      inert={beside}
-      aria-hidden={beside || undefined}
-      data-beside={beside ? "" : undefined}
-      data-step={step}
-      style={fill ? { translate: `${step * 100}%` } : undefined}
-      className={cn(
-        "grid grid-cols-(--calendar-week)",
-        fill ? "absolute inset-0 contain-strict" : beside ? "absolute inset-y-0 w-full overflow-clip" : "relative",
-        !fill && step === -1 && "right-full",
-        !fill && step === 1 && "left-full",
-      )}
-    >
-      {children}
-    </div>
-  );
+export function Calendar(props: CalendarProps) {
+  return props.month ? <MonthGrid {...props} /> : <WeekCalendar {...props} />;
 }
 
-export function Calendar({
+function WeekCalendar({
   days,
   items,
   busy,
@@ -420,8 +386,6 @@ function DateFace({ day, today }: { day: string; today: boolean }) {
     </>
   );
 }
-
-const pressLook = "outline-none transition-colors hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring";
 
 function DayDate({ day, name, today, openDay }: { day: string; name: string; today: boolean; openDay: ((day: string) => void) | undefined }) {
   const face = <DateFace day={day} today={today} />;
@@ -877,13 +841,6 @@ export function inSight(element: HTMLElement): boolean {
   return area === undefined || (box.bottom >= area.top && box.top <= area.bottom);
 }
 
-export function itemAfter(button: HTMLElement, series?: string): HTMLElement | undefined {
-  const calendar = button.closest("[data-slot=calendar]");
-  const going = (id = "") => id === button.dataset.itemId || (series !== undefined && (id === series || id.startsWith(`${series}:`)));
-  const others = (calendar ? shownOnly(calendar, "button[data-item-id]") : []).filter((other) => !going(other.dataset.itemId));
-  return others.find((other) => button.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) ?? others.at(-1);
-}
-
 interface TimedItemProps {
   item: DatedItem;
   place: Omit<Placed, "item">;
@@ -977,52 +934,12 @@ function BlockHandle({ item, place, onTap }: { item: DatedItem; place: Omit<Plac
   );
 }
 
-type ItemButtonProps = Omit<ComponentProps<"button">, "type" | "onClick"> & { item: DatedItem; selected: boolean; parts: ItemParts };
-
-function ItemButton({ item, selected, parts, className, style, ...props }: ItemButtonProps) {
-  const hex = parts.hexOf(item.color);
-  const tinted = hex !== undefined;
-  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    if ((event.key !== "Delete" && event.key !== "Backspace") || event.altKey || event.ctrlKey || event.metaKey) return;
-    const after = itemAfter(event.currentTarget);
-    if (!parts.onDelete(item)) return;
-    event.preventDefault();
-    after?.focus();
-  }
-  return (
-    <button
-      type="button"
-      data-item-type={item.type}
-      data-item-id={pieceKey(item)}
-      data-selected={selected ? "true" : undefined}
-      data-tint={tinted ? "" : undefined}
-      aria-label={parts.labelOf(item)}
-      title={item.title}
-      style={tinted ? { ...colorStyle(hex), ...style } : style}
-      onClick={(event) => parts.onOpen(item, event.currentTarget)}
-      onKeyDown={onKeyDown}
-      className={cn(itemLook, "hover:border-control-edge hover:[--tint-edge:var(--control-edge)] data-past:not-data-selected:opacity-past", className)}
-      {...props}
-    />
-  );
-}
-
 function ItemClock({ start, end, timeZone }: { start: string; end: string; timeZone: string }) {
   return (
     <span data-slot="calendar-item-time" className={timeLook}>
       <span data-clock="long">{formatClockRange(start, end, timeZone)}</span>
       <span data-clock="short">{formatShortClockRange(start, end, timeZone)}</span>
     </span>
-  );
-}
-
-function ChipText({ item }: { item: DatedItem }) {
-  const Icon = entityLooks[item.type as EntitySlug]?.icon;
-  return (
-    <>
-      {Icon && <Icon aria-hidden className="size-icon shrink-0 text-muted-foreground max-md:hidden" />}
-      <span className={cn("min-w-0 truncate", item.done && "text-faint line-through")}>{item.title}</span>
-    </>
   );
 }
 

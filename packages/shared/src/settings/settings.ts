@@ -97,6 +97,7 @@ const calendarSettings = defineSettings({
     options: [
       { value: "day", label: calendar.calendarView.day },
       { value: "week", label: calendar.calendarView.week },
+      { value: "month", label: calendar.calendarView.month },
       { value: "list", label: calendar.calendarView.list },
     ],
     default: "week",

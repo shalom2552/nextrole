@@ -16,9 +16,10 @@ interface ShowMenuProps {
   onShowAll: () => void;
   view?: ViewChoice | undefined;
   goals?: WeekAsked | undefined;
+  note?: string | undefined;
 }
 
-export function ShowMenu({ groups, hidden, onToggle, onShowAll, view, goals }: ShowMenuProps) {
+export function ShowMenu({ groups, hidden, onToggle, onShowAll, view, goals, note }: ShowMenuProps) {
   const [open, setOpen] = useState(false);
   const off = groups.filter((group) => hidden.has(group.key)).length;
   const trigger = (
@@ -54,6 +55,7 @@ export function ShowMenu({ groups, hidden, onToggle, onShowAll, view, goals }: S
               touch={touch}
             />
           </CheckSections>
+          {note && <p className="shrink-0 px-picker-item-x py-menu-pad text-field-label text-faint">{note}</p>}
         </>
       )}
     </PickerSurface>

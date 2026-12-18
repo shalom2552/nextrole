@@ -8,6 +8,9 @@ import {
   dayTasks,
   grabOf,
   minutesAt,
+  monthCells,
+  cellFit,
+  dayOrder,
   moveTimes,
   headDays,
   nextHourSpan,
@@ -563,4 +566,30 @@ test("a resized Block keeps its start and gets an end on the piece's day, always
   expect(resizeTimes(night, { day: "2026-12-08", top: 0, bottom: 60 }, 95, 15, "UTC").times).toEqual({ start: night.start, end: "2026-12-08T01:30:00.000Z" });
   const gap = { start: "2026-03-08T06:30:00.000Z", end: "2026-03-08T06:45:00.000Z" };
   expect(resizeTimes(gap, { day: "2026-03-08", top: 90, bottom: 105 }, 150, 15, "America/New_York").times.end).toBe("2026-03-08T07:30:00.000Z");
+});
+
+test("a day orders untimed items first, then by time, then by title, with done ones last", () => {
+  const done = { ...allDay("Sent", "2026-12-08"), done: true as const };
+  const items = [chip("Late", "2026-12-08T15:00:00.000Z"), done, chip("Early", "2026-12-08T09:00:00.000Z"), allDay("Rent", "2026-12-08"), allDay("Bills", "2026-12-08")];
+
+  expect(items.toSorted(dayOrder).map((item) => item.title)).toEqual(["Bills", "Rent", "Early", "Late", "Sent"]);
+});
+
+test("a month cell lists the items starting that day; a Block carried in from before the grid stays out", () => {
+  const days = daysFrom("2026-11-30", 35);
+  const night = block("Night", "2026-11-29T22:00:00.000Z", "2026-11-30T02:00:00.000Z");
+  const cells = monthCells([{ ...night, day: "2026-11-30" }, chip("Call", "2026-12-08T10:00:00.000Z"), allDay("Rent", "2026-12-08"), allDay("Far", "2027-02-01")], days, "UTC");
+
+  expect(cells.get("2026-11-30")).toEqual([]);
+  expect(cells.get("2026-12-08")?.map((item) => item.title)).toEqual(["Rent", "Call"]);
+  expect(cells.has("2027-02-01")).toBe(false);
+  expect(cells.size).toBe(35);
+});
+
+test("a cell shows every item that fits, else one row fewer and the rest as more; unmeasured it shows all", () => {
+  expect(cellFit(3, 3)).toEqual({ shown: 3, more: 0 });
+  expect(cellFit(4, 3)).toEqual({ shown: 2, more: 2 });
+  expect(cellFit(2, 1)).toEqual({ shown: 0, more: 2 });
+  expect(cellFit(0, 2)).toEqual({ shown: 0, more: 0 });
+  expect(cellFit(9, 0)).toEqual({ shown: 9, more: 0 });
 });

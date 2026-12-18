@@ -14,7 +14,8 @@ import {
 } from "@nextrole/shared";
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { blockButton, useBlockRoute, useGoneClose, useRevealed, withoutBlock } from "../calendar/block-route";
-import { type CalendarEdits, inSight, itemAfter } from "../calendar/Calendar";
+import { type CalendarEdits, inSight } from "../calendar/Calendar";
+import { itemAfter } from "../calendar/item-parts";
 import { clickSpan, spanTimes } from "../calendar/layout";
 import { type DraftBlock, draftOf } from "../calendar/new-block";
 import { newId } from "../lib/new-id";

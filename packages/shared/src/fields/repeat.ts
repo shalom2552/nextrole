@@ -1,14 +1,9 @@
-import { dayNumber, dayParts, daysAfter, lastDateOf, monthDay, type WeekStart, weekDays, weekdayOf } from "../days.js";
+import { dayNumber, dayParts, daysAfter, monthsAfter, type WeekStart, weekDays, weekdayOf } from "../days.js";
 import { localDateTime, zonedInstant } from "../zone.js";
 import { type DayTime, dayOnlyAt, whenText } from "./day-time.js";
 import { isWeekday, type Reminder, reminderOf } from "./reminder.js";
 
-function stepped(day: string, anchor: number, times: number): string {
-  const [year, month] = dayParts(day);
-  return monthDay(year, month - 1 + times, Math.min(anchor, lastDateOf(year, month - 1 + times)));
-}
-
-export const monthAfter = (day: string): string => stepped(day, dayParts(day)[2], 1);
+export const monthAfter = (day: string): string => monthsAfter(day, 1);
 
 function monthsBetween(day: string, later: string): number {
   const [year, month] = dayParts(day);
@@ -36,7 +31,7 @@ function* laterDays(reminder: Reminder, day: string, after: string, weekStart: W
   }
   const anchor = anchorOf(reminder, day);
   for (let times = Math.max(every, Math.floor(monthsBetween(day, after) / every) * every); ; times += every) {
-    const next = stepped(day, anchor, times);
+    const next = monthsAfter(day, times, anchor);
     if (next >= after) yield next;
   }
 }

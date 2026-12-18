@@ -7,7 +7,7 @@ import { useLast } from "../hooks/use-last";
 import type { DialogDraft, DialogHandle } from "../components/ResponsiveDialog";
 import { SharedValue, useSharedValue } from "../lib/shared-value";
 import { showMessageToast } from "../undo/undo";
-import { shownOnly } from "./Calendar";
+import { shownOnly } from "./item-parts";
 import { anySending, type DraftBlock, failedDraft, type NewBlockDraft, type NewBlockDrafts, startedBeside, whenSent, withDraft, withoutDraft } from "./new-block";
 
 declare module "@tanstack/history" {

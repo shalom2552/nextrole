@@ -6,7 +6,7 @@ import { DockedPanel, PanelHead } from "../components/page-parts";
 import { WeekGoals } from "../goals/WeekGoals";
 import type { Exit } from "../hooks/use-exit";
 import { AddTaskRow } from "../tasks/AddTaskRow";
-import { dayName } from "./Calendar";
+import { dayName } from "./item-parts";
 import { DayTab, DayTabList } from "./DayTab";
 import { DayTaskRows, dayValues, tasksLabel, useCounts } from "./DayTasks";
 

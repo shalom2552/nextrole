@@ -341,6 +341,7 @@
   --spacing-calendar-handle-below: 0.375rem;
   --spacing-calendar-handle-above: calc(var(--spacing-button-hit) - var(--spacing-calendar-handle-below));
   --spacing-calendar-min: 20rem;
+  --spacing-calendar-month-cell-min: 3rem;
   --spacing-calendar-panel-x: 1rem;
   --spacing-calendar-panel-y: 1rem;
   --spacing-calendar-panel-gap: 0.875rem;
@@ -1005,12 +1006,13 @@
     user-select: none;
   }
 }
-[data-slot="calendar-day-cell"] :is([data-slot="calendar-chip"], [data-slot="calendar-day-count"], [data-slot="calendar-more"], [data-slot="calendar-head-tasks"])::after {
+:is([data-slot="calendar-day-cell"], [data-slot="calendar-month-cell"])
+  :is([data-slot="calendar-chip"], [data-slot="calendar-day-count"], [data-slot="calendar-more"], [data-slot="calendar-head-tasks"])::after {
   content: "";
   position: absolute;
   inset: min(0px, (100% - var(--spacing-calendar-pitch)) / 2);
 }
-[data-slot="calendar-day-cell"] :is([data-slot="calendar-chip"], [data-slot="calendar-day-count"])::after {
+:is([data-slot="calendar-day-cell"], [data-slot="calendar-month-cell"]) :is([data-slot="calendar-chip"], [data-slot="calendar-day-count"])::after {
   inset-inline: calc(-1 * var(--spacing-calendar-cell));
 }
 [data-slot="calendar-day-summary"]::after {
@@ -2842,6 +2844,14 @@ html[data-theme-switching] {
   inherits: true;
   initial-value: 0px;
 }
+@property --calendar-month-pitch {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+[data-slot="calendar"][data-month] {
+  --calendar-month-pitch: var(--spacing-calendar-pitch);
+}
 [data-slot="calendar"] {
   contain: size layout style;
   --calendar-chip-share: 0.4;
@@ -3087,12 +3097,20 @@ html[data-theme-switching] {
 [data-view-switched="week"] {
   animation: calendar-week-in var(--duration-surface) var(--ease-out);
 }
+[data-view-switched="month"] {
+  animation: calendar-month-in var(--duration-surface) var(--ease-out);
+}
 @keyframes calendar-day-in {
   from {
     opacity: 0;
   }
 }
 @keyframes calendar-week-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes calendar-month-in {
   from {
     opacity: 0;
   }

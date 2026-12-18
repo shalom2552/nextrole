@@ -13,7 +13,7 @@ import { usePaletteHex } from "../option-lists/colors";
 import { ColorDot, colorStyle } from "../option-lists/OptionBadge";
 import { AddTaskRow } from "../tasks/AddTaskRow";
 import { dayValues, TaskRow, Trailing } from "./DayTasks";
-import { pieceKey } from "./layout";
+import { dayOrder, pieceKey } from "./layout";
 
 export const listWeeksAtStart = 2;
 const quietWeeks = 4;
@@ -29,8 +29,7 @@ type ListRow = ({ kind: "item" } & Placed) | { kind: "add"; day: string };
 const rowKey = (row: ListRow) => (row.kind === "item" ? `${row.item.type}:${pieceKey(row.item)}:${row.item.field}:${row.item.day}` : `add:${row.day}`);
 const rowShape = (row: ListRow) => row.kind;
 
-const timeOf = (item: DatedItem) => (item.at === null ? Number.NEGATIVE_INFINITY : Date.parse(item.at));
-const byTime = ({ shown: a }: Placed, { shown: b }: Placed) => Number(a.done === true) - Number(b.done === true) || timeOf(a) - timeOf(b) || a.title.localeCompare(b.title);
+const byTime = ({ shown: a }: Placed, { shown: b }: Placed) => dayOrder(a, b);
 
 function dayLabel(day: string, today: string) {
   if (day === today) return copy.common.when.today;

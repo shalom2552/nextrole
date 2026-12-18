@@ -1,83 +1,21 @@
-import {
-  applicationType,
-  blockValues,
-  changeToast,
-  contactType,
-  copy,
-  emptyEntityValues,
-  type EntityRecord,
-  formatDay,
-  formatDayRange,
-  type HandGoal,
-  handGoalsPath,
-  noteType,
-  optionLists,
-  organizationType,
-  settingDefaults,
-  taskType,
-  wallInstant,
-} from "@nextrole/shared";
+import { blockValues, type HandGoal, changeToast, contactType, copy, emptyEntityValues, formatDay, formatDayRange, noteType, taskType } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { browserTimeZone } from "../api/client";
-import { api, hold, openAddress, resetPage, serve, toastOf, watchUndo } from "../entities/entity-pages-fixtures";
+import { expect, test, vi } from "vitest";
+import { api, hold, openAddress, toastOf, watchUndo } from "../entities/entity-pages-fixtures";
 import { testRecord } from "../entities/fake-api";
-import { type FakeGoalsApi, fakeGoalsApi } from "../goals/fake-api";
-import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
-import { fakeViewsApi } from "../views/fake-api";
+import { testId } from "../option-lists/fake-api";
+import { address, application, at, blockName, calendarPageHooks, datedReads, goals, nextWeek, onPhone, openCalendar, outreach, prep, settings, setup, zone } from "./calendar-page-fixtures";
 
-const zone = browserTimeZone();
-const at = (day: string, hour: number, minute = 0) => wallInstant(day, hour * 60 + minute, zone);
-const outreach = testRecord(80, { name: "Outreach", color: testPalette[2]?.id ?? null, ...blockValues({ start: at("2026-12-07", 9), end: at("2026-12-07", 10) }) });
-const prep = testRecord(81, { name: "Interview Prep", color: null, ...blockValues({ start: at("2026-12-09", 13), end: at("2026-12-09", 14) }) });
-const nextWeek = testRecord(82, { name: "Side Project", color: null, ...blockValues({ start: at("2026-12-15", 10), end: at("2026-12-15", 11) }) });
-const northpeak = testRecord(60, { ...emptyEntityValues(organizationType), name: "Northpeak" });
-const application = testRecord(61, { ...emptyEntityValues(applicationType), organization: northpeak.id, followUp: { at: at("2026-12-08", 0), timed: false, note: null } });
+calendarPageHooks();
 
-let settings: Record<string, unknown>;
-let goals: FakeGoalsApi;
-
-function setup(records: Record<string, EntityRecord[]> = {}, handGoals: HandGoal[] = []) {
-  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
-  settings = Object.assign(lists.settings, settingDefaults);
-  const views = fakeViewsApi([], lists.fetch);
-  goals = fakeGoalsApi({ goals: handGoals, today: "2026-12-09" });
-  serve({
-    records: { organizations: [northpeak], applications: [application], blocks: [outreach, prep, nextWeek], ...records },
-    fallback: (url, init) => (url.startsWith(handGoalsPath) ? goals.fetch(url, init) : views.fetch(url, init)),
-    lists: lists.lists,
-  });
-}
-
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date(2026, 11, 9, 12));
-  localStorage.clear();
-  setup();
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  localStorage.clear();
-  resetPage();
-});
-
-const datedReads = () => api.fetch.mock.calls.filter(([url]) => url.startsWith("/api/dated?")).map(([url]) => Object.fromEntries(new URLSearchParams(url.slice("/api/dated?".length))));
 const dayGroup = (name: string) => screen.getByRole("group", { name });
 const allDayGroup = (name: string) => screen.getByRole("group", { name: copy.calendar.allDayOf(name) });
-const blockName = (title: string) => new RegExp(`^${title}, ${copy.terms.block.title.one}, `);
 const contactFollowUp = new RegExp(`, ${copy.terms.followUp.title.one}, `);
 const fiveFollowUps = () =>
   ["Alpha", "Bravo", "Charlie", "Delta", "Echo"].map((name, index) =>
     testRecord(300 + index, { ...emptyEntityValues(contactType), name, followUp: { at: at("2026-12-11", 0), timed: false, note: null } }),
   );
 const followUpName = new RegExp(`Northpeak.*, ${copy.terms.followUp.title.one}, ${copy.calendar.allDay}$`);
-const address = () => `${window.location.pathname}${window.location.search}`;
-
-async function openCalendar(path = "/calendar") {
-  await openAddress(path);
-  await screen.findByRole("heading", { level: 1, name: copy.app.nav.calendar });
-}
 
 test("the week opens on today's week, reads it in the browser's zone, then the weeks around it, and puts each item in its day", async () => {
   await openCalendar();
@@ -325,6 +263,11 @@ test("the Day and Week switch sits in the bar, keeps the day, and the view stays
 });
 
 test("Default View opens the Calendar from a tablet up, the address wins over it, and a phone opens on Day", async () => {
+  settings.calendarView = "month";
+  await openCalendar();
+  expect(await screen.findByRole("region", { name: "December 2026" })).toBeDefined();
+  cleanup();
+
   settings.calendarView = "day";
   await openCalendar();
   expect(await screen.findByRole("region", { name: todayName })).toBeDefined();
@@ -824,7 +767,7 @@ test("unticking the held row of a repeating Task puts it back on the day it had,
   await waitFor(() => expect(patches()[1]).toEqual({ method: "PATCH", url: `/api/entities/tasks/${testId(410)}`, body: { day: { ...taskDay("2026-12-07"), repeat: "daily" }, state: "open" } }));
 });
 
-test("in Week a day's date opens that day in Day view", async () => {
+test("in Week a day's date opens that day in Day view, and Back comes back to the week", async () => {
   await openCalendar();
   await screen.findByRole("button", { name: blockName("Outreach") });
 
@@ -832,18 +775,13 @@ test("in Week a day's date opens that day in Day view", async () => {
   await waitFor(() => expect(new URLSearchParams(window.location.search).get("view")).toBe("day"));
   expect(new URLSearchParams(window.location.search).get("day")).toBe("2026-12-10");
   expect(await screen.findByRole("region", { name: "Thursday, December 10" })).toBeDefined();
+
+  act(() => window.history.back());
+  await waitFor(() => expect(address()).toBe("/calendar"));
+  expect(await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") })).toBeDefined();
 });
 
 const dayCount = (group: HTMLElement) => group.querySelector<HTMLElement>("[data-slot=calendar-day-count]");
-const onPhone = async (run: () => Promise<void>) => {
-  const width = window.innerWidth;
-  window.innerWidth = 360;
-  try {
-    await run();
-  } finally {
-    window.innerWidth = width;
-  }
-};
 
 test("on a phone Week each day shows one count of its open Tasks and other all-day items, with no names and nothing folded", async () => {
   setup({ tasks: someTasks(), contacts: fiveFollowUps() });

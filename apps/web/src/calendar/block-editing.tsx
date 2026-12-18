@@ -33,7 +33,8 @@ import { type DatedWeek, itemValues, placedKind, placedOn, useBlockWrites } from
 import { type BlockEdits, editValues, hasScopedEdits, pendingEdits, type SavedBlock, scopesFor, wholeEdits } from "./block-draft";
 import { BlockPanel, type PanelBlock, type PanelKey } from "./BlockPanel";
 import { blockButton, type Search, useBlockRoute, useGoneClose, useRevealed, withoutBlock } from "./block-route";
-import { type CalendarEdits, inSight, itemAfter } from "./Calendar";
+import { type CalendarEdits, inSight } from "./Calendar";
+import { itemAfter } from "./item-parts";
 import { clickSpan, nextHourSpan, pieceKey, spanTimes } from "./layout";
 import { createValues, editsSince, holdsInput, type NewBlock, startDraft } from "./new-block";
 import { addressFixed, baseOf, blockOf, draftValue, occurrenceTimes, panelOf, repeatingDay, routinePartId, startKey, withSaving } from "./panel-block";

@@ -6,6 +6,7 @@ export type CalendarView = Settings["calendarView"];
 const options: readonly { value: CalendarView; label: string }[] = [
   { value: "day", label: copy.calendar.dayView },
   { value: "week", label: copy.calendar.weekView },
+  { value: "month", label: copy.calendar.monthView },
   { value: "list", label: copy.calendar.listView },
 ];
 

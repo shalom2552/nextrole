@@ -52,3 +52,18 @@ export const weekOf = (day: string, start: WeekStart) => {
   const from = weekStartOf(day, start);
   return { from, to: daysAfter(from, weekDays - 1) };
 };
+
+export function monthsAfter(day: string, months: number, date = dayParts(day)[2]): string {
+  const [year, month] = dayParts(day);
+  return monthDay(year, month - 1 + months, Math.min(date, lastDateOf(year, month - 1 + months)));
+}
+
+export const monthStart = (day: string) => `${day.slice(0, 8)}01`;
+
+export function monthWeeks(day: string, start: WeekStart): { from: string; to: string }[] {
+  const first = monthStart(day);
+  const last = daysAfter(monthsAfter(first, 1), -1);
+  const weeks = [weekOf(first, start)];
+  for (let week = weeks[0]; week && week.to < last; week = weeks.at(-1)) weeks.push(weekOf(daysAfter(week.to, 1), start));
+  return weeks;
+}

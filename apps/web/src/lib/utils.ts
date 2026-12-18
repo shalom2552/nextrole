@@ -205,6 +205,7 @@ export const spacingTokens = [
   "calendar-handle-below",
   "calendar-handle-above",
   "calendar-min",
+  "calendar-month-cell-min",
   "calendar-panel-x",
   "calendar-panel-y",
   "calendar-panel-gap",

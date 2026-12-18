@@ -1,4 +1,4 @@
-import { type BlockTimes, byText, type DatedItem, datedDueOrder, dayNumber, daysAfter, minuteMs, minutesInDay, taskType, wallInstant, zonedWall } from "@nextrole/shared";
+import { type BlockTimes, byText, type DatedItem, datedDueOrder, dayNumber, daysAfter, isBlockItem, localDay, minuteMs, minutesInDay, taskType, wallInstant, zonedWall } from "@nextrole/shared";
 import { byTitle } from "../api/cache";
 
 export interface Span {
@@ -229,4 +229,23 @@ export function spanTimes(span: Span, timeZone: string): BlockTimes {
   const end = wallInstant(span.day, span.bottom, timeZone);
   if (Date.parse(end) > Date.parse(start)) return { start, end };
   return { start, end: later(start, Math.max(1, span.bottom - span.top)) };
+}
+
+const startOf = (item: DatedItem) => (item.at === null ? Number.NEGATIVE_INFINITY : Date.parse(item.at));
+
+export const dayOrder = (a: DatedItem, b: DatedItem) => Number(a.done === true) - Number(b.done === true) || startOf(a) - startOf(b) || a.title.localeCompare(b.title);
+
+const carried = (item: DatedItem, timeZone: string) => isBlockItem(item) && item.at !== null && (localDay(item.at, timeZone) ?? item.day) < item.day;
+
+export function monthCells(items: readonly DatedItem[], days: readonly string[], timeZone: string): ReadonlyMap<string, DatedItem[]> {
+  const cells = new Map(days.map((day) => [day, [] as DatedItem[]]));
+  for (const item of items) if (!carried(item, timeZone)) cells.get(item.day)?.push(item);
+  for (const list of cells.values()) list.sort(dayOrder);
+  return cells;
+}
+
+export function cellFit(count: number, rows: number): { shown: number; more: number } {
+  if (rows === 0 || count <= rows) return { shown: count, more: 0 };
+  const shown = Math.max(rows - 1, 0);
+  return { shown, more: count - shown };
 }
