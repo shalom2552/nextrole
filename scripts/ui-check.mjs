@@ -90,7 +90,7 @@ async function targets(browser) {
   for (const show of ["notes", "reminders"]) list.push({ path: `/notes?show=${show}`, label: `/notes (${show})` });
   list.push({ path: "/pipeline" });
   list.push({ path: "/calendar" }, { path: "/calendar", label: "/calendar (Show menu)", menu: "Show" });
-  list.push({ path: "/calendar?view=day" }, { path: "/calendar?view=week" });
+  list.push({ path: "/calendar?view=day" }, { path: "/calendar?view=week" }, { path: "/calendar?view=month" });
   const now = Date.now();
   const block = (await getJson("/api/entities/blocks"))
     .filter((record) => record.values.color)
