@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { IconMark } from "../components/IconMark";
 import { InlineField } from "../components/InlineField";
 import { LineInput } from "../components/LineInput";
+import { Loaded, LoadingBlock } from "../components/LoadError";
 import { inputName, nativeInput } from "../components/native-input";
 import { DialogViewBody, ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
 import { RowGroup } from "../components/RowGroup";
@@ -144,7 +145,13 @@ export function CustomFieldSheet({ type, fieldId, onClose }: { type: EntityType;
       description={copy.fields.sheet.description(type.labels)}
       autoFocus={false}
     >
-      {field && !gone ? <FieldSheetBody type={type} field={field} onDelete={erase} /> : <FieldGoneView onClose={onClose} />}
+      {gone ? (
+        <FieldGoneView onClose={onClose} />
+      ) : (
+        <Loaded query={list} title={copy.fields.rows.loadError} loading={<LoadingBlock size="card" />}>
+          {() => field && <FieldSheetBody type={type} field={field} onDelete={erase} />}
+        </Loaded>
+      )}
     </ResponsiveDialog>
   );
 }

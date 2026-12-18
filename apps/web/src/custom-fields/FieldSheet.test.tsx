@@ -177,6 +177,33 @@ test("Show on Cards is left out where the field can never be a card line: the on
   expect(screen.queryByRole("switch", { name: copy.fields.settings.showOnCards })).toBeNull();
 });
 
+test("a field sheet opened before the fields load waits for them, never saying the field was deleted", async () => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal("fetch", async (url: RequestInfo | URL, init?: RequestInit) => {
+    if (String(url).includes("/api/custom-fields") && (init?.method ?? "GET") === "GET") await held;
+    return api.fetch(String(url), init);
+  });
+  const router = createRouter({ routeTree: createRootRoute({ component: () => <CustomFieldSheet type={organizations} fieldId={testId(900)} onClose={() => {}} /> }), history: createMemoryHistory() });
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>
+        <TooltipProvider>
+          <RouterProvider router={router} />
+        </TooltipProvider>
+      </UndoProvider>
+    </QueryClientProvider>,
+  );
+
+  expect(await screen.findByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
+  expect(screen.queryByText(copy.fields.sheet.gone)).toBeNull();
+  release();
+  expect(await screen.findByRole("switch", { name: copy.fields.settings.showInTable })).toBeDefined();
+  expect(screen.queryByText(copy.fields.sheet.gone)).toBeNull();
+});
+
 test("deleting a field with values does not ask, since Undo brings back the field and its values: it closes the sheet and offers Undo", async () => {
   const sheet = await openSheet("Salary range");
 

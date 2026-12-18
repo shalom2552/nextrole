@@ -30,3 +30,7 @@ Format and numbering: [decisions](decisions.md).
 
 ## D80 A date filter can hold days from today, stored as `{ days }`
 - Why: a saved view stays current on later days, and old filters read unchanged. (user)
+
+## D112 One Tasks list field can name an option that marks done, kept in step with the tick both ways
+- Why: statuses stay a normal custom list the user shapes, with no list to keep up; an untick empties the field. Logic reads the option id, never its name. (user)
+- Rejected: an editable Stages-like Status list with open or done per status, because it is a new table and editor for little gain. (user)
