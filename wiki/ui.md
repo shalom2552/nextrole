@@ -61,6 +61,7 @@ Screens compose shared pieces and never re-implement them: find one by name unde
 - A Task's tick (`TaskTick`) is round, so it never reads as the square select box.
 - Rows hold their places after a tick or edit until the list loads again, so nothing jumps under the finger: `useKeptPlaces`, `useSteadyOrder`.
 - A Dashboard Widget body uses the shared Widget pieces (`WidgetFrame`, `WidgetList`, `Loaded`), never its own.
+- Extra groups in a Settings section mount inside `SettingGroups`'s `Loaded` boundary (`before`/`after`), never as siblings, so an API outage shows one load error instead of a split page. (user)
 
 ## Self-check
 

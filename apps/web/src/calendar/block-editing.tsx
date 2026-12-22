@@ -103,6 +103,7 @@ export interface BlockEditing {
   blockDay: string | null;
   create: { id: string; onClick: () => void };
   addOn: (day: string) => void;
+  close: () => void;
   leavePanel: (go: () => void) => void;
   panel: ReactNode;
   dialog: ReactNode;
@@ -530,6 +531,7 @@ export function useBlockEditing({ dated, shown, days, lead, today, timeZone, wee
     blockDay,
     create: { id: createId, onClick: newBlock },
     addOn,
+    close,
     leavePanel,
     panel: (
       <BlockPanel

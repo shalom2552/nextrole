@@ -113,8 +113,12 @@ describe("Calendar with connected calendars", () => {
     expect(blockButton.style.getPropertyValue("--item-lanes")).toBe("2");
     expect(busyBand?.style.getPropertyValue("--item-lanes")).toBe("2");
 
+    fireEvent.click(blockButton);
+    await screen.findByRole("dialog", { name: "Outreach" });
+
     fireEvent.click(busyBand as HTMLButtonElement);
     const panel = await screen.findByRole("dialog", { name: "Dentist" });
+    expect(screen.queryByRole("dialog", { name: "Outreach" })).toBeNull();
     expect(within(panel).getByText("123 Main St")).toBeTruthy();
     expect(within(panel).getByRole("link", { name: /clinic\.example\.com\/visit/ })).toBeTruthy();
     expect(within(panel).getByRole("link", { name: "https://clinic.example.com/prep" })).toBeTruthy();

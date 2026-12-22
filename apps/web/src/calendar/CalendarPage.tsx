@@ -184,8 +184,16 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const hours = useMemo(() => ({ from: clockMinutes(settings.calendarFrom), to: clockMinutes(settings.calendarTo) }), [settings.calendarFrom, settings.calendarTo]);
   const snap = Number(settings.calendarSnap);
   const editing = useBlockEditing({ dated: read, shown, days: editDays, lead, today, timeZone, weekStart, hours, snap });
-  const { items, leavePanel } = editing;
-  const openExternalEvent = useCallback((event: ExternalCalendarEvent) => leavePanel(() => setOpenExternal(event)), [leavePanel]);
+  const { items, close: closeBlock, leavePanel } = editing;
+  const shownExternal = editing.open ? null : openExternal;
+  const openExternalEvent = useCallback(
+    (event: ExternalCalendarEvent) =>
+      leavePanel(() => {
+        closeBlock();
+        setOpenExternal(event);
+      }),
+    [leavePanel, closeBlock],
+  );
 
   const goToday = () => {
     if (listing && day === today) frame.current?.querySelector("[data-slot=calendar-list]")?.scrollTo({ top: 0 });
@@ -205,7 +213,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
       resetScroll: false,
     });
   };
-  const panelShown = docks && !editing.open && openExternal === null && !listing && !month;
+  const panelShown = docks && !editing.open && shownExternal === null && !listing && !month;
   const [panelPick, setPanelPick] = useState({ start, day: lead });
   const panelDay = panelPick.start === start && days.includes(panelPick.day) ? panelPick.day : lead;
   const pickPanelDay = useCallback((picked: string) => setPanelPick({ start, day: picked }), [start]);
@@ -331,7 +339,14 @@ function CalendarDays({ settings }: { settings: Settings }) {
     onShowAll: showAll,
     calendars: hasExternal ? { list: externalCalendars, hidden: hiddenCalendars, onToggle: toggleCalendar, onShowAll: showAllCalendars } : undefined,
   };
-  const create = { ...editing.create, label: copy.records.page.new(copy.terms.block) };
+  const create = {
+    ...editing.create,
+    onClick: () => {
+      setOpenExternal(null);
+      editing.create.onClick();
+    },
+    label: copy.records.page.new(copy.terms.block),
+  };
   const tools = (
     <>
       {todayButton}
@@ -405,12 +420,16 @@ function CalendarDays({ settings }: { settings: Settings }) {
               snap={snap}
               labelOf={labelOf}
               head={head}
-              selectedExternal={openExternal?.id ?? null}
+              selectedExternal={shownExternal?.id ?? null}
               onOpenExternal={openExternalEvent}
               {...editing.grid}
               onOpen={(item) => {
                 setOpenExternal(null);
                 editing.grid.onOpen(item);
+              }}
+              onDraft={(times) => {
+                setOpenExternal(null);
+                editing.grid.onDraft?.(times);
               }}
             />
           )}
@@ -429,7 +448,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
           />
         )}
         {editing.panel}
-        <ExternalEventPanel event={openExternal} today={today} timeZone={timeZone} onClose={closeExternal} />
+        <ExternalEventPanel event={shownExternal} today={today} timeZone={timeZone} onClose={closeExternal} />
       </WithSidePanel>
       {openDay && sheet && (
         <DayTasksSurface
