@@ -286,7 +286,14 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
                       </span>
                     </span>
                     {on && marked && <span aria-hidden data-slot="unsaved-cue" className="size-cue shrink-0 rounded-chip bg-primary-ink" />}
-                    {menu && <ChevronDownIcon aria-hidden className="hidden size-icon shrink-0 text-faint opacity-0 transition-opacity group-hover/tab:opacity-100 pointer-fine:block" />}
+                    {menu && (
+                      <span
+                        aria-hidden
+                        className="absolute inset-y-0 right-0 hidden items-center rounded-r-item bg-linear-to-r from-transparent to-segment-thumb to-25% pr-segment-x pl-segment-x opacity-0 transition-opacity group-hover/tab:opacity-100 pointer-fine:flex"
+                      >
+                        <ChevronDownIcon className="size-icon text-faint" />
+                      </span>
+                    )}
                   </button>
                 );
                 const onOpenChange = (next: boolean) => {
