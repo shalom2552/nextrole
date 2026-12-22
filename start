@@ -26,7 +26,6 @@ if [ "${1:-}" = dev ]; then
   fi
 else
   docker compose run --rm web-build
-  docker compose --profile dev stop web-dev api-dev api 2>/dev/null
   docker compose up -d
   docker compose restart app
 fi
