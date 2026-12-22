@@ -112,17 +112,23 @@ export function datedBounds({ from, to, timeZone }: Pick<DatedRange, "from" | "t
   return { start: zonedInstant(from, "00:00", timeZone), end: zonedInstant(daysAfter(to, 1), "00:00", timeZone) };
 }
 
-function dateWhen(value: unknown): Reminder | null {
+export function isIsoInstant(value: unknown): value is string {
+  return typeof value === "string" && isCalendarDay(value.slice(0, 10)) && value[10] === "T" && !Number.isNaN(Date.parse(value));
+}
+
+function dateWhen(value: unknown, dayOnly: boolean, timeZone: string): Reminder | null {
   if (typeof value !== "string") return null;
   const day = value.slice(0, 10);
   if (!isCalendarDay(day)) return null;
   if (value === day) return reminderOf({ at: dayOnlyAt(day), timed: false }, "never");
+  if (!isIsoInstant(value)) return null;
   const at = Date.parse(value);
-  return value[10] === "T" && !Number.isNaN(at) ? reminderOf({ at: new Date(at).toISOString(), timed: true }, "never") : null;
+  if (dayOnly) return reminderOf({ at: dayOnlyAt(zonedDay(new Date(at), timeZone)), timed: false }, "never");
+  return reminderOf({ at: new Date(at).toISOString(), timed: true }, "never");
 }
 
-function whenOf(field: ResolvedField, value: unknown): Reminder | null {
-  if (field.kind === "date") return dateWhen(value);
+function whenOf(field: ResolvedField, value: unknown, timeZone: string): Reminder | null {
+  if (field.kind === "date") return dateWhen(value, field.dayOnly === true, timeZone);
   const reminder = readReminder(value);
   return reminder && !Number.isNaN(Date.parse(reminder.at)) ? reminder : null;
 }
@@ -181,11 +187,11 @@ export function datedItemsOf(dated: DatedFields, record: DatedRecord, range: Dat
   const { type, dates, end: endField } = dated;
   const part = partOf(dated, record);
   if (part?.skipped) return [];
-  const ends = endField && whenOf(endField, record.values[endField.key]);
+  const ends = endField && whenOf(endField, record.values[endField.key], range.timeZone);
   const color = datedColor(dated, record);
   const routine = dated.series !== undefined && record.values[dated.series.routine] === true && { routine: true as const };
   return dates.flatMap((field) => {
-    const when = whenOf(field, record.values[field.key]);
+    const when = whenOf(field, record.values[field.key], range.timeZone);
     if (when === null) return [];
     const length = ends && field.role === "start" ? Date.parse(ends.at) - Date.parse(when.at) : null;
     const allDay = isAllDay(field);
@@ -205,6 +211,25 @@ export function datedItemsOf(dated: DatedFields, record: DatedRecord, range: Dat
       const own = ahead ? { ahead: true as const } : moves && { rule: when };
       return [{ type, id: record.id, field: field.key, day: before ? range.from : day, at: when.timed ? at : null, end, color, ...marks(allDay, done), ...named, ...own, ...routine }];
     });
+  });
+}
+
+export function datedItemsForField<Record extends DatedRecord & { createdAt?: string }>(
+  type: ResolvedEntityType,
+  field: ResolvedField,
+  records: readonly Record[],
+  range: DatedRange,
+  today: string,
+  titleOf: (record: Record) => string,
+): DatedItem[] {
+  const dated: DatedFields = { ...datedFieldsOf(type), dates: [field], end: undefined, series: undefined };
+  return records.flatMap((record) => {
+    const title = titleOf(record);
+    return datedItemsOf(dated, record, range, today).map((item) => ({
+      ...item,
+      title,
+      ...(record.createdAt !== undefined && { made: record.createdAt }),
+    }));
   });
 }
 

@@ -243,6 +243,47 @@ test("a table keeps a multi select group", () => {
   expect(resolveListState(state({ group: "sectors" }), fields, context, today).group).toBe("sectors");
 });
 
+describe("a calendar view", () => {
+  const calendar = (patch: Partial<ListState>) => state({ viewType: "calendar", ...patch });
+
+  test("falls back to table when the type has no date fields", () => {
+    const plainOrgs = listFieldsOf(resolveEntityType(organizationType, []));
+    expect(resolveListState(calendar({ calendarField: null, calendarMode: "week" }), plainOrgs, context, today)).toMatchObject({ viewType: "table" });
+  });
+
+  test("resolves the default date field and forces month mode when the field is day-only", () => {
+    const applications = listFieldsOf(resolveEntityType(applicationType, [{ ...base, entityType: "applications", id: "deadline", label: "Deadline", kind: "date", time: false }]));
+    expect(resolveListState({ ...defaultListState(applicationType), viewType: "calendar", calendarField: null, calendarMode: "week" }, applications, context, today)).toMatchObject({
+      viewType: "calendar",
+      calendarField: "followUp",
+      calendarMode: "week",
+    });
+    expect(resolveListState({ ...defaultListState(applicationType), viewType: "calendar", calendarField: "deadline", calendarMode: "week" }, applications, context, today)).toMatchObject({
+      viewType: "calendar",
+      calendarField: "deadline",
+      calendarMode: "month",
+    });
+    expect(resolveListState({ ...defaultListState(applicationType), viewType: "calendar", calendarField: "applied", calendarMode: "day" }, applications, context, today)).toMatchObject({
+      viewType: "calendar",
+      calendarField: "applied",
+      calendarMode: "month",
+    });
+  });
+
+  test("keeps the same object when already resolved", () => {
+    const clean = calendar({ calendarField: "met", calendarMode: "week" });
+    expect(resolveListState(clean, fields, context, today)).toBe(clean);
+  });
+
+  test("applyListState in calendar view sorts by the calendar field and does not group rows", () => {
+    const records = [record("Late", { met: "2024-02-05T10:00:00.000Z" }), record("Undated"), record("Early", { met: "2024-02-02T10:00:00.000Z" })];
+    const result = applyListState(records, calendar({ calendarField: "met", group: "kind" }), fields, context, today);
+    expect(result.groups).toHaveLength(1);
+    expect(result.groups[0]?.key).toBeNull();
+    expect(result.records.map((found) => found.values.name)).toEqual(["Early", "Late", "Undated"]);
+  });
+});
+
 const jobs = resolveEntityType(
   defineEntityType({
     slug: "jobs",

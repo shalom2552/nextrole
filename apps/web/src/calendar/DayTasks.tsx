@@ -1,9 +1,10 @@
 import { copy, type DatedItem, type EntityValues, entityTypeOf, formatClock, formatClockRange, reminderOf, taskDayField, taskType } from "@nextrole/shared";
-import { CheckIcon, ChevronRightIcon, RepeatIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { CheckIcon, ChevronRightIcon, PlusIcon, RepeatIcon } from "lucide-react";
 import { type ComponentProps, type ReactNode, type Ref, useId } from "react";
 import { cn } from "@/lib/utils";
 import { usePendingTicks } from "../api/pending-ticks";
-import { bleedVar, MenuScroller, pickerNote } from "../components/picker/PickerMenu";
+import { bleedVar, MenuRowIcon, MenuScroller, menuRow, pickerNote } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { useSteadyOrder } from "../components/steady-order";
 import type { WhenTone } from "../components/when-tone";
@@ -226,6 +227,12 @@ function RowsGroup({ label, children }: { label: string; children: ReactNode }) 
   );
 }
 
+export interface DayAddAction {
+  label: string;
+  to: string;
+  search?: Record<string, string>;
+}
+
 interface DayTasksSurfaceProps {
   opened: OpenDay;
   title: string;
@@ -233,22 +240,21 @@ interface DayTasksSurfaceProps {
   others: readonly DayGroup[];
   onGrid: boolean;
   adds: boolean;
+  addAction?: DayAddAction | undefined;
+  emptyText?: string | undefined;
   today: string;
   timeZone: string;
   onOpenChange: (open: boolean) => void;
 }
 
-export function DayTasksSurface({ opened, title, tasks, others, onGrid, adds, today, timeZone, onOpenChange }: DayTasksSurfaceProps) {
+export function DayTasksSurface({ opened, title, tasks, others, onGrid, adds, addAction, emptyText, today, timeZone, onOpenChange }: DayTasksSurfaceProps) {
+  const emptyMessage = emptyText ?? copy.lists.empty.none(taskType.labels.title.many);
+  const nothing = tasks.length === 0 && others.length === 0 && !onGrid;
   const rows = (
     <>
       {adds && (
         <div data-picker-start={opened.adding ? "" : undefined} className="contents">
-          <AddTaskRow
-            values={dayValues(opened.day)}
-            inCard
-            ruled={false}
-            empty={tasks.length === 0 && others.length === 0 && !onGrid ? <p className={cn(pickerNote, "px-card")}>{copy.lists.empty.none(taskType.labels.title.many)}</p> : undefined}
-          />
+          <AddTaskRow values={dayValues(opened.day)} inCard ruled={false} empty={nothing ? <p className={cn(pickerNote, "px-card")}>{emptyMessage}</p> : undefined} />
         </div>
       )}
       <DayTaskRows tasks={tasks} today={today} timeZone={timeZone} />
@@ -259,6 +265,14 @@ export function DayTasksSurface({ opened, title, tasks, others, onGrid, adds, to
       {(inSheet) => (
         <MenuScroller className={cn(bleedVar, "-mx-(--bleed)", inSheet && "[--spacing-card:var(--spacing-dialog-x)]")}>
           {opened.adding && !inSheet && <h2 className="truncate px-card pt-picker-item-y font-heading text-body text-foreground">{title}</h2>}
+          {!adds && addAction && (
+            <div className="px-picker-item-x">
+              <Link to={addAction.to} search={addAction.search} onClick={() => onOpenChange(false)} className={menuRow(inSheet)}>
+                <MenuRowIcon icon={PlusIcon} />
+                <span className="min-w-0 flex-1 truncate">{addAction.label}</span>
+              </Link>
+            </div>
+          )}
           {others.length > 0 ? (
             <div className="flex flex-col gap-calendar-panel-gap pt-calendar-panel-gap">
               {(adds || tasks.length > 0) && <RowsGroup label={taskType.labels.title.many}>{rows}</RowsGroup>}
@@ -272,6 +286,8 @@ export function DayTasksSurface({ opened, title, tasks, others, onGrid, adds, to
                 </RowsGroup>
               ))}
             </div>
+          ) : !adds && nothing ? (
+            <p className={cn(pickerNote, "px-card")}>{emptyMessage}</p>
           ) : (
             rows
           )}

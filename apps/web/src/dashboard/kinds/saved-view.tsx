@@ -256,8 +256,9 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
     [resolved, fields, shownFields, today],
   );
   const context = useMemo(() => ({ options, linked: noLinked }), [options]);
-  const days = useMemo(() => rowDays(fields, [state.sort.field, state.group], context, today), [fields, state.sort.field, state.group, context, today]);
-  const groupedBy = useMemo(() => groupHidesColumn(fields, state.group), [fields, state.group]);
+  const dayFields = state.viewType === "calendar" ? [state.calendarField ?? undefined] : [state.sort.field, state.group];
+  const days = useMemo(() => rowDays(fields, dayFields, context, today), [fields, dayFields, context, today]);
+  const groupedBy = useMemo(() => (state.viewType === "calendar" ? null : groupHidesColumn(fields, state.group)), [fields, state.viewType, state.group]);
   const rowLink = useCallback((record: EntityRecord) => recordPath(type, record.id), [type]);
   const shown = useMemo(() => new Set(cut.groups.flatMap((group) => group.rows.map(rowId))).size, [cut.groups]);
   const plural = type.labels.title.many;

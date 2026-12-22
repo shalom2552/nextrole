@@ -38,5 +38,9 @@ export function waitPlaced(settle: Settle, clear: () => void, item: DatedItem, p
   });
 }
 
-export const movedWords = (item: DatedItem, day: string, times: BlockTimes, timeZone: string) =>
-  words.movedTo(item.title, day, words.timeRange(formatClock(times.start, timeZone), formatClock(times.end, timeZone)));
+export const movedWords = (item: DatedItem, day: string, times: BlockTimes | null, timeZone: string) =>
+  words.movedTo(
+    item.title,
+    day,
+    times === null ? words.allDay : item.end === null ? formatClock(times.start, timeZone) : words.timeRange(formatClock(times.start, timeZone), formatClock(times.end, timeZone)),
+  );

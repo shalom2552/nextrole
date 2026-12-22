@@ -43,7 +43,7 @@ export const builtInViews: readonly BuiltInView[] = [
       key: allViewKey,
       name: lists.views.all,
       state: defaultListState(type),
-      saved: ["sort", "group", "viewType", "columns", "hiddenColumns", "hideEmpty", "cardFields"] as const,
+      saved: ["sort", "group", "viewType", "columns", "hiddenColumns", "hideEmpty", "cardFields", "calendarField", "calendarMode"] as const,
     })),
 ];
 

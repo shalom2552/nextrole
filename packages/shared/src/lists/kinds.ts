@@ -7,7 +7,7 @@ import { readReminder, reminderOf } from "../fields/reminder.js";
 import { movedRule, reminderDay } from "../fields/repeat.js";
 import { isRecord } from "../parse.js";
 import { readDate } from "../read-date.js";
-import { wallInstant, zonedInstant, zonedWall } from "../zone.js";
+import { wallInstant, zonedDay, zonedInstant, zonedWall } from "../zone.js";
 import { parseSalary, salaryText, yearlySalary } from "../fields/salary.js";
 import { idsOf, isEmptyValue } from "../fields/values.js";
 import { fixedListOf, fixedValueOf, fixedValuesOf } from "../fixed-lists.js";
@@ -224,23 +224,32 @@ function sameClockOn(at: string, day: string, zone: string): string {
 
 const dateDrop =
   (field: FieldOfKind<"date">): ListGrouping["dropValue"] =>
-  (key, was, context) => {
-    if (key === null || !field.time) return key;
-    const zone = zoneOf(context);
-    return typeof was === "string" && !Number.isNaN(Date.parse(was)) ? sameClockOn(was, key, zone) : zonedInstant(key, "00:00", zone);
-  };
+  (key, was, context) =>
+    key === null ? null : moveDateValue(field, was, { day: key }, zoneOf(context));
 
 const dayTimeDrop =
   (field: FieldOfKind<"followUp" | "reminder">): ListGrouping["dropValue"] =>
-  (key, was, context) => {
-    if (key === null) return null;
-    const zone = zoneOf(context);
+  (key, was, context) =>
+    key === null ? null : moveDateValue(field, was, { day: key }, zoneOf(context));
+
+export type DateMoveTarget = { day: string } | { at: string };
+
+export function moveDateValue(field: FieldDefinition, was: unknown, target: DateMoveTarget, timeZone: string): unknown {
+  if (!isStoredField(field)) return was;
+  if (field.kind === "date") {
+    if ("at" in target) return field.time ? target.at : zonedDay(new Date(target.at), timeZone);
+    if (!field.time) return target.day;
+    return typeof was === "string" && !Number.isNaN(Date.parse(was)) ? sameClockOn(was, target.day, timeZone) : zonedInstant(target.day, "00:00", timeZone);
+  }
+  if (field.kind === "followUp" || field.kind === "reminder") {
     const when = readDayTime(was);
-    const to = when?.timed ? { at: sameClockOn(when.at, key, zone), timed: true } : { at: dayOnlyAt(key), timed: false };
+    const to = "at" in target ? { at: target.at, timed: true } : when?.timed ? { at: sameClockOn(when.at, target.day, timeZone), timed: true } : { at: dayOnlyAt(target.day), timed: false };
     if (field.kind === "followUp") return { ...(isRecord(was) ? was : {}), ...to };
     const rule = readReminder(was);
-    return rule ? movedRule(rule, reminderDay(rule, zone), to, zone) : reminderOf(to, "never");
-  };
+    return rule ? movedRule(rule, reminderDay(rule, timeZone), to, timeZone) : reminderOf(to, "never");
+  }
+  return was;
+}
 
 const optionNames = (value: unknown, list: OptionListRef, context: ListContext) =>
   idsOf(value)

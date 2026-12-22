@@ -96,7 +96,7 @@ Blocks and the Routine, Tasks and Goals on one editable Calendar (Day, Week, Mon
 - [x] #120 Task Status: one editable list, in step with the tick
 - [x] #108 Calendar Month view
 - [x] #121 Notifications on the phone and in the browser
-- [ ] #48 Calendar view type
+- [x] #48 Calendar view type
 - [ ] #80 Busy times from another calendar
 - [ ] #118 Note page as a document, with markdown in and out
 - [ ] #119 Lighter screens: measure drawing speed, then fix what is slow

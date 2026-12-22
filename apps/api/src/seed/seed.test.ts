@@ -270,6 +270,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   const allViews: Saved[] = [];
   for (const type of ["organizations", "contacts", "applications", "interactions"]) allViews.push(...(await testApp.app.inject({ url: `/api/views?entityType=${type}` })).json<Saved[]>());
   expect(allViews.some(({ state }) => state.viewType === "kanban" && state.hiddenColumns.length > 0 && state.hideEmpty && (state.cardFields?.length ?? 0) > 0)).toBe(true);
+  expect(allViews.some(({ state }) => state.viewType === "calendar" && state.calendarField === "occurredAt" && state.calendarMode === "week")).toBe(true);
   expect(allViews.some(({ state }) => state.showArchived)).toBe(true);
   expect(allViews.some(({ state }) => state.columns !== null)).toBe(true);
   const widgetViews = dashboard.widgets.filter((widget) => widget.kind === "savedView").map((widget) => allViews.find((view) => view.id === widget.options.view)?.state.viewType);

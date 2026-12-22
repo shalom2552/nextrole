@@ -1,5 +1,5 @@
 import { lastContactField } from "../entities/interactions.js";
-import { isRequiredField } from "../entity-types.js";
+import { isRequiredField, isStoredField } from "../entity-types.js";
 import type { EntityRecord } from "../fields/entity-values.js";
 import type { ResolvedEntityType, ResolvedField } from "../fields/custom-fields.js";
 import { waitingStates } from "../fixed-lists.js";
@@ -145,6 +145,31 @@ export const canBeBoard = (fields: readonly ListField[]) => boardFields(fields).
 export function boardGroup(fields: readonly ListField[], group: string | null): string | null {
   const board = boardFields(fields);
   return (board.find((field) => field.key === group) ?? board.find((field) => field.boardDefault) ?? board[0])?.key ?? null;
+}
+
+const isDateField = (field: ListField) => field.field !== null && field.field.internal !== true && (field.field.kind === "date" || field.field.kind === "followUp" || field.field.kind === "reminder");
+
+export function calendarFields(fields: readonly ListField[]): readonly ListField[] {
+  return fields.filter(isDateField);
+}
+
+export const canBeCalendar = (fields: readonly ListField[]) => calendarFields(fields).length > 0;
+
+export function calendarField(fields: readonly ListField[], key: string | null): string | null {
+  const dates = calendarFields(fields);
+  const picked =
+    dates.find((field) => field.key === key) ??
+    dates.find((field) => field.field !== null && (field.field.role === "start" || field.field.role === "due")) ??
+    dates.find((field) => field.field !== null && isStoredField(field.field)) ??
+    dates[0];
+  return picked?.key ?? null;
+}
+
+export function isTimedCalendarField(field: ListField | undefined): boolean {
+  const own = field?.field;
+  if (!own) return false;
+  if (own.kind === "followUp" || own.kind === "reminder") return true;
+  return own.kind === "date" && own.time === true && own.dayOnly !== true;
 }
 
 export function openingSort(fields: readonly ListField[]): ListSort | null {

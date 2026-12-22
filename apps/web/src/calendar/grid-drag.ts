@@ -1,10 +1,10 @@
-import { type BlockTimes, blockType, copy, type DatedItem, formatClock, formatClockRange, formatShortClockRange, isBlockItem, zonedWall } from "@nextrole/shared";
+import { type BlockTimes, copy, type DatedItem, formatClock, formatClockRange, formatShortClockRange, isBlockItem, minuteMs, zonedWall } from "@nextrole/shared";
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import { shownSpan } from "../components/page-scroller";
 import { edgeScroll, keepTouchesCancelable, type Press, type PressEnd, pressOn, swallowClick } from "../components/press";
 import { tokenWidth } from "../hooks/use-main-reaches";
 import { movedWords, type Say, type Settle, sayInto, settled, useSettle, waitPlaced } from "./drag-place";
-import { clickSpan, dayAt, grabOf, minutesAt, moveTimes, pieceKey, type Placed, rangeSpan, resizeTimes, type Span, snapTo, spanTimes } from "./layout";
+import { clickSpan, dayAt, grabOf, minutesAt, moveTimes, pieceKey, type Placed, rangeSpan, resizeTimes, shortestMinutes, type Span, snapTo, spanTimes } from "./layout";
 
 export interface GridDragOptions {
   days: readonly string[];
@@ -16,6 +16,9 @@ export interface GridDragOptions {
   held: string | null;
   onDraft: (times: BlockTimes) => void;
   onPlace: (item: DatedItem, times: BlockTimes) => Promise<boolean> | undefined;
+  canMove?: ((item: DatedItem) => boolean) | undefined;
+  canResize?: ((item: DatedItem) => boolean) | undefined;
+  canDraft?: boolean | undefined;
   canLand?: ((item: DatedItem, day: string) => boolean) | undefined;
   onLift: () => () => void;
   onHeld: (id: string | null) => void;
@@ -55,30 +58,31 @@ const ghostClock = (length: "long" | "short") => `[data-slot=calendar-item-time]
 
 const sameTimes = (a: BlockTimes, b: BlockTimes) => Date.parse(a.start) === Date.parse(b.start) && Date.parse(a.end) === Date.parse(b.end);
 
-function pieceAt(timed: ReadonlyMap<string, Placed[]>, day: string, pressed: HTMLElement, selector: string): Placed | null {
+function pieceAt(timed: ReadonlyMap<string, Placed[]>, day: string, pressed: HTMLElement, selector: string, allowed: (item: DatedItem) => boolean): Placed | null {
   const key = pressed.dataset.itemId ?? "";
   const handle = selector === handleSelector;
   const nth = [...(pressed.closest("fieldset[data-day]")?.querySelectorAll(selector) ?? [])].filter((each) => each instanceof HTMLElement && each.dataset.itemId === key).indexOf(pressed);
-  return timed.get(day)?.filter(({ item, ends }) => isBlockItem(item) && pieceKey(item) === key && (!handle || ends))[Math.max(0, nth)] ?? null;
+  return timed.get(day)?.filter(({ item, ends }) => allowed(item) && pieceKey(item) === key && (!handle || ends))[Math.max(0, nth)] ?? null;
 }
 
-function aimAt(target: Element, down: PointerEvent, timed: ReadonlyMap<string, Placed[]>): Aim | null {
+function aimAt(target: Element, down: PointerEvent, options: GridDragOptions): Aim | null {
+  const { timed, canMove = isBlockItem, canResize = isBlockItem, canDraft = true } = options;
   const day = target.closest<HTMLElement>("fieldset[data-day]")?.dataset.day;
   if (!day) return null;
   const handle = target.closest<HTMLElement>(handleSelector);
   if (handle) {
-    const piece = pieceAt(timed, day, handle, handleSelector);
+    const piece = pieceAt(timed, day, handle, handleSelector, canResize);
     const before = handle.previousElementSibling;
     const original = before instanceof HTMLElement && before.matches(itemSelector) ? before : null;
     return piece && { kind: "resize", piece, day, original };
   }
   const button = target.closest<HTMLElement>("button");
-  if (!button) return { kind: "new", piece: null, day, original: null };
-  if (!button.matches(itemSelector) || button.dataset.itemType !== blockType.slug) return null;
-  const piece = pieceAt(timed, day, button, itemSelector);
+  if (!button) return canDraft ? { kind: "new", piece: null, day, original: null } : null;
+  if (!button.matches(itemSelector)) return null;
+  const piece = pieceAt(timed, day, button, itemSelector, canMove);
   if (!piece) return null;
   const touch = down.pointerType === "touch";
-  const edge = touch || !piece.ends ? 0 : Number.parseFloat(getComputedStyle(button, "::after").height) || 0;
+  const edge = touch || !piece.ends || !canResize(piece.item) ? 0 : Number.parseFloat(getComputedStyle(button, "::after").height) || 0;
   const resize = edge > 0 && down.clientY >= button.getBoundingClientRect().bottom - edge;
   return { kind: resize ? "resize" : "move", piece, day, original: button };
 }
@@ -124,7 +128,7 @@ export function useGridDrag(parts: GridDragParts, options: GridDragOptions) {
       if (active || !down.isPrimary || down.button !== 0 || !(down.target instanceof Element) || grid.closest("[data-paging]")) return;
       settle.current?.();
       deselectOnTap(down);
-      const aim = aimAt(down.target, down, latest.current.timed);
+      const aim = aimAt(down.target, down, latest.current);
       if (!aim) return;
       let drag: Drag | null = null;
       let ended = false;
@@ -167,8 +171,9 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
   const index = days.indexOf(aim.day);
   if (columns.length !== days.length || index < 0) return null;
   const item = aim.piece?.item ?? null;
-  const times = item?.at && item.end ? { start: item.at, end: item.end } : null;
+  const times = item?.at ? { start: item.at, end: item.end ?? new Date(Date.parse(item.at) + shortestMinutes * minuteMs).toISOString() } : null;
   if (aim.kind !== "new" && !times) return null;
+  const canResize = options.canResize ?? isBlockItem;
 
   const touch = down.pointerType === "touch";
   const off = new AbortController();
@@ -236,8 +241,8 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
       width = column;
       ghost.style.width = `calc(${column}px - var(--spacing-calendar-item-gap) - var(--calendar-end-inset))`;
     }
-    if (longClock) longClock.textContent = formatClockRange(next.times.start, next.times.end, timeZone);
-    if (shortClock) shortClock.textContent = formatShortClockRange(next.times.start, next.times.end, timeZone);
+    if (longClock) longClock.textContent = item?.end === null ? formatClock(next.times.start, timeZone) : formatClockRange(next.times.start, next.times.end, timeZone);
+    if (shortClock) shortClock.textContent = item?.end === null ? formatClock(next.times.start, timeZone) : formatShortClockRange(next.times.start, next.times.end, timeZone);
   };
 
   const tick = () => {
@@ -331,7 +336,7 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
         if (how === "back" && item) said(words.putBack(item.title));
       }
       release();
-      if (touch && item && how !== "gone") options.onHeld(pieceKey(item));
+      if (touch && item && how !== "gone" && canResize(item)) options.onHeld(pieceKey(item));
     },
   };
 }

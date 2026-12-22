@@ -1,4 +1,4 @@
-import { type BlockTimes, blockType, copy, type DatedItem, dayNumber } from "@nextrole/shared";
+import { type BlockTimes, copy, type DatedItem, dayNumber, isBlockItem } from "@nextrole/shared";
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import { type Press, type PressEnd, pressOn, swallowClick } from "../components/press";
 import { movedWords, sayInto, settled, useSettle, waitPlaced } from "./drag-place";
@@ -8,7 +8,9 @@ export interface MonthDragOptions {
   cells: ReadonlyMap<string, readonly DatedItem[]>;
   timeZone: string;
   dayLabel: (day: string) => string;
-  onPlace: (item: DatedItem, times: BlockTimes) => Promise<boolean> | undefined;
+  canMove?: ((item: DatedItem) => boolean) | undefined;
+  onPlace?: ((item: DatedItem, times: BlockTimes) => Promise<boolean> | undefined) | undefined;
+  onMoveDay?: ((item: DatedItem, day: string) => Promise<boolean> | undefined) | undefined;
   onLift: () => () => void;
 }
 
@@ -19,21 +21,21 @@ export interface MonthDragParts {
 }
 
 interface Held {
-  item: DatedItem & { at: string; end: string };
+  item: DatedItem;
   day: string;
   chip: HTMLElement;
 }
 
 const words = copy.calendar;
-const chipSelector = `[data-slot=calendar-chip][data-item-type="${blockType.slug}"]`;
+const chipSelector = "[data-slot=calendar-chip]";
 const cellSelector = "[data-slot=calendar-month-cell][data-day]";
 
-function heldAt(target: Element, cells: MonthDragOptions["cells"]): Held | null {
+function heldAt(target: Element, cells: MonthDragOptions["cells"], canMove: (item: DatedItem) => boolean): Held | null {
   const chip = target.closest<HTMLElement>(chipSelector);
   const day = chip?.closest<HTMLElement>(cellSelector)?.dataset.day;
   if (!chip || !day || chip.closest("[inert]")) return null;
-  const item = cells.get(day)?.find((each) => each.type === blockType.slug && pieceKey(each) === chip.dataset.itemId);
-  return item?.at && item.end ? { item: { ...item, at: item.at, end: item.end }, day, chip } : null;
+  const item = cells.get(day)?.find((each) => pieceKey(each) === chip.dataset.itemId && canMove(each));
+  return item ? { item, day, chip } : null;
 }
 
 function cellAt(root: HTMLElement, x: number, y: number): HTMLElement | null {
@@ -68,7 +70,7 @@ export function useMonthDrag(parts: MonthDragParts, options: MonthDragOptions | 
     const onDown = (down: PointerEvent) => {
       const current = latest.current;
       if (!current || active || down.pointerType === "touch" || !down.isPrimary || down.button !== 0 || !(down.target instanceof Element) || root.closest("[data-paging]")) return;
-      const held = heldAt(down.target, current.cells);
+      const held = heldAt(down.target, current.cells, current.canMove ?? isBlockItem);
       if (!held) return;
       settle.current?.();
       const ghost = ghostRef.current;
@@ -98,10 +100,18 @@ export function useMonthDrag(parts: MonthDragParts, options: MonthDragOptions | 
         if (how === "drop") swallowClick(false);
         const { item } = held;
         if (day && day !== held.day) {
-          const { timeZone, dayLabel, onPlace } = latest.current ?? current;
-          const times = shiftDays({ start: item.at, end: item.end }, dayNumber(day) - dayNumber(held.day), timeZone);
-          waitPlaced(settle, clear, item, () => onPlace(item, times), say);
-          say(movedWords(item, dayLabel(day), times, timeZone));
+          const { timeZone, dayLabel, onPlace, onMoveDay } = latest.current ?? current;
+          if (onMoveDay) {
+            waitPlaced(settle, clear, item, () => onMoveDay(item, day), say);
+            const shifted = item.at ? shiftDays({ start: item.at, end: item.end ?? item.at }, dayNumber(day) - dayNumber(held.day), timeZone) : null;
+            say(movedWords(item, dayLabel(day), shifted, timeZone));
+          } else if (onPlace && item.at && item.end) {
+            const times = shiftDays({ start: item.at, end: item.end }, dayNumber(day) - dayNumber(held.day), timeZone);
+            waitPlaced(settle, clear, item, () => onPlace(item, times), say);
+            say(movedWords(item, dayLabel(day), times, timeZone));
+          } else {
+            clear();
+          }
         } else {
           clear();
           if (how !== "gone") say(words.putBack(item.title));

@@ -17,6 +17,7 @@ import {
   datedDays,
   datedDueOrder,
   datedFieldsOf,
+  datedItemsForField,
   linkHolder,
   datedGroupOf,
   datedGroups,
@@ -212,6 +213,40 @@ describe("datedItemsOf", () => {
     expect(datedItemsOf(blocks, { id: "c", values: { name: "Done", ...blockValues(endsAtStart) } }, week)).toEqual([]);
     const crossesOut = { start: "2026-12-13T23:00:00.000Z", end: "2026-12-14T01:00:00.000Z" };
     expect(datedItemsOf(blocks, { id: "d", values: { name: "Out", ...blockValues(crossesOut) } }, week).map((item) => item.day)).toEqual(["2026-12-13"]);
+  });
+
+  test("a dayOnly date field like Applications.applied answers as untimed on its local day", () => {
+    const apps = plain(applicationType);
+    const applied = apps.fields.find((field) => field.key === "applied");
+    expect(applied).toBeDefined();
+    if (!applied) return;
+    const records = [
+      { id: "a1", createdAt: "2026-12-08T00:00:00.000Z", updatedAt: "2026-12-08T00:00:00.000Z", archivedAt: null, values: { organization: "Acme", applied: "2026-12-08T14:30:00.000Z" } },
+    ];
+    expect(datedItemsForField(apps, applied, records, week, "2026-12-09", () => "Acme")).toEqual([
+      { type: "applications", id: "a1", title: "Acme", field: "applied", day: "2026-12-08", at: null, end: null, color: null, made: "2026-12-08T00:00:00.000Z" },
+    ]);
+  });
+
+  test("datedItemsForField turns filtered list records into DatedItems for one chosen field, including repeating Tasks", () => {
+    const tasks = plain(taskType);
+    const dayField = tasks.fields.find((field) => field.key === "day");
+    expect(dayField).toBeDefined();
+    if (!dayField) return;
+    const records = [
+      {
+        id: "t1",
+        createdAt: "2026-12-01T00:00:00.000Z",
+        updatedAt: "2026-12-01T00:00:00.000Z",
+        archivedAt: null,
+        values: { title: "Send CV", day: timed("2026-12-08T09:00:00.000Z", { repeat: "never", days: [], anchor: null }), state: "open" },
+      },
+      { id: "t2", createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z", archivedAt: null, values: { title: "No date", day: null, state: "open" } },
+    ];
+    const items = datedItemsForField(tasks, dayField, records, week, "2026-12-09", (record) => String(record.values.title));
+    expect(items).toEqual([
+      { type: "tasks", id: "t1", title: "Send CV", field: "day", day: "2026-12-08", at: "2026-12-08T09:00:00.000Z", end: null, color: null, allDay: true, made: "2026-12-01T00:00:00.000Z" },
+    ]);
   });
 
   test("a day-only Reminder repeats on local midnight across a DST change", () => {

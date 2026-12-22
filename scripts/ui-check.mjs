@@ -3,6 +3,7 @@ import { chromium } from "playwright";
 const BASE = process.env.UI_CHECK_BASE || "http://api:3000";
 const TYPES = ["organizations", "contacts", "applications", "interactions", "notes", "tasks"];
 const NO_BOARD = new Set(["notes"]);
+const CALENDAR_TYPES = new Set(["contacts", "applications", "interactions", "tasks"]);
 const ALL_WIDTHS = [360, 412, 768, 1024, 1440];
 const MD = 768;
 const TALL = 900;
@@ -79,6 +80,7 @@ async function targets(browser) {
   for (const type of TYPES) {
     list.push({ path: `/${type}` });
     if (!NO_BOARD.has(type)) list.push({ path: `/${type}?type=kanban`, label: `/${type} (kanban)` });
+    if (CALENDAR_TYPES.has(type)) list.push({ path: `/${type}?type=calendar`, label: `/${type} (calendar)` });
     const records = await getJson(`/api/entities/${type}`);
     const id = linked?.[type]?.[0] ?? (type === "notes" ? dueNote(records) : records[0])?.id;
     if (id) list.push({ path: `/${type}/${id}`, label: `/${type}/:id` });
@@ -88,6 +90,8 @@ async function targets(browser) {
     list.push({ path: `/${type}/new` });
   }
   for (const show of ["notes", "reminders"]) list.push({ path: `/notes?show=${show}`, label: `/notes (${show})` });
+  list.push({ path: "/interactions?type=calendar&mode=week", label: "/interactions (calendar week)" });
+  list.push({ path: "/interactions?type=calendar&mode=day", label: "/interactions (calendar day)" });
   list.push({ path: "/pipeline" });
   list.push({ path: "/calendar" }, { path: "/calendar", label: "/calendar (Show menu)", menu: "Show" });
   list.push({ path: "/calendar?view=day" }, { path: "/calendar?view=week" }, { path: "/calendar?view=month" });

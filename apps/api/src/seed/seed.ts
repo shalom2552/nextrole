@@ -791,6 +791,7 @@ async function main() {
     ],
     ["applications", "Over 150K a Year", { filters: [{ field: appFields.salary.id, type: "number", op: "gt", value: 150000 }], sort: { field: appFields.salary.id, direction: "desc" } }],
     ["interactions", "Upcoming", { filters: [{ field: "occurredAt", type: "date", op: "after", date: { days: 0 } }], sort: { field: "occurredAt", direction: "asc" } }],
+    ["interactions", "Calendar", { viewType: "calendar", calendarField: "occurredAt", calendarMode: "week" }],
     [
       "interactions",
       "Interview Rounds",

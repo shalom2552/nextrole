@@ -15,6 +15,7 @@ import {
   localInstant,
   initialListOf,
   isCalendarDay,
+  isIsoInstant,
   linkRuleErrors,
   initialOption,
   parseEntityValues,
@@ -254,8 +255,11 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
     const text = searchParam(value);
     if (field.kind === "text" && isStoredField(field) && typeof text === "string") values[field.key] = text;
     if (field.kind === "reminder" && isCalendarDay(value)) values[field.key] = reminderOf({ at: placed(value, null), timed: false }, "never");
+    else if (field.kind === "reminder" && isIsoInstant(value)) values[field.key] = reminderOf({ at: new Date(value).toISOString(), timed: true }, "never");
     if (field.kind === "followUp" && isCalendarDay(value)) values[field.key] = { at: placed(value, null), timed: false };
+    else if (field.kind === "followUp" && isIsoInstant(value)) values[field.key] = { at: new Date(value).toISOString(), timed: true };
     if (field.kind === "date" && isStoredField(field) && isCalendarDay(value)) values[field.key] = field.time ? localInstant(value, now.getHours(), now.getMinutes()).toISOString() : value;
+    else if (field.kind === "date" && isStoredField(field) && field.time && isIsoInstant(value)) values[field.key] = new Date(value).toISOString();
   }
   named.forEach(({ field, type: target }, index) => {
     const record = records[index]?.data;

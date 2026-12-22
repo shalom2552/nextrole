@@ -19,6 +19,8 @@ const fullState = {
   hiddenColumns: [uuid(2), "~none"],
   hideEmpty: true,
   cardFields: ["location"],
+  calendarField: "occurredAt",
+  calendarMode: "week" as const,
   showArchived: true,
 };
 
@@ -89,9 +91,17 @@ test("a stored state ignores a setting the list state no longer has and defaults
   expect(readStoredState({ ...older, archived: "hide" }, organizationType)).toEqual({ ...fullState, group: null });
 });
 
-test("a stored state saved before hidden columns, Hide Empty, card fields and Show Archived existed opens with their defaults", () => {
-  const { hiddenColumns: _, hideEmpty: __, cardFields: ___, showArchived: ____, ...older } = fullState;
-  expect(readStoredState(older, organizationType)).toEqual({ ...fullState, hiddenColumns: [], hideEmpty: false, cardFields: null, showArchived: false });
+test("a stored state saved before hidden columns, Hide Empty, card fields, calendar settings and Show Archived existed opens with their defaults", () => {
+  const { hiddenColumns: _, hideEmpty: __, cardFields: ___, calendarField: ____, calendarMode: _____, showArchived: ______, ...older } = fullState;
+  expect(readStoredState(older, organizationType)).toEqual({
+    ...fullState,
+    hiddenColumns: [],
+    hideEmpty: false,
+    cardFields: null,
+    calendarField: null,
+    calendarMode: "month",
+    showArchived: false,
+  });
 });
 
 test("one unreadable filter costs only itself", () => {
@@ -126,8 +136,8 @@ test("a second filter on the same field is dropped, the first kept", () => {
 });
 
 test("an unreadable setting reads as its default and keeps the rest", () => {
-  const read = readStoredState({ ...fullState, sort: { field: "name", direction: "up" }, viewType: "calendar", filters: "x" }, organizationType);
-  expect(read).toEqual({ ...fullState, sort: defaultListState(organizationType).sort, viewType: "table", filters: [] });
+  const read = readStoredState({ ...fullState, sort: { field: "name", direction: "up" }, viewType: "timeline", calendarMode: "list", filters: "x" }, organizationType);
+  expect(read).toEqual({ ...fullState, sort: defaultListState(organizationType).sort, viewType: "table", calendarMode: "month", filters: [] });
 });
 
 test("an unreadable column costs only itself", () => {

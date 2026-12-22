@@ -9,14 +9,13 @@ import {
   entityTypeOf,
   entityTypes,
   isBlockItem,
-  isCalendarDay,
   resolveEntityType,
   type Settings,
   shownTypes,
   weekDays,
   weekOf,
 } from "@nextrole/shared";
-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { CalendarRangeIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -52,6 +51,7 @@ import { useSearchOn } from "./block-route";
 import { calendarPath } from "./paths";
 import { ShowMenu } from "./ShowMenu";
 import { daysOf, type ViewShape, viewShape, weekRanges } from "./views";
+import { type BesideWindow, besideWindow, dayFromSearch, useDrilledFocus } from "./navigation";
 import { useHiddenGroups } from "./shown-groups";
 import { type CalendarView, isCalendarView, ViewSwitch } from "./ViewSwitch";
 
@@ -60,7 +60,6 @@ type Search = Record<string, unknown>;
 const noItems: readonly DatedItem[] = [];
 const noRanges: ReturnType<typeof weekRanges> = [];
 const viewOnly = (search: Search): Search => (isCalendarView(search.view) ? { view: search.view } : {});
-const dayOf = (search: Search, today: string) => (isCalendarDay(search.day) ? search.day : today);
 const settleNothing = () => {};
 
 export function CalendarPage() {
@@ -89,12 +88,7 @@ function useDatedKinds() {
 
 type ItemsOf = (all: readonly DatedItem[] | undefined) => readonly DatedItem[];
 
-interface Beside {
-  start: string;
-  drawn: boolean;
-}
-
-function useBeside({ start, drawn }: Beside, shape: ViewShape, timeZone: string, itemsOf: ItemsOf): WeekItems | null {
+function useBeside({ start, drawn }: BesideWindow, shape: ViewShape, timeZone: string, itemsOf: ItemsOf): WeekItems | null {
   const ranges = useMemo(() => (drawn ? weekRanges(shape.weeks(start), timeZone, shape.weekStart) : noRanges), [drawn, shape, start, timeZone]);
   const read = useBesideWeeks(ranges, drawn);
   const answered = read.reading ? undefined : read.data?.items;
@@ -110,7 +104,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const labeled = !useBelow("xl");
   const navigate = useNavigate();
   const search = useSearchOn(calendarPath);
-  const day = dayOf(search, today);
+  const day = dayFromSearch(search, today);
   const view = isCalendarView(search.view) ? search.view : phone ? "day" : settings.calendarView;
   const listing = view === "list";
   const month = view === "month";
@@ -173,7 +167,8 @@ function CalendarDays({ settings }: { settings: Settings }) {
     return navigate({ to: calendarPath, search: viewOnly, replace: true, resetScroll: false });
   };
   const pagerOptions = { can: () => !listing && !editing.unsaved };
-  const goStep = (by: Step) => navigate({ to: calendarPath, search: (current: Search) => ({ ...viewOnly(current), day: shape.step(dayOf(current, today), by) }), replace: true, resetScroll: false });
+  const goStep = (by: Step) =>
+    navigate({ to: calendarPath, search: (current: Search) => ({ ...viewOnly(current), day: shape.step(dayFromSearch(current, today), by) }), replace: true, resetScroll: false });
   const [switched, setSwitched] = useState<CalendarView | null>(null);
   const pickView = (picked: CalendarView, on = picked === "day" ? (editing.blockDay ?? (month ? lead : null)) : null, push = false) => {
     setSwitched(picked);
@@ -190,23 +185,11 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const panelDay = panelPick.start === start && days.includes(panelPick.day) ? panelPick.day : lead;
   const pickPanelDay = useCallback((picked: string) => setPanelPick({ start, day: picked }), [start]);
   const openTasks = useCallback<CalendarHead["openTasks"]>((on, anchor, overBlocks) => (panelShown ? pickPanelDay(on) : press(on, anchor, overBlocks)), [panelShown, pickPanelDay, press]);
-  const historyIndex = useLocation({ select: (location) => location.state.__TSR_index });
-  const drilled = useRef<{ historyIndex: number; selector: string; on: string } | null>(null);
+  const noteDrill = useDrilledFocus();
   const drill = (on: string, opener: HTMLElement) => {
-    drilled.current = { historyIndex, selector: `[data-slot="${opener.dataset.slot}"][data-day="${on}"]`, on };
+    noteDrill(on, opener);
     pickView("day", on, true);
   };
-  useEffect(() => {
-    const from = drilled.current;
-    if (!from) return;
-    const back = from.historyIndex === historyIndex;
-    if (back) drilled.current = null;
-    const target = back ? from.selector : `[data-slot=calendar-day-summary][data-day="${from.on}"]`;
-    const frame = requestAnimationFrame(() => {
-      if (focusLost()) shownOnly(document, `[data-slot=calendar] ${target}`)[0]?.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [historyIndex]);
   const monthAdd = useMemo(
     () => ({ block: editing.addOn, task: tasksShown ? (on: string, anchor: HTMLElement) => setOpenDay({ day: on, anchor, open: true, overBlocks: false, adding: true }) : undefined }),
     [editing.addOn, tasksShown],
@@ -224,14 +207,8 @@ function CalendarDays({ settings }: { settings: Settings }) {
   }, [openDay, items, timeZone, kinds.groups]);
   const frame = useRef<HTMLDivElement>(null);
   const pager = usePager(frame, start, goStep, pagerOptions);
-  const besideOf = (step: Step): Beside => {
-    const at = pager.beside?.step === step ? pager.beside.at : shape.step(start, step);
-    const { settled } = pager;
-    const drawn = settled === start || pager.beside?.at === at || (settled !== null && [-1, 0, 1].some((by) => shape.step(settled, by) === at));
-    return { start: at, drawn };
-  };
-  const previous = useBeside(besideOf(-1), shape, timeZone, itemsOf);
-  const next = useBeside(besideOf(1), shape, timeZone, itemsOf);
+  const previous = useBeside(besideWindow(pager, shape, start, -1), shape, timeZone, itemsOf);
+  const next = useBeside(besideWindow(pager, shape, start, 1), shape, timeZone, itemsOf);
 
   const returned = useReturnedFrom();
   const refocused = useRef(false);

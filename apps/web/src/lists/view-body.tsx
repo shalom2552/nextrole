@@ -23,6 +23,7 @@ import { useToday } from "../hooks/use-today";
 import { useListDefinitionOf } from "../option-lists/api";
 import { useOptionColors } from "../option-lists/colors";
 import { boardColumns } from "./board-columns";
+import { EntityCalendar } from "./EntityCalendar";
 import { EntityKanban } from "./EntityKanban";
 import { entityColumns, rowDays, tableGroups } from "./entity-columns";
 import { ListEmpty } from "./ListEmpty";
@@ -92,7 +93,8 @@ export function BesideView({ type, data, records, saved, name, move, lead, done 
   const today = useToday();
   const state = useMemo(() => resolveListState(saved, data.fields, data.context, today), [saved, data, today]);
   const kanban = state.viewType === "kanban";
-  const { groups } = useListResult(data, records, state, today);
+  const calendar = state.viewType === "calendar";
+  const { result, groups } = useListResult(data, records, state, today);
   const board = useBoard(type, data, groups, state, kanban, today);
   const shownKeys = visibleFields(state.columns, data.fields)
     .map((field) => field.key)
@@ -102,6 +104,23 @@ export function BesideView({ type, data, records, saved, name, move, lead, done 
   const rowLink = (record: EntityRecord) => recordPath(type, record.id);
   const errorTitle = copy.common.loadError(type.labels.title.many);
   const empty = <ListEmpty type={type} hiding={hidingOf(state)} onClear={nothing} />;
+  if (calendar) {
+    const field = data.fields.find((one) => one.key === state.calendarField);
+    return (
+      <EntityCalendar
+        type={data.type}
+        field={field}
+        mode={state.calendarMode}
+        onModeChange={nothing}
+        records={result?.records}
+        query={settledQuery(result?.records ?? [])}
+        name={name}
+        move={move}
+        errorTitle={errorTitle}
+        preview
+      />
+    );
+  }
   if (kanban)
     return (
       <EntityKanban

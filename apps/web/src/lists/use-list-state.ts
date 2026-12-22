@@ -66,6 +66,8 @@ const params: { [K in keyof ListState]: string } = {
   hiddenColumns: "hide",
   hideEmpty: "empty",
   cardFields: "card",
+  calendarField: "date",
+  calendarMode: "mode",
   showArchived: "archived",
 };
 
@@ -88,6 +90,7 @@ function overridden(base: ListState, search: Search, builtIn: BuiltInView | null
 function withoutSettings(search: Search): Search {
   const next = { ...search };
   for (const key of listStateKeys) delete next[params[key]];
+  delete next.day;
   return next;
 }
 

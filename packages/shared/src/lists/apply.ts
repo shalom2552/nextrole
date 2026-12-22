@@ -1,7 +1,7 @@
 import type { EntityRecord } from "../fields/entity-values.js";
 import { fixedListOf } from "../fixed-lists.js";
 import { columnFields } from "./columns.js";
-import { boardGroup, canBeBoard, groupingFor, type ListField, openingSort } from "./fields.js";
+import { boardGroup, calendarField as calendarFieldOf, canBeBoard, canBeCalendar, groupingFor, isTimedCalendarField, type ListField, openingSort } from "./fields.js";
 import { filterMatcher, type ListFilter } from "./filters.js";
 import { groupRecords, type ListGroup, noneGroupKey } from "./groups.js";
 import { inOrder } from "./keys.js";
@@ -139,7 +139,7 @@ export function resolveListState(state: ListState, fields: readonly ListField[],
   const filters = cleaned.length === state.filters.length && cleaned.every((filter, index) => filter === state.filters[index]) ? state.filters : cleaned;
   const opening = openingSort(fields);
   const sort = fieldOf(state.sort.field)?.sortKey || !opening ? state.sort : opening;
-  const viewType = state.viewType === "kanban" && !canBeBoard(fields) ? "table" : state.viewType;
+  const viewType = (state.viewType === "kanban" && !canBeBoard(fields)) || (state.viewType === "calendar" && !canBeCalendar(fields)) ? "table" : state.viewType;
   const group = viewType === "kanban" ? boardGroup(fields, state.group) : state.group !== null && fieldOf(state.group)?.grouping ? state.group : null;
   const fieldOrder = columnFields(fields).map((field) => field.key);
   const columns = state.columns && inOrder(state.columns, fieldOrder);
@@ -147,6 +147,8 @@ export function resolveListState(state: ListState, fields: readonly ListField[],
   const groupOrder = grouping ? [...grouping.groups(context, [], null, today).map((one) => one.key), noneGroupKey] : [];
   const hiddenColumns = inOrder(state.hiddenColumns, groupOrder);
   const cardFields = state.cardFields && inOrder(state.cardFields, fieldOrder);
+  const calendarField = viewType === "calendar" ? calendarFieldOf(fields, state.calendarField) : state.calendarField;
+  const calendarMode = viewType === "calendar" && !isTimedCalendarField(calendarField === null ? undefined : fieldOf(calendarField)) ? "month" : state.calendarMode;
   if (
     filters === state.filters &&
     sort === state.sort &&
@@ -154,22 +156,25 @@ export function resolveListState(state: ListState, fields: readonly ListField[],
     group === state.group &&
     isSameSetting(columns, state.columns) &&
     isSameSetting(hiddenColumns, state.hiddenColumns) &&
-    isSameSetting(cardFields, state.cardFields)
+    isSameSetting(cardFields, state.cardFields) &&
+    calendarField === state.calendarField &&
+    calendarMode === state.calendarMode
   )
     return state;
-  return { ...state, filters, sort, viewType, group, columns, hiddenColumns, cardFields };
+  return { ...state, filters, sort, viewType, group, columns, hiddenColumns, cardFields, calendarField, calendarMode };
 }
 
 export function applyListState(records: readonly EntityRecord[], state: ListState, fields: readonly ListField[], context: ListContext, today: string): ListResult {
-  const { search, filters, sort, group, viewType } = resolveListState(state, fields, context, today);
-  const shown = sorted(filtered(searched(records, search, fields, context), filters, fields, context, today), sort, fields, context);
+  const { search, filters, sort, group, viewType, calendarField } = resolveListState(state, fields, context, today);
+  const effectiveSort = viewType === "calendar" && calendarField !== null ? { field: calendarField, direction: "asc" as const } : sort;
+  const shown = sorted(filtered(searched(records, search, fields, context), filters, fields, context, today), effectiveSort, fields, context);
   const grouping =
-    group === null
+    viewType === "calendar" || group === null
       ? null
       : groupingFor(
           fields.find((field) => field.key === group),
           viewType,
         );
-  const groups = groupRecords(shown, grouping, context, sort.field === group ? sort.direction : null, today);
+  const groups = groupRecords(shown, grouping, context, effectiveSort.field === group ? effectiveSort.direction : null, today);
   return { total: records.length, records: grouping ? [...new Set(groups.flatMap((one) => one.rows))] : shown, groups };
 }

@@ -1,4 +1,4 @@
-import { copy, doneOf, groupHidesColumn, visibleFields, recordIdentity, type EntityRecord, type EntityType, type ListContext, type ListField, isArchived } from "@nextrole/shared";
+import { copy, doneOf, groupHidesColumn, isArchived, isEmptyValue, visibleFields, recordIdentity, type EntityRecord, type EntityType, type ListContext, type ListField } from "@nextrole/shared";
 import { PlusIcon } from "lucide-react";
 import { type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { loadFailure } from "../api/query-client";
@@ -27,6 +27,7 @@ import { scrollColumnIntoView } from "./BoardColumnMenu";
 import { showAllColumns, toggleHidden } from "./board-columns";
 import { AddOptionDialog } from "../option-lists/AddOptionDialog";
 import { editListAction } from "../option-lists/edit-list-action";
+import { EntityCalendar } from "./EntityCalendar";
 import { EntityKanban } from "./EntityKanban";
 import { useCardMoves } from "./use-card-moves";
 import { AddedRows, useKeptPlaces } from "./kept-places";
@@ -55,7 +56,9 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
   const shownView = useMemo(() => (waiting ? null : { view: list.current, state }), [waiting, list.current, state]);
   const deferredView = useDeferredValue(shownView);
   const deferredState = (deferredView && shownView && deferredView.view === shownView.view ? deferredView : shownView)?.state ?? null;
-  const kanban = (deferredState ?? state).viewType === "kanban";
+  const activeView = (deferredState ?? state).viewType;
+  const kanban = activeView === "kanban";
+  const calendar = activeView === "calendar";
   useRefetchWhenDue(data?.records, query.refetch);
   const moves = useCardMoves(builtIn, data?.records);
   const records = moves.records;
@@ -69,6 +72,14 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
   const listOptions = listContext?.options;
   const optionSource = useMemo(() => listOptions && optionSourceOf(listOptions, definitionOf, colorOf), [listOptions, definitionOf, colorOf]);
   const fields = data?.fields;
+  const activeCalendarField = useMemo(
+    () => (calendar && deferredState?.calendarField ? fields?.find((field) => field.key === deferredState.calendarField) : undefined),
+    [calendar, deferredState?.calendarField, fields],
+  );
+  const undated = useMemo(
+    () => (calendar && activeCalendarField && result ? result.records.filter((record) => isEmptyValue(record.values[activeCalendarField.key])).length : 0),
+    [calendar, activeCalendarField, result],
+  );
   const daySort = deferredState?.sort.field;
   const dayGroup = deferredState?.group;
   const days = useMemo(() => (fields && listContext ? rowDays(fields, [daySort, dayGroup], listContext, today) : undefined), [fields, listContext, daySort, dayGroup, today]);
@@ -105,7 +116,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
   const shown = useMemo(() => kept.groups && [...new Set(kept.groups.flatMap((group) => group.rows.map(rowId)))], [kept.groups]);
   const name = useMemo(() => (record: EntityRecord) => (type ? (identify ? identify(type, record).oneLine : recordIdentity(type, record).title) : ""), [type, identify]);
   const panel = useRef<HTMLDivElement>(null);
-  const swipes = phone && !list.fixed && !kanban;
+  const swipes = phone && !list.fixed && !kanban && !calendar;
   const tabIds = useMemo(() => tabsOf(savedViews.data).map((tab) => tab.id), [savedViews.data]);
   const slideItems = tabIds.map((id) => ({
     content:
@@ -168,6 +179,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
       views={viewTabs}
       fixed={list.fixed}
       hidden={waiting ? 0 : (board?.hidden ?? 0)}
+      undated={waiting ? 0 : undated}
       board={boardDisplay}
       menu={pageMenu}
       archived={archivedShown}
@@ -184,9 +196,21 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
     <OptionSources value={optionSource ?? null}>
       <div className="flex flex-1 flex-col md:min-h-0">
         <div className="border-b px-edge">{toolbar}</div>
-        {phone && !kanban && bar}
+        {phone && !kanban && !calendar && bar}
         <SlidePanel panel={panel} phone={swipes} slides={slides} items={slideItems} beside="bottom-0 flex flex-col" className="flex flex-1 flex-col md:min-h-0">
-          {kanban ? (
+          {calendar ? (
+            <EntityCalendar
+              type={data?.type}
+              field={activeCalendarField}
+              mode={state.calendarMode}
+              onModeChange={(calendarMode) => change({ calendarMode })}
+              records={waiting ? undefined : result?.records}
+              query={groupsQuery}
+              name={name}
+              move={moves.move}
+              errorTitle={errorTitle}
+            />
+          ) : kanban ? (
             <EntityKanban
               type={data?.type}
               field={boardField}

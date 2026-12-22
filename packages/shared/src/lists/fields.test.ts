@@ -8,7 +8,8 @@ import { applicationType } from "../entities/applications.js";
 import { interactionType } from "../entities/interactions.js";
 import { taskType } from "../entities/tasks.js";
 import { applyListState, resolveListState } from "./apply.js";
-import { boardFields, boardGroup, canBeBoard, listFieldsOf, openingSort, relevanceKey } from "./fields.js";
+import { boardFields, boardGroup, calendarField, calendarFields, canBeBoard, canBeCalendar, isTimedCalendarField, listFieldsOf, openingSort, relevanceKey } from "./fields.js";
+import { moveDateValue } from "./kinds.js";
 import { defaultListState } from "./state.js";
 
 const today = "2024-02-01";
@@ -128,6 +129,70 @@ test("Applications open their board on Stage and Tasks on Status; other types ma
   expect(marked(listFieldsOf(resolveEntityType(applicationType, [])))).toEqual(["stage"]);
   expect(marked(listFieldsOf(resolveEntityType(taskType, [])))).toEqual(["state"]);
   expect(marked(listFieldsOf(resolveEntityType(organizationType, [])))).toEqual([]);
+});
+
+test("a list can be a calendar only with a date, follow-up or reminder field, never virtual updatedAt", () => {
+  const orgs = listFieldsOf(resolveEntityType(organizationType, []));
+  expect(canBeCalendar(orgs)).toBe(false);
+  expect(calendarFields(orgs)).toEqual([]);
+  expect(calendarField(orgs, null)).toBeNull();
+
+  const orgsWithDate = listFieldsOf(resolveEntityType(organizationType, [custom("founded", { kind: "date", time: false })]));
+  expect(canBeCalendar(orgsWithDate)).toBe(true);
+  expect(calendarFields(orgsWithDate).map((field) => field.key)).toEqual(["founded"]);
+  expect(calendarField(orgsWithDate, null)).toBe("founded");
+
+  const apps = listFieldsOf(resolveEntityType(applicationType, [{ ...custom("deadline", { kind: "date", time: false }), entityType: "applications" }]));
+  expect(calendarFields(apps).map((field) => field.key)).toEqual(["applied", "lastContact", "followUp", "deadline"]);
+  expect(calendarField(apps, null)).toBe("followUp");
+  expect(calendarField(apps, "deadline")).toBe("deadline");
+  expect(calendarField(apps, "gone")).toBe("followUp");
+
+  const interactions = listFieldsOf(resolveEntityType(interactionType, []));
+  expect(calendarField(interactions, null)).toBe("occurredAt");
+
+  const tasks = listFieldsOf(resolveEntityType(taskType, []));
+  expect(calendarField(tasks, null)).toBe("day");
+
+  const byKey = Object.fromEntries(apps.map((field) => [field.key, field]));
+  expect(isTimedCalendarField(byKey.followUp)).toBe(true);
+  expect(isTimedCalendarField(byKey.lastContact)).toBe(true);
+  expect(isTimedCalendarField(byKey.applied)).toBe(false);
+  expect(isTimedCalendarField(byKey.deadline)).toBe(false);
+});
+
+test("moveDateValue shifts day-only, timed, follow-up and repeating reminder values cleanly", () => {
+  const apps = resolveEntityType(applicationType, [{ ...custom("deadline", { kind: "date", time: false }), entityType: "applications" }]);
+  const fieldOf = (list: readonly { key: string }[], key: string) => {
+    const found = list.find((field) => field.key === key);
+    if (!found) throw new Error(`missing field ${key}`);
+    return found;
+  };
+  const deadline = fieldOf(apps.fields, "deadline") as (typeof apps.fields)[number];
+  const followUp = fieldOf(apps.fields, "followUp") as (typeof apps.fields)[number];
+  const interactions = resolveEntityType(interactionType, []);
+  const occurredAt = fieldOf(interactions.fields, "occurredAt") as (typeof interactions.fields)[number];
+  const tasks = resolveEntityType(taskType, []);
+  const taskDay = fieldOf(tasks.fields, "day") as (typeof tasks.fields)[number];
+
+  expect(moveDateValue(deadline, "2026-12-08", { day: "2026-12-10" }, "UTC")).toBe("2026-12-10");
+  expect(moveDateValue(occurredAt, "2026-12-08T14:30:00.000Z", { day: "2026-12-10" }, "UTC")).toBe("2026-12-10T14:30:00.000Z");
+  expect(moveDateValue(occurredAt, "2026-12-08T14:30:00.000Z", { at: "2026-12-11T09:15:00.000Z" }, "UTC")).toBe("2026-12-11T09:15:00.000Z");
+  expect(moveDateValue(followUp, { at: "2026-12-08T14:30:00.000Z", timed: true, note: "Ping" }, { day: "2026-12-10" }, "UTC")).toEqual({
+    at: "2026-12-10T14:30:00.000Z",
+    timed: true,
+    note: "Ping",
+  });
+  expect(moveDateValue(followUp, { at: "2026-12-08T00:00:00.000Z", timed: false, note: "Ping" }, { at: "2026-12-10T11:00:00.000Z" }, "UTC")).toEqual({
+    at: "2026-12-10T11:00:00.000Z",
+    timed: true,
+    note: "Ping",
+  });
+  expect(moveDateValue(taskDay, { at: "2026-12-08T00:00:00.000Z", timed: false, repeat: "daily", days: [], anchor: null }, { day: "2026-12-10" }, "UTC")).toMatchObject({
+    at: "2026-12-10T00:00:00.000Z",
+    timed: false,
+    repeat: "daily",
+  });
 });
 
 test("a board groups by the field asked for when it can, else by the type's board default, else by its first board field", () => {

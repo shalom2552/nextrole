@@ -55,7 +55,7 @@ export * from "./lists/fields.js";
 export * from "./lists/filters.js";
 export { groupKeyOf, type ListGroup, noneGroupKey } from "./lists/groups.js";
 export { toggleKey, updatedKey } from "./lists/keys.js";
-export { type ChosenRecords, dayGroupLabel, type FilterChoice, fieldText, type ListContext, linkedRecordsOf, withChosen } from "./lists/kinds.js";
+export { type ChosenRecords, type DateMoveTarget, dayGroupLabel, type FilterChoice, fieldText, type ListContext, linkedRecordsOf, moveDateValue, withChosen } from "./lists/kinds.js";
 export * from "./lists/state.js";
 export * from "./lists/views.js";
 export * from "./registry.js";

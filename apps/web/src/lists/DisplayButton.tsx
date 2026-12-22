@@ -1,4 +1,4 @@
-import { copy, groupKeyOf, isDefaultCardFields, type ListState, shownCardFields, toggleCardField } from "@nextrole/shared";
+import { calendarField, calendarFields, copy, groupKeyOf, isDefaultCardFields, isTimedCalendarField, type ListField, type ListState, shownCardFields, toggleCardField } from "@nextrole/shared";
 import { EyeIcon, RotateCcwIcon, SlidersHorizontalIcon, SquareCheckIcon } from "lucide-react";
 import { type ComponentType, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,9 @@ import { Cue, IconButton } from "../components/IconButton";
 import { MenuRule } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
+import { CalendarModeSwitch, calendarModeLabels } from "../calendar/ViewSwitch";
 import { type BoardDisplay, showAllColumns, toggleHidden } from "./board-columns";
+import { CheckList } from "./CheckList";
 import { CheckSection, CheckSections, ColumnsSection, columnsChanged } from "./ColumnsSection";
 import { GroupPicker, groupChanged, groupLabel } from "./GroupPicker";
 import type { ListControls, PanelPickerProps } from "./list-controls";
@@ -24,21 +26,32 @@ interface DisplayProps extends ListControls {
   select?: { label: string; onSelect: () => void } | undefined;
 }
 
-const kanbanChanged = ({ viewType }: ListState) => (viewType === "kanban" ? copy.lists.display.kanbanChanged : null);
+const viewTypeChanged = ({ viewType }: ListState) => (viewType === "kanban" ? copy.lists.display.kanbanChanged : viewType === "calendar" ? copy.lists.display.calendarChanged : null);
 
 const hideEmptyChanged = ({ hideEmpty }: ListState) => (hideEmpty ? copy.lists.board.hideEmptyChanged : null);
 
 const showArchivedChanged = ({ showArchived }: ListState) => (showArchived ? copy.lists.display.showArchivedChanged : null);
 
+const dateFieldLabel = (state: ListState, fields: readonly ListField[]) => fields.find((field) => field.key === state.calendarField)?.label;
+
+const dateFieldChanged = (state: ListState, fields: readonly ListField[]) => {
+  if (state.viewType !== "calendar" || state.calendarField === calendarField(fields, null)) return null;
+  const label = dateFieldLabel(state, fields);
+  return label === undefined ? null : copy.lists.display.dateFieldChanged(label);
+};
+
+const calendarModeChanged = (state: ListState, fields: readonly ListField[]) => {
+  if (state.viewType !== "calendar" || state.calendarMode === "month") return null;
+  const active = fields.find((field) => field.key === state.calendarField);
+  return isTimedCalendarField(active) ? copy.lists.display.calendarModeChanged(calendarModeLabels[state.calendarMode]) : null;
+};
+
 export function DisplayButton({ touch, disabled, fixed = false, switchable = false, board, select, ...controls }: DisplayProps) {
   const [open, setOpen] = useState(false);
-  const changes = [
-    ...(switchable ? [kanbanChanged] : []),
-    sortChanged,
-    ...(fixed ? [] : [groupChanged]),
-    ...(controls.state.viewType === "kanban" ? [hideEmptyChanged] : [columnsChanged]),
-    showArchivedChanged,
-  ];
+  const calendar = controls.state.viewType === "calendar";
+  const changes = calendar
+    ? [...(switchable ? [viewTypeChanged] : []), dateFieldChanged, calendarModeChanged, showArchivedChanged]
+    : [...(switchable ? [viewTypeChanged] : []), sortChanged, ...(fixed ? [] : [groupChanged]), ...(controls.state.viewType === "kanban" ? [hideEmptyChanged] : [columnsChanged]), showArchivedChanged];
   const onBoard = controls.state.viewType === "kanban" ? board : undefined;
   const boardChanged = onBoard
     ? [
@@ -84,23 +97,45 @@ export function DisplayButton({ touch, disabled, fixed = false, switchable = fal
   );
 }
 
-type DisplayPicker = "sort" | "group";
+type DisplayPicker = "sort" | "group" | "dateField";
+
+function DateFieldPicker({ fields, state: { calendarField: current }, onChange, touch, close }: PanelPickerProps) {
+  const choices = calendarFields(fields).map((field) => ({ value: field.key, label: field.label }));
+  return (
+    <CheckList
+      label={copy.lists.display.dateField}
+      name="dateField"
+      choices={choices}
+      checked={current ?? ""}
+      onSelect={(value) => {
+        onChange({ calendarField: value });
+        close();
+      }}
+      touch={touch}
+    />
+  );
+}
 
 const pickers: Record<DisplayPicker, { title: string; Picker: ComponentType<PanelPickerProps> }> = {
   sort: { title: copy.lists.display.sort, Picker: SortPicker },
   group: { title: copy.lists.display.group, Picker: GroupPicker },
+  dateField: { title: copy.lists.display.dateField, Picker: DateFieldPicker },
 };
 
 type PanelProps = ListControls & { touch: boolean; fixed: boolean; switchable: boolean; board: BoardDisplay | undefined; select: DisplayProps["select"] };
 
 function DisplayPanel({ touch, fixed, switchable, board, select, ...controls }: PanelProps) {
   const { state, fields } = controls;
+  const calendar = state.viewType === "calendar";
   const sort = sortLabel(state, fields);
   const oneWay = fields.find((field) => field.key === state.sort.field)?.oneWay === true;
   const group = groupLabel(state, fields);
+  const activeDate = calendar ? fields.find((field) => field.key === state.calendarField) : undefined;
+  const dateLabel = activeDate?.label;
+  const timedDate = calendar && isTimedCalendarField(activeDate);
   const label = "text-field-label text-faint";
   const onBoard = state.viewType === "kanban" ? board : undefined;
-  const sections = state.viewType !== "kanban" ? <ColumnsSection {...controls} touch={touch} /> : board && <BoardSections {...controls} board={board} touch={touch} />;
+  const sections = calendar ? null : state.viewType !== "kanban" ? <ColumnsSection {...controls} touch={touch} /> : board && <BoardSections {...controls} board={board} touch={touch} />;
 
   return (
     <SubViews<DisplayPicker>
@@ -118,35 +153,53 @@ function DisplayPanel({ touch, fixed, switchable, board, select, ...controls }: 
                       {select.label}
                     </Button>
                   )}
-                  {switchable && <ViewTypeSwitch state={state} onChange={controls.onChange} disabled={false} text />}
+                  {switchable && <ViewTypeSwitch fields={fields} state={state} onChange={controls.onChange} disabled={false} text />}
+                  {switchable && timedDate && <CalendarModeSwitch mode={state.calendarMode} onChange={(calendarMode) => controls.onChange({ calendarMode })} fill />}
                 </div>
                 <MenuRule />
               </>
             )}
             <div className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-picker-x gap-y-buttons px-picker-item-x">
-              <span aria-hidden className={label}>
-                {copy.lists.display.sort}
-              </span>
-              <PickerTrigger
-                {...box("sort")}
-                aria-label={sort === undefined ? copy.lists.display.sort : copy.lists.display.sortedBy(sort)}
-                text={sort}
-                placeholder=""
-                className={oneWay ? "col-span-2" : undefined}
-              />
-              {!oneWay && <SortDirection {...controls} />}
-              {!fixed && (
+              {calendar ? (
                 <>
                   <span aria-hidden className={label}>
-                    {copy.lists.display.group}
+                    {copy.lists.display.dateField}
                   </span>
                   <PickerTrigger
-                    {...box("group")}
-                    aria-label={group === undefined ? copy.lists.display.noGrouping : copy.lists.display.groupedBy(group)}
-                    text={group ?? copy.lists.display.noGrouping}
-                    placeholder={copy.lists.display.noGrouping}
+                    {...box("dateField")}
+                    aria-label={dateLabel === undefined ? copy.lists.display.dateField : copy.lists.display.dateFieldBy(dateLabel)}
+                    text={dateLabel}
+                    placeholder=""
                     className="col-span-2"
                   />
+                </>
+              ) : (
+                <>
+                  <span aria-hidden className={label}>
+                    {copy.lists.display.sort}
+                  </span>
+                  <PickerTrigger
+                    {...box("sort")}
+                    aria-label={sort === undefined ? copy.lists.display.sort : copy.lists.display.sortedBy(sort)}
+                    text={sort}
+                    placeholder=""
+                    className={oneWay ? "col-span-2" : undefined}
+                  />
+                  {!oneWay && <SortDirection {...controls} />}
+                  {!fixed && (
+                    <>
+                      <span aria-hidden className={label}>
+                        {copy.lists.display.group}
+                      </span>
+                      <PickerTrigger
+                        {...box("group")}
+                        aria-label={group === undefined ? copy.lists.display.noGrouping : copy.lists.display.groupedBy(group)}
+                        text={group ?? copy.lists.display.noGrouping}
+                        placeholder={copy.lists.display.noGrouping}
+                        className="col-span-2"
+                      />
+                    </>
+                  )}
                 </>
               )}
               {onBoard && <SwitchRow label={copy.lists.board.hideEmpty} checked={state.hideEmpty} onChange={(hideEmpty) => controls.onChange({ hideEmpty })} />}

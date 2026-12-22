@@ -26,19 +26,29 @@ export interface MonthProps extends WeekItems {
   onOpen: (item: DatedItem, opener: HTMLElement) => void;
   onDelete?: ((item: DatedItem) => boolean) | undefined;
   head?: CalendarHead | undefined;
+  canMove?: ((item: DatedItem) => boolean) | undefined;
   onPlace?: ((item: DatedItem, times: BlockTimes) => Promise<boolean> | undefined) | undefined;
+  onMoveDay?: ((item: DatedItem, day: string) => Promise<boolean> | undefined) | undefined;
   onLift?: (() => () => void) | undefined;
   add?: MonthAdd | undefined;
 }
 
-export interface MonthAdd {
-  block: (day: string) => void;
-  task?: ((day: string, opener: HTMLElement) => void) | undefined;
-}
+export type MonthAdd =
+  | {
+      block: (day: string) => void;
+      task?: ((day: string, opener: HTMLElement) => void) | undefined;
+      direct?: undefined;
+    }
+  | {
+      direct: (day: string, opener: HTMLElement) => void;
+      block?: undefined;
+      task?: undefined;
+    };
 
 const phoneDots = 3;
 const noItems: readonly DatedItem[] = [];
 const noDelete = () => false;
+const noopLift = () => () => {};
 const monthOf = (days: readonly string[]) => monthStart(days[Math.floor(days.length / 2)] ?? "");
 
 const noRows: readonly number[] = [0, 0, 0];
@@ -91,7 +101,26 @@ function usePane(step: Slot, read: WeekItems | null | undefined, timeZone: strin
   return useMemo(() => (days ? { step, month: monthOf(days), days, busy, cells } : null), [step, days, busy, cells]);
 }
 
-export function MonthGrid({ days, items, busy, previous, next, timeZone, today, selected, placed = null, labelOf, onOpen, onDelete = noDelete, head, onPlace, onLift, add }: MonthProps) {
+export function MonthGrid({
+  days,
+  items,
+  busy,
+  previous,
+  next,
+  timeZone,
+  today,
+  selected,
+  placed = null,
+  labelOf,
+  onOpen,
+  onDelete = noDelete,
+  head,
+  canMove,
+  onPlace,
+  onMoveDay,
+  onLift,
+  add,
+}: MonthProps) {
   const hexOf = usePaletteHex();
   const section = useRef<HTMLElement>(null);
   const current = useMemo(() => ({ days, items, busy }), [days, items, busy]);
@@ -107,16 +136,23 @@ export function MonthGrid({ days, items, busy, previous, next, timeZone, today, 
     [timeZone, labelOf, open, remove, hexOf],
   );
   const dots = head?.look === "counts";
-  const openDay = useLatest(head?.openDay);
+  const openDay = useLatest(head?.openDay ?? (head ? (day: string, opener: HTMLElement) => head.openMore(day, opener, false) : undefined));
   const [adding, setAdding] = useState<Adding | null>(null);
-  const openAdd = useCallback((day: string, name: string, anchor: HTMLElement) => setAdding({ day, name, anchor, open: true }), []);
+  const directAdd = add?.direct;
+  const openAdd = useCallback(
+    (day: string, name: string, anchor: HTMLElement) => {
+      if (directAdd) directAdd(day, anchor);
+      else setAdding({ day, name, anchor, open: true });
+    },
+    [directAdd],
+  );
   const onAdd = add ? openAdd : undefined;
   const ghost = useRef<HTMLDivElement>(null);
   const said = useRef<HTMLParagraphElement>(null);
   const dragParts = useMemo(() => ({ root: section, ghost, said }), []);
   const dayLabel = useCallback((day: string) => dayName(day, today), [today]);
-  const moves = !dots && onPlace !== undefined && onLift !== undefined;
-  useMonthDrag(dragParts, moves ? { cells: shown.cells, timeZone, dayLabel, onPlace, onLift } : null);
+  const moves = !dots && (onPlace !== undefined || onMoveDay !== undefined);
+  useMonthDrag(dragParts, moves ? { cells: shown.cells, timeZone, dayLabel, canMove, onPlace, onMoveDay, onLift: onLift ?? noopLift } : null);
 
   return (
     <section
@@ -173,6 +209,7 @@ export function MonthGrid({ days, items, busy, previous, next, timeZone, today, 
                     onPick={openDay}
                     onAdd={onAdd}
                     addOpen={adding?.open === true && adding.day === day}
+                    hasMenu={add !== undefined && add.direct === undefined}
                   />
                 );
               })}
@@ -180,7 +217,7 @@ export function MonthGrid({ days, items, busy, previous, next, timeZone, today, 
           ))}
         </div>
       </div>
-      {add && adding && <AddMenu adding={adding} add={add} onOpenChange={(open) => setAdding({ ...adding, open })} />}
+      {add && !add.direct && adding && <AddMenu adding={adding} add={add} onOpenChange={(open) => setAdding({ ...adding, open })} />}
       {moves && (
         <>
           {createPortal(<div ref={ghost} hidden aria-hidden inert data-slot="calendar-month-ghost" className="pointer-events-none fixed top-0 left-0 z-50 rounded-item shadow-lg" />, document.body)}
@@ -222,7 +259,7 @@ interface Adding {
   open: boolean;
 }
 
-function AddMenu({ adding, add, onOpenChange }: { adding: Adding; add: MonthAdd; onOpenChange: (open: boolean) => void }) {
+function AddMenu({ adding, add, onOpenChange }: { adding: Adding; add: Extract<MonthAdd, { block: (day: string) => void }>; onOpenChange: (open: boolean) => void }) {
   const { day, name, anchor, open } = adding;
   const { block, task } = add;
   const label = copy.calendar.addOn(name);
@@ -233,11 +270,18 @@ function AddMenu({ adding, add, onOpenChange }: { adding: Adding; add: MonthAdd;
   return <ActionsMenu actions={actions} label={label} short={label} open={open} onOpenChange={onOpenChange} opener={() => anchor} at={{ anchor }} />;
 }
 
-function CellAdd({ day, name, open, onAdd }: { day: string; name: string; open: boolean; onAdd: (day: string, name: string, anchor: HTMLElement) => void }) {
+function CellAdd({ day, name, open, hasMenu, onAdd }: { day: string; name: string; open: boolean; hasMenu: boolean; onAdd: (day: string, name: string, anchor: HTMLElement) => void }) {
   const label = copy.calendar.addOn(name);
   return (
     <span className="-m-calendar-chips flex shrink-0 pointer-fine:opacity-0 pointer-fine:group-hover/cell:opacity-100 pointer-fine:focus-within:opacity-100 pointer-fine:has-aria-expanded:opacity-100">
-      <IconButton label={label} icon={PlusIcon} data-day={day} aria-haspopup="menu" aria-expanded={open} onClick={(event) => onAdd(day, name, event.currentTarget)} />
+      <IconButton
+        label={label}
+        icon={PlusIcon}
+        data-day={day}
+        aria-haspopup={hasMenu ? "menu" : undefined}
+        aria-expanded={hasMenu ? open : undefined}
+        onClick={(event) => onAdd(day, name, event.currentTarget)}
+      />
     </span>
   );
 }
@@ -251,9 +295,10 @@ interface MonthCellProps extends CellProps {
   parts: ItemParts;
   onAdd: ((day: string, name: string, anchor: HTMLElement) => void) | undefined;
   addOpen: boolean;
+  hasMenu: boolean;
 }
 
-const MonthCell = memo(function MonthCell({ day, name, today, outside, items, busy, rows, selected, placed, parts, onPick, onAdd, addOpen }: MonthCellProps) {
+const MonthCell = memo(function MonthCell({ day, name, today, outside, items, busy, rows, selected, placed, parts, onPick, onAdd, addOpen, hasMenu }: MonthCellProps) {
   const kept = useMemo(() => new Set([selected, placed].filter((key) => key !== null)), [selected, placed]);
   const { shown, more } = cellPick(items, rows, kept);
   return (
@@ -269,7 +314,7 @@ const MonthCell = memo(function MonthCell({ day, name, today, outside, items, bu
         >
           <DateMark day={day} today={today} outside={outside} />
         </button>
-        {onAdd && <CellAdd day={day} name={name} open={addOpen} onAdd={onAdd} />}
+        {onAdd && <CellAdd day={day} name={name} open={addOpen} hasMenu={hasMenu} onAdd={onAdd} />}
       </div>
       <div data-slot="calendar-month-items" className="flex min-h-0 flex-1 flex-col gap-calendar-rows">
         {busy ? (

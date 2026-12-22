@@ -56,11 +56,15 @@ type DayHead = Omit<CalendarHead, "openMore" | "openTasks"> & { openMore: OpenFr
 export interface CalendarEdits {
   snap: number;
   draft: BlockTimes | null;
-  onDraft: (times: BlockTimes) => void;
+  onDraft?: ((times: BlockTimes) => void) | undefined;
   onPlace: (item: DatedItem, times: BlockTimes) => Promise<boolean> | undefined;
+  onMoveDay?: ((item: DatedItem, day: string) => Promise<boolean> | undefined) | undefined;
+  canMove?: ((item: DatedItem) => boolean) | undefined;
+  canResize?: ((item: DatedItem) => boolean) | undefined;
+  canDraft?: boolean | undefined;
   canLand?: (item: DatedItem, day: string) => boolean;
-  onLift: () => () => void;
-  onDelete: (item: DatedItem) => boolean;
+  onLift?: (() => () => void) | undefined;
+  onDelete?: ((item: DatedItem) => boolean) | undefined;
   head?: CalendarHead;
 }
 
@@ -94,11 +98,16 @@ export type CalendarProps = CalendarView & ((CalendarEdits & { glance?: undefine
 
 interface GridEdits {
   snap: number;
-  onDraft: (times: BlockTimes) => void;
+  onDraft: ((times: BlockTimes) => void) | undefined;
   onPlace: (item: DatedItem, times: BlockTimes) => Promise<boolean> | undefined;
+  canMove: ((item: DatedItem) => boolean) | undefined;
+  canResize: ((item: DatedItem) => boolean) | undefined;
+  canDraft: boolean | undefined;
   canLand: ((item: DatedItem, day: string) => boolean) | undefined;
   onLift: () => () => void;
 }
+
+const noopLift = () => () => {};
 
 const headChips = 2;
 const hourLabels = Array.from({ length: 24 }, (_, index) => index);
@@ -236,6 +245,9 @@ function WeekCalendar({
   onOpen,
   onDraft,
   onPlace,
+  canMove,
+  canResize,
+  canDraft,
   canLand,
   onLift,
   onDelete = noDelete,
@@ -267,8 +279,8 @@ function WeekCalendar({
   const [held, setHeld] = useState<string | null>(null);
   const parts = useMemo<ItemParts>(() => ({ timeZone, labelOf, onOpen, onDelete, hexOf }), [timeZone, labelOf, onOpen, onDelete, hexOf]);
   const edits = useMemo<GridEdits | null>(
-    () => (snap === undefined || onDraft === undefined || onPlace === undefined || onLift === undefined ? null : { snap, onDraft, onPlace, canLand, onLift }),
-    [snap, onDraft, onPlace, canLand, onLift],
+    () => (snap === undefined || onPlace === undefined ? null : { snap, onDraft, onPlace, canMove, canResize, canDraft, canLand, onLift: onLift ?? noopLift }),
+    [snap, onDraft, onPlace, canMove, canResize, canDraft, canLand, onLift],
   );
   const drafted = useMemo(
     () => (draft ? placeTimed([{ type: blockType.slug, id: "", title: "", field: "", day: "", at: draft.start, end: draft.end, color: null }], days, timeZone, shortest) : null),
@@ -638,6 +650,7 @@ const WeekGrid = memo(function WeekGrid({ weeks, days, today, dayLabel, from, to
     const body = grid.current;
     if (!day || !body) return;
     if (!edits) return glance?.onEmpty(day);
+    if (!edits.onDraft) return;
     const rect = body.getBoundingClientRect();
     edits.onDraft(spanTimes(clickSpan(day, minutesAt(event.clientY - rect.top, rect.height / 24), edits.snap), parts.timeZone));
   }
@@ -659,8 +672,11 @@ const WeekGrid = memo(function WeekGrid({ weeks, days, today, dayLabel, from, to
             timed,
             drafted,
             held,
-            onDraft: edits.onDraft,
+            onDraft: edits.onDraft ?? (() => {}),
             onPlace: edits.onPlace,
+            canMove: edits.canMove,
+            canResize: edits.canResize,
+            canDraft: edits.canDraft,
             canLand: edits.canLand,
             onLift: edits.onLift,
             onHeld,
@@ -696,6 +712,7 @@ const WeekGrid = memo(function WeekGrid({ weeks, days, today, dayLabel, from, to
                 drafted={week.step === 0 ? drafted : null}
                 selected={week.step === 0 ? selected : null}
                 held={week.step === 0 ? held : null}
+                canResize={edits?.canResize ?? isBlockItem}
                 parts={parts}
               />
             ))}
@@ -739,10 +756,11 @@ interface WeekColumnsProps {
   drafted: ReadonlyMap<string, Placed[]> | null;
   selected: string | null;
   held: string | null;
+  canResize: (item: DatedItem) => boolean;
   parts: ItemParts;
 }
 
-const WeekColumns = memo(function WeekColumns({ step, days, today, dayLabel, busy, timed, drafted, selected, held, parts }: WeekColumnsProps) {
+const WeekColumns = memo(function WeekColumns({ step, days, today, dayLabel, busy, timed, drafted, selected, held, canResize, parts }: WeekColumnsProps) {
   const now = zonedWall(useMinuteClock().toISOString(), parts.timeZone).minutes;
   return (
     <Pane step={step} fill>
@@ -759,6 +777,7 @@ const WeekColumns = memo(function WeekColumns({ step, days, today, dayLabel, bus
             draft={drafted?.get(day) ?? noPieces}
             selected={inColumn(placed, selected)}
             held={inColumn(placed, held)}
+            canResize={canResize}
             parts={parts}
           />
         );
@@ -794,6 +813,7 @@ interface DayColumnProps {
   draft: readonly Placed[];
   selected: string | null;
   held: string | null;
+  canResize: (item: DatedItem) => boolean;
   parts: ItemParts;
 }
 
@@ -804,15 +824,24 @@ const sameColumn = (a: DayColumnProps, b: DayColumnProps) =>
   a.pastUntil === b.pastUntil &&
   a.selected === b.selected &&
   a.held === b.held &&
+  a.canResize === b.canResize &&
   a.parts === b.parts &&
   samePieces(a.placed, b.placed) &&
   samePieces(a.draft, b.draft);
 
-const DayColumn = memo(function DayColumn({ day, name, today, pastUntil, placed, draft, selected, held, parts }: DayColumnProps) {
+const DayColumn = memo(function DayColumn({ day, name, today, pastUntil, placed, draft, selected, held, canResize, parts }: DayColumnProps) {
   return (
     <fieldset aria-label={name} data-slot="calendar-day" data-day={day} data-today={today ? "" : undefined} className="relative min-w-0 overflow-x-clip border-l">
       {placed.map(({ item, ...place }) => (
-        <TimedItem key={`${itemKey(item)}:${item.day}`} item={item} place={place} chosen={marked(item, selected, held)} past={place.span.bottom <= pastUntil} parts={parts} />
+        <TimedItem
+          key={`${itemKey(item)}:${item.day}`}
+          item={item}
+          place={place}
+          chosen={marked(item, selected, held)}
+          past={place.span.bottom <= pastUntil}
+          resizable={canResize(item)}
+          parts={parts}
+        />
       ))}
       {draft.map((piece) => (
         <div
@@ -841,12 +870,13 @@ interface TimedItemProps {
   place: Omit<Placed, "item">;
   chosen: boolean;
   past: boolean;
+  resizable: boolean;
   parts: ItemParts;
 }
 
-function TimedItem({ item, place, chosen, past, parts }: TimedItemProps) {
+function TimedItem({ item, place, chosen, past, resizable, parts }: TimedItemProps) {
   const button = useRef<HTMLButtonElement>(null);
-  const ends = isBlockItem(item) && place.ends;
+  const ends = resizable && place.ends;
   const task = item.type === taskType.slug && item.end === null;
   return (
     <>
