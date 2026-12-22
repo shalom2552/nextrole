@@ -168,4 +168,5 @@ Touch gestures on the phone, a first run that guides an empty workspace, and a p
 - [ ] #102 Lists answered by the server, for very many records (optional)
 - [ ] #113 Clean up before release: remove what only development needed
 - [ ] #123 Backups and restore in Settings
+- [ ] #126 Rethink and redesign Settings
 - [ ] #124 Updates that keep the data
