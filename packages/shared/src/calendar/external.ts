@@ -63,6 +63,19 @@ export function externalCalendarSource(host: string): string {
   return lower;
 }
 
+export function safeHttpUrl(raw: unknown, maxLength = externalCalendarUrlMax): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (trimmed.length === 0 || trimmed.length > maxLength) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 export function normalizeExternalCalendarUrl(raw: string): ExternalUrlCheck {
   const trimmed = raw.trim();
   if (trimmed.length === 0) return { ok: false, message: errors.urlRequiredError };

@@ -1,4 +1,4 @@
-import { copy, daysAfter, type ExternalCalendarEvent, formatClock, formatClockRange, formatDay, zonedWall } from "@nextrole/shared";
+import { copy, daysAfter, type ExternalCalendarEvent, formatClock, formatClockRange, formatDay, safeHttpUrl, zonedWall } from "@nextrole/shared";
 import { ArrowUpRightIcon, ExternalLinkIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { IconButton } from "../components/IconButton";
@@ -18,16 +18,6 @@ interface ExternalEventPanelProps {
 const details = copy.calendar.eventDetails;
 const calendarSettingsPath = settingsSectionPath(settingsSections.calendar);
 const urlPattern = /https?:\/\/[^\s<>()]+/g;
-
-function safeHref(raw: string): string | null {
-  try {
-    const parsed = new URL(raw.trim());
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
-    return parsed.toString();
-  } catch {
-    return null;
-  }
-}
 
 function dayLabel(day: string, today: string): string {
   return formatDay(day, {
@@ -74,7 +64,7 @@ function renderLinkedText(text: string): ReactNode[] {
     let raw = match[0];
     while (raw.length > 0 && /[.,;:!?)]/.test(raw[raw.length - 1] ?? "")) raw = raw.slice(0, -1);
     if (start > last) parts.push(text.slice(last, start));
-    const href = safeHref(raw);
+    const href = safeHttpUrl(raw);
     if (href) {
       parts.push(
         <a key={`${start}:${href}`} href={href} target="_blank" rel="noopener noreferrer" className="text-primary-ink underline underline-offset-2 hover:text-foreground">
@@ -92,11 +82,20 @@ function renderLinkedText(text: string): ReactNode[] {
   return parts;
 }
 
+function ExternalLink({ href }: { href: string }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-inline text-body text-primary-ink underline underline-offset-2 hover:text-foreground">
+      <span className="min-w-0 truncate">{displayUrl(href)}</span>
+      <ExternalLinkIcon aria-hidden className="size-icon shrink-0" />
+    </a>
+  );
+}
+
 export function ExternalEventPanel({ event, today, timeZone, onClose }: ExternalEventPanelProps) {
   const [held, setHeld] = useState(event);
   if (event && event !== held) setHeld(event);
   const shown = event ?? held;
-  const locationHref = shown?.location ? safeHref(shown.location) : null;
+  const locationHref = shown?.location ? safeHttpUrl(shown.location) : null;
 
   return (
     <ResponsiveDialog
@@ -123,32 +122,12 @@ export function ExternalEventPanel({ event, today, timeZone, onClose }: External
               </RecordProperty>
               {shown.location && (
                 <RecordProperty label={details.location}>
-                  {locationHref ? (
-                    <a
-                      href={locationHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-w-0 items-center gap-inline text-body text-primary-ink underline underline-offset-2 hover:text-foreground"
-                    >
-                      <span className="min-w-0 truncate">{displayUrl(locationHref)}</span>
-                      <ExternalLinkIcon aria-hidden className="size-icon shrink-0" />
-                    </a>
-                  ) : (
-                    <p className="select-text wrap-break-word text-body text-foreground">{shown.location}</p>
-                  )}
+                  {locationHref ? <ExternalLink href={locationHref} /> : <p className="select-text wrap-break-word text-body text-foreground">{shown.location}</p>}
                 </RecordProperty>
               )}
               {shown.url && (
                 <RecordProperty label={details.link}>
-                  <a
-                    href={shown.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-w-0 items-center gap-inline text-body text-primary-ink underline underline-offset-2 hover:text-foreground"
-                  >
-                    <span className="min-w-0 truncate">{displayUrl(shown.url)}</span>
-                    <ExternalLinkIcon aria-hidden className="size-icon shrink-0" />
-                  </a>
+                  <ExternalLink href={shown.url} />
                 </RecordProperty>
               )}
             </div>

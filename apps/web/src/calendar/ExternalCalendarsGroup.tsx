@@ -213,7 +213,7 @@ function CalendarFormBody({ editing, onDone }: { editing: EditingState; onDone: 
             <Input
               id={urlId}
               type="url"
-              {...nativeInput.text}
+              {...nativeInput.url}
               name={inputName("calendar", "external-url")}
               placeholder={isEdit ? words.urlKeepPlaceholder : words.urlPlaceholder}
               value={url}

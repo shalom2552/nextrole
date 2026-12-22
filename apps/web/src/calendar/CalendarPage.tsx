@@ -185,6 +185,9 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const snap = Number(settings.calendarSnap);
   const editing = useBlockEditing({ dated: read, shown, days: editDays, lead, today, timeZone, weekStart, hours, snap });
   const { items, close: closeBlock, leavePanel } = editing;
+  useEffect(() => {
+    if (editing.open) setOpenExternal(null);
+  }, [editing.open]);
   const shownExternal = editing.open ? null : openExternal;
   const openExternalEvent = useCallback(
     (event: ExternalCalendarEvent) =>

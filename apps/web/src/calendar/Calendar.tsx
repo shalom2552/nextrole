@@ -331,7 +331,7 @@ function WeekCalendar({
   );
   const first = days[0] ?? today;
   const oneDay = days.length === 1;
-  const fit = useMemo(() => (glance?.fits ? fitAround(hours, timed) : null), [glance?.fits, hours, timed]);
+  const fit = useMemo(() => (glance?.fits ? fitAround(hours, timed, shown.busyTimed) : null), [glance?.fits, hours, timed, shown.busyTimed]);
   const shownHours = fit ?? hours;
   const style = { "--calendar-days": days.length, "--calendar-hours-shown": Math.max(1, (shownHours.to - shownHours.from) / 60), "--calendar-shortest": scale.least } as CSSProperties;
   const headBox = useRef<HTMLDivElement>(null);
@@ -422,13 +422,14 @@ function WeekCalendar({
   );
 }
 
-function fitAround(hours: { from: number; to: number }, timed: ReadonlyMap<string, Placed[]>) {
+function fitAround(hours: { from: number; to: number }, timed: ReadonlyMap<string, Placed[]>, busy: ReadonlyMap<string, PlacedBusy[]>) {
   let { from, to } = hours;
-  for (const pieces of timed.values())
-    for (const { span } of pieces) {
-      from = Math.min(from, Math.floor(span.top / 60) * 60);
-      to = Math.max(to, Math.ceil(span.bottom / 60) * 60);
-    }
+  for (const map of [timed, busy])
+    for (const pieces of map.values())
+      for (const { span } of pieces) {
+        from = Math.min(from, Math.floor(span.top / 60) * 60);
+        to = Math.max(to, Math.ceil(span.bottom / 60) * 60);
+      }
   return { from, to };
 }
 

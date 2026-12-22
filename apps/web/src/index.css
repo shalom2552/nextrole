@@ -3005,12 +3005,6 @@ html[data-theme-switching] {
     border-color: var(--ring);
   }
 }
-[data-slot="calendar-item"][data-past]:not([data-selected]) {
-  opacity: 1;
-  & > * {
-    opacity: var(--opacity-past);
-  }
-}
 [data-slot="calendar"][data-one-day] :is([data-slot="calendar-item"], [data-slot="calendar-busy"], [data-slot="calendar-draft"], [data-slot="calendar-ghost"]) .truncate {
   text-overflow: ellipsis;
 }

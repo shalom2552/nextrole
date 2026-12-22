@@ -1,4 +1,4 @@
-import { copy, dayMs, externalCalendarNameMax, isTimeZone, wallInstant } from "@nextrole/shared";
+import { copy, dayMs, externalCalendarNameMax, isTimeZone, safeHttpUrl, wallInstant } from "@nextrole/shared";
 import ICAL from "ical.js";
 
 export interface ParsedExternalEvent {
@@ -27,20 +27,6 @@ const maxIterationsPerSeries = 20_000;
 const maxTitleLength = 200;
 const maxLocationLength = 500;
 const maxDescriptionLength = 4_000;
-const maxUrlLength = 2_048;
-
-function safeHttpUrl(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const trimmed = raw.trim();
-  if (trimmed.length === 0 || trimmed.length > maxUrlLength) return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
-    return parsed.toString();
-  } catch {
-    return null;
-  }
-}
 
 function decodeHtmlEntities(text: string): string {
   return text
