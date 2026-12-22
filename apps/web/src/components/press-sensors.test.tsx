@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { dragStart, grip } from "./drag-start";
 import { usePressSensors } from "./press-sensors";
 
-beforeEach(() => vi.useFakeTimers());
+beforeEach(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
 afterEach(() => {
   release(screen.getByRole("button"));
   act(() => vi.runAllTimers());

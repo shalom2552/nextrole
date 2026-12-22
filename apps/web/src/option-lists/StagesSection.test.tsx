@@ -93,7 +93,7 @@ test("a touch on a category saves that Stage's category at once, with no toast, 
 
   fireEvent.click(within(section).getByRole("combobox", { name: `${copy.optionLists.stages.categoryLabel}: Offer` }));
   const won = await screen.findByRole("option", { name: copy.optionLists.fixed.stageCategories.won });
-  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
   fireEvent.pointerDown(won, { pointerType: "touch" });
   fireEvent.click(won);
 

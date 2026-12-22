@@ -32,6 +32,12 @@ beforeEach(async () => {
     await tx.delete(taskTicks);
   });
   organization = (await request("POST", "/api/entities/organizations", { name: "Acme" })).json().data.id;
+  await withoutJournal(testApp.database.db, (tx) =>
+    tx
+      .update(organizations)
+      .set({ createdAt: now })
+      .where(inArray(organizations.id, [organization])),
+  );
 });
 
 function request(method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object) {

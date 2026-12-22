@@ -146,7 +146,7 @@ test("the inbox shows loading rows under tabs already in place, then a failed lo
 });
 
 test("the inbox reads again when its list says it changes", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["Date", "setTimeout", "clearTimeout"] });
   try {
     const reads = serveLists(listOf([], { next: new Date(Date.now() + 10 * 60_000).toISOString() }));
     await renderShell();

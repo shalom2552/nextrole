@@ -231,7 +231,7 @@ test("a card held past the last column fully in view turns the board a column af
   Object.defineProperty(document.querySelector("[data-slot=kanban-column]"), "offsetWidth", { configurable: true, value: 288 });
   const turns: number[] = [];
   frame.scrollBy = ((options: ScrollToOptions) => turns.push(options.left ?? 0)) as typeof frame.scrollBy;
-  vi.useFakeTimers();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
     fireEvent.mouseDown(card, { button: 0, clientX: 100, clientY: 70 });

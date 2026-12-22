@@ -24,7 +24,13 @@ afterAll(async () => {
   await pool.end();
 });
 
-const addNote = async () => ((await db.insert(notes).values({ body: "draft" }).returning()) as [typeof notes.$inferSelect])[0];
+const addNote = async () =>
+  (
+    (await db
+      .insert(notes)
+      .values({ body: "draft", updatedAt: new Date("2020-01-01T00:00:00.000Z") })
+      .returning()) as [typeof notes.$inferSelect]
+  )[0];
 
 test("a value that differs is written and bumps updatedAt; the same value writes nothing", async () => {
   const note = await addNote();
