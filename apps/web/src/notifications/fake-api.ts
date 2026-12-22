@@ -1,5 +1,7 @@
 import {
   emptyProfile,
+  externalBusyPath,
+  externalCalendarsPath,
   type GoalWeek,
   goalActivities,
   goalWeekPath,
@@ -40,5 +42,6 @@ export const answerEmpty = async (url: string) => {
   if (url === "/api/settings") return Response.json(settingDefaults);
   if (url.startsWith(`${remindersPath}?`)) return Response.json(noReminders);
   if (url.startsWith(`${goalWeekPath}?`)) return Response.json(noGoalWeek);
+  if (url === externalCalendarsPath || url.startsWith(`${externalBusyPath}?`)) return Response.json({ items: [] });
   return Response.json(url === dashboardPath ? defaultRead : []);
 };

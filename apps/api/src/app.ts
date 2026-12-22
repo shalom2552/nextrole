@@ -4,6 +4,10 @@ import type { PgTable } from "drizzle-orm/pg-core";
 import { archiveRoutes } from "./archive/routes.js";
 import { blockAlertLoader } from "./calendar/block-alerts.js";
 import { datedRoutes } from "./calendar/dated.js";
+import { createExternalFetcher, type ExternalFetcher } from "./calendar/external-fetch.js";
+import { externalCalendarRoutes } from "./calendar/external-routes.js";
+import { createExternalCalendarStore } from "./calendar/external-store.js";
+import { createExternalCalendarSyncer, setExternalCalendarSyncer } from "./calendar/external-sync.js";
 import { occurrenceRoutes } from "./calendar/occurrences.js";
 import { routineRoutes } from "./calendar/routine.js";
 import { todayRoutes } from "./calendar/today.js";
@@ -91,7 +95,14 @@ export const appParts: AppParts = {
 
 const readMethods = new Set(["GET", "HEAD", "OPTIONS"]);
 
-export function buildApp(database: Database, options: FastifyServerOptions = {}, parts: AppParts = appParts, now: () => Date = () => new Date(), pushSender: PushSender = createWebPushSender()) {
+export function buildApp(
+  database: Database,
+  options: FastifyServerOptions = {},
+  parts: AppParts = appParts,
+  now: () => Date = () => new Date(),
+  pushSender: PushSender = createWebPushSender(),
+  externalFetcher: ExternalFetcher = createExternalFetcher(),
+) {
   const app = Fastify(options);
   answerErrors(app);
   secure(app);
@@ -172,6 +183,10 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   const reminders = reminderLoader(parts.entities);
   app.register(reminderRoutes(database.db, parts.entities));
   app.register(datedRoutes(database.db, { registrations: parts.entities, stores: entities, links: relations.links, now }));
+  const externalCalendarStore = createExternalCalendarStore(database.db, externalFetcher, now);
+  const externalCalendarSyncer = createExternalCalendarSyncer(externalCalendarStore, (error) => app.log.warn({ err: error }, "external calendar sync failed"));
+  setExternalCalendarSyncer(app, externalCalendarSyncer);
+  app.register(externalCalendarRoutes(externalCalendarStore));
   app.register(todayRoutes(database.db, { registrations: parts.entities, stores: entities, links: relations.links }));
   app.register(occurrenceRoutes(database.db, parts.entities, entities, journal, now));
   app.register(routineRoutes(database.db, parts.entities, entities, relations, journal, now));
@@ -187,6 +202,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   });
   app.addHook("onClose", (_instance, done) => {
     pushDispatcher.stop();
+    externalCalendarSyncer.stop();
     done();
   });
   app.register(dataRoutes(createDataStore(database.db, { tables: parts.tables, entities: parts.entities, stores: entities, links, lockRank, now, afterImport: pushStore.markAllSeen })));

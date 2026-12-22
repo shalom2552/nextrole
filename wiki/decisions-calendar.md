@@ -61,3 +61,9 @@ Format and numbering: [decisions](decisions.md).
 - Rejected: untimed first, as Week's day order has it, because a full cell then hid the day's calls behind "+N more".
 - Rejected: leaving them out with no note, because data never disappears without notice (`wiki/ui.md`).
 - Rejected: a Routine row in Show that starts off in Month, because it is more state for the same result.
+
+## D115 Connected Calendars pull iCal feeds into unjournaled tables and share lanes with Blocks on Day, Week and Timeline
+- Why: iCal addresses need no OAuth app; leaving them out of `journaledTables` keeps secret URLs out of undo and exports while backups still cover them. (user)
+- Why: a separate busy-events route keeps feed failures from affecting `/api/dated`; sharing overlap lanes with Blocks keeps both visible and clickable to open a read-only detail panel.
+- Rejected: skipping `TRANSP:TRANSPARENT` events, because providers mark all-day and personal events transparent by default, hiding real events.
+- Rejected: including feeds in JSON export or adding an export toggle, because secret tokens stay safer on the server and an extra toggle adds clutter. (user)

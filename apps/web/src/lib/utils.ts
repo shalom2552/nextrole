@@ -200,6 +200,7 @@ export const spacingTokens = [
   "calendar-now-dot",
   "calendar-now-dot-x",
   "calendar-resize",
+  "calendar-busy-stripe",
   "calendar-routine-mark",
   "calendar-handle",
   "calendar-handle-below",

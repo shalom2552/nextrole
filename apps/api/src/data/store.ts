@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { copy, type DataSummary, type ExportFile, type ExportRow, exportApp, exportFormat, isRecord, isUuid } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
+import { externalCalendars } from "../calendar/external-table.js";
 import { writeStarters } from "../custom-fields/starter-fields.js";
 import { installedStarterFields } from "../custom-fields/table.js";
 import { dashboard } from "../dashboard/table.js";
@@ -188,7 +189,11 @@ export function createDataStore(db: JournalDb, { tables, entities, stores, links
       await wipe((tx) => replaceAll(tx, rows), afterImport);
     },
 
-    reset: () => wipe((tx) => replaceAll(tx, {})),
+    reset: () =>
+      wipe(async (tx) => {
+        await tx.delete(externalCalendars);
+        await replaceAll(tx, {});
+      }),
 
     deleteRecords: () =>
       wipe(async (tx) => {

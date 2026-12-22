@@ -8,15 +8,19 @@ import {
   daysAfter,
   entityTypeOf,
   entityTypes,
+  type ExternalCalendarEvent,
+  formatClock,
   isBlockItem,
+  readDate,
   resolveEntityType,
   type Settings,
   shownTypes,
   weekDays,
   weekOf,
+  zonedWall,
 } from "@nextrole/shared";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { CalendarRangeIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { CalendarRangeIcon, ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, RefreshCwIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { focusLost } from "@/lib/focus-lost";
@@ -38,15 +42,19 @@ import { plannerPath } from "../planner/paths";
 import { useToday } from "../hooks/use-today";
 import { ToolbarShell } from "../lists/ToolbarShell";
 import { useSettings } from "../settings/api";
+import { settingsSections } from "../settings/layout";
+import { settingsSectionPath } from "../settings/paths";
 import { SearchField } from "../lists/SearchField";
 import { useBesideWeeks, useDated, useDatedAhead, useDatedTicksForgotten, useDatedWeeks } from "./api";
+import { useBesideExternalBusy, useVisibleExternalBusy } from "./external-api";
+import { ExternalEventPanel } from "./ExternalEventPanel";
 import { useBlockEditing } from "./block-editing";
 import { Calendar, type CalendarHead, type HeadLook, itemLabel, nounsOf, type WeekItems } from "./Calendar";
 import { dayName, shownOnly } from "./item-parts";
 import { CalendarList, listWeeksAtStart } from "./CalendarList";
 import { CalendarPanel } from "./CalendarPanel";
 import { type DayGroup, DayTasksSurface, type OpenDay } from "./DayTasks";
-import { dayTasks, headDays } from "./layout";
+import { dayTasks, headBusy, headDays } from "./layout";
 import { useSearchOn } from "./block-route";
 import { calendarPath } from "./paths";
 import { ShowMenu } from "./ShowMenu";
@@ -58,7 +66,9 @@ import { type CalendarView, isCalendarView, ViewSwitch } from "./ViewSwitch";
 type Search = Record<string, unknown>;
 
 const noItems: readonly DatedItem[] = [];
+const noExternal: readonly ExternalCalendarEvent[] = [];
 const noRanges: ReturnType<typeof weekRanges> = [];
+const calendarSettingsPath = settingsSectionPath(settingsSections.calendar);
 const viewOnly = (search: Search): Search => (isCalendarView(search.view) ? { view: search.view } : {});
 const settleNothing = () => {};
 
@@ -87,15 +97,18 @@ function useDatedKinds() {
 }
 
 type ItemsOf = (all: readonly DatedItem[] | undefined) => readonly DatedItem[];
+type ExternalOf = (all: readonly ExternalCalendarEvent[]) => readonly ExternalCalendarEvent[];
 
-function useBeside({ start, drawn }: BesideWindow, shape: ViewShape, timeZone: string, itemsOf: ItemsOf): WeekItems | null {
+function useBeside({ start, drawn }: BesideWindow, shape: ViewShape, timeZone: string, itemsOf: ItemsOf, externalOf: ExternalOf, externalEnabled: boolean): WeekItems | null {
   const ranges = useMemo(() => (drawn ? weekRanges(shape.weeks(start), timeZone, shape.weekStart) : noRanges), [drawn, shape, start, timeZone]);
   const read = useBesideWeeks(ranges, drawn);
+  const externalRaw = useBesideExternalBusy(ranges, drawn, externalEnabled);
   const answered = read.reading ? undefined : read.data?.items;
   const days = useMemo(() => shape.days(start), [shape, start]);
   const items = useMemo(() => itemsOf(answered), [itemsOf, answered]);
+  const external = useMemo(() => externalOf(externalRaw), [externalOf, externalRaw]);
   const busy = answered === undefined;
-  return useMemo(() => (drawn ? { days, items, busy } : null), [drawn, days, items, busy]);
+  return useMemo(() => (drawn ? { days, items, external, busy } : null), [drawn, days, items, external, busy]);
 }
 
 function CalendarDays({ settings }: { settings: Settings }) {
@@ -142,8 +155,19 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const failure = loadFailure(read) ?? (many && weeksRead.reading && !weeksRead.isFetching ? weeksRead.error : null);
   const kinds = useDatedKinds();
   const { hidden, toggle, showAll } = useHiddenGroups();
+  const {
+    calendars: externalCalendars,
+    enabled: hasExternal,
+    events: external,
+    filter: externalOf,
+    hidden: hiddenCalendars,
+    toggle: toggleCalendar,
+    showAll: showAllCalendars,
+  } = useVisibleExternalBusy(week, !listing && !month);
   const answered = read.data?.items;
   const [openDay, setOpenDay] = useState<OpenDay | null>(null);
+  const [openExternal, setOpenExternal] = useState<ExternalCalendarEvent | null>(null);
+  const closeExternal = useCallback(() => setOpenExternal(null), []);
   const tasksShown = kinds.tasks !== null && !hidden.has(kinds.tasks);
   const press = useCallback((pressed: string, anchor: HTMLElement, overBlocks: boolean) => setOpenDay({ day: pressed, anchor, open: true, overBlocks }), []);
   const itemsOf = useCallback<ItemsOf>(
@@ -161,6 +185,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const snap = Number(settings.calendarSnap);
   const editing = useBlockEditing({ dated: read, shown, days: editDays, lead, today, timeZone, weekStart, hours, snap });
   const { items, leavePanel } = editing;
+  const openExternalEvent = useCallback((event: ExternalCalendarEvent) => leavePanel(() => setOpenExternal(event)), [leavePanel]);
 
   const goToday = () => {
     if (listing && day === today) frame.current?.querySelector("[data-slot=calendar-list]")?.scrollTo({ top: 0 });
@@ -180,7 +205,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
       resetScroll: false,
     });
   };
-  const panelShown = docks && !editing.open && !listing && !month;
+  const panelShown = docks && !editing.open && openExternal === null && !listing && !month;
   const [panelPick, setPanelPick] = useState({ start, day: lead });
   const panelDay = panelPick.start === start && days.includes(panelPick.day) ? panelPick.day : lead;
   const pickPanelDay = useCallback((picked: string) => setPanelPick({ start, day: picked }), [start]);
@@ -202,13 +227,14 @@ function CalendarDays({ settings }: { settings: Settings }) {
       const inGroup = chips.filter((item) => datedGroupOf(item, kinds.groups)?.key === group.key);
       return inGroup.length > 0 ? [{ key: group.key, label: group.label, items: inGroup }] : [];
     });
+    const externalDay = headBusy(external, [openDay.day]).get(openDay.day) ?? noExternal;
     const onGrid = (dayTasks(items, [openDay.day], timeZone).get(openDay.day)?.length ?? 0) > tasks.length;
-    return { tasks, others, onGrid };
-  }, [openDay, items, timeZone, kinds.groups]);
+    return { tasks, others, external: externalDay, onGrid };
+  }, [openDay, items, external, timeZone, kinds.groups]);
   const frame = useRef<HTMLDivElement>(null);
   const pager = usePager(frame, start, goStep, pagerOptions);
-  const previous = useBeside(besideWindow(pager, shape, start, -1), shape, timeZone, itemsOf);
-  const next = useBeside(besideWindow(pager, shape, start, 1), shape, timeZone, itemsOf);
+  const previous = useBeside(besideWindow(pager, shape, start, -1), shape, timeZone, itemsOf, externalOf, hasExternal);
+  const next = useBeside(besideWindow(pager, shape, start, 1), shape, timeZone, itemsOf, externalOf, hasExternal);
 
   const returned = useReturnedFrom();
   const refocused = useRef(false);
@@ -267,7 +293,44 @@ function CalendarDays({ settings }: { settings: Settings }) {
   ) : (
     <IconButton label={copy.app.nav.planner} icon={CalendarRangeIcon} to={plannerPath} variant="outline" size="icon" />
   );
-  const showProps = { groups: kinds.groups, hidden, onToggle: toggle, onShowAll: showAll };
+  const syncStatus = useMemo(() => {
+    if (phone || externalCalendars.length === 0) return null;
+    const failed = externalCalendars.some((calendar) => calendar.lastError !== null);
+    const latest = externalCalendars.reduce<string | null>((best, calendar) => {
+      if (!calendar.lastSyncedAt) return best;
+      return best === null || calendar.lastSyncedAt > best ? calendar.lastSyncedAt : best;
+    }, null);
+    const latestLabel = latest ? (zonedWall(latest, timeZone).day === today ? formatClock(latest, timeZone) : readDate(latest, today, { time: true })) : null;
+    const text = failed ? copy.calendar.syncFailed : latestLabel ? copy.calendar.syncedAt(latestLabel) : copy.calendar.notSynced;
+    return { failed, text };
+  }, [phone, externalCalendars, timeZone, today]);
+  const syncButton =
+    syncStatus &&
+    (labeled ? (
+      <Button variant="outline" asChild className={syncStatus.failed ? "text-destructive" : "text-muted-foreground"}>
+        <Link to={calendarSettingsPath} aria-label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`}>
+          {syncStatus.failed ? <CircleAlertIcon /> : <RefreshCwIcon />}
+          {syncStatus.text}
+        </Link>
+      </Button>
+    ) : (
+      <IconButton
+        label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`}
+        tooltip={syncStatus.text}
+        icon={syncStatus.failed ? CircleAlertIcon : RefreshCwIcon}
+        to={calendarSettingsPath}
+        variant="outline"
+        size="icon"
+        className={syncStatus.failed ? "text-destructive" : "text-muted-foreground"}
+      />
+    ));
+  const showProps = {
+    groups: kinds.groups,
+    hidden,
+    onToggle: toggle,
+    onShowAll: showAll,
+    calendars: hasExternal ? { list: externalCalendars, hidden: hiddenCalendars, onToggle: toggleCalendar, onShowAll: showAllCalendars } : undefined,
+  };
   const create = { ...editing.create, label: copy.records.page.new(copy.terms.block) };
   const tools = (
     <>
@@ -276,6 +339,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
         {stepButton(-1)}
         {stepButton(1)}
       </div>
+      {syncButton}
       {plannerButton}
       {!phone && <ViewSwitch view={view} onChange={pickView} />}
       <ShowMenu
@@ -329,6 +393,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
             <Calendar
               days={days}
               items={items}
+              external={external}
               busy={(month ? weeksRead.reading : dated.data === undefined) && failure === null}
               previous={previous}
               next={next}
@@ -340,7 +405,13 @@ function CalendarDays({ settings }: { settings: Settings }) {
               snap={snap}
               labelOf={labelOf}
               head={head}
+              selectedExternal={openExternal?.id ?? null}
+              onOpenExternal={openExternalEvent}
               {...editing.grid}
+              onOpen={(item) => {
+                setOpenExternal(null);
+                editing.grid.onOpen(item);
+              }}
             />
           )}
         </div>
@@ -358,6 +429,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
           />
         )}
         {editing.panel}
+        <ExternalEventPanel event={openExternal} today={today} timeZone={timeZone} onClose={closeExternal} />
       </WithSidePanel>
       {openDay && sheet && (
         <DayTasksSurface
@@ -365,10 +437,12 @@ function CalendarDays({ settings }: { settings: Settings }) {
           title={dayName(openDay.day, today)}
           tasks={sheet.tasks}
           others={sheet.others}
+          external={sheet.external}
           onGrid={sheet.onGrid}
           adds={tasksShown}
           today={today}
           timeZone={timeZone}
+          onOpenExternal={openExternalEvent}
           onOpenChange={(open) => setOpenDay((was) => was && { ...was, open })}
         />
       )}

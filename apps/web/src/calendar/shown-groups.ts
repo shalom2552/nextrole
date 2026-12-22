@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { storedValue, storeValue } from "../lib/stored";
 
-const storageKey = "calendarHidden";
+const defaultStorageKey = "calendarHidden";
+export const hiddenCalendarsStorageKey = "calendarHiddenExternal";
 
-function readHidden(): ReadonlySet<string> {
+function readHidden(storageKey: string): ReadonlySet<string> {
   try {
     const parsed: unknown = JSON.parse(storedValue(storageKey) ?? "[]");
     return new Set(Array.isArray(parsed) ? parsed.filter((key) => typeof key === "string") : []);
@@ -12,8 +13,8 @@ function readHidden(): ReadonlySet<string> {
   }
 }
 
-export function useHiddenGroups(): { hidden: ReadonlySet<string>; toggle: (key: string) => void; showAll: () => void } {
-  const [hidden, setHidden] = useState(readHidden);
+export function useHiddenGroups(storageKey = defaultStorageKey): { hidden: ReadonlySet<string>; toggle: (key: string) => void; showAll: () => void } {
+  const [hidden, setHidden] = useState(() => readHidden(storageKey));
   const keep = (next: ReadonlySet<string>) => {
     storeValue(storageKey, JSON.stringify([...next]));
     setHidden(next);

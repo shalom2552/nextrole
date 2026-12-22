@@ -1,4 +1,4 @@
-import { copy, type DatedItem, type EntityValues, entityTypeOf, formatClock, formatClockRange, reminderOf, taskDayField, taskType } from "@nextrole/shared";
+import { copy, type DatedItem, type EntityValues, entityTypeOf, type ExternalCalendarEvent, formatClock, formatClockRange, reminderOf, taskDayField, taskType } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { CheckIcon, ChevronRightIcon, PlusIcon, RepeatIcon } from "lucide-react";
 import { type ComponentProps, type ReactNode, type Ref, useId } from "react";
@@ -58,6 +58,7 @@ interface DayCountProps {
   day: string;
   tasks: readonly DatedItem[];
   others: readonly DatedItem[];
+  extra?: number;
   today: string;
   onOpen: (day: string, opener: HTMLElement) => void;
 }
@@ -66,14 +67,15 @@ export function useCounts(items: readonly DatedItem[], today: string): Counts {
   return countOf(items, today, usePendingTicks());
 }
 
-export function useDayCounts(tasks: readonly DatedItem[], others: readonly DatedItem[], today: string) {
+export function useDayCounts(tasks: readonly DatedItem[], others: readonly DatedItem[], today: string, extra = 0) {
   const taskCount = useCounts(tasks, today);
-  const otherCount = useCounts(others, today);
+  const rawOther = useCounts(others, today);
+  const otherCount = extra > 0 ? { ...rawOther, open: rawOther.open + extra } : rawOther;
   return { tasks: taskCount, others: otherCount, label: countLabel(taskCount, otherCount) };
 }
 
-export function DayCount({ day, tasks, others, today, onOpen }: DayCountProps) {
-  const { tasks: taskCount, others: otherCount, label } = useDayCounts(tasks, others, today);
+export function DayCount({ day, tasks, others, extra = 0, today, onOpen }: DayCountProps) {
+  const { tasks: taskCount, others: otherCount, label } = useDayCounts(tasks, others, today, extra);
   const open = taskCount.open + otherCount.open;
   const done = taskCount.done + otherCount.done;
   if (open + done === 0) return null;
@@ -238,18 +240,37 @@ interface DayTasksSurfaceProps {
   title: string;
   tasks: readonly DatedItem[];
   others: readonly DayGroup[];
+  external?: readonly ExternalCalendarEvent[] | undefined;
   onGrid: boolean;
   adds: boolean;
   addAction?: DayAddAction | undefined;
   emptyText?: string | undefined;
   today: string;
   timeZone: string;
+  onOpenExternal?: ((event: ExternalCalendarEvent, opener: HTMLElement) => void) | undefined;
   onOpenChange: (open: boolean) => void;
 }
 
-export function DayTasksSurface({ opened, title, tasks, others, onGrid, adds, addAction, emptyText, today, timeZone, onOpenChange }: DayTasksSurfaceProps) {
+const noExternalEvents: readonly ExternalCalendarEvent[] = [];
+
+export function DayTasksSurface({
+  opened,
+  title,
+  tasks,
+  others,
+  external = noExternalEvents,
+  onGrid,
+  adds,
+  addAction,
+  emptyText,
+  today,
+  timeZone,
+  onOpenExternal,
+  onOpenChange,
+}: DayTasksSurfaceProps) {
   const emptyMessage = emptyText ?? copy.lists.empty.none(taskType.labels.title.many);
-  const nothing = tasks.length === 0 && others.length === 0 && !onGrid;
+  const nothing = tasks.length === 0 && others.length === 0 && external.length === 0 && !onGrid;
+  const hasSections = others.length > 0 || external.length > 0;
   const rows = (
     <>
       {adds && (
@@ -273,7 +294,7 @@ export function DayTasksSurface({ opened, title, tasks, others, onGrid, adds, ad
               </Link>
             </div>
           )}
-          {others.length > 0 ? (
+          {hasSections ? (
             <div className="flex flex-col gap-calendar-panel-gap pt-calendar-panel-gap">
               {(adds || tasks.length > 0) && <RowsGroup label={taskType.labels.title.many}>{rows}</RowsGroup>}
               {others.map((group) => (
@@ -285,6 +306,31 @@ export function DayTasksSurface({ opened, title, tasks, others, onGrid, adds, ad
                   </ul>
                 </RowsGroup>
               ))}
+              {external.length > 0 && (
+                <RowsGroup label={copy.calendar.calendars}>
+                  <ul className="flex flex-col gap-calendar-rows px-card pb-calendar-cell">
+                    {external.map((event) => (
+                      <li key={event.id}>
+                        <button
+                          type="button"
+                          data-slot="calendar-busy-chip"
+                          onClick={(click) => {
+                            onOpenChange(false);
+                            onOpenExternal?.(event, click.currentTarget);
+                          }}
+                          className={cn(
+                            "flex min-h-calendar-task w-full items-center justify-between gap-inline rounded-item px-calendar-chip-x py-calendar-item-y text-start text-calendar-chip outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            onOpenExternal && "cursor-pointer",
+                          )}
+                        >
+                          <span className="min-w-0 truncate">{event.title}</span>
+                          <span className="shrink-0 text-calendar-time text-faint">{event.calendarName}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </RowsGroup>
+              )}
             </div>
           ) : !adds && nothing ? (
             <p className={cn(pickerNote, "px-card")}>{emptyMessage}</p>

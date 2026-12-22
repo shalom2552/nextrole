@@ -1,4 +1,4 @@
-import { calendarSettingKeys, copy, notificationToggleKeys, notificationTimeKeys, type SettingKey } from "@nextrole/shared";
+import { copy, notificationToggleKeys, notificationTimeKeys, type SettingKey } from "@nextrole/shared";
 import { BellIcon, CalendarDaysIcon, CircleHelpIcon, DatabaseIcon, KeyboardIcon, type LucideIcon, SettingsIcon, UserIcon } from "lucide-react";
 import type { PagePart } from "../components/PageNav";
 import { themeIcons } from "../theme";
@@ -34,7 +34,15 @@ export const settingsLayout = [
       { title: copy.app.settings.pipeline, keys: ["stageGraceMinutes", "quietDays"] },
     ],
   }),
-  section({ id: "calendar", title: copy.app.settings.calendar.title, icon: CalendarDaysIcon, groups: [{ keys: calendarSettingKeys }] }),
+  section({
+    id: "calendar",
+    title: copy.app.settings.calendar.title,
+    icon: CalendarDaysIcon,
+    groups: [
+      { title: copy.app.settings.calendar.display, keys: ["calendarView", "calendarSnap"] },
+      { title: copy.app.settings.calendar.schedule, keys: ["weekStart", "calendarFrom", "calendarTo"] },
+    ],
+  }),
   section({
     id: "notifications",
     title: copy.app.settings.notifications.title,

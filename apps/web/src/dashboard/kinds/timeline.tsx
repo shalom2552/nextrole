@@ -1,4 +1,4 @@
-import { clockMinutes, copy, type DatedItem, entityTypeOf, entityTypes, isBlockItem, resolveEntityType, settingDefaults, zonedWall } from "@nextrole/shared";
+import { clockMinutes, copy, type DatedItem, entityTypeOf, entityTypes, type ExternalCalendarEvent, isBlockItem, resolveEntityType, settingDefaults, zonedWall } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { CalendarClockIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import { browserTimeZone } from "../../api/client";
 import { Calendar, type CalendarGlance, itemLabel, nounsOf } from "../../calendar/Calendar";
 import { useDated } from "../../calendar/api";
+import { useVisibleExternalBusy } from "../../calendar/external-api";
+import { ExternalEventPanel } from "../../calendar/ExternalEventPanel";
 import { blockInDay, calendarPath } from "../../calendar/paths";
 import { LoadError } from "../../components/LoadError";
 import { recordPath } from "../../entities/paths";
@@ -34,6 +36,8 @@ function Timeline({ options: { size } }: WidgetBodyProps<{ size: Size }>) {
   const { weekStart } = settings;
   const range = useMemo(() => ({ from: today, to: today, timeZone, weekStart }), [today, weekStart, timeZone]);
   const dated = useDated(range);
+  const { events: external } = useVisibleExternalBusy(range);
+  const [openExternal, setOpenExternal] = useState<ExternalCalendarEvent | null>(null);
   const fits = size === "day";
   const [opens] = useState(() => Math.max(0, Math.floor(zonedWall(new Date().toISOString(), timeZone).minutes / 60) * 60 - 60));
   const hours = useMemo(() => ({ from: clockMinutes(settings.calendarFrom), to: clockMinutes(settings.calendarTo) }), [settings.calendarFrom, settings.calendarTo]);
@@ -55,7 +59,22 @@ function Timeline({ options: { size } }: WidgetBodyProps<{ size: Size }>) {
   if (dated.isError && dated.data === undefined) return <LoadError inline title={words.loadError} error={dated.error} onRetry={() => void dated.refetch()} />;
   return (
     <div data-slot="widget-timeline" className={cn("flex flex-col", size === "compact" ? "h-widget-timeline" : "h-widget-timeline-tall")}>
-      <Calendar days={days} items={items} busy={dated.data === undefined} timeZone={timeZone} today={today} hours={hours} selected={null} labelOf={labelOf} onOpen={onOpen} glance={glance} />
+      <Calendar
+        days={days}
+        items={items}
+        external={external}
+        busy={dated.data === undefined}
+        timeZone={timeZone}
+        today={today}
+        hours={hours}
+        selected={null}
+        selectedExternal={openExternal?.id ?? null}
+        labelOf={labelOf}
+        onOpen={onOpen}
+        onOpenExternal={(event) => setOpenExternal(event)}
+        glance={glance}
+      />
+      <ExternalEventPanel event={openExternal} today={today} timeZone={timeZone} onClose={() => setOpenExternal(null)} />
     </div>
   );
 }

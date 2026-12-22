@@ -2,7 +2,8 @@ import { copy, settingDefinitions } from "@nextrole/shared";
 import { Page, PageSection } from "../components/Page";
 import { RowGroup } from "../components/RowGroup";
 import { useSettings, useUpdateSettings } from "./api";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
+import { ExternalCalendarsGroup } from "../calendar/ExternalCalendarsGroup";
 import { HelpSection } from "../commands/HelpSection";
 import { DataSection } from "../data/DataSection";
 import { DevicePushGroup } from "../notifications/DevicePushGroup";
@@ -30,24 +31,33 @@ function SettingsSection({ section }: { section: SettingsSectionLayout }) {
   const Body = bodyOf(section);
   return (
     <PageSection id={section.id} title={section.title}>
-      {section.id === "notifications" && <DevicePushGroup />}
-      {Body ? <Body /> : section.groups && <SettingGroups groups={section.groups} />}
+      {Body ? (
+        <Body />
+      ) : (
+        section.groups && (
+          <SettingGroups groups={section.groups} before={section.id === "notifications" ? <DevicePushGroup /> : undefined} after={section.id === "calendar" ? <ExternalCalendarsGroup /> : undefined} />
+        )
+      )}
     </PageSection>
   );
 }
 
-function SettingGroups({ groups }: { groups: readonly SettingsGroupLayout[] }) {
+function SettingGroups({ groups, before, after }: { groups: readonly SettingsGroupLayout[]; before?: ReactNode; after?: ReactNode }) {
   const settings = useSettings();
   const update = useUpdateSettings();
   return (
     <Loaded query={settings} title={copy.app.settings.loadError} loading={<LoadingBlock size="card" />}>
-      {(values) =>
-        groups.map((group, index) => (
-          <RowGroup key={group.title ?? index} title={group.title}>
-            <SettingsRows definitions={settingDefinitions} keys={group.keys} values={values} icons={settingIcons} onSave={(patch) => update.mutateAsync(patch)} />
-          </RowGroup>
-        ))
-      }
+      {(values) => (
+        <>
+          {before}
+          {groups.map((group, index) => (
+            <RowGroup key={group.title ?? index} title={group.title}>
+              <SettingsRows definitions={settingDefinitions} keys={group.keys} values={values} icons={settingIcons} onSave={(patch) => update.mutateAsync(patch)} />
+            </RowGroup>
+          ))}
+          {after}
+        </>
+      )}
     </Loaded>
   );
 }

@@ -93,6 +93,25 @@ export const server = {
     lengthError: (max: number) => `Ask for at most ${max} days at a time.`,
   },
 
+  externalCalendar: {
+    bodyError: "Send a calendar address.",
+    urlRequiredError: "Paste an iCal address.",
+    urlFormatError: "Use an https or webcal address.",
+    urlTooLongError: "The calendar address is too long.",
+    urlPrivateError: "Use a public internet address.",
+    nameTypeError: "Name must be text.",
+    nameTooLongError: (max: number) => `Name can be at most ${max} characters.`,
+    notFoundError: "This calendar doesn’t exist.",
+    duplicateError: "That calendar is already connected.",
+    unreachableError: "Couldn’t reach that calendar.",
+    timeoutError: "The calendar took too long to reply.",
+    httpError: (status: number) => `The calendar server returned ${status}.`,
+    tooLargeError: "The calendar file is too large.",
+    parseError: "That address isn’t an iCal feed.",
+    redirectError: "Too many redirects from that address.",
+    redirectUrlError: "The calendar sent a broken redirect.",
+  },
+
   occurrences: {
     dayError: "Name the day as a date (YYYY-MM-DD).",
     scopeError: "Name the scope as day, after or all.",

@@ -5,6 +5,7 @@ export * from "./archive.js";
 export * from "./bulk.js";
 export * from "./calendar/block-alerts.js";
 export * from "./calendar/dated.js";
+export * from "./calendar/external.js";
 export * from "./calendar/occurrences.js";
 export * from "./calendar/open-tasks.js";
 export * from "./calendar/routine.js";

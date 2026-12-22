@@ -105,6 +105,7 @@ const calendarSettings = defineSettings({
   weekStart: {
     kind: "select",
     label: calendar.weekStart.label,
+    description: calendar.weekStart.description,
     options: [
       { value: "sunday", label: calendar.weekStart.sunday },
       { value: "monday", label: calendar.weekStart.monday },
@@ -116,6 +117,7 @@ const calendarSettings = defineSettings({
   calendarSnap: {
     kind: "select",
     label: calendar.calendarSnap.label,
+    description: calendar.calendarSnap.description,
     options: [
       { value: "5", label: calendar.calendarSnap.minutes5 },
       { value: "10", label: calendar.calendarSnap.minutes10 },

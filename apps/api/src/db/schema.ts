@@ -7,6 +7,7 @@ import { settingColumns } from "../settings/columns.js";
 import { baseColumns } from "./columns.js";
 
 export { applicationStageHistory } from "../entities/parts.js";
+export { externalCalendarEvents, externalCalendars } from "../calendar/external-table.js";
 export { customFieldDefinitions, installedStarterFields } from "../custom-fields/table.js";
 export { dashboard } from "../dashboard/table.js";
 export { goals, goalTicks } from "../goals/table.js";

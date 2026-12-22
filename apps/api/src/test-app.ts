@@ -4,6 +4,7 @@ import type { PgTable } from "drizzle-orm/pg-core";
 import pg from "pg";
 import { inject, vi } from "vitest";
 import { appParts, buildApp } from "./app.js";
+import type { ExternalFetcher } from "./calendar/external-fetch.js";
 import { createDatabase, type Database } from "./db/database.js";
 import * as schema from "./db/schema.js";
 import { createSchemaTables, createTestDatabase } from "./db/test-database.js";
@@ -26,6 +27,7 @@ interface TestFixtures {
   optionLinks?: readonly PgTable[];
   now?: () => Date;
   pushSender?: PushSender;
+  externalFetcher?: ExternalFetcher;
 }
 
 export async function createTestApp(fixtures: TestFixtures = {}): Promise<TestApp> {
@@ -50,6 +52,7 @@ export async function createTestApp(fixtures: TestFixtures = {}): Promise<TestAp
     },
     fixtures.now,
     fixtures.pushSender,
+    fixtures.externalFetcher,
   );
 
   return {

@@ -1,5 +1,5 @@
 import { type BlockTimes, blockType, clockMinutes, copy, type EntityRecord, type FieldDefinition, minutesInDay, type RelatedRecord, readDate, wallClock, wallInstant } from "@nextrole/shared";
-import { Trash2Icon } from "lucide-react";
+import { CalendarIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, type Ref, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -269,7 +269,7 @@ export function WhenFields({ times, timeZone, day = true, instant = false, error
         const ended = (end: number): Span => ({ ...at, bottom: endAfter(at.top, end) });
         return (
           <>
-            <div data-slot="block-when" data-field-look="" className="relative flex flex-wrap items-center gap-inline">
+            <div data-slot="block-when" data-field-look="" className="relative flex flex-wrap items-center gap-buttons">
               {day && (
                 <>
                   <label htmlFor={dayId} className="sr-only">
@@ -321,9 +321,10 @@ function DayChip({ id, day, onChange, onPick }: { id: string; day: string; onCha
   return (
     <span
       data-slot="day-chip"
-      className="relative inline-flex h-chip shrink-0 items-center rounded-chip bg-muted px-chip-x text-chip text-muted-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+      className="relative inline-flex h-control shrink-0 items-center gap-icon-label rounded-control border border-input bg-transparent px-input-x text-body text-foreground transition-colors hover:border-control-edge has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
     >
-      <span aria-hidden className="truncate">
+      <CalendarIcon aria-hidden className="size-icon shrink-0 text-muted-foreground" />
+      <span aria-hidden className="truncate tabular-nums">
         {readDate(day, today, { dated: true })}
       </span>
       <input
@@ -333,7 +334,7 @@ function DayChip({ id, day, onChange, onPick }: { id: string; day: string; onCha
         type="date"
         required
         value={day}
-        className="absolute inset-0 size-full rounded-chip opacity-0"
+        className="absolute inset-0 size-full cursor-pointer rounded-control opacity-0"
         onClick={(event) => event.currentTarget.showPicker?.()}
         onKeyDown={picks.onKeyDown}
         onBlur={picks.onBlur}

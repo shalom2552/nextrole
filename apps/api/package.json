@@ -15,6 +15,7 @@
     "@nextrole/shared": "*",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
+    "ical.js": "^2.2.1",
     "pg": "^8.23.1",
     "web-push": "^4.0.0"
   },

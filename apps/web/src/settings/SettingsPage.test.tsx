@@ -397,11 +397,11 @@ async function openCalendar() {
   return region;
 }
 
-test("Calendar holds Default View, Week Starts On, Day Starts, Day Ends and Snap To, the choices as segmented controls set to Week, Monday and 15 minutes", async () => {
+test("Calendar holds Display (Default View, Snap To) and Schedule (Week Starts On, Day Starts, Day Ends), the choices as segmented controls set to Week, Monday and 15 minutes", async () => {
   const region = await openCalendar();
 
   const titles = [...region.querySelectorAll("[data-setting-row] [data-slot=field-label]")].map((label) => label.textContent);
-  expect(titles).toEqual([calendar.calendarView.label, calendar.weekStart.label, calendar.calendarFrom.label, calendar.calendarTo.label, calendar.calendarSnap.label]);
+  expect(titles).toEqual([calendar.calendarView.label, calendar.calendarSnap.label, calendar.weekStart.label, calendar.calendarFrom.label, calendar.calendarTo.label]);
   expect(within(region).getByRole("radio", { name: calendar.calendarView.week }).getAttribute("aria-checked")).toBe("true");
   expect(within(region).getByText(calendar.calendarView.description)).toBeTruthy();
   expect(within(region).getByRole("radio", { name: calendar.weekStart.monday }).getAttribute("aria-checked")).toBe("true");

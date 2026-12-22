@@ -38,7 +38,7 @@ import { Refusal } from "../errors.js";
 import { queryOf, timeZoneOf, weekStartIn } from "../query.js";
 import type { FirstLink, RecordLinks } from "../record-links/store.js";
 
-interface DatedQuery {
+export interface DatedQuery {
   from?: string;
   to?: string;
   timeZone?: string;
@@ -54,7 +54,7 @@ type Bounds = DatedRange & ReturnType<typeof datedBounds>;
 
 export type Span = DatedRange & { today: string };
 
-function rangeOf({ from, to, timeZone, weekStart }: DatedQuery): DatedRange {
+export function rangeOf({ from, to, timeZone, weekStart }: DatedQuery): DatedRange {
   if (!isCalendarDay(from) || !isCalendarDay(to)) throw new Refusal(400, copy.server.dated.dayError);
   if (to < from) throw new Refusal(400, copy.server.dated.orderError);
   if (datedDays({ from, to }) > weekDays) throw new Refusal(400, copy.server.dated.lengthError(weekDays));
