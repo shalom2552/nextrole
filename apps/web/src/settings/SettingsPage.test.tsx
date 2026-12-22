@@ -349,7 +349,8 @@ test("Notifications comes after General and Calendar and holds This Device, a sw
     copy.app.settings.help,
   ]);
   const switches = await within(region).findAllByRole("switch");
-  expect(switches.map((control) => control.getAttribute("aria-checked"))).toEqual(["false", ...notificationKinds.map(() => "true")]);
+  expect(switches.map((control) => control.getAttribute("aria-checked"))).toEqual(notificationKinds.map(() => "true"));
+  expect(within(region).getByText(copy.app.settings.notifications.push.insecureTag)).toBeDefined();
   expect(within(region).getByRole("switch", { name: copy.app.settings.notifications.reminderDue.label })).toBeDefined();
   expect(within(region).getByLabelText(copy.app.settings.notifications.digestTime.label)).toBeDefined();
   expect(within(region).getByRole("button", { name: new RegExp(`^${copy.app.settings.notifications.reminderLead.label}`) })).toBeDefined();

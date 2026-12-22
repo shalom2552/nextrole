@@ -108,21 +108,19 @@ afterEach(() => {
 });
 
 test("explains why push is unavailable over HTTP, on uninstalled iOS, in unsupported browsers, and when blocked", async () => {
-  const cases: [FakeEnv, string][] = [
-    [{ secure: false }, words.insecure],
-    [{ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", standalone: false }, words.installRequired],
-    [{ hasPush: false }, words.unsupported],
-    [{ permission: "denied" }, words.denied],
+  const cases: [FakeEnv, string, string][] = [
+    [{ secure: false }, words.insecureTag, words.insecure],
+    [{ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", standalone: false }, words.installRequiredTag, words.installRequired],
+    [{ hasPush: false }, words.unsupportedTag, words.unsupported],
+    [{ permission: "denied" }, words.deniedTag, words.denied],
   ];
 
-  for (const [env, expected] of cases) {
+  for (const [env, tag, description] of cases) {
     setupBrowser(env);
     const { unmount } = render(<DevicePushGroup />);
-    const toggle = (await screen.findByRole("switch", { name: words.label })) as HTMLButtonElement;
-    await waitFor(() => expect(toggle.disabled).toBe(true));
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
-    const descriptionId = toggle.getAttribute("aria-describedby");
-    expect(descriptionId ? document.getElementById(descriptionId)?.textContent : null).toBe(expected);
+    expect(await screen.findByText(tag)).toBeDefined();
+    expect(screen.getByText(description)).toBeDefined();
+    expect(screen.queryByRole("switch", { name: words.label })).toBeNull();
     unmount();
   }
 });
@@ -170,10 +168,9 @@ test("shows denied state and toast when the user blocks permission", async () =>
   await waitFor(() => expect(toggle.disabled).toBe(false));
 
   fireEvent.click(toggle);
-  await waitFor(() => expect(toggle.disabled).toBe(true));
-  expect(toggle.getAttribute("aria-checked")).toBe("false");
-  const descriptionId = toggle.getAttribute("aria-describedby");
-  expect(descriptionId ? document.getElementById(descriptionId)?.textContent : null).toBe(words.denied);
+  expect(await screen.findByText(words.deniedTag)).toBeDefined();
+  expect(screen.getByText(words.denied)).toBeDefined();
+  expect(screen.queryByRole("switch", { name: words.label })).toBeNull();
   expect(await screen.findByText(words.allowError)).toBeDefined();
 });
 

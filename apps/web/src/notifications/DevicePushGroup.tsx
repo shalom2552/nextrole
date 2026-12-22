@@ -9,10 +9,14 @@ import { detectPushSupport, disableDevicePush, enableDevicePush, type PushSuppor
 const sectionWords = copy.app.settings.notifications;
 const words = sectionWords.push;
 
-function descriptionFor(support: PushSupport): string {
-  if (support === "supported") return words.description;
-  return words[support];
-}
+type UnavailableSupport = Exclude<PushSupport, "supported">;
+
+const unavailableStatus: Record<UnavailableSupport, { tag: string; description: string }> = {
+  insecure: { tag: words.insecureTag, description: words.insecure },
+  installRequired: { tag: words.installRequiredTag, description: words.installRequired },
+  unsupported: { tag: words.unsupportedTag, description: words.unsupported },
+  denied: { tag: words.deniedTag, description: words.denied },
+};
 
 export function DevicePushGroup() {
   const switchId = useId();
@@ -68,12 +72,22 @@ export function DevicePushGroup() {
     }
   }
 
-  const disabled = loading || saving || support !== "supported";
+  const unavailable = support === "supported" ? null : unavailableStatus[support];
 
   return (
     <RowGroup title={sectionWords.thisDevice}>
-      <SettingRow label={words.label} htmlFor={switchId} description={descriptionFor(support)} descriptionId={descriptionId} layout="inline-fixed">
-        <Switch id={switchId} checked={subscribed} disabled={disabled} aria-describedby={descriptionId} onCheckedChange={(next) => void onCheckedChange(next)} />
+      <SettingRow
+        label={words.label}
+        htmlFor={unavailable ? undefined : switchId}
+        description={unavailable ? unavailable.description : words.description}
+        descriptionId={descriptionId}
+        layout="inline-fixed"
+      >
+        {unavailable ? (
+          <span className="text-body text-muted-foreground whitespace-nowrap">{unavailable.tag}</span>
+        ) : (
+          <Switch id={switchId} checked={subscribed} disabled={loading || saving} aria-describedby={descriptionId} onCheckedChange={(next) => void onCheckedChange(next)} />
+        )}
       </SettingRow>
     </RowGroup>
   );
