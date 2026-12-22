@@ -96,7 +96,10 @@ export function notificationOpens(notification: DerivedNotification): Notificati
 
 export const momentWords = (at: string, today: string) => readDate(at, today, { near: { ...copy.common.when, today: formatTime(at) } });
 
+export function isDayOnlyNotification(notification: DerivedNotification): boolean {
+  return kindOf(notification.kind)?.dayOnly?.(notification) === true;
+}
+
 export function notificationWhen(notification: DerivedNotification, { today }: WordsContext): string {
-  const dayOnly = kindOf(notification.kind)?.dayOnly?.(notification);
-  return dayOnly ? readDate(notification.at, today) : momentWords(notification.at, today);
+  return isDayOnlyNotification(notification) ? readDate(notification.at, today) : momentWords(notification.at, today);
 }

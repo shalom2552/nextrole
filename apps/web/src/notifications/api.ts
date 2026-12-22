@@ -5,6 +5,7 @@ import { apiRequest, browserTimeZone } from "../api/client";
 import { notificationsKey } from "../api/keys";
 import { useQueryRefetchedAtNext } from "../entities/use-refetch-when-due";
 import { useUndoableMutation } from "../undo/undo";
+import { closeDeviceNotifications } from "./push";
 
 const unreadKey = [...notificationsKey, "unread"];
 
@@ -72,6 +73,9 @@ export function useNotificationState() {
     cache: (queryClient, { list }, change) => {
       queryClient.setQueryData(notificationsKey, list);
       leaveUnread(queryClient, list, change);
+      if (change.read === true || change.dismissed === true) {
+        void closeDeviceNotifications(change.all ? "all" : change.items.map((item) => item.key));
+      }
     },
     said: { kind: "edited" },
     refetch: [unreadKey],

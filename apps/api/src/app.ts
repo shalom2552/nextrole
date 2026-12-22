@@ -52,6 +52,10 @@ import { mentionRoutes } from "./mentions/routes.js";
 import { noteChoiceRoutes } from "./notes/choices.js";
 import { reminderLoader, reminderRoutes } from "./notes/reminders.js";
 import { notificationFacts } from "./notifications/facts.js";
+import { createPushDispatcher, setPushDispatcher } from "./notifications/push-dispatcher.js";
+import { pushRoutes } from "./notifications/push-routes.js";
+import { createWebPushSender, type PushSender } from "./notifications/push-sender.js";
+import { createPushStore } from "./notifications/push-store.js";
 import { notificationRoutes } from "./notifications/routes.js";
 import { createNotificationStore } from "./notifications/store.js";
 import { createMentionStore } from "./mentions/store.js";
@@ -85,7 +89,9 @@ export const appParts: AppParts = {
   optionLinks: multiPickLinks(entityRegistrations),
 };
 
-export function buildApp(database: Database, options: FastifyServerOptions = {}, parts: AppParts = appParts, now: () => Date = () => new Date()) {
+const readMethods = new Set(["GET", "HEAD", "OPTIONS"]);
+
+export function buildApp(database: Database, options: FastifyServerOptions = {}, parts: AppParts = appParts, now: () => Date = () => new Date(), pushSender: PushSender = createWebPushSender()) {
   const app = Fastify(options);
   answerErrors(app);
   secure(app);
@@ -171,7 +177,19 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(routineRoutes(database.db, parts.entities, entities, relations, journal, now));
   const facts = notificationFacts({ entities: parts.entities, waiting, reminders, blocks: blockAlertLoader(parts.entities), settings: settings.read });
   app.register(notificationRoutes(database.db, createNotificationStore(facts, now)));
-  app.register(dataRoutes(createDataStore(database.db, { tables: parts.tables, entities: parts.entities, stores: entities, links, lockRank, now })));
+  const pushStore = createPushStore(facts, pushSender, now);
+  const pushDispatcher = createPushDispatcher(database.db, pushStore, pushSender, now, (error) => app.log.warn({ err: error }, "push dispatch failed"));
+  setPushDispatcher(app, pushDispatcher);
+  app.register(pushRoutes(database.db, pushStore, pushDispatcher));
+  app.addHook("onResponse", (request, reply, done) => {
+    if (!readMethods.has(request.method) && reply.statusCode < 400) pushDispatcher.wake();
+    done();
+  });
+  app.addHook("onClose", (_instance, done) => {
+    pushDispatcher.stop();
+    done();
+  });
+  app.register(dataRoutes(createDataStore(database.db, { tables: parts.tables, entities: parts.entities, stores: entities, links, lockRank, now, afterImport: pushStore.markAllSeen })));
 
   return app;
 }

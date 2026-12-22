@@ -16,6 +16,7 @@ import { type JournalDb, type JournalTx, withoutJournal } from "../journal/journ
 import { changes } from "../journal/tables.js";
 import type { LinkStore } from "../links/store.js";
 import { mentions } from "../mentions/table.js";
+import { pushDeliveries } from "../notifications/push-table.js";
 import { notificationStates } from "../notifications/table.js";
 import { recordLinks } from "../record-links/table.js";
 import { taskTicks } from "../tasks/table.js";
@@ -37,6 +38,7 @@ interface DataParts {
   links: readonly LinkStore[];
   lockRank: LockRank;
   now: () => Date;
+  afterImport?: (tx: JournalTx) => Promise<void>;
 }
 
 type TableRows = Readonly<Record<string, readonly ExportRow[]>>;
@@ -85,7 +87,7 @@ function withCascades(roots: readonly PgTable[], tables: readonly PgTable[]): Se
   return found;
 }
 
-export function createDataStore(db: JournalDb, { tables, entities, stores, links, lockRank, now }: DataParts): DataStore {
+export function createDataStore(db: JournalDb, { tables, entities, stores, links, lockRank, now, afterImport }: DataParts): DataStore {
   const fileTables = [...tables, installedStarterFields];
   const nameOf = (table: PgTable) => getTableConfig(table).name;
   const byName = new Map(fileTables.map((table) => [nameOf(table), table]));
@@ -116,12 +118,14 @@ export function createDataStore(db: JournalDb, { tables, entities, stores, links
     }
   }
 
-  function wipe(work: (tx: JournalTx) => Promise<void>): Promise<void> {
+  function wipe(work: (tx: JournalTx) => Promise<void>, after?: (tx: JournalTx) => Promise<void>): Promise<void> {
     return withoutJournal(db, async (tx) => {
       await tx.execute(lockAll);
       await work(tx);
       await tx.delete(changes);
       await tx.delete(notificationStates);
+      await tx.delete(pushDeliveries);
+      await after?.(tx);
     });
   }
 
@@ -181,7 +185,7 @@ export function createDataStore(db: JournalDb, { tables, entities, stores, links
 
     async importFile(body) {
       const rows = tablesOf(body);
-      await wipe((tx) => replaceAll(tx, rows));
+      await wipe((tx) => replaceAll(tx, rows), afterImport);
     },
 
     reset: () => wipe((tx) => replaceAll(tx, {})),

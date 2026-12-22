@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./copy": "./src/copy/index.ts",
     "./name-match-fixtures": "./src/name-match-fixtures.ts"
   },
   "scripts": {

@@ -38,6 +38,9 @@ function devServer() {
 function pwa() {
   const fullBleed = { padding: 0, resizeOptions: { background: iconBackground } };
   return VitePWA({
+    strategies: "injectManifest",
+    srcDir: "src",
+    filename: "sw.ts",
     registerType: "autoUpdate",
     manifest: {
       name: appName,
@@ -56,10 +59,10 @@ function pwa() {
         apple: { ...minimal2023Preset.apple, ...fullBleed },
       },
     },
-    workbox: {
-      navigateFallbackDenylist: [/^\/api\//],
+    injectManifest: {
+      globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
     },
-    devOptions: { enabled: true },
+    devOptions: { enabled: true, type: "module" },
   });
 }
 

@@ -5,6 +5,7 @@ import { useSettings, useUpdateSettings } from "./api";
 import type { ComponentType } from "react";
 import { HelpSection } from "../commands/HelpSection";
 import { DataSection } from "../data/DataSection";
+import { DevicePushGroup } from "../notifications/DevicePushGroup";
 import { ProfileSection } from "../profile/ProfileSection";
 import { type BodySectionId, type SettingsGroupLayout, type SettingsSectionLayout, settingIcons } from "./layout";
 import { settingsNav } from "./sections-nav";
@@ -29,6 +30,7 @@ function SettingsSection({ section }: { section: SettingsSectionLayout }) {
   const Body = bodyOf(section);
   return (
     <PageSection id={section.id} title={section.title}>
+      {section.id === "notifications" && <DevicePushGroup />}
       {Body ? <Body /> : section.groups && <SettingGroups groups={section.groups} />}
     </PageSection>
   );

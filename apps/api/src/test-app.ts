@@ -10,6 +10,7 @@ import { createSchemaTables, createTestDatabase } from "./db/test-database.js";
 import { installJournal } from "./journal/install.js";
 import { type JournalDb, type JournalTx, withoutJournal } from "./journal/journal.js";
 import type { LinkRegistration } from "./links/parts.js";
+import type { PushSender } from "./notifications/push-sender.js";
 import type { OptionListRegistration } from "./option-lists/store.js";
 
 export interface TestApp {
@@ -24,6 +25,7 @@ interface TestFixtures {
   links?: readonly LinkRegistration[];
   optionLinks?: readonly PgTable[];
   now?: () => Date;
+  pushSender?: PushSender;
 }
 
 export async function createTestApp(fixtures: TestFixtures = {}): Promise<TestApp> {
@@ -47,6 +49,7 @@ export async function createTestApp(fixtures: TestFixtures = {}): Promise<TestAp
       optionLinks: [...appParts.optionLinks, ...(fixtures.optionLinks ?? [])],
     },
     fixtures.now,
+    fixtures.pushSender,
   );
 
   return {

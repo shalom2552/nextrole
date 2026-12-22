@@ -1,4 +1,4 @@
-import { copy, type NotificationList, type NotificationRef, sameNotification } from "@nextrole/shared";
+import { copy, type NotificationList, type NotificationRef, pushInboxParam, pushInboxValue, sameNotification } from "@nextrole/shared";
 import { BellIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTakeRequest } from "@/lib/shared-value";
@@ -7,6 +7,8 @@ import { PickerSurface } from "../components/picker/PickerSurface";
 import { useNotifications } from "./api";
 import { NotificationsFooter, NotificationsPanel } from "./NotificationsPanel";
 import { inboxRequest } from "./open";
+import { reconcileDeviceNotifications } from "./push";
+import { stripPushInboxParam } from "./push-shared";
 
 const words = copy.app.notifications;
 
@@ -30,6 +32,21 @@ export function NotificationsBell() {
   const query = useNotifications();
   const unread = query.data?.unread ?? 0;
   const said = useUnreadAnnouncement(query.data);
+
+  useEffect(() => {
+    const { openInbox, clean } = stripPushInboxParam(new URL(window.location.href), pushInboxParam, pushInboxValue);
+    if (!openInbox) return;
+    window.history.replaceState(null, "", clean);
+    setOpen(true);
+  }, []);
+
+  useEffect(() => {
+    if (!query.data) return;
+    const unreadKeys = new Set(query.data.notifications.filter((notification) => !notification.read).map((notification) => notification.key));
+    const listComplete = query.data.total <= query.data.notifications.length;
+    void reconcileDeviceNotifications(unreadKeys, query.data.unread, listComplete);
+  }, [query.data]);
+
   const close = () => setOpen(false);
   const trigger = (
     <IconButton label={words.named(unread)} tooltip={words.title} icon={BellIcon} variant="outline" size="icon" className="relative" badge={unread > 0 && <Cue slot="notifications-cue" />} />

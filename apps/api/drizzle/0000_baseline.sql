@@ -358,6 +358,37 @@ CREATE TABLE "profile_target_roles_links" (
 	"option_id" uuid NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "push_config" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"public_key" text NOT NULL,
+	"private_key" text NOT NULL,
+	"subject" text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "push_deliveries" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"subscription_id" uuid NOT NULL,
+	"key" text NOT NULL,
+	"cause" text NOT NULL,
+	"delivered_at" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "push_subscriptions" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"endpoint" text NOT NULL,
+	"p256dh" text NOT NULL,
+	"auth" text NOT NULL,
+	"time_zone" text NOT NULL,
+	"failures" integer DEFAULT 0 NOT NULL,
+	"last_failed_at" timestamp with time zone
+);
+--> statement-breakpoint
 CREATE TABLE "record_links" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -534,6 +565,7 @@ ALTER TABLE "profile_target_locations_links" ADD CONSTRAINT "profile_target_loca
 ALTER TABLE "profile_target_locations_links" ADD CONSTRAINT "profile_target_locations_links_option_id_locations_id_fk" FOREIGN KEY ("option_id") REFERENCES "public"."locations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "profile_target_roles_links" ADD CONSTRAINT "profile_target_roles_links_record_id_profile_id_fk" FOREIGN KEY ("record_id") REFERENCES "public"."profile"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "profile_target_roles_links" ADD CONSTRAINT "profile_target_roles_links_option_id_roles_id_fk" FOREIGN KEY ("option_id") REFERENCES "public"."roles"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "push_deliveries" ADD CONSTRAINT "push_deliveries_subscription_id_push_subscriptions_id_fk" FOREIGN KEY ("subscription_id") REFERENCES "public"."push_subscriptions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "roles" ADD CONSTRAINT "roles_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "stages" ADD CONSTRAINT "stages_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_list_options" ADD CONSTRAINT "user_list_options_list_id_user_lists_id_fk" FOREIGN KEY ("list_id") REFERENCES "public"."user_lists"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -590,6 +622,10 @@ CREATE UNIQUE INDEX "profile_target_locations_links_unique" ON "profile_target_l
 CREATE INDEX "profile_target_locations_links_option_id" ON "profile_target_locations_links" USING btree ("option_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "profile_target_roles_links_unique" ON "profile_target_roles_links" USING btree ("record_id","option_id");--> statement-breakpoint
 CREATE INDEX "profile_target_roles_links_option_id" ON "profile_target_roles_links" USING btree ("option_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "push_config_single_row" ON "push_config" USING btree ((true));--> statement-breakpoint
+CREATE UNIQUE INDEX "push_deliveries_subscription_key_cause" ON "push_deliveries" USING btree ("subscription_id","key","cause");--> statement-breakpoint
+CREATE INDEX "push_deliveries_delivered_at" ON "push_deliveries" USING btree ("delivered_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "push_subscriptions_endpoint" ON "push_subscriptions" USING btree ("endpoint");--> statement-breakpoint
 CREATE UNIQUE INDEX "record_links_unique" ON "record_links" USING btree ("holder_id","field","target_id");--> statement-breakpoint
 CREATE INDEX "record_links_target_id" ON "record_links" USING btree ("target_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "roles_name_unique" ON "roles" USING btree (lower("name"));--> statement-breakpoint

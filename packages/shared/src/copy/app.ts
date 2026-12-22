@@ -251,6 +251,18 @@ export const app = {
     },
     notifications: {
       title: "Notifications",
+      thisDevice: "This Device",
+      push: {
+        label: "Push Notifications",
+        description: "Send due notifications to this device even when the app is closed.",
+        insecure: "Open the app over HTTPS to turn on notifications on this device.",
+        installRequired: `Add ${appName} to your Home Screen, then open it from there to turn on notifications.`,
+        unsupported: "This browser doesn’t support push notifications.",
+        denied: "Notifications are blocked. Allow them in your browser or device settings.",
+        allowError: "Allow notifications in your browser to turn them on.",
+        enableError: "Couldn’t turn on push notifications.",
+        disableError: "Couldn’t turn off push notifications.",
+      },
       alerts: "Alerts",
       timing: "Timing",
       digest: { label: "Daily Digest", description: `A summary of what needs you, from ${digestTime} each day.` },
@@ -336,6 +348,12 @@ export const app = {
         blockStart: (n: number) => count(n, block.sentence),
       },
       kind: "Digest",
+    },
+    push: {
+      fallbackTitle: appName,
+      fallbackBody: "You have a new notification.",
+      bundleTitle: (n: number) => `${n} New ${terms.notification.title.many}`,
+      bundleMore: (n: number) => `and ${n} more`,
     },
   },
 } as const;

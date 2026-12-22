@@ -31,7 +31,7 @@ export interface NotificationStore {
 
 type StoredRow = typeof notificationStates.$inferSelect;
 
-const stateOf = (row: Pick<StoredRow, "key" | "cause" | "readAt" | "dismissedAt">): NotificationState => ({
+export const notificationStateOf = (row: Pick<StoredRow, "key" | "cause" | "readAt" | "dismissedAt">): NotificationState => ({
   key: row.key,
   cause: row.cause,
   read: row.readAt !== null,
@@ -56,13 +56,13 @@ export function createNotificationStore(load: LoadFacts, now: () => Date): Notif
     const rows = await stored(db);
     const context = { now: at, zone: timeZone, settings };
     const rederive = (states: readonly NotificationState[]) => deriveNotifications(facts, context, states);
-    return { at, settings, rows, rederive, ...rederive(rows.map(stateOf)) };
+    return { at, settings, rows, rederive, ...rederive(rows.map(notificationStateOf)) };
   }
 
   return {
     async list(db, timeZone, unreadOnly) {
       const { rows, derived, next } = await derive(db, timeZone);
-      return notificationList(derived, next, rows.map(stateOf), unreadOnly);
+      return notificationList(derived, next, rows.map(notificationStateOf), unreadOnly);
     },
 
     mark(db, { timeZone, items, read, dismissed }) {
@@ -71,7 +71,7 @@ export function createNotificationStore(load: LoadFacts, now: () => Date): Notif
         const { at, settings } = first;
         const rows = new Map(first.rows.map((row) => [row.key, row]));
         const written = new Map<string, Omit<StoredRow, "id" | "createdAt" | "updatedAt">>();
-        const statesNow = () => [...[...rows.values()].filter((row) => !written.has(row.key)), ...written.values()].map(stateOf);
+        const statesNow = () => [...[...rows.values()].filter((row) => !written.has(row.key)), ...written.values()].map(notificationStateOf);
         const sent = items === "all" ? currentNotifications(first.derived, statesNow()) : items;
         let { derived, next } = first;
         let pending = sent;

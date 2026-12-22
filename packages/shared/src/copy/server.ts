@@ -68,6 +68,15 @@ export const server = {
     noChangeError: "Say what to change.",
   },
 
+  push: {
+    bodyError: "Send a push subscription.",
+    endpointError: "Push endpoint must use HTTPS.",
+    endpointTooLongError: "Push endpoint is too long.",
+    keysError: "Push subscription keys are missing.",
+    p256dhError: "Push key “p256dh” is unreadable.",
+    authError: "Push key “auth” is unreadable.",
+  },
+
   goals: {
     dayError: "Name a day as a date (YYYY-MM-DD).",
     goneError: `This ${terms.goal.sentence.one} doesn’t exist. ${reload}`,

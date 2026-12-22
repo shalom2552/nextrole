@@ -59,3 +59,8 @@ Format and numbering: [decisions](decisions.md).
 - Hide When Empty is `hideEmpty` in the Widget's options (D83); Edit mode still shows the Widget, dashed with a Hidden tag, so it can be found. (user)
 - The band line under the greeting is the next timed thing still ahead today, empty when the day is clear. (user)
 - The band has four numbers, Applied added, so wrapped boxes pair up and none is left alone. (user)
+
+## D114 Phone and browser push uses Web Push (VAPID) in unjournaled tables, holds day-only items until Digest Time, bundles over 3, and sends no silent pushes
+- Why: works with the app closed on phones and desktop with no extra service or account; auto-generated keys live in `push_config` outside exports. (user)
+- Day-only Follow-Ups and Reminders wait for Digest Time (`pushReadyAt`) so dateless items do not buzz at 00:00; up to 3 due at once push individually, more bundle into one summary; enabling on a device or importing marks current items seen to avoid a flood. (user)
+- Rejected: silent cross-device dismiss pushes, because Chrome shows a fallback banner and iOS Safari revokes subscriptions after 3 silent pushes; tray clearing runs immediately on the acting device and reconciles on open or refresh elsewhere. (user)

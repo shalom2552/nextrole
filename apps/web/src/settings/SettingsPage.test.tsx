@@ -333,8 +333,9 @@ async function openNotifications() {
   return screen.findByRole("region", { name: copy.app.settings.notifications.title });
 }
 
-test("Notifications comes after General and Calendar and holds a switch per Notification kind under Alerts, then Digest Time and Remind Me Before under Timing", async () => {
+test("Notifications comes after General and Calendar and holds This Device, a switch per Notification kind under Alerts, then Digest Time and Remind Me Before under Timing", async () => {
   const region = await openNotifications();
+  expect(within(region).getByRole("heading", { name: copy.app.settings.notifications.thisDevice })).toBeDefined();
   expect(within(region).getByRole("heading", { name: copy.app.settings.notifications.alerts })).toBeDefined();
   expect(within(region).getByRole("heading", { name: copy.app.settings.notifications.timing })).toBeDefined();
 
@@ -348,7 +349,7 @@ test("Notifications comes after General and Calendar and holds a switch per Noti
     copy.app.settings.help,
   ]);
   const switches = await within(region).findAllByRole("switch");
-  expect(switches.map((control) => control.getAttribute("aria-checked"))).toEqual(notificationKinds.map(() => "true"));
+  expect(switches.map((control) => control.getAttribute("aria-checked"))).toEqual(["false", ...notificationKinds.map(() => "true")]);
   expect(within(region).getByRole("switch", { name: copy.app.settings.notifications.reminderDue.label })).toBeDefined();
   expect(within(region).getByLabelText(copy.app.settings.notifications.digestTime.label)).toBeDefined();
   expect(within(region).getByRole("button", { name: new RegExp(`^${copy.app.settings.notifications.reminderLead.label}`) })).toBeDefined();
