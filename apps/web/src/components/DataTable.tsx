@@ -26,6 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
+import { useExit } from "../hooks/use-exit";
 import { RowBox, type RowPicking, type RowSelection, SelectAllBox } from "../lists/bulk/row-selection";
 import { loadFailure, type LoadingQuery } from "../api/query-client";
 import { useReturnedFrom } from "./history-trail";
@@ -523,7 +524,7 @@ function TableRows<Row extends RowData>({
             <RowLink
               to={rowLink(row.original)}
               title={titleOf(column.cell(row.original))}
-              className={cn("block min-w-0 truncate text-row-title leading-(--spacing-line)", done?.(row.original) && doneTitle)}
+              className={cn("block min-w-0 truncate text-row-title leading-(--spacing-line) transition-colors", done?.(row.original) && doneTitle)}
             >
               {column.cell(row.original)}
             </RowLink>
@@ -780,6 +781,7 @@ function TableRows<Row extends RowData>({
                         measure={virtualizer.measureElement}
                         columns={definitions}
                         original={item.row}
+                        done={done?.(item.row) ?? false}
                         selected={selection?.has(row.id) ?? false}
                         titleId={primary?.id}
                         blank={blank}
@@ -819,6 +821,7 @@ interface BodyRowProps<Row extends RowData> {
   measure: (element: Element | null) => void;
   columns: readonly unknown[];
   original: Row;
+  done: boolean;
   selected: boolean;
   titleId: string | undefined;
   blank: ReadonlySet<string>;
@@ -975,6 +978,13 @@ const StackedRow = memo(function StackedRow<Row>({
 }: StackedRowProps<Row>) {
   const second = fact2?.cell(row, true);
   const dayText = day?.text(row) ?? null;
+  const selectExit = useExit(picking && boxed && !lead ? true : null);
+  const [swapped, setSwapped] = useState(false);
+  const [wasBoxed, setWasBoxed] = useState(boxed);
+  if (boxed !== wasBoxed) {
+    setWasBoxed(boxed);
+    setSwapped(true);
+  }
   return (
     <li
       ref={measure}
@@ -988,26 +998,28 @@ const StackedRow = memo(function StackedRow<Row>({
       {...openRow(row)}
       {...picking?.press(id)}
     >
-      {((picking && boxed) || lead) && (
+      {lead ? (
         <div className="flex h-stacked-line shrink-0 items-center">
-          {picking &&
-            boxed &&
-            (lead ? (
-              <span className={leadSlot}>
-                <RowBox picking={picking} row={row} id={id} checked={selected} />
-              </span>
-            ) : (
+          {picking && boxed ? (
+            <span key="box" data-slot="stacked-lead-swap" data-animated={swapped || undefined} className={leadSlot}>
               <RowBox picking={picking} row={row} id={id} checked={selected} />
-            ))}
-          {lead && !(picking && boxed) && (
-            <span data-row-lead className={leadSlot}>
+            </span>
+          ) : (
+            <span key="lead" data-row-lead data-slot="stacked-lead-swap" data-animated={swapped || undefined} className={leadSlot}>
               {lead(row)}
             </span>
           )}
         </div>
+      ) : (
+        picking &&
+        selectExit.value !== null && (
+          <div {...selectExit.props} data-slot="stacked-select" data-animated={swapped || undefined} className="flex h-stacked-line shrink-0 items-center">
+            <RowBox picking={picking} row={row} id={id} checked={selected} />
+          </div>
+        )
       )}
       <div data-slot="stacked-name" className="flex min-w-0 shrink-0 grow basis-stacked-name flex-col">
-        <RowLink to={rowLink(row)} className={cn("text-row-title", stackedLine, done && doneTitle)}>
+        <RowLink to={rowLink(row)} className={cn("text-row-title transition-colors", stackedLine, done && doneTitle)}>
           {primary?.cell(row)}
         </RowLink>
         {subtitle && (

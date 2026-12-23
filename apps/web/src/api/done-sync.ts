@@ -10,6 +10,7 @@ import {
   type EntityType,
   type EntityValues,
   movesOnDone,
+  openState,
   type Option,
 } from "@nextrole/shared";
 import type { QueryClient } from "@tanstack/react-query";
@@ -56,4 +57,14 @@ export function aimedOnto(field: DoneField, type: EntityType, values: EntityValu
   const now = values[field.id];
   const shown = aim ? (movesOnDone(type, values) ? null : field.done) : now === field.done ? null : now;
   return shown === now ? values : { ...values, [field.id]: shown };
+}
+
+export function aimedValues(field: DoneField | undefined, type: EntityType, values: EntityValues, aim: boolean): EntityValues {
+  let next = field ? aimedOnto(field, type, values, aim) : values;
+  const state = doneFieldsOf(type)?.state;
+  if (state && !(aim && movesOnDone(type, values))) {
+    const shown = aim ? doneState : openState;
+    if (next[state] !== shown) next = { ...next, [state]: shown };
+  }
+  return next;
 }

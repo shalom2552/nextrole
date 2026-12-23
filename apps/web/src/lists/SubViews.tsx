@@ -129,7 +129,7 @@ export function SubViews<Id extends string>({ touch, list, children, returnTo, o
         {list(openView)}
       </div>
       {shown && (
-        <div ref={viewRoot} className="flex min-h-0 flex-1 flex-col">
+        <div ref={viewRoot} data-slot="subview" className="flex min-h-0 flex-1 flex-col">
           {view}
         </div>
       )}

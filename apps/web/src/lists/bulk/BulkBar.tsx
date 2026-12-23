@@ -9,6 +9,7 @@ import { MoreMenu } from "../../components/Actions";
 import { ActionRow } from "../../components/page-parts";
 import { IconButton } from "../../components/IconButton";
 import { BottomBar } from "../../components/BottomBar";
+import { useWidthSlide } from "../../components/height-motion";
 import type { PickerOpener } from "../../components/picker/PickerSurface";
 import { ownChords } from "../../commands/keys";
 import { useBelow } from "../../hooks/use-below";
@@ -99,6 +100,7 @@ export function BulkBar({ type, records, total, selection, actions: every }: Bul
 
   const holdsFocus = useRef(false);
   const bar = exit.node;
+  const widthSlide = useWidthSlide<HTMLDivElement>(shown ? `${inBar.map((action) => action.key).join(",")}|${inMenu.length > 0}` : "");
   useEffect(() => {
     if (shown || (!holdsFocus.current && !bar.current?.contains(document.activeElement))) return;
     holdsFocus.current = false;
@@ -115,6 +117,7 @@ export function BulkBar({ type, records, total, selection, actions: every }: Bul
       </span>
       <BottomBar
         exit={exit}
+        barRef={widthSlide}
         role="toolbar"
         aria-label={selected}
         data-slot="bulk-bar"

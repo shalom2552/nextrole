@@ -658,3 +658,16 @@ test("a tick on a board by the done field moves the card to the done column at o
 
   await waitFor(() => expect(cardTitles(finished.name)).toContain("Send the portfolio"));
 });
+
+test("ticking a Task in the list marks its checkbox, strikes its title, and dims its Due cell together before the write answers", async () => {
+  await openAddress("/tasks");
+  await loadedRows();
+  holdWrites();
+
+  fireEvent.click(await waitFor(() => tickOf("Send the portfolio")));
+
+  await waitFor(() => expect(tickOf("Send the portfolio").getAttribute("aria-checked")).toBe("true"));
+  const link = screen.getByRole("link", { name: "Send the portfolio" });
+  expect(link.className).toContain("line-through");
+  expect(within(link.closest("tr") as HTMLElement).getByTitle("Dec 9").className).toContain("text-faint");
+});

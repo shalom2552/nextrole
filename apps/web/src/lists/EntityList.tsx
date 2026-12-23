@@ -1,6 +1,7 @@
 import { copy, doneOf, groupHidesColumn, isArchived, isEmptyValue, visibleFields, recordIdentity, type EntityRecord, type EntityType, type ListContext, type ListField } from "@nextrole/shared";
 import { PlusIcon } from "lucide-react";
 import { type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { tickKey, usePendingTicks } from "../api/pending-ticks";
 import { loadFailure } from "../api/query-client";
 import { DataTable } from "../components/DataTable";
 import { placeBeside, SlidePanel } from "../components/TabPages";
@@ -125,8 +126,13 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
   const groupsQuery = { ...query, data: waiting ? undefined : kept.groups };
   const columnsQuery = { ...query, data: waiting ? undefined : board?.columns };
   const rowLink = useCallback((record: EntityRecord) => recordPath(builtIn, record.id), [builtIn]);
+  const pendingTicks = usePendingTicks();
   const doneRule = builtIn.done;
-  const done = useMemo(() => doneOf(doneRule), [doneRule]);
+  const done = useMemo(() => {
+    const rule = doneOf(doneRule);
+    if (!rule) return undefined;
+    return (record: EntityRecord) => pendingTicks.get(tickKey(builtIn.slug, record.id)) ?? rule(record);
+  }, [doneRule, builtIn.slug, pendingTicks]);
   const shown = useMemo(() => kept.groups && [...new Set(kept.groups.flatMap((group) => group.rows.map(rowId)))], [kept.groups]);
   const panel = useRef<HTMLDivElement>(null);
   const swipes = phone && !list.fixed && !kanban && !calendar;

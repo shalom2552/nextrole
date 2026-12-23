@@ -99,7 +99,7 @@ export function EntityKanban({ type, field, context, columns, rowLink, name, mov
       return (
         <>
           <div className="flex min-w-0 items-baseline gap-chips">
-            <div className={cn("min-w-0 flex-1 truncate text-row-title", done?.(record) && doneTitle)}>{type && entityTitle(type, record)}</div>
+            <div className={cn("min-w-0 flex-1 truncate text-row-title transition-colors", done?.(record) && doneTitle)}>{type && entityTitle(type, record)}</div>
             {isArchived(record) && <ArchivedMark compact />}
             {ageKey && <CardAge at={record.values[ageKey]} today={today} />}
           </div>

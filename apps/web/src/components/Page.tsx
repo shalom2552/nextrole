@@ -188,9 +188,11 @@ function RecordColumns({ panel, panelId, animated = false, document = false, chi
     <div
       data-slot="record-columns"
       data-has-panel={exit.value !== null ? "" : undefined}
+      data-panel-open={exit.shown ? "" : undefined}
+      data-animated={animated || undefined}
       className={cn(
         "relative grid flex-1 grid-cols-[minmax(0,1fr)] overflow-x-clip @record-panel-beside/main:min-h-0",
-        exit.shown ? "grid-rows-[auto_1fr] @record-panel-beside/main:grid-cols-[minmax(0,1fr)_var(--spacing-record-panel)] @record-panel-beside/main:grid-rows-1" : "grid-rows-[1fr]",
+        exit.value !== null ? "grid-rows-[auto_1fr] @record-panel-beside/main:grid-rows-1" : "grid-rows-[1fr]",
       )}
     >
       <div {...recordMainScrollerProps} className={cn("relative min-w-0", scrollBeside)}>
@@ -211,12 +213,13 @@ function RecordColumns({ panel, panelId, animated = false, document = false, chi
           data-slot="record-panel"
           data-animated={animated || undefined}
           className={cn(
-            "relative flex min-w-0 flex-col gap-cards border-t bg-panel-tint px-edge pt-record-panel-y pb-record-phone-bottom md:pb-record-panel-bottom @record-panel-beside/main:border-t-0 @record-panel-beside/main:border-l @record-panel-beside/main:px-record-panel-x",
+            "relative flex min-w-0 flex-col border-t bg-panel-tint @record-panel-beside/main:overflow-x-hidden @record-panel-beside/main:border-t-0 @record-panel-beside/main:border-l",
             scrollBeside,
-            "@record-panel-beside/main:*:shrink-0",
           )}
         >
-          {exit.value}
+          <div className="flex min-w-0 flex-col gap-cards px-edge pt-record-panel-y pb-record-phone-bottom md:pb-record-panel-bottom @record-panel-beside/main:w-record-panel @record-panel-beside/main:shrink-0 @record-panel-beside/main:px-record-panel-x">
+            {exit.value}
+          </div>
         </aside>
       )}
     </div>

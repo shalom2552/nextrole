@@ -2,6 +2,7 @@ import { bulkLimit, copy } from "@nextrole/shared";
 import { SquareCheckIcon, SquareMinusIcon } from "lucide-react";
 import { type HTMLAttributes, type MouseEvent, type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useConfirmPulse } from "../../components/confirm-pulse";
 import { dragStart } from "../../components/drag-start";
 import { IconButton } from "../../components/IconButton";
 import { useBelow, useMatches } from "../../hooks/use-below";
@@ -163,7 +164,8 @@ interface SelectBoxProps {
 }
 
 function SelectBox({ kind, label, checked, onToggle, disabled }: SelectBoxProps) {
-  return <Checkbox data-select={kind} aria-label={label} checked={checked === "some" ? "indeterminate" : checked} disabled={disabled} onClick={onToggle} />;
+  const pulse = useConfirmPulse(checked === true);
+  return <Checkbox data-select={kind} {...pulse} aria-label={label} checked={checked === "some" ? "indeterminate" : checked} disabled={disabled} onClick={onToggle} />;
 }
 
 export function SelectAllBox({ selection, disabled = false, kind = "all" }: { selection: Pick<Selection, "all" | "toggleAll">; disabled?: boolean; kind?: Exclude<SelectBoxKind, "row"> }) {

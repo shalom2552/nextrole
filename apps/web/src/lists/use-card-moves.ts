@@ -1,7 +1,7 @@
 import { copy, doneFieldsOf, doneNoun, type EntityRecord, type EntityType, type EntityValues, movesOnDone, openState, type ReminderState, readReminder } from "@nextrole/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { aimedOnto, cachedDoneField } from "../api/done-sync";
+import { aimedValues, cachedDoneField } from "../api/done-sync";
 import { tickKey, usePendingTicks } from "../api/pending-ticks";
 import { useUpdateEntity } from "../entities/api";
 import { useMarkDone } from "../entities/use-mark-done";
@@ -84,10 +84,11 @@ export function useCardMoves(type: EntityType, records: readonly EntityRecord[] 
     [write, holds, movedValues],
   );
 
+  const hasDone = doneFieldsOf(type) !== null;
   const doneField = cachedDoneField(queryClient, type);
   const shown = useMemo(() => {
     const live = [...pending].filter(([, entry]) => entry.savedAt === undefined || (answeredAt ?? 0) < entry.savedAt);
-    const aimed = doneField ? aims : nothingAimed;
+    const aimed = hasDone || doneField ? aims : nothingAimed;
     if (!records || (live.length === 0 && aimed.size === 0)) return records;
     const byId = new Map(live);
     return records.map((record) => {
@@ -95,9 +96,9 @@ export function useCardMoves(type: EntityType, records: readonly EntityRecord[] 
       const aim = aimed.get(tickKey(type.slug, record.id));
       if (!moved && aim === undefined) return record;
       const values = moved ? { ...record.values, ...moved.values } : record.values;
-      return { ...record, values: doneField && aim !== undefined ? aimedOnto(doneField, type, values, aim) : values };
+      return { ...record, values: aim !== undefined ? aimedValues(doneField, type, values, aim) : values };
     });
-  }, [records, pending, answeredAt, aims, doneField, type]);
+  }, [records, pending, answeredAt, aims, hasDone, doneField, type]);
 
   return { records: shown, move };
 }
