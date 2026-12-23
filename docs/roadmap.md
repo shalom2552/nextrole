@@ -98,7 +98,7 @@ Blocks and the Routine, Tasks and Goals on one editable Calendar (Day, Week, Mon
 - [x] #121 Notifications on the phone and in the browser
 - [x] #48 Calendar view type
 - [x] #80 Busy times from another calendar
-- [ ] #118 Note page as a document, with markdown in and out
+- [x] #118 Note page as a document, with markdown in and out
 - [ ] #119 Lighter screens: measure drawing speed, then fix what is slow
 - [ ] #122 Edit records from the table
 - [x] #106 Settings: Calendar (in #29)

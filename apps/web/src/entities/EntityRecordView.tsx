@@ -135,7 +135,7 @@ export function EntityRecordSkeleton({
         action={action && <Skeleton className="h-control w-loading-value max-sm:w-control" />}
         menu={menu && <Skeleton className="size-control" />}
         switches={!beside && switchRow}
-        notes={notes && <Skeleton className={cn("box-content w-full rounded-frame border border-transparent", isDocument ? "h-[45vh]" : "h-rich-text", richTextSize)} />}
+        notes={notes && <Skeleton className={cn("box-content w-full rounded-frame border border-transparent", isDocument ? "h-note-skeleton" : "h-rich-text", richTextSize)} />}
         caption={caption && <Skeleton className="h-(--text-caption--line-height) w-loading-value" />}
       />
       {cards && <Skeleton className="h-loading-card w-full rounded-card" />}
@@ -292,7 +292,7 @@ export function EntityRecordView({
         name={name.computed ? <ComputedName name={values[name.key]} placeholder={namePlaceholder} /> : fact(name, namePlaceholder)}
         facts={shownFacts.length > 0 ? shownFacts.map((field) => fact(field)) : undefined}
         action={headerAction}
-        menu={menu && <MoreMenu actions={menu} trigger={recordMenu} />}
+        menu={menu && <MoreMenu actions={menu} look={isDocument ? "ghost" : "outline"} size={isDocument ? "icon" : undefined} trigger={recordMenu} />}
         switches={!beside && switchRow}
         notes={notes && inline(notes, notes.placeholder ?? notes.label, isDocument ? undefined : notesTint, isDocument)}
         caption={notesCaption}

@@ -620,13 +620,12 @@ test("a colored Note's text box on its page is tinted by its color, as its card 
   expect(frame.style.getPropertyValue("--option-color")).toBe(red.color);
 });
 
-test("Import .md from the New Note dropdown imports one or more markdown files as Notes titled with their file names", async () => {
+test("Import .md in the Notes toolbar imports one or more markdown files as Notes titled with their file names", async () => {
   setup([note(1, "Existing", { body: text("Old") }, 5)]);
   await openAddress("/notes");
   await screen.findByText("Existing");
 
-  fireEvent.click(screen.getByRole("button", { name: copy.common.moreActions }));
-  expect(await screen.findByRole("menuitem", { name: words.importMarkdown })).toBeDefined();
+  expect(screen.getByRole("button", { name: words.importMarkdown })).toBeDefined();
 
   const input = document.querySelector<HTMLInputElement>('input[type="file"]');
   expect(input).not.toBeNull();

@@ -30,6 +30,7 @@ import { useListState, useListUrl } from "../lists/use-list-state";
 import { reminderIcon } from "../notifications/look";
 import { GroupName } from "../components/GroupBand";
 import { FoldButton } from "../components/FoldButton";
+import { IconButton } from "../components/IconButton";
 import { usePaletteHex } from "../option-lists/colors";
 import { type CardActions, NoteCard } from "./NoteCard";
 import { groupNotes, type ListedNotes, type NoteGroup, type NoteGroups, type NoteSegment, noteSegments, notePreview, readSegment, segmentParam, useShownNotes } from "./note-cards";
@@ -73,12 +74,9 @@ export function NotesPage() {
   const markdownImport = useImportMarkdown();
   const [foldOpen, setFoldOpen] = useState(false);
   const actions = useCardActions(shown ?? noNotes, region, coloring.choose);
-  const newNote = {
-    to: newPath(noteType),
-    search: newSearchOf(segment, today),
-    menu: [{ label: words.importMarkdown, icon: UploadIcon, disabled: markdownImport.importing, onClick: markdownImport.open }],
-  };
+  const newNote = { to: newPath(noteType), search: newSearchOf(segment, today) };
   const create = data?.records.length === 0 ? undefined : { label: newLabel(noteType), ...newNote };
+  const importButton = create && <IconButton label={words.importMarkdown} icon={UploadIcon} variant="outline" size="icon" disabled={markdownImport.importing} onClick={markdownImport.open} />;
 
   const go = (index: number) => {
     const next = noteSegments[index];
@@ -123,6 +121,7 @@ export function NotesPage() {
             phone={phone}
             search={{ value: list.state.search, searching: list, ref: searchBox }}
             create={create}
+            after={importButton}
             above={phone ? <div data-fill-row="">{segments}</div> : undefined}
             tools={phone ? undefined : segments}
           />

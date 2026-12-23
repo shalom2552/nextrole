@@ -1,6 +1,6 @@
-import { type RichTextDoc, richTextExtensions } from "@nextrole/shared";
+import { copy, type RichTextDoc, richTextExtensions } from "@nextrole/shared";
 import type Mention from "@tiptap/extension-mention";
-import { Extension } from "@tiptap/core";
+import { Extension, type Node as TiptapNode } from "@tiptap/core";
 import { Placeholder } from "@tiptap/extensions";
 import { type Editor, EditorContent, ReactNodeViewRenderer, useEditor } from "@tiptap/react";
 import { type ReactNode, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
@@ -23,6 +23,7 @@ interface RichTextEditorProps {
   label: string;
   value: RichTextDoc | null;
   onChange: (value: RichTextDoc | null) => void;
+  onCommit?: (value: RichTextDoc | null) => void;
   placeholder?: string;
   className?: string;
   recordId?: string;
@@ -56,18 +57,81 @@ const saveKey = Extension.create({
   addKeyboardShortcuts: () => ({ "Mod-Enter": () => true }),
 });
 
-function webExtensions(recordId: () => string | undefined) {
-  return richTextExtensions.map((extension) =>
-    extension.name === "mention"
-      ? (extension as typeof Mention)
-          .extend({
-            addNodeView() {
-              return ReactNodeViewRenderer(MentionView);
-            },
-          })
-          .configure({ suggestion: mentionSuggestion(recordId) })
-      : extension,
-  );
+function taskItemNodeView(extension: TiptapNode, onUnfocusedToggle: (editor: Editor) => void) {
+  return extension.extend({
+    addNodeView() {
+      return ({ node, editor, getPos }) => {
+        let currentNode = node;
+        const listItem = document.createElement("li");
+        const label = document.createElement("label");
+        const checkbox = document.createElement("input");
+        const content = document.createElement("div");
+
+        const updateLabel = (item: typeof node) => {
+          checkbox.setAttribute("aria-label", item.textContent.trim() || copy.common.components.richText.checklist);
+        };
+
+        listItem.dataset.type = "taskItem";
+        listItem.dataset.checked = String(Boolean(node.attrs.checked));
+        label.contentEditable = "false";
+        checkbox.type = "checkbox";
+        checkbox.checked = Boolean(node.attrs.checked);
+        updateLabel(node);
+        checkbox.addEventListener("mousedown", (event) => event.preventDefault());
+        checkbox.addEventListener("change", (event) => {
+          const checked = (event.target as HTMLInputElement).checked;
+          if (!editor.isEditable || typeof getPos !== "function") {
+            checkbox.checked = Boolean(currentNode.attrs.checked);
+            return;
+          }
+          const position = getPos();
+          if (typeof position !== "number") return;
+          const { tr } = editor.state;
+          const live = tr.doc.nodeAt(position);
+          if (!live) return;
+          tr.setNodeMarkup(position, undefined, { ...live.attrs, checked });
+          editor.view.dispatch(tr);
+          if (!editor.isFocused) onUnfocusedToggle(editor);
+        });
+
+        label.append(checkbox);
+        listItem.append(label, content);
+
+        return {
+          dom: listItem,
+          contentDOM: content,
+          update(updatedNode) {
+            if (updatedNode.type !== currentNode.type) return false;
+            currentNode = updatedNode;
+            listItem.dataset.checked = String(Boolean(updatedNode.attrs.checked));
+            checkbox.checked = Boolean(updatedNode.attrs.checked);
+            updateLabel(updatedNode);
+            return true;
+          },
+          ignoreMutation(mutation) {
+            if (mutation.type === "selection") return false;
+            return !content.contains(mutation.target) || content === mutation.target;
+          },
+        };
+      };
+    },
+  });
+}
+
+function webExtensions(recordId: () => string | undefined, onUnfocusedToggle: (editor: Editor) => void) {
+  return richTextExtensions.map((extension) => {
+    if (extension.name === "mention") {
+      return (extension as typeof Mention)
+        .extend({
+          addNodeView() {
+            return ReactNodeViewRenderer(MentionView);
+          },
+        })
+        .configure({ suggestion: mentionSuggestion(recordId) });
+    }
+    if (extension.name === "taskItem") return taskItemNodeView(extension as TiptapNode, onUnfocusedToggle);
+    return extension;
+  });
 }
 
 const edgeKeys = Extension.create({
@@ -112,9 +176,11 @@ function caretRoom(dom: () => Element | undefined) {
   };
 }
 
-export function RichTextEditor({ label, value, onChange, placeholder, className, recordId, invalid = false, describedBy, capped = false, document = false, tint, ref }: RichTextEditorProps) {
+export function RichTextEditor({ label, value, onChange, onCommit, placeholder, className, recordId, invalid = false, describedBy, capped = false, document = false, tint, ref }: RichTextEditorProps) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onCommitRef = useRef(onCommit);
+  onCommitRef.current = onCommit;
   const recordIdRef = useRef(recordId);
   recordIdRef.current = recordId;
   const [focused, setFocused] = useState(false);
@@ -123,7 +189,18 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
   const editorRef = useRef<Editor | null>(null);
   const [room] = useState(() => caretRoom(() => editorRef.current?.view.dom));
   const editor = useEditor({
-    extensions: [...webExtensions(() => recordIdRef.current), saveKey, edgeKeys, autoDirection, links, markdownClipboard, Placeholder.configure({ placeholder })],
+    extensions: [
+      ...webExtensions(
+        () => recordIdRef.current,
+        (current) => onCommitRef.current?.(current.isEmpty ? null : current.getJSON()),
+      ),
+      saveKey,
+      edgeKeys,
+      autoDirection,
+      links,
+      markdownClipboard,
+      Placeholder.configure({ placeholder }),
+    ],
     content: value,
     editorProps: { attributes: contentAttributes(label, invalid, describedBy, focused, document), scrollThreshold: room, scrollMargin: room },
     onFocus: () => setFocused(true),
@@ -155,7 +232,7 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
     return frame(
       // biome-ignore lint/a11y/noStaticElementInteractions: clicking blank canvas below text focuses the editor.
       <div
-        className="flex min-h-[50vh] flex-1 cursor-text flex-col pt-6 pb-16"
+        className="flex min-h-note-canvas-min flex-1 cursor-text flex-col pt-note-canvas-top pb-note-canvas-bottom"
         onMouseDown={(event) => {
           if (event.target === event.currentTarget) {
             event.preventDefault();

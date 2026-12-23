@@ -2,7 +2,8 @@ import { copy, markdownToRichText, noteType } from "@nextrole/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ChangeEvent, useCallback, useRef, useState } from "react";
 import { apiRequest } from "../api/client";
-import { type Created, entityWrites, typePath } from "../entities/api";
+import { entitiesKey } from "../api/keys";
+import { type Created, typePath } from "../entities/api";
 import { showErrorToast, showToast } from "../undo/undo";
 
 const words = copy.records.notes;
@@ -21,7 +22,7 @@ export function useImportMarkdown() {
     inputRef.current?.click();
   }, []);
 
-  const invalidate = useCallback(() => Promise.all(entityWrites.map((queryKey) => queryClient.invalidateQueries({ queryKey }))), [queryClient]);
+  const invalidate = useCallback(() => queryClient.invalidateQueries({ queryKey: entitiesKey }), [queryClient]);
 
   const onChange = useCallback(
     async (event: ChangeEvent<HTMLInputElement>) => {
@@ -29,7 +30,6 @@ export function useImportMarkdown() {
       event.target.value = "";
       if (files.length === 0) return;
       setImporting(true);
-      let imported = 0;
       try {
         const prepared = await Promise.all(
           files.map(async (file) => ({
@@ -37,14 +37,13 @@ export function useImportMarkdown() {
             body: markdownToRichText(await file.text()),
           })),
         );
-        for (const payload of prepared) {
-          await apiRequest<Created>(typePath(noteType), { method: "POST", body: payload });
-          imported += 1;
-        }
-        await invalidate();
-        showToast(words.imported(imported));
-      } catch (error) {
+        const results = await Promise.allSettled(prepared.map((payload) => apiRequest<Created>(typePath(noteType), { method: "POST", body: payload })));
+        const imported = results.filter((result) => result.status === "fulfilled").length;
+        const failed = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
         if (imported > 0) await invalidate();
+        if (failed) showErrorToast(failed.reason, words.importError(files.length));
+        else showToast(words.imported(imported));
+      } catch (error) {
         showErrorToast(error, words.importError(files.length));
       } finally {
         setImporting(false);

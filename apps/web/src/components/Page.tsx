@@ -5,6 +5,7 @@ import { createContext, type MouseEvent, type ReactNode, useContext, useEffect, 
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { useOnline, useRefreshFailed } from "../api/query-client";
 import { cn } from "@/lib/utils";
+import { storedValue, storeValue } from "../lib/stored";
 import { usePanelBeside } from "../entities/use-panel-beside";
 import { Actions, type BarAction } from "./Actions";
 import { backOr, useLeftAt } from "./history-trail";
@@ -55,22 +56,12 @@ const home: PageParent = { to: "/", label: "" };
 
 const recordPanelKey = "nextrole:record-panel";
 
-function readRecordPanelOpen(): boolean {
-  try {
-    return localStorage.getItem(recordPanelKey) !== "closed";
-  } catch {
-    return true;
-  }
-}
-
 function useRecordPanelOpen() {
-  const [open, setOpen] = useState(readRecordPanelOpen);
+  const [open, setOpen] = useState(() => storedValue(recordPanelKey) !== "closed");
   const toggle = () => {
     setOpen((previous) => {
       const next = !previous;
-      try {
-        localStorage.setItem(recordPanelKey, next ? "open" : "closed");
-      } catch {}
+      storeValue(recordPanelKey, next ? "open" : "closed");
       return next;
     });
   };

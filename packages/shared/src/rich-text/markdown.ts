@@ -4,14 +4,19 @@ import { MarkdownManager } from "@tiptap/markdown";
 import { copy } from "../copy/index.js";
 import { parseRichText, type RichTextDoc, richTextExtensions, richTextSchema } from "./rich-text.js";
 
+function plainParagraphs(raw: string, helpers: { createNode: (type: string, attrs?: Record<string, unknown>, content?: JSONContent[]) => JSONContent; createTextNode: (text: string) => JSONContent }) {
+  return raw
+    .trimEnd()
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((line) => helpers.createNode("paragraph", undefined, [helpers.createTextNode(line)]));
+}
+
 function plainBlock(tokenName: string) {
   return Extension.create({
     name: `plain_${tokenName}`,
     markdownTokenName: tokenName,
-    parseMarkdown: (token, helpers) => {
-      const lines = (token.raw ?? "").trimEnd().split(/\r?\n/).filter(Boolean);
-      return lines.map((line) => helpers.createNode("paragraph", undefined, [helpers.createTextNode(line)]));
-    },
+    parseMarkdown: (token, helpers) => plainParagraphs(token.raw ?? "", helpers),
   });
 }
 
@@ -29,8 +34,7 @@ const plainHtml = Extension.create({
   parseMarkdown: (token, helpers) => {
     const raw = token.raw ?? "";
     if (!token.block) return helpers.createTextNode(raw);
-    const lines = raw.trimEnd().split(/\r?\n/).filter(Boolean);
-    return lines.map((line) => helpers.createNode("paragraph", undefined, [helpers.createTextNode(line)]));
+    return plainParagraphs(raw, helpers);
   },
 });
 
@@ -40,7 +44,11 @@ const manager = new MarkdownManager({
   extensions: [...richTextExtensions, ...plainFallbacks],
 });
 
-const blockTypes = new Set(Object.values(richTextSchema.nodes).filter((node) => node.isBlock).map((node) => node.name));
+const blockTypes = new Set(
+  Object.values(richTextSchema.nodes)
+    .filter((node) => node.isBlock)
+    .map((node) => node.name),
+);
 
 function sanitizeNode(node: JSONContent): JSONContent {
   const marks = node.marks?.filter((mark) => !(mark.type === "link" && !isAllowedUri(typeof mark.attrs?.href === "string" ? mark.attrs.href : undefined)));

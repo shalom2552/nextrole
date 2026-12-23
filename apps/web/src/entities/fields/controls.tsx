@@ -102,7 +102,7 @@ export function LongTextControl({ id, name, value, invalid, placeholder, describ
   );
 }
 
-export function RichTextControl({ field, value, invalid, describedBy, placeholder, inPlace, recordId, tint, document, onChange }: FieldControlProps<"richText">) {
+export function RichTextControl({ field, value, invalid, describedBy, placeholder, inPlace, recordId, tint, document, onChange, onCommit }: FieldControlProps<"richText">) {
   return (
     <RichTextEditor
       label={field.label}
@@ -115,6 +115,7 @@ export function RichTextControl({ field, value, invalid, describedBy, placeholde
       recordId={recordId}
       className={inPlace ? undefined : "bg-field-fill"}
       onChange={onChange}
+      onCommit={onCommit ? (next) => void onCommit(next) : undefined}
     />
   );
 }

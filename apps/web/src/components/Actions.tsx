@@ -79,11 +79,12 @@ interface MoreMenuProps {
   actions: readonly MenuEntry[];
   label?: string;
   look?: "outline" | "ghost";
+  size?: "icon" | "icon-sm";
   icon?: LucideIcon;
   trigger?: Record<`data-${string}`, string>;
 }
 
-export function MoreMenu({ actions, label = copy.common.moreActions, look = "outline", icon, trigger }: MoreMenuProps) {
+export function MoreMenu({ actions, label = copy.common.moreActions, look = "outline", size, icon, trigger }: MoreMenuProps) {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const ghost = look === "ghost";
@@ -97,7 +98,18 @@ export function MoreMenu({ actions, label = copy.common.moreActions, look = "out
       onOpenChange={setOpen}
       opener={() => opener.current}
       at={{
-        trigger: <IconButton ref={opener} label={label} tooltip={short} icon={icon ?? EllipsisIcon} variant={look} size={ghost ? "icon-sm" : "icon"} tone={ghost ? "muted" : "default"} {...trigger} />,
+        trigger: (
+          <IconButton
+            ref={opener}
+            label={label}
+            tooltip={short}
+            icon={icon ?? EllipsisIcon}
+            variant={look}
+            size={size ?? (ghost ? "icon-sm" : "icon")}
+            tone={ghost ? "muted" : "default"}
+            {...trigger}
+          />
+        ),
       }}
     />
   );

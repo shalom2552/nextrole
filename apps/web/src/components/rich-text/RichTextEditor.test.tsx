@@ -19,7 +19,7 @@ function notes(...lines: string[]): RichTextDoc {
   return { type: "doc", content: lines.map((line) => ({ type: "paragraph", content: [{ type: "text", text: line }] })) };
 }
 
-function Harness({ initial, onChange }: { initial: RichTextDoc | null; onChange: (doc: RichTextDoc | null) => void }) {
+function Harness({ initial, onChange, onCommit }: { initial: RichTextDoc | null; onChange: (doc: RichTextDoc | null) => void; onCommit?: (doc: RichTextDoc | null) => void }) {
   const [value, setValue] = useState(initial);
   return (
     <RichTextEditor
@@ -29,14 +29,16 @@ function Harness({ initial, onChange }: { initial: RichTextDoc | null; onChange:
         setValue(doc);
         onChange(doc);
       }}
+      onCommit={onCommit}
     />
   );
 }
 
 function renderEditor(initial: RichTextDoc | null) {
   const onChange = vi.fn();
-  const view = render(<Harness initial={initial} onChange={onChange} />);
-  return { onChange, view, textbox: screen.getByRole("textbox", { name: "Notes" }) };
+  const onCommit = vi.fn();
+  const view = render(<Harness initial={initial} onChange={onChange} onCommit={onCommit} />);
+  return { onChange, onCommit, view, textbox: screen.getByRole("textbox", { name: "Notes" }) };
 }
 
 function selectAll(textbox: HTMLElement) {
@@ -475,7 +477,7 @@ test("a link opens on click while reading, places the cursor while typing, and o
 });
 
 test("typing [ ] at the start of a line creates a checkbox item and toggling updates checked", () => {
-  const { textbox, onChange } = renderEditor(null);
+  const { textbox, onChange, onCommit } = renderEditor(null);
   const editor = editorOf(textbox);
 
   act(() => {
@@ -492,10 +494,18 @@ test("typing [ ] at the start of a line creates a checkbox item and toggling upd
     content: [{ type: "taskItem", attrs: { checked: false }, content: [{ type: "paragraph", content: [{ type: "text", text: "Send CV" }] }] }],
   });
 
+  act(() => {
+    editor.commands.blur();
+  });
+  expect(editor.isFocused).toBe(false);
+
   const checkbox = within(textbox).getByRole("checkbox");
   fireEvent.click(checkbox);
 
   expect(onChange.mock.lastCall?.[0].content[0].content[0].attrs.checked).toBe(true);
+  expect(onCommit).toHaveBeenCalledTimes(1);
+  expect(onCommit.mock.lastCall?.[0].content[0].content[0].attrs.checked).toBe(true);
+  expect(editor.isFocused).toBe(false);
 });
 
 function pasteEvent(data: Record<string, string>) {
@@ -606,4 +616,41 @@ test("copying gives markdown as plain text, HTML for rich apps, and keeps mentio
     type: "mention",
     attrs: { id: testId(1), type: "organizations", label: "Acme" },
   });
+});
+
+test("copying a partial selection across items in a numbered list keeps list markers in markdown", () => {
+  const listDoc: RichTextDoc = {
+    type: "doc",
+    content: [
+      {
+        type: "orderedList",
+        content: [
+          { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "First" }] }] },
+          { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Second" }] }] },
+          { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Third" }] }] },
+        ],
+      },
+    ],
+  };
+  const { textbox } = renderEditor(listDoc);
+  const editor = editorOf(textbox);
+  act(() => {
+    editor.commands.focus();
+    editor.commands.setTextSelection({ from: 3, to: 18 });
+  });
+
+  const copied: Record<string, string> = {};
+  const copyEvent = new Event("copy", { bubbles: true, cancelable: true }) as ClipboardEvent;
+  Object.defineProperty(copyEvent, "clipboardData", {
+    value: {
+      clearData: () => {},
+      setData: (type: string, value: string) => {
+        copied[type] = value;
+      },
+    },
+  });
+  fireEvent(textbox, copyEvent);
+
+  expect(copied["text/plain"]).toContain("1. First");
+  expect(copied["text/plain"]).toContain("2. Second");
 });

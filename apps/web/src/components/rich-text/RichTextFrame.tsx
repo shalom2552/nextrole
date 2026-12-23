@@ -21,4 +21,4 @@ export const richTextSize = "text-base md:text-body";
 
 export const richTextEditorContent = `rich-text min-h-rich-text px-card py-rich-text-y outline-none ${richTextSize}`;
 
-export const richTextDocumentContent = "rich-text text-base leading-[1.75] outline-none";
+export const richTextDocumentContent = "rich-text text-base md:text-document-body outline-none";
