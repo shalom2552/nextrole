@@ -68,8 +68,8 @@ interface FieldControlProps<K extends DeclaredFieldKind> {
 
 export type FieldControl<K extends DeclaredFieldKind> = (props: FieldControlProps<K>) => ReactElement;
 
-const fromText = (text: string) => (text === "" ? null : text);
-const asText = (value: unknown) => (typeof value === "string" ? value : "");
+export const fromText = (text: string) => (text === "" ? null : text);
+export const asText = (value: unknown) => (typeof value === "string" ? value : "");
 
 export function TextControl({ id, name, value, invalid, placeholder, describedBy, onChange }: FieldControlProps<"text">) {
   return (
@@ -120,7 +120,7 @@ export function RichTextControl({ field, value, invalid, describedBy, placeholde
   );
 }
 
-const numberOf = (value: unknown) => (typeof value === "number" ? value : null);
+export const numberOf = (value: unknown) => (typeof value === "number" ? value : null);
 
 const localNumber = (value: number) => value.toLocaleString();
 

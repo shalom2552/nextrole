@@ -149,7 +149,7 @@ interface ChoiceMenuProps<V extends string> extends ChoiceViewProps<V> {
   close: PickerClose;
 }
 
-function ChoiceMenu<V extends string>({ label, value, choices, footer, search, clearable, touch, load, close, onPick }: ChoiceMenuProps<V>) {
+export function ChoiceMenu<V extends string>({ label, value, choices, footer, search, clearable, touch, load, close, onPick }: ChoiceMenuProps<V>) {
   const [typed, setTyped] = useState("");
   const name = typed.trim();
   const known = !load?.pending && !load?.failure;

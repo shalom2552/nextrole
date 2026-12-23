@@ -100,7 +100,7 @@ Blocks and the Routine, Tasks and Goals on one editable Calendar (Day, Week, Mon
 - [x] #80 Busy times from another calendar
 - [x] #118 Note page as a document, with markdown in and out
 - [x] #119 Lighter screens: measure drawing speed, then fix what is slow
-- [ ] #122 Edit records from the table
+- [x] #122 Edit records from the table
 - [x] #106 Settings: Calendar (in #29)
 - [x] #38 Mobile quick capture: tick a Block or Task (in #109)
 - [x] #36 Targets auto-counted from activity (in #35)

@@ -34,6 +34,7 @@ export interface PickerSurfaceBase {
   dialogView?: "list" | "form";
   keepOpenOn?: RefObject<HTMLElement | null>;
   onEscape?: () => void;
+  onTabOut?: (back: boolean) => void;
   afterClose?: () => unknown;
   footer?: (inSheet: boolean) => ReactNode;
   children: (inSheet: boolean, close: PickerClose) => ReactNode;
@@ -112,11 +113,13 @@ export function PickerSurface({
   dialogView,
   keepOpenOn,
   onEscape,
+  onTabOut,
   afterClose,
   footer,
   children,
 }: PickerSurfaceProps) {
   const { sheet, touch } = usePickerSheet();
+  const nested = useNestedLayer();
   const stack = useDialogStack();
   const pending = useRef<(() => void) | null>(null);
   const close: PickerClose = (then) => {
@@ -132,10 +135,14 @@ export function PickerSurface({
   };
   const triggerRef = useRef<HTMLButtonElement>(null);
   const tabbedOn = useRef(false);
+  const outside = useRef(false);
   const [content, setContent] = useState<HTMLDivElement | null>(null);
-  const [place, setPlace] = useState<Placement & { open: boolean }>({ open: false });
+  const [place, setPlace] = useState<Placement & { open: boolean }>(() => (open ? { open: true, ...placement(anchor ?? null) } : { open: false }));
   const origin = open ? (anchor ?? triggerRef.current) : null;
-  if (open !== place.open || (origin && !place.side)) setPlace(open ? { open, ...placement(origin) } : { ...place, open });
+  if (open !== place.open || (origin && !place.side)) {
+    if (open) outside.current = false;
+    setPlace(open ? { open, ...placement(origin) } : { ...place, open });
+  }
   useHeldHeight(hold && !sheet ? content : null);
   useBackCloses(open && !sheet ? 1 : 0, close);
 
@@ -172,6 +179,7 @@ export function PickerSurface({
       <PopoverContent
         ref={setContent}
         data-slot={slot}
+        data-nested-popover={nested || undefined}
         {...(popup ? { role: "none" } : { "aria-label": title })}
         align={align}
         onOpenAutoFocus={(event) => {
@@ -183,16 +191,26 @@ export function PickerSurface({
         onInteractOutside={(event) => {
           keepForToast(event);
           if (pressedOn(event, keepOpenOn?.current)) event.preventDefault();
+          const target = event.target;
+          if (!nested && target instanceof Element && target.closest("[data-nested-popover]")) event.preventDefault();
+          if (!event.defaultPrevented) outside.current = true;
         }}
         onEscapeKeyDown={onEscape}
         onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
           if (event.key !== "Tab" || event.defaultPrevented || !leavesBy(event.currentTarget, event.shiftKey)) return;
           event.preventDefault();
           tabbedOn.current = !event.shiftKey;
+          onTabOut?.(event.shiftKey);
           close();
         }}
         onCloseAutoFocus={(event) => {
+          const wasOutside = outside.current;
+          outside.current = false;
           const origin = anchor ?? triggerRef.current;
+          if (closed()) {
+            event.preventDefault();
+            return;
+          }
           if (tabbedOn.current) {
             tabbedOn.current = false;
             const next = origin && tabStops(document.body).find((stop) => follows(origin, stop));
@@ -200,11 +218,12 @@ export function PickerSurface({
               event.preventDefault();
               next.focus();
             }
+          } else if (wasOutside) {
+            event.preventDefault();
           } else if (anchor) {
             event.preventDefault();
             anchor.focus();
           }
-          if (closed()) event.preventDefault();
         }}
         collisionPadding={pageGutter()}
         side={place.side}

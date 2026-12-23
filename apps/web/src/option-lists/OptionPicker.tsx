@@ -131,8 +131,8 @@ export function OptionPicker(props: OptionPickerProps) {
   );
 }
 
-export function OptionPickerMenu(props: OptionPickerProps & { touch: boolean; close?: () => void }) {
-  const list = useOptionList(props.definition);
+export function OptionPickerMenu({ refetchOnMount = true, ...props }: OptionPickerProps & { touch: boolean; close?: () => void; onEdit?: () => void; refetchOnMount?: boolean }) {
+  const list = useOptionList(props.definition, { refetchOnMount });
   return <PickerMenu {...props} options={list.data ?? []} list={list} />;
 }
 

@@ -34,9 +34,10 @@ export function RelationPicker({ types, label, exclude = [], current, trigger, o
 interface RelationMenuProps extends Omit<RelationPickerProps, "trigger"> {
   touch: boolean;
   close: () => void;
+  closeOnPick?: boolean;
 }
 
-function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCreate, onClear, close }: RelationMenuProps) {
+export function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCreate, onClear, close, closeOnPick = true }: RelationMenuProps) {
   const [search, setSearch] = useState("");
   const found = useRecordSearch({ q: search, types });
 
@@ -69,7 +70,8 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
 
   function pick(hit: RecordHit) {
     onPick(hit);
-    close();
+    if (closeOnPick) close();
+    else setSearch("");
   }
 
   function clear() {
@@ -79,7 +81,8 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
 
   function create() {
     onCreate?.(typed);
-    close();
+    if (closeOnPick) close();
+    else setSearch("");
   }
 
   return (

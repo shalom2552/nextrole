@@ -194,6 +194,12 @@ export const lists = {
     newIn: (type: Noun, column: string) => `New ${type.title.one} in ${column}`,
   },
 
+  tableEdit: {
+    editCell: (label: string, name: string) => `Edit ${label} for ${name}`,
+    toggleCell: (label: string, name: string) => `Toggle ${label} for ${name}`,
+    saveError: (label: string) => `Couldn’t save ${quote(label)}.`,
+  },
+
   bulk: {
     selected: (amount: number | string) => `${amount} selected`,
     of: (n: number, total: number) => `${n} of ${total}`,

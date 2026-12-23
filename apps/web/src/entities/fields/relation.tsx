@@ -14,10 +14,20 @@ import { RecordChip } from "./record-chip";
 
 const targetOf = (slug: string) => entityTypeOf(slug) as EntityType;
 
+export function useCreateRelated(target: EntityType, toRelated: ReturnType<typeof useRelatedRecord>, onCreated: (record: RelatedRecord) => void) {
+  const create = useCreateEntity(target);
+  if (!namedByText(target)) return undefined;
+  return (title: string) => {
+    void create
+      .mutateAsync({ [target.titleField]: title })
+      .then(({ data }) => onCreated(toRelated(target, data)))
+      .catch((error: unknown) => showErrorToast(error, copy.records.relation.createError(title)));
+  };
+}
+
 export const RelationControl: FieldControl<"relation"> = ({ id, field, value, related, onRelated, placeholder, invalid, describedBy, required, recordId, onChange }) => {
   const target = targetOf(field.target);
   const self = recordId ? [recordId] : [];
-  const create = useCreateEntity(target);
   const toRelated = useRelatedRecord();
   const [picked, setPicked] = useState<Record<string, RelatedRecord>>({});
   const known = { ...related, ...picked };
@@ -35,15 +45,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
     take(toRelated(target, hit.record));
   }
 
-  async function createNamed(title: string) {
-    try {
-      const { data } = await create.mutateAsync({ [target.titleField]: title });
-      take(toRelated(target, data));
-    } catch (error) {
-      showErrorToast(error, copy.records.relation.createError(title));
-    }
-  }
-  const onCreate = namedByText(target) ? (title: string) => void createNamed(title) : undefined;
+  const onCreate = useCreateRelated(target, toRelated, take);
 
   if (!field.several) {
     const current = ids[0];

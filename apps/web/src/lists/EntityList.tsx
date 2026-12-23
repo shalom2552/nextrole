@@ -32,6 +32,7 @@ import { EntityKanban } from "./EntityKanban";
 import { useCardMoves } from "./use-card-moves";
 import { AddedRows, useKeptPlaces } from "./kept-places";
 import { entityColumns, optionSourceOf, rowDays } from "./entity-columns";
+import { useTableCellEdit } from "./table-cell-edit";
 import { AllHidden, BesideView, hidingOf, useBoard, useListResult } from "./view-body";
 
 const noFields: readonly ListField[] = [];
@@ -61,13 +62,28 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
   const calendar = activeView === "calendar";
   useRefetchWhenDue(data?.records, query.refetch);
   const moves = useCardMoves(builtIn, data?.records);
-  const records = moves.records;
   const today = useToday();
+  const phone = useBelow("md");
+  const { type, fields: columnFields } = data ?? (waiting ? {} : (query.shape ?? {}));
+  const definitionOf = useListDefinitionOf();
+  const name = useMemo(() => (record: EntityRecord) => (type ? (identify ? identify(type, record).oneLine : recordIdentity(type, record).title) : ""), [type, identify]);
+  const tableEdit = useTableCellEdit({
+    type: data?.type,
+    builtIn,
+    fields: data?.fields,
+    state: deferredState ?? state,
+    context: data?.context,
+    today,
+    name,
+    definitionOf,
+    records: moves.records,
+    enabled: !phone && !kanban && !calendar,
+  });
+  const records = tableEdit.records;
   const { result, groups } = useListResult(data, records, deferredState, today);
   const archivedShown = useMemo(() => result?.records.filter(isArchived).length ?? 0, [result]);
   const colorOf = useOptionColors();
   const kept = useKeptPlaces(groups, rowId, `${list.current ?? ""}\n${JSON.stringify(deferredState)}`);
-  const definitionOf = useListDefinitionOf();
   const listContext = data?.context;
   const listOptions = listContext?.options;
   const optionSource = useMemo(() => listOptions && optionSourceOf(listOptions, definitionOf, colorOf), [listOptions, definitionOf, colorOf]);
@@ -85,7 +101,6 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
   const days = useMemo(() => (fields && listContext ? rowDays(fields, [daySort, dayGroup], listContext, today) : undefined), [fields, listContext, daySort, dayGroup, today]);
   const hiddenColumn = useMemo(() => groupHidesColumn(fields ?? noFields, state.group), [fields, state.group]);
   const { field: boardField, board, definition: boardDefinition, title: boardTitle, cards, shownCards, display: boardDisplay } = useBoard(builtIn, data, kept.groups, deferredState, kanban, today);
-  const { type, fields: columnFields } = data ?? (waiting ? {} : (query.shape ?? {}));
   const shownKeys = columnFields
     ? visibleFields(state.columns, columnFields)
         .map((field) => field.key)
@@ -112,9 +127,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
   const rowLink = useCallback((record: EntityRecord) => recordPath(builtIn, record.id), [builtIn]);
   const doneRule = builtIn.done;
   const done = useMemo(() => doneOf(doneRule), [doneRule]);
-  const phone = useBelow("md");
   const shown = useMemo(() => kept.groups && [...new Set(kept.groups.flatMap((group) => group.rows.map(rowId)))], [kept.groups]);
-  const name = useMemo(() => (record: EntityRecord) => (type ? (identify ? identify(type, record).oneLine : recordIdentity(type, record).title) : ""), [type, identify]);
   const panel = useRef<HTMLDivElement>(null);
   const swipes = phone && !list.fixed && !kanban && !calendar;
   const tabIds = useMemo(() => tabsOf(savedViews.data).map((tab) => tab.id), [savedViews.data]);
@@ -246,10 +259,12 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
               lead={rowLead}
               done={done}
               addRow={addRow && <AddedRows onAdded={kept.onAdded}>{addRow}</AddedRows>}
+              cellEdit={tableEdit.cellEdit}
             />
           )}
         </SlidePanel>
       </div>
+      {tableEdit.dialog}
       {pageDefinition && <AddOptionDialog definition={pageDefinition} open={addingOption} onClose={() => setAddingOption(false)} onAdded={(option) => setAddedColumn(option.id)} />}
     </OptionSources>
   );

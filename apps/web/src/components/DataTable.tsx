@@ -14,6 +14,7 @@ import {
   type RefObject,
   type UIEvent,
   useCallback,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -35,6 +36,7 @@ import { useInnerScrollsPage } from "./page-scroller";
 import { SkeletonLines } from "./SkeletonLines";
 import { bandFill, GroupBand, GroupName, groupName } from "./GroupBand";
 import { focusLost } from "@/lib/focus-lost";
+import { follows, tabStops } from "./picker/PickerSurface";
 import { scrollEdges } from "./scroll-edges";
 
 export interface DataTableColumn<Row> {
@@ -67,6 +69,28 @@ export function countOf<Row>(group: Pick<TableGroup<Row>, "rows" | "count">): nu
   return group.count ?? group.rows.length;
 }
 
+export type CellEditMode = "inline" | "toggle" | "popover";
+
+export type CellCloseFocus = "refocus" | "next" | "prev" | "none";
+
+export interface ActiveTableCell<Row> {
+  row: Row;
+  rowId: string;
+  columnId: string;
+  mode: "inline" | "popover";
+  anchor: HTMLElement;
+}
+
+export interface DataTableCellEdit<Row> {
+  mode: (row: Row, columnId: string) => CellEditMode | false;
+  label: (row: Row, columnId: string) => string;
+  checked?: (row: Row, columnId: string) => boolean;
+  canSwitch?: () => boolean;
+  onToggle: (row: Row, columnId: string) => void;
+  renderInline: (cell: ActiveTableCell<Row>, onDone: (focus: CellCloseFocus) => void) => ReactNode;
+  renderPopover: (cell: ActiveTableCell<Row>, onDone: (focus: CellCloseFocus) => void) => ReactNode;
+}
+
 export interface DataTableProps<Row> {
   groups: LoadingQuery<readonly TableGroup<Row>[]>;
   columns: readonly DataTableColumn<Row>[];
@@ -86,6 +110,7 @@ export interface DataTableProps<Row> {
   lead?: ((row: Row) => ReactNode) | undefined;
   done?: ((row: Row) => boolean) | undefined;
   addRow?: ReactNode;
+  cellEdit?: DataTableCellEdit<Row> | undefined;
 }
 
 const oneLine = "h-line leading-(--spacing-line)";
@@ -224,6 +249,7 @@ export function DataTable<Row extends RowData>({
   lead,
   done,
   addRow,
+  cellEdit,
 }: DataTableProps<Row>) {
   const stacked = useBelow("md") || narrow;
   const primary = columns.find((column) => column.primary) ?? columns[0];
@@ -320,7 +346,7 @@ export function DataTable<Row extends RowData>({
             const bare = none && fitContent && !hasAddRow;
             return (
               <>
-                {!bare && <TableRows {...rowsProps} fitContent={fitContent} addRow={addInTable} sort={sort} onSort={onSort} measure={measure} />}
+                {!bare && <TableRows {...rowsProps} fitContent={fitContent} addRow={addInTable} sort={sort} onSort={onSort} measure={measure} cellEdit={cellEdit} />}
                 {none && empty}
               </>
             );
@@ -348,8 +374,15 @@ function useOpenRow<Row>(rowLink: (row: Row) => string) {
   return useCallback(
     (row: Row): RowOpeners => {
       const opens = (event: MouseEvent<HTMLElement>) => {
-        const own = (event.target as Element).closest("a, button, input, select, textarea, label, [role=button]");
-        return !event.defaultPrevented && !(own && event.currentTarget.contains(own)) && !window.getSelection()?.toString();
+        const target = event.target as Element;
+        const own = target.closest("a, button, input, select, textarea, label, [role=button], [data-slot=table-cell-input]");
+        if (event.defaultPrevented || (own && event.currentTarget.contains(own)) || window.getSelection()?.toString()) return false;
+        const editButton = target.closest("td")?.querySelector<HTMLButtonElement>("[data-slot=cell-edit]");
+        if (editButton) {
+          editButton.click();
+          return false;
+        }
+        return true;
       };
       return {
         onClick: (event: MouseEvent<HTMLElement>) => {
@@ -384,7 +417,7 @@ interface RowsProps<Row> {
   done?: ((row: Row) => boolean) | undefined;
 }
 
-const cellPadding = "px-cell-x first:pl-edge last:pr-edge";
+const cellPadding = (boxed = false) => cn("px-cell-x last:pr-edge", boxed ? "first:pl-table-select" : "first:pl-edge");
 
 const pinned = "sticky left-0 z-1";
 
@@ -395,6 +428,7 @@ interface TableRowsProps<Row> extends RowsProps<Row> {
   onSort: ((column: string) => void) | undefined;
   measure: (box: HTMLElement | null) => void;
   loading?: boolean;
+  cellEdit?: DataTableCellEdit<Row> | undefined;
 }
 
 const headIndex = 1;
@@ -409,7 +443,7 @@ export const doneTitle = "text-faint line-through";
 
 const leadSlot = "flex w-row-lead shrink-0 items-center justify-center";
 
-const gutterBox = "absolute inset-y-0 start-0 flex w-edge items-center justify-center";
+const gutterBox = "absolute inset-y-0 start-0 flex w-table-select items-center pl-edge";
 
 function LeadLine({ lead, children }: { lead: ReactNode; children: ReactNode }) {
   if (!lead) return children;
@@ -442,6 +476,22 @@ function nameIfCut({ currentTarget: box }: PointerEvent<HTMLElement>) {
   else box.removeAttribute("title");
 }
 
+function nameIfCutButton({ currentTarget: button }: PointerEvent<HTMLButtonElement>) {
+  const content = button.nextElementSibling;
+  if (!(content instanceof HTMLElement)) return;
+  const cut = [content, ...content.querySelectorAll<HTMLElement>("*")].some((part) => part.scrollWidth > part.clientWidth);
+  if (cut && !content.querySelector("[title]")) button.title = content.textContent ?? "";
+  else button.removeAttribute("title");
+}
+
+type ActiveCellState = Omit<ActiveTableCell<RowData>, "row">;
+
+interface RefocusRequest {
+  rowId: string;
+  columnId: string;
+  step: -1 | 0 | 1;
+}
+
 function TableRows<Row extends RowData>({
   groups,
   primary,
@@ -460,6 +510,7 @@ function TableRows<Row extends RowData>({
   addRow,
   measure,
   loading = false,
+  cellEdit,
 }: TableRowsProps<Row>) {
   const columns = useMemo(() => all.filter((column) => column.id !== groupedBy || column === primary), [all, groupedBy, primary]);
   const definitions = useMemo<ColumnDef<typeof features, Row>[]>(
@@ -491,6 +542,60 @@ function TableRows<Row extends RowData>({
   const openRow = useOpenRow(rowLink);
   const picking = selection?.picking;
   const tableRef = useRef<HTMLTableElement>(null);
+  const [active, setActive] = useState<ActiveCellState | null>(null);
+  const refocus = useRef<RefocusRequest | null>(null);
+  const activeRow = active && cellEdit ? tableRows.get(active.rowId)?.original : undefined;
+  const activeValid =
+    active !== null && cellEdit !== undefined && activeRow !== undefined && cellEdit.mode(activeRow, active.columnId) === active.mode && (active.mode === "inline" || active.anchor.isConnected);
+  const shownActive = activeValid ? active : null;
+  useEffect(() => {
+    if (active !== null && !activeValid) setActive(null);
+  }, [active, activeValid]);
+  useLayoutEffect(() => {
+    const target = refocus.current;
+    if (shownActive !== null || !target) return;
+    refocus.current = null;
+    const buttons = tableRef.current?.querySelectorAll<HTMLButtonElement>("[data-slot=cell-edit]") ?? [];
+    let found: HTMLButtonElement | null = null;
+    for (const button of buttons) {
+      if (button.dataset.rowId === target.rowId && button.dataset.colId === target.columnId) {
+        found = button;
+        break;
+      }
+    }
+    if (!found) {
+      tableRef.current?.querySelector<HTMLElement>("[data-slot=cell-edit], tbody a[href], thead button:not(:disabled), thead [data-select=all]:not(:disabled)")?.focus({ preventScroll: true });
+      return;
+    }
+    if (target.step === 0) {
+      found.focus({ preventScroll: true });
+      return;
+    }
+    const stops = tabStops(document.body);
+    const next = target.step > 0 ? stops.find((stop) => follows(found, stop)) : stops.findLast((stop) => follows(stop, found));
+    (next ?? found).focus({ preventScroll: true });
+  }, [shownActive]);
+  const closeCell = useCallback((id: string, columnId: string, focus: CellCloseFocus) => {
+    setActive((was) => {
+      if (!was || was.rowId !== id || was.columnId !== columnId) return was;
+      if (focus !== "none") {
+        refocus.current = { rowId: was.rowId, columnId: was.columnId, step: focus === "next" ? 1 : focus === "prev" ? -1 : 0 };
+      }
+      return null;
+    });
+  }, []);
+  const activateCell = useCallback(
+    (row: Row, id: string, columnId: string, mode: CellEditMode, button: HTMLButtonElement) => {
+      if (!cellEdit || cellEdit.canSwitch?.() === false) return;
+      if (mode === "toggle") {
+        setActive(null);
+        cellEdit.onToggle(row, columnId);
+        return;
+      }
+      setActive((was) => (was?.rowId === id && was.columnId === columnId && was.mode === "popover" ? null : { rowId: id, columnId, mode, anchor: button }));
+    },
+    [cellEdit],
+  );
   const leadShare = useLeadShare(tableRef, lead !== undefined);
   const fit = fitContent && !loading;
   const widthOf = useCallback((column: DataTableColumn<Row>) => column.minWidth + (column === primary ? leadShare : 0), [primary, leadShare]);
@@ -530,169 +635,180 @@ function TableRows<Row extends RowData>({
   );
 
   return (
-    <Table
-      ref={tableRef}
-      container={scrollsPage}
-      className={cn(fit ? "table-auto" : "table-fixed", "[overflow-anchor:none]")}
-      style={{ minWidth: fit || fits ? undefined : widths }}
-      aria-rowcount={addIndex + items.length}
-      onFocus={onFocus}
-    >
-      {!fit && (
-        <colgroup>
-          {columns.map((column) => (
-            <col key={column.id} style={{ width: `${(widthOf(column) / widths) * 100}%` }} />
-          ))}
-        </colgroup>
-      )}
-      <TableHeader ref={head} className="sticky top-0 z-10 bg-background [&_tr]:border-b-0">
-        {table.getHeaderGroups().map((group) => (
-          <TableRow key={group.id} aria-rowindex={headIndex} className="hover:bg-transparent has-aria-expanded:bg-transparent">
-            {group.headers.map((header) => {
-              const column = columns.find(({ id }) => id === header.column.id);
-              const title = isTitle(header.column.id);
-              const sortable = column?.sortable && onSort;
-              const sorted = sortable && sort?.field === column.id ? sortDirectionFaces[sort.direction] : undefined;
-              return (
-                <TableHead
-                  key={header.id}
-                  aria-sort={sorted?.word}
-                  aria-labelledby={boxed(header.column.id) ? `${id}-title` : undefined}
-                  data-pinned={title || undefined}
-                  className={cn(
-                    "h-table-head text-field-label text-faint shadow-rule-under",
-                    !sortable && "truncate",
-                    column?.numeric && "text-end",
-                    fit && !title && "w-px",
-                    cellPadding,
-                    title && pinned,
-                  )}
-                >
-                  {boxed(header.column.id) && (
-                    <>
-                      {boxes && (
-                        <span data-select-gutter className={gutterBox}>
-                          <SelectAllBox selection={selection} disabled={loading || data.length === 0} />
-                        </span>
-                      )}
-                      {bar}
-                    </>
-                  )}
-                  <LeadLine lead={led(header.column.id) && <span aria-hidden data-row-lead className={leadSlot} />}>
-                    {sortable ? (
-                      <button
-                        type="button"
-                        id={boxed(header.column.id) ? `${id}-title` : undefined}
-                        onClick={() => onSort(column.id)}
-                        className={cn(
-                          "-mx-choice-x flex min-w-0 cursor-pointer items-center gap-sort-gap rounded-item px-choice-x text-start transition-colors hover:text-foreground",
-                          boxed(header.column.id) || led(header.column.id) ? "flex-1" : "w-[calc(100%+2*var(--spacing-choice-x))]",
-                          column.numeric && "flex-row-reverse",
+    <>
+      <Table
+        ref={tableRef}
+        container={scrollsPage}
+        className={cn(fit ? "table-auto" : "table-fixed", "[overflow-anchor:none]")}
+        style={{ minWidth: fit || fits ? undefined : widths }}
+        aria-rowcount={addIndex + items.length}
+        onFocus={onFocus}
+      >
+        {!fit && (
+          <colgroup>
+            {columns.map((column) => (
+              <col key={column.id} style={{ width: `${(widthOf(column) / widths) * 100}%` }} />
+            ))}
+          </colgroup>
+        )}
+        <TableHeader ref={head} className="sticky top-0 z-10 bg-background [&_tr]:border-b-0">
+          {table.getHeaderGroups().map((group) => (
+            <TableRow key={group.id} aria-rowindex={headIndex} className="hover:bg-transparent has-aria-expanded:bg-transparent">
+              {group.headers.map((header) => {
+                const column = columns.find(({ id }) => id === header.column.id);
+                const title = isTitle(header.column.id);
+                const sortable = column?.sortable && onSort;
+                const sorted = sortable && sort?.field === column.id ? sortDirectionFaces[sort.direction] : undefined;
+                return (
+                  <TableHead
+                    key={header.id}
+                    aria-sort={sorted?.word}
+                    aria-labelledby={boxed(header.column.id) ? `${id}-title` : undefined}
+                    data-pinned={title || undefined}
+                    className={cn(
+                      "h-table-head text-field-label text-faint shadow-rule-under",
+                      !sortable && "truncate",
+                      column?.numeric && "text-end",
+                      fit && !title && "w-px",
+                      cellPadding(boxes),
+                      title && pinned,
+                    )}
+                  >
+                    {boxed(header.column.id) && (
+                      <>
+                        {boxes && (
+                          <span data-select-gutter className={gutterBox}>
+                            <SelectAllBox selection={selection} disabled={loading || data.length === 0} />
+                          </span>
                         )}
-                      >
-                        <span className="truncate">
+                        {bar}
+                      </>
+                    )}
+                    <LeadLine lead={led(header.column.id) && <span aria-hidden data-row-lead className={leadSlot} />}>
+                      {sortable ? (
+                        <button
+                          type="button"
+                          id={boxed(header.column.id) ? `${id}-title` : undefined}
+                          onClick={() => onSort(column.id)}
+                          className={cn(
+                            "-mx-choice-x flex min-w-0 cursor-pointer items-center gap-sort-gap rounded-item px-choice-x text-start transition-colors hover:text-foreground",
+                            boxed(header.column.id) || led(header.column.id) ? "flex-1" : "w-[calc(100%+2*var(--spacing-choice-x))]",
+                            column.numeric && "flex-row-reverse",
+                          )}
+                        >
+                          <span className="truncate">
+                            <table.FlexRender header={header} />
+                          </span>
+                          {sorted && <sorted.icon aria-hidden className="size-sort-arrow shrink-0" />}
+                        </button>
+                      ) : boxed(header.column.id) ? (
+                        <span id={`${id}-title`} className="truncate">
                           <table.FlexRender header={header} />
                         </span>
-                        {sorted && <sorted.icon aria-hidden className="size-sort-arrow shrink-0" />}
-                      </button>
-                    ) : boxed(header.column.id) ? (
-                      <span id={`${id}-title`} className="truncate">
+                      ) : (
                         <table.FlexRender header={header} />
-                      </span>
-                    ) : (
-                      <table.FlexRender header={header} />
-                    )}
-                  </LeadLine>
-                </TableHead>
-              );
-            })}
-          </TableRow>
-        ))}
-      </TableHeader>
-      {hasAddRow && (
-        <tbody ref={addBody} data-slot="table-add-body">
-          <tr aria-rowindex={addIndex} className="border-b">
-            <td colSpan={columns.length} className="p-0">
-              {addRow}
-            </td>
-          </tr>
-        </tbody>
-      )}
-      {loading && (
-        <TableBody role="status" aria-label={copy.common.loadingLabel}>
-          {loadingRows.map((row) => (
-            <TableRow key={row} aria-hidden className="h-table-row hover:bg-transparent">
-              {columns.map((column) => (
-                <TableCell key={column.id} data-pinned={isTitle(column.id) || undefined} className={cn("py-0", cellPadding, isTitle(column.id) && pinned)}>
-                  <div className={cn(oneLine, "flex items-center", led(column.id) && boxedLine)}>
-                    <LeadLine lead={led(column.id) && <span aria-hidden data-row-lead className={leadSlot} />}>
-                      <Skeleton className="h-loading-line w-loading-value max-w-full" />
+                      )}
                     </LeadLine>
-                  </div>
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableBody>
-      )}
-      {shown.groups.map(({ group: index, before, band: bandItem, bandGap, rows }) => {
-        const group = groups[index];
-        if (!group) return null;
-        return (
-          <Fragment key={group.key ?? ""}>
-            {before > 0 && <tbody aria-hidden>{spacer(before, "before")}</tbody>}
-            <TableBody>
-              {bandItem && group.label !== null ? (
-                <tr
-                  ref={virtualizer.measureElement}
-                  data-index={bandItem.index}
-                  data-kind="band"
-                  aria-rowindex={firstIndex + bandItem.index}
-                  className={cn(index > 0 ? "border-y" : "border-b", bandFill)}
-                >
-                  <th colSpan={columns.length} scope="rowgroup" aria-labelledby={groupName(`${id}${index}`)} className={cn("py-0 text-start", cellPadding)}>
-                    <div className="sticky left-edge flex w-fit max-w-full min-w-0 items-center gap-group-gap">
-                      <GroupName id={`${id}${index}`} label={group.label} count={countOf(group)} color={group.color} />
-                    </div>
-                  </th>
-                </tr>
-              ) : (
-                bandGap > 0 && spacer(bandGap, "band")
-              )}
-              {rows.map((part) => {
-                if (isGap(part)) return spacer(part.gap, part.key);
-                const item = items[part.index];
-                const row = item?.kind === "row" ? tableRows.get(rowId(item.row)) : undefined;
-                return (
-                  item?.kind === "row" &&
-                  row && (
-                    <BodyRow
-                      key={row.id}
-                      row={row}
-                      index={part.index}
-                      firstIndex={firstIndex}
-                      measure={virtualizer.measureElement}
-                      columns={definitions}
-                      original={item.row}
-                      selected={selection?.has(row.id) ?? false}
-                      titleId={primary?.id}
-                      blank={blank}
-                      numeric={numeric}
-                      picking={picking}
-                      openRow={openRow}
-                      lead={lead}
-                      boxed={boxes}
-                      maxWidths={maxWidths}
-                    />
-                  )
+                  </TableHead>
                 );
               })}
-            </TableBody>
-          </Fragment>
-        );
-      })}
-      {shown.after > 0 && <tbody aria-hidden>{spacer(shown.after, "after")}</tbody>}
-    </Table>
+            </TableRow>
+          ))}
+        </TableHeader>
+        {hasAddRow && (
+          <tbody ref={addBody} data-slot="table-add-body">
+            <tr aria-rowindex={addIndex} className="border-b">
+              <td colSpan={columns.length} className="p-0">
+                {addRow}
+              </td>
+            </tr>
+          </tbody>
+        )}
+        {loading && (
+          <TableBody role="status" aria-label={copy.common.loadingLabel}>
+            {loadingRows.map((row) => (
+              <TableRow key={row} aria-hidden className="h-table-row hover:bg-transparent">
+                {columns.map((column) => (
+                  <TableCell key={column.id} data-pinned={isTitle(column.id) || undefined} className={cn("py-0", cellPadding(boxes), isTitle(column.id) && pinned)}>
+                    <div className={cn(oneLine, "flex items-center", led(column.id) && boxedLine)}>
+                      <LeadLine lead={led(column.id) && <span aria-hidden data-row-lead className={leadSlot} />}>
+                        <Skeleton className="h-loading-line w-loading-value max-w-full" />
+                      </LeadLine>
+                    </div>
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        )}
+        {shown.groups.map(({ group: index, before, band: bandItem, bandGap, rows }) => {
+          const group = groups[index];
+          if (!group) return null;
+          return (
+            <Fragment key={group.key ?? ""}>
+              {before > 0 && <tbody aria-hidden>{spacer(before, "before")}</tbody>}
+              <TableBody>
+                {bandItem && group.label !== null ? (
+                  <tr
+                    ref={virtualizer.measureElement}
+                    data-index={bandItem.index}
+                    data-kind="band"
+                    aria-rowindex={firstIndex + bandItem.index}
+                    className={cn(index > 0 ? "border-y" : "border-b", bandFill)}
+                  >
+                    <th colSpan={columns.length} scope="rowgroup" aria-labelledby={groupName(`${id}${index}`)} className={cn("py-0 text-start", cellPadding())}>
+                      <div className="sticky left-edge flex w-fit max-w-full min-w-0 items-center gap-group-gap">
+                        <GroupName id={`${id}${index}`} label={group.label} count={countOf(group)} color={group.color} />
+                      </div>
+                    </th>
+                  </tr>
+                ) : (
+                  bandGap > 0 && spacer(bandGap, "band")
+                )}
+                {rows.map((part) => {
+                  if (isGap(part)) return spacer(part.gap, part.key);
+                  const item = items[part.index];
+                  const row = item?.kind === "row" ? tableRows.get(rowId(item.row)) : undefined;
+                  return (
+                    item?.kind === "row" &&
+                    row && (
+                      <BodyRow
+                        key={row.id}
+                        row={row}
+                        index={part.index}
+                        firstIndex={firstIndex}
+                        measure={virtualizer.measureElement}
+                        columns={definitions}
+                        original={item.row}
+                        selected={selection?.has(row.id) ?? false}
+                        titleId={primary?.id}
+                        blank={blank}
+                        numeric={numeric}
+                        picking={picking}
+                        openRow={openRow}
+                        lead={lead}
+                        boxed={boxes}
+                        maxWidths={maxWidths}
+                        cellEdit={cellEdit}
+                        editing={shownActive?.rowId === row.id ? shownActive : undefined}
+                        onActivate={activateCell}
+                        onCloseCell={closeCell}
+                      />
+                    )
+                  );
+                })}
+              </TableBody>
+            </Fragment>
+          );
+        })}
+        {shown.after > 0 && <tbody aria-hidden>{spacer(shown.after, "after")}</tbody>}
+      </Table>
+      {cellEdit &&
+        shownActive &&
+        shownActive.mode === "popover" &&
+        activeRow &&
+        cellEdit.renderPopover({ ...shownActive, row: activeRow }, (focus) => closeCell(shownActive.rowId, shownActive.columnId, focus))}
+    </>
   );
 }
 
@@ -712,6 +828,10 @@ interface BodyRowProps<Row extends RowData> {
   lead: ((row: Row) => ReactNode) | undefined;
   boxed: boolean;
   maxWidths: ReadonlyMap<string, number> | undefined;
+  cellEdit: DataTableCellEdit<Row> | undefined;
+  editing: ActiveCellState | undefined;
+  onActivate: (row: Row, id: string, columnId: string, mode: CellEditMode, button: HTMLButtonElement) => void;
+  onCloseCell: (id: string, columnId: string, focus: CellCloseFocus) => void;
 }
 
 function sameRow(before: BodyRowProps<RowData>, after: BodyRowProps<RowData>) {
@@ -733,6 +853,10 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({
   lead,
   boxed,
   maxWidths,
+  cellEdit,
+  editing,
+  onActivate,
+  onCloseCell,
 }: BodyRowProps<Row>) {
   return (
     <TableRow
@@ -754,23 +878,55 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({
             {lead(original)}
           </span>
         );
+        const editMode = !title && cellEdit ? cellEdit.mode(original, cell.column.id) : false;
+        const isEditing = editMode !== false && editing?.columnId === cell.column.id;
+        const isInline = isEditing && editing.mode === "inline";
+        const isPopoverOpen = isEditing && editing.mode === "popover";
         return (
-          <TableCell key={cell.id} data-pinned={title || undefined} className={cn("py-0 text-body", maxWidths && !title && "w-px", cellPadding, title && pinned)}>
+          <TableCell key={cell.id} data-pinned={title || undefined} className={cn("py-0 text-body", maxWidths && !title && "w-px", cellPadding(boxed), title ? pinned : editMode && "relative")}>
             {title && picking && boxed && (
               <span data-select-gutter className={gutterBox}>
                 <RowBox picking={picking} row={original} id={row.id} checked={selected} />
               </span>
             )}
-            <div
-              data-blank={blank.has(cell.column.id) || undefined}
-              style={cap !== undefined ? (title ? { width: 0, minWidth: `max(100%,${cap}px)` } : { maxWidth: cap }) : undefined}
-              className={cn(title ? oneLine : oneLineClipped, led && boxedLine, numeric.has(cell.column.id) && cn("text-end", maxWidths && "ms-auto"))}
-              onPointerEnter={title ? undefined : nameIfCut}
-            >
-              <LeadLine lead={led}>
-                <FlexRender cell={cell} />
-              </LeadLine>
-            </div>
+            {isInline && cellEdit ? (
+              cellEdit.renderInline({ ...editing, row: original }, (focus) => onCloseCell(row.id, cell.column.id, focus))
+            ) : (
+              <>
+                {editMode && cellEdit && (
+                  <button
+                    type="button"
+                    data-slot="cell-edit"
+                    data-cursor={editMode === "inline" ? "text" : "pointer"}
+                    data-row-id={row.id}
+                    data-col-id={cell.column.id}
+                    aria-label={cellEdit.label(original, cell.column.id)}
+                    aria-pressed={editMode === "toggle" ? cellEdit.checked?.(original, cell.column.id) : undefined}
+                    aria-expanded={editMode === "popover" ? isPopoverOpen : undefined}
+                    onPointerEnter={nameIfCutButton}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onActivate(original, row.id, cell.column.id, editMode, event.currentTarget);
+                    }}
+                  />
+                )}
+                <div
+                  data-blank={blank.has(cell.column.id) || undefined}
+                  style={cap !== undefined ? (title ? { width: 0, minWidth: `max(100%,${cap}px)` } : { maxWidth: cap }) : undefined}
+                  className={cn(
+                    title ? oneLine : oneLineClipped,
+                    led && boxedLine,
+                    numeric.has(cell.column.id) && cn("text-end", maxWidths && "ms-auto"),
+                    editMode && "pointer-events-none relative [&_a]:pointer-events-auto [&_[data-more-count]]:pointer-events-auto",
+                  )}
+                  onPointerEnter={title || editMode ? undefined : nameIfCut}
+                >
+                  <LeadLine lead={led}>
+                    <FlexRender cell={cell} />
+                  </LeadLine>
+                </div>
+              </>
+            )}
           </TableCell>
         );
       })}
