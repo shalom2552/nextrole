@@ -56,7 +56,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 Screens compose shared pieces and never re-implement them: find one by name under `apps/web/src/`. (user)
 
 - Text inputs take `nativeInput` and a scoped `inputName`, never per field, so autofill stays off. (user)
-- Every visual value is a token in `apps/web/src/index.css`; colors a user picks come from Colors. (user)
+- Every visual value is a token in `apps/web/src/index.css` and `apps/web/src/lib/utils.ts`; colors a user picks come from Colors. (user)
 - A new area that scrolls gets its own attribute in `page-scroller.ts`.
 - A Task's tick (`TaskTick`) is round, so it never reads as the square select box.
 - Rows hold their places after a tick or edit until the list loads again, so nothing jumps under the finger: `useKeptPlaces`, `useSteadyOrder`.
