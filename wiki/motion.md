@@ -17,7 +17,12 @@ _Topic page, cap 80. How things move here and why; the pieces are in the code._
 | Durations and easings from the tokens | `timing`, `easingOf` in `settings/motion.ts` |
 | Grow or shrink a box | `slideHeight`, `slideHeightFrom`, `useHeightSlide`, `slideWidthFrom`, `useWidthSlide` in `components/height-motion.ts` |
 | Content folding open in place | `FoldWell` in `components/FoldWell.tsx` |
+| Clamped text with fading mask | `Fold`, `FoldContent`, `FoldTrigger` in `components/Fold.tsx`, `FoldButton` in `components/FoldButton.tsx` |
+| Scroll edge fade masks | `useScrollEdges`, `useSidewaysWheel` in `components/scroll-edges.ts` |
 | Sliding highlight | `useSlidingThumb` in `components/sliding-thumb.tsx` |
+| Horizontal tab or page slide | `TabPages`, `SlidePanel` in `components/TabPages.tsx`, `useTabSlide`, `useSlides` in `components/tab-slide.ts` |
+| Touch swipe and page snapping | `usePager` in `components/pager.ts`, `pageTurn` in `components/swipe.ts` |
+| Move a mounted node without remounting | `useMovingNode`, `MovingPlace` in `components/moving-node.tsx` |
 | Items sliding to a new place | `useFlip` in `components/use-flip.ts` |
 | Crossfade between two icons | `IconSwap` in `components/IconSwap.tsx` |
 | Pulse a confirmation mark once | `useConfirmPulse` in `components/confirm-pulse.ts` |
