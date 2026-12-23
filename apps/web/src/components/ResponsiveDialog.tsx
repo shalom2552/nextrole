@@ -468,7 +468,7 @@ export function ResponsiveDialog({
           dock,
         )
       ) : mobile ? (
-        <Drawer open={open} onOpenChange={dismiss} closeThreshold={1 / 8} repositionInputs={false} autoFocus={focusFirstOnPhone}>
+        <Drawer open={open} onOpenChange={dismiss} closeThreshold={1 / 8} scrollLockTimeout={0} repositionInputs={false} autoFocus={focusFirstOnPhone}>
           <DrawerContent
             ref={contentRef}
             aria-describedby={describedBy}
