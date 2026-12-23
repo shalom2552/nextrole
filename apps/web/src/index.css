@@ -2454,6 +2454,18 @@ html {
   inset-inline-end: 0;
   animation: side-panel-out var(--duration-surface) var(--ease-out) forwards;
 }
+@container main (width >= --theme(--container-record-panel-beside)) {
+  [data-slot="record-panel"][data-animated] {
+    animation: side-panel-in var(--duration-surface) var(--ease-out);
+  }
+  [data-slot="record-panel"][data-state="closed"] {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: var(--spacing-record-panel);
+    animation: side-panel-out var(--duration-surface) var(--ease-out) forwards;
+  }
+}
 [data-slot="fold-well"] {
   display: grid;
   grid-template-rows: minmax(0, 1fr);

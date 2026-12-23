@@ -7,6 +7,7 @@ import { useOnline, useRefreshFailed } from "../api/query-client";
 import { cn } from "@/lib/utils";
 import { storedValue, storeValue } from "../lib/stored";
 import { usePanelBeside } from "../entities/use-panel-beside";
+import { useExit } from "../hooks/use-exit";
 import { rootFontSize } from "../hooks/use-main-reaches";
 import { Actions, type BarAction } from "./Actions";
 import { backOr, useLeftAt } from "./history-trail";
@@ -60,14 +61,16 @@ const recordPanelKey = "nextrole:record-panel";
 
 function useRecordPanelOpen() {
   const [open, setOpen] = useState(() => storedValue(recordPanelKey) !== "closed");
+  const [toggled, setToggled] = useState(false);
   const toggle = () => {
+    setToggled(true);
     setOpen((previous) => {
       const next = !previous;
       storeValue(recordPanelKey, next ? "open" : "closed");
       return next;
     });
   };
-  return [open, toggle] as const;
+  return [open, toggle, toggled] as const;
 }
 
 export function Page({ title, subtitle, documentTitle, parent, actions = [], children, ...layout }: PageProps) {
@@ -78,7 +81,7 @@ export function Page({ title, subtitle, documentTitle, parent, actions = [], chi
   const [header, setHeader] = useState<HTMLElement | null>(null);
   const crowded = useCrowdedBar(header);
   const beside = usePanelBeside();
-  const [panelOpen, togglePanel] = useRecordPanelOpen();
+  const [panelOpen, togglePanel, panelToggled] = useRecordPanelOpen();
   const panelId = useId();
   const hasPanel = layout.layout === "record" && Boolean(layout.panel);
   const showToggle = hasPanel && beside;
@@ -138,7 +141,7 @@ export function Page({ title, subtitle, documentTitle, parent, actions = [], chi
       {layout.layout === "config" ? (
         <ConfigPage nav={layout.nav}>{children}</ConfigPage>
       ) : layout.layout === "record" ? (
-        <RecordColumns panel={showPanel ? layout.panel : undefined} panelId={panelId} document={layout.document}>
+        <RecordColumns panel={showPanel ? layout.panel : undefined} panelId={panelId} animated={panelToggled && beside} document={layout.document}>
           {children}
         </RecordColumns>
       ) : layout.layout === "dashboard" ? (
@@ -178,15 +181,16 @@ function useCrowdedBar(header: HTMLElement | null) {
   return crowded;
 }
 
-function RecordColumns({ panel, panelId, document = false, children }: { panel?: ReactNode; panelId: string; document?: boolean; children: ReactNode }) {
+function RecordColumns({ panel, panelId, animated = false, document = false, children }: { panel?: ReactNode; panelId: string; animated?: boolean; document?: boolean; children: ReactNode }) {
+  const exit = useExit(panel ?? null);
   const scrollBeside = "@record-panel-beside/main:min-h-0 @record-panel-beside/main:overflow-y-auto";
   return (
     <div
       data-slot="record-columns"
-      data-has-panel={panel ? "" : undefined}
+      data-has-panel={exit.value !== null ? "" : undefined}
       className={cn(
-        "grid flex-1 grid-cols-[minmax(0,1fr)] @record-panel-beside/main:min-h-0",
-        panel ? "grid-rows-[auto_1fr] @record-panel-beside/main:grid-cols-[minmax(0,1fr)_var(--spacing-record-panel)] @record-panel-beside/main:grid-rows-1" : "grid-rows-[1fr]",
+        "relative grid flex-1 grid-cols-[minmax(0,1fr)] overflow-x-clip @record-panel-beside/main:min-h-0",
+        exit.shown ? "grid-rows-[auto_1fr] @record-panel-beside/main:grid-cols-[minmax(0,1fr)_var(--spacing-record-panel)] @record-panel-beside/main:grid-rows-1" : "grid-rows-[1fr]",
       )}
     >
       <div {...recordMainScrollerProps} className={cn("relative min-w-0", scrollBeside)}>
@@ -199,18 +203,20 @@ function RecordColumns({ panel, panelId, document = false, children }: { panel?:
           {children}
         </div>
       </div>
-      {panel && (
+      {exit.value !== null && (
         <aside
+          {...exit.props}
           id={panelId}
           {...recordPanelScrollerProps}
           data-slot="record-panel"
+          data-animated={animated || undefined}
           className={cn(
             "relative flex min-w-0 flex-col gap-cards border-t bg-panel-tint px-edge pt-record-panel-y pb-record-phone-bottom md:pb-record-panel-bottom @record-panel-beside/main:border-t-0 @record-panel-beside/main:border-l @record-panel-beside/main:px-record-panel-x",
             scrollBeside,
             "@record-panel-beside/main:*:shrink-0",
           )}
         >
-          {panel}
+          {exit.value}
         </aside>
       )}
     </div>

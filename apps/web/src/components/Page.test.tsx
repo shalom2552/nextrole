@@ -290,3 +290,30 @@ test("on a phone the record side panel stays visible below the body with no togg
   expect(screen.queryByRole("button", { name: copy.common.components.record.hidePanel })).toBeNull();
   expect(screen.queryByRole("button", { name: copy.common.components.record.showPanel })).toBeNull();
 });
+
+test("on wide screens toggling the record side panel animates out until animationend and animates back in, without sliding on initial load", async () => {
+  window.innerWidth = desktopWidth;
+  panelBeside();
+  Object.defineProperty(HTMLElement.prototype, "getAnimations", { configurable: true, value: () => [{} as Animation] });
+  try {
+    renderRecordWithPanel();
+    await screen.findByText("Side details");
+    const panel = document.querySelector<HTMLElement>('[data-slot="record-panel"]');
+    expect(panel?.hasAttribute("data-animated")).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: copy.common.components.record.hidePanel }));
+    const closing = document.querySelector<HTMLElement>('[data-slot="record-panel"]');
+    expect(closing?.dataset.state).toBe("closed");
+    expect(closing?.hasAttribute("inert")).toBe(true);
+
+    fireEvent(closing as HTMLElement, new Event("webkitAnimationEnd", { bubbles: true }));
+    expect(document.querySelector('[data-slot="record-panel"]')).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: copy.common.components.record.showPanel }));
+    const reopened = document.querySelector<HTMLElement>('[data-slot="record-panel"]');
+    expect(reopened?.dataset.state).toBe("open");
+    expect(reopened?.hasAttribute("data-animated")).toBe(true);
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, "getAnimations");
+  }
+});
