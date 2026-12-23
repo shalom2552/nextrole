@@ -7,6 +7,7 @@ import { useOnline, useRefreshFailed } from "../api/query-client";
 import { cn } from "@/lib/utils";
 import { storedValue, storeValue } from "../lib/stored";
 import { usePanelBeside } from "../entities/use-panel-beside";
+import { rootFontSize } from "../hooks/use-main-reaches";
 import { Actions, type BarAction } from "./Actions";
 import { backOr, useLeftAt } from "./history-trail";
 import { SectionDescription, WithSidePanel } from "./page-parts";
@@ -180,6 +181,8 @@ function RecordColumns({ panel, panelId, document = false, children }: { panel?:
   const scrollBeside = "@record-panel-beside/main:min-h-0 @record-panel-beside/main:overflow-y-auto";
   return (
     <div
+      data-slot="record-columns"
+      data-has-panel={panel ? "" : undefined}
       className={cn(
         "grid flex-1 grid-cols-[minmax(0,1fr)] @record-panel-beside/main:min-h-0",
         panel ? "grid-rows-[auto_1fr] @record-panel-beside/main:grid-cols-[minmax(0,1fr)_var(--spacing-record-panel)] @record-panel-beside/main:grid-rows-1" : "grid-rows-[1fr]",
@@ -220,9 +223,15 @@ function DashboardFrame({ onContentWidth, children }: { onContentWidth: (width: 
   const scrollsPage = useInnerScrollsPage();
   useLayoutEffect(() => {
     if (!frame || !scroller || !content) return;
+    let cachedRem = 0;
+    let cap = Number.POSITIVE_INFINITY;
     const update = () => {
+      const rem = rootFontSize();
+      if (rem !== cachedRem) {
+        cachedRem = rem;
+        cap = Number.parseFloat(getComputedStyle(content).maxWidth) || Number.POSITIVE_INFINITY;
+      }
       const scrollbar = Math.max(0, scroller.offsetWidth - scroller.clientWidth);
-      const cap = Number.parseFloat(getComputedStyle(content).maxWidth) || Number.POSITIVE_INFINITY;
       onContentWidth(Math.min(frame.clientWidth - scrollbar, cap));
     };
     update();

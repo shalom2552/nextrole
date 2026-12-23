@@ -1,4 +1,5 @@
 import {
+  type BlockTimes,
   clockMinutes,
   copy,
   type DatedItem,
@@ -203,35 +204,59 @@ function CalendarDays({ settings }: { settings: Settings }) {
     if (listing && day === today) frame.current?.querySelector("[data-slot=calendar-list]")?.scrollTo({ top: 0 });
     return navigate({ to: calendarPath, search: viewOnly, replace: true, resetScroll: false });
   };
-  const pagerOptions = { can: () => !listing && !editing.unsaved };
+  const pagerOptions = { can: () => !listing && !editing.unsaved, scope: view };
   const goStep = (by: Step) =>
     navigate({ to: calendarPath, search: (current: Search) => ({ ...viewOnly(current), day: shape.step(dayFromSearch(current, today), by) }), replace: true, resetScroll: false });
   const [switched, setSwitched] = useState<CalendarView | null>(null);
-  const pickView = (picked: CalendarView, on = picked === "day" ? (editing.blockDay ?? (month ? lead : null)) : null, push = false) => {
-    setSwitched(picked);
-    void navigate({
-      to: calendarPath,
-      search: (current: Search) => ({ ...current, view: picked, ...(on && { day: on }) }),
-      state: true,
-      replace: !push,
-      resetScroll: false,
-    });
-  };
+  const pickView = useCallback(
+    (picked: CalendarView, on = picked === "day" ? (editing.blockDay ?? (month ? lead : null)) : null, push = false) => {
+      setSwitched(picked);
+      void navigate({
+        to: calendarPath,
+        search: (current: Search) => ({ ...current, view: picked, ...(on && { day: on }) }),
+        state: true,
+        replace: !push,
+        resetScroll: false,
+      });
+    },
+    [editing.blockDay, month, lead, navigate],
+  );
   const panelShown = docks && !editing.open && shownExternal === null && !listing && !month;
   const [panelPick, setPanelPick] = useState({ start, day: lead });
   const panelDay = panelPick.start === start && days.includes(panelPick.day) ? panelPick.day : lead;
   const pickPanelDay = useCallback((picked: string) => setPanelPick({ start, day: picked }), [start]);
-  const openTasks = useCallback<CalendarHead["openTasks"]>((on, anchor, overBlocks) => (panelShown ? pickPanelDay(on) : press(on, anchor, overBlocks)), [panelShown, pickPanelDay, press]);
+  const taskOpener = useRef({ panelShown, pickPanelDay });
+  taskOpener.current = { panelShown, pickPanelDay };
+  const openTasks = useCallback<CalendarHead["openTasks"]>((on, anchor, overBlocks) => (taskOpener.current.panelShown ? taskOpener.current.pickPanelDay(on) : press(on, anchor, overBlocks)), [press]);
   const noteDrill = useDrilledFocus();
-  const drill = (on: string, opener: HTMLElement) => {
-    noteDrill(on, opener);
-    pickView("day", on, true);
-  };
+  const drill = useCallback(
+    (on: string, opener: HTMLElement) => {
+      noteDrill(on, opener);
+      pickView("day", on, true);
+    },
+    [noteDrill, pickView],
+  );
   const monthAdd = useMemo(
     () => ({ block: editing.addOn, task: tasksShown ? (on: string, anchor: HTMLElement) => setOpenDay({ day: on, anchor, open: true, overBlocks: false, adding: true }) : undefined }),
     [editing.addOn, tasksShown],
   );
-  const head: CalendarHead = { openDay: oneDay ? undefined : drill, openMore: press, openTasks, look: headLook };
+  const head = useMemo<CalendarHead>(() => ({ openDay: oneDay ? undefined : drill, openMore: press, openTasks, look: headLook }), [oneDay, drill, press, openTasks, headLook]);
+  const gridOnOpen = editing.grid.onOpen;
+  const gridOnDraft = editing.grid.onDraft;
+  const onOpenItem = useCallback(
+    (item: DatedItem) => {
+      setOpenExternal(null);
+      gridOnOpen(item);
+    },
+    [gridOnOpen],
+  );
+  const onDraftItem = useCallback(
+    (times: BlockTimes) => {
+      setOpenExternal(null);
+      gridOnDraft?.(times);
+    },
+    [gridOnDraft],
+  );
   const sheet = useMemo(() => {
     if (!openDay) return null;
     const { chips, tasks } = headDays(items, [openDay.day], timeZone, openDay.overBlocks).get(openDay.day) ?? { chips: [], tasks: [] };
@@ -455,14 +480,8 @@ function CalendarDays({ settings }: { settings: Settings }) {
               selectedExternal={shownExternal?.id ?? null}
               onOpenExternal={openExternalEvent}
               {...editing.grid}
-              onOpen={(item) => {
-                setOpenExternal(null);
-                editing.grid.onOpen(item);
-              }}
-              onDraft={(times) => {
-                setOpenExternal(null);
-                editing.grid.onDraft?.(times);
-              }}
+              onOpen={onOpenItem}
+              onDraft={onDraftItem}
             />
           )}
         </div>

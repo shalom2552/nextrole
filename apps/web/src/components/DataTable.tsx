@@ -234,10 +234,29 @@ export function DataTable<Row extends RowData>({
   const [more, setMore] = useState("");
   const drawn = useMemo(() => groups.data?.filter((group) => group.rows.length > 0) ?? [], [groups.data]);
   const frame = useRef<HTMLDivElement>(null);
+  const measured = useRef({ gx: "", gy: "", boxWidth: "" });
   const measure = useCallback((box: HTMLElement | null) => {
-    frame.current?.style.setProperty("--table-gutter-x", box ? `${box.offsetWidth - box.clientWidth}px` : null);
-    frame.current?.style.setProperty("--table-gutter-y", box ? `${box.offsetHeight - box.clientHeight}px` : null);
-    frame.current?.style.setProperty("--table-box", box ? `${box.clientWidth}px` : null);
+    const el = frame.current;
+    const gx = box ? `${box.offsetWidth - box.clientWidth}px` : "";
+    const gy = box ? `${box.offsetHeight - box.clientHeight}px` : "";
+    const boxWidth = box ? `${box.clientWidth}px` : "";
+    if (el) {
+      if (measured.current.gx !== gx) {
+        measured.current.gx = gx;
+        el.style.setProperty("--table-gutter-x", gx || null);
+      }
+      if (measured.current.gy !== gy) {
+        measured.current.gy = gy;
+        el.style.setProperty("--table-gutter-y", gy || null);
+      }
+      const addBody = el.querySelector<HTMLElement>("[data-slot=table-add-body]");
+      if (addBody && measured.current.boxWidth !== boxWidth) {
+        measured.current.boxWidth = boxWidth;
+        addBody.style.setProperty("--table-box", boxWidth || null);
+      } else if (!addBody) {
+        measured.current.boxWidth = "";
+      }
+    }
     setMore(box ? scrollEdges(box) : "");
   }, []);
   const scrolled = (event: UIEvent<HTMLElement>) => {
@@ -591,7 +610,7 @@ function TableRows<Row extends RowData>({
         ))}
       </TableHeader>
       {hasAddRow && (
-        <tbody ref={addBody}>
+        <tbody ref={addBody} data-slot="table-add-body">
           <tr aria-rowindex={addIndex} className="border-b">
             <td colSpan={columns.length} className="p-0">
               {addRow}

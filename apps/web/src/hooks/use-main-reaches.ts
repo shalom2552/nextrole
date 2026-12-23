@@ -1,5 +1,9 @@
 import { type RefObject, useLayoutEffect, useState } from "react";
 
+export function rootFontSize(): number {
+  return Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+}
+
 export function tokenWidth(token: string): number {
   const root = getComputedStyle(document.documentElement);
   return Number.parseFloat(root.getPropertyValue(token)) * Number.parseFloat(root.fontSize);

@@ -38,6 +38,7 @@ Traps in CSS, Tailwind and generated shadcn pieces, and why rules that look need
 - On the phone New page the tab bar stays hidden after a field blurs, or it jumps under the finger on Save.
 - Masonry sets each card's row span from a `ResizeObserver` (`use-masonry.ts`): native masonry is not in Chromium (as of 2026-12-04).
 - Pipeline tiles get their columns from `tileGrid` and a `ResizeObserver`, not `auto-fit`: `auto-fit` leaves a framed empty cell or a lone tile.
+- `SlidePanel`'s inner `<div data-pager>` needs `bounded` (`md:min-h-0`) around desktop scroll containers (`DataTable`, `Kanban`), or `@tanstack/react-virtual` mounts every row (`TabPages.tsx`, `EntityList.tsx`).
 - `LinkedRecordRow` with `twoLines` puts the min height on the link too: the li's min height includes its border, so a one-line row came out 1px short.
 
 ## Restyle cost
@@ -46,4 +47,8 @@ Traps in CSS, Tailwind and generated shadcn pieces, and why rules that look need
 - Radix sets `--removed-body-scroll-bar-size` on `body`, restyling the page: 0px on `:root` stops it, and `--held-height` is `inherits: false`.
 - A `:root:has()` rule ran on every DOM insert: `markedOnRoot` sets an attribute instead.
 - A size container nothing queried skipped a header's relayout (blank Widget titles, `CardHeader`).
-- `--calendar-hour` once used `cqh` and re-laid the whole Calendar on any layout: `WeekGrid` sets `--calendar-room` from its scroller's height.
+- `@source not inline("container")` stops Tailwind generating unused `.container` from JS identifiers, which caused a 45-70 ms style recalc spike at `80rem` (`1280px`) (as of 2026-12-23).
+- Never write a bare `:has(...)` inside `@container main`: it checks every element on every page at container breakpoints (`[data-slot=record-columns][data-has-panel]`, `Page.tsx`).
+- `--table-gutter-x` and `--table-gutter-y` are `inherits: false`, and `--table-box` lives on `[data-slot=table-add-body]`: inherited vars on `table-frame` restyled all rows on resize and scroll (`DataTable.tsx`).
+- `--calendar-room` and `--calendar-hour` stay `inherits: false` on `calendar-grid`: inheriting them restyled every item on height resize (as of 2026-12-23).
+- Off-screen Calendar `[data-beside]` panes use `content-visibility: hidden` and items use fit attributes instead of size containers: 220 containers stalled resize (as of 2026-12-23).

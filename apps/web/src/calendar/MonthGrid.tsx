@@ -53,26 +53,39 @@ const monthOf = (days: readonly string[]) => monthStart(days[Math.floor(days.len
 
 const noRows: readonly number[] = [0, 0, 0];
 const steps: readonly Slot[] = [-1, 0, 1];
+const pitchOf = (element: HTMLElement | null) => (element ? Number.parseFloat(getComputedStyle(element).getPropertyValue("--calendar-month-pitch")) : 0);
 
-function useRows(section: RefObject<HTMLElement | null>, shape: string) {
+function useRows(section: RefObject<HTMLElement | null>, weekCounts: readonly (number | null)[]) {
   const [rows, setRows] = useState(noRows);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a pane's week count changes its cell height while the section keeps its size.
+  const key = weekCounts.map((count) => count ?? 0).join(":");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: week counts change cell heights while the section keeps its size.
   useLayoutEffect(() => {
     const box = section.current;
     if (!box) return;
     const measure = () => {
-      const next = steps.map((step) => {
-        const items = box.querySelector<HTMLElement>(`[data-step='${step}'] [data-slot=calendar-month-items]`);
-        const pitch = items ? Number.parseFloat(getComputedStyle(items).getPropertyValue("--calendar-month-pitch")) : 0;
-        return items && pitch > 0 ? Math.max(1, Math.floor(items.clientHeight / pitch)) : 0;
-      });
+      const pane0 = box.querySelector<HTMLElement>("[data-step='0']");
+      const cell0 = pane0?.querySelector<HTMLElement>("[data-slot=calendar-month-cell]");
+      const items0 = pane0?.querySelector<HTMLElement>("[data-slot=calendar-month-items]");
+      const pitch = pitchOf(items0 ?? null);
+      const gridH = pane0?.clientHeight ?? 0;
+      const next =
+        cell0 && items0 && pitch > 0 && gridH > 0
+          ? (() => {
+              const chrome = cell0.clientHeight - items0.clientHeight;
+              return weekCounts.map((weeks) => (weeks ? Math.max(1, Math.floor((gridH / weeks - chrome) / pitch)) : 0));
+            })()
+          : steps.map((step) => {
+              const items = box.querySelector<HTMLElement>(`[data-step='${step}'] [data-slot=calendar-month-items]`);
+              const p = pitchOf(items);
+              return items && p > 0 ? Math.max(1, Math.floor(items.clientHeight / p)) : 0;
+            });
       setRows((was) => (was.every((each, index) => each === next[index]) ? was : next));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(box);
     return () => observer.disconnect();
-  }, [section, shape]);
+  }, [section, key]);
   return rows;
 }
 
@@ -128,7 +141,8 @@ export function MonthGrid({
   const before = usePane(-1, previous, timeZone);
   const after = usePane(1, next, timeZone);
   const panes = [before, shown, after].filter((pane) => pane !== null);
-  const rows = useRows(section, panes.map((pane) => `${pane.step}:${pane.days.length}`).join(" "));
+  const weekCounts = [before, shown, after].map((pane) => (pane ? pane.days.length / weekDays : null));
+  const rows = useRows(section, weekCounts);
   const open = useLatest(onOpen);
   const remove = useLatest(onDelete);
   const parts = useMemo<ItemParts>(

@@ -107,7 +107,7 @@ function Side({ zone, cards, ...drawn }: Drawn & { zone: "left" | "right"; cards
 function Grid({ main, ...drawn }: Drawn & { main: DrawnMain }) {
   const [grid, setGrid] = useState<HTMLElement | null>(null);
   const masonry = main.heights === "masonry";
-  useMasonry(masonry ? grid : null, main.cards.map((card) => card.widget.id).join());
+  useMasonry(masonry ? grid : null, `${main.columns}:${main.cards.map((card) => card.widget.id).join()}`);
   return (
     <div
       ref={setGrid}

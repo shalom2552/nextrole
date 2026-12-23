@@ -25,10 +25,27 @@ export function useMasonry(grid: HTMLElement | null, cards: string): void {
     const unit = Number.parseFloat(style.gridAutoRows);
     const gap = Number.parseFloat(style.columnGap);
     const children = [...grid.children].filter((child): child is HTMLElement => child instanceof HTMLElement);
+    const prevSpans = new Array<string>(children.length).fill("");
+    const prevHeights = new Map<Element, number>();
     const settle = () => {
-      for (const child of children) child.style.minHeight = "";
+      let cleared = false;
+      for (const child of children) {
+        if (child.style.minHeight !== "") {
+          child.style.minHeight = "";
+          cleared = true;
+        }
+      }
       const spans = children.map((child) => Math.max(1, Math.ceil((child.getBoundingClientRect().height + gap) / unit)));
-      for (const [at, child] of children.entries()) child.style.setProperty("--card-rows", String(spans[at]));
+      let spansChanged = false;
+      for (const [at, child] of children.entries()) {
+        const next = String(spans[at]);
+        if (prevSpans[at] !== next) {
+          prevSpans[at] = next;
+          child.style.setProperty("--card-rows", next);
+          spansChanged = true;
+        }
+      }
+      if (!cleared && !spansChanged && prevHeights.size > 0) return;
       const placed: Placed[] = children.flatMap((card, at) => {
         if (card.offsetParent === null) return [];
         const start = Math.round(card.offsetTop / unit);
@@ -39,9 +56,15 @@ export function useMasonry(grid: HTMLElement | null, cards: string): void {
         const reach = Math.min(...below.map((other) => other.start));
         if (Number.isFinite(reach) && reach > above.end) above.card.style.minHeight = `${(reach - above.start) * unit - gap}px`;
       }
+      for (const child of children) prevHeights.set(child, Math.round(child.getBoundingClientRect().height));
     };
     let frame = 0;
-    const observer = new ResizeObserver(() => {
+    const observer = new ResizeObserver((entries) => {
+      const heightChanged = entries.some((entry) => {
+        const next = Math.round(entry.borderBoxSize[0]?.blockSize ?? (entry.target as HTMLElement).getBoundingClientRect().height);
+        return prevHeights.get(entry.target) !== next;
+      });
+      if (!heightChanged) return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(settle);
     });

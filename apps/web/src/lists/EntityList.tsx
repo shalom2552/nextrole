@@ -197,7 +197,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
       <div className="flex flex-1 flex-col md:min-h-0">
         <div className="border-b px-edge">{toolbar}</div>
         {phone && !kanban && !calendar && bar}
-        <SlidePanel panel={panel} phone={swipes} slides={slides} items={slideItems} beside="bottom-0 flex flex-col" className="flex flex-1 flex-col md:min-h-0">
+        <SlidePanel panel={panel} phone={swipes} slides={slides} items={slideItems} beside="bottom-0 flex flex-col" bounded className="flex flex-1 flex-col md:min-h-0">
           {calendar ? (
             <EntityCalendar
               type={data?.type}

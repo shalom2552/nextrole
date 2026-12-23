@@ -45,7 +45,9 @@ export const shortestMinutes = 30;
 const chipShare = 0.4;
 const chipLeastRems = 3.5;
 
-export const chipsFit = (column: number, rem: number, lanes = 1) => (column / lanes) * chipShare >= chipLeastRems * rem;
+export const chipCap = (column: number, rem: number) => (rem > 0 ? Math.floor((column * chipShare) / (chipLeastRems * rem)) : Number.POSITIVE_INFINITY);
+
+export const chipsFit = (column: number, rem: number, lanes = 1) => lanes <= chipCap(column, rem);
 
 export const chipLanes = (timed: ReadonlyMap<string, readonly Placed[]>) => Math.max(1, ...[...timed.values()].flatMap((placed) => placed.filter(({ pin }) => pin !== null).map(({ lanes }) => lanes)));
 

@@ -61,12 +61,27 @@ export function DashboardPage() {
   const editing = draft.draft !== null;
   const toggleId = useId();
   const entryId = useId();
-  const [contentWidth, setContentWidth] = useState(0);
-  const [board, setBoard] = useState<HTMLElement | null>(null);
+  const boardRef = useRef<HTMLElement | null>(null);
+  const contentWidthRef = useRef(0);
   const [fit, setFit] = useState(1);
-  useLayoutEffect(() => {
-    if (board) setFit(tilesIn(board, contentWidth, "--spacing-dashboard-track"));
-  }, [board, contentWidth]);
+  const updateFit = useCallback(() => {
+    const board = boardRef.current;
+    if (board) setFit(tilesIn(board, contentWidthRef.current, "--spacing-dashboard-track"));
+  }, []);
+  const onContentWidth = useCallback(
+    (width: number) => {
+      contentWidthRef.current = width;
+      updateFit();
+    },
+    [updateFit],
+  );
+  const setBoard = useCallback(
+    (node: HTMLElement | null) => {
+      boardRef.current = node;
+      if (node) updateFit();
+    },
+    [updateFit],
+  );
   const beside = useMainReaches("--container-dashboard-panel");
   const [adding, setAdding] = useState(false);
   const carry = useRef<Carry | null>(null);
@@ -166,7 +181,7 @@ export function DashboardPage() {
       : [editing ? { id: toggleId, label: words.edit.done, icon: CheckIcon, primary: true, onClick: done } : { id: toggleId, label: words.edit.editDashboard, icon: PencilIcon, onClick: enter }];
 
   return (
-    <Page title={copy.app.nav.dashboard} layout="dashboard" onContentWidth={setContentWidth} actions={actions}>
+    <Page title={copy.app.nav.dashboard} layout="dashboard" onContentWidth={onContentWidth} actions={actions}>
       <div ref={setBoard} className="flex flex-col gap-card p-edge md:flex-1">
         <Loaded query={query} title={words.loadError} loading={dashboardLoading}>
           {(saved) => {

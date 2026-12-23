@@ -27,6 +27,7 @@ interface From<At extends PagerAt> {
 interface PagerOptions {
   can?: (step: Step) => boolean;
   ready?: boolean;
+  scope?: string;
 }
 
 interface Sample {
@@ -74,14 +75,16 @@ function speedOf(samples: readonly Sample[], now: number) {
   return first && last.time > first.time ? (last.x - first.x) / (last.time - first.time) : 0;
 }
 
-export function usePager<At extends PagerAt>(surface: RefObject<HTMLElement | null>, at: At, goStep: (step: Step) => unknown, { can = always, ready = true }: PagerOptions = {}): Pager<At> {
-  const latest = useRef({ at, goStep, can });
+export function usePager<At extends PagerAt>(surface: RefObject<HTMLElement | null>, at: At, goStep: (step: Step) => unknown, { can = always, ready = true, scope }: PagerOptions = {}): Pager<At> {
+  const scopeKey = scope === undefined ? String(at) : `${scope}:${at}`;
+  const latest = useRef({ at, scopeKey, goStep, can });
   useLayoutEffect(() => {
-    latest.current = { at, goStep, can };
+    latest.current = { at, scopeKey, goStep, can };
   });
-  const deferred = useDeferredValue<At | null>(at, null);
-  const [woken, setWoken] = useState<At | null>(null);
-  const settled = woken === at ? at : ready ? deferred : null;
+  const current = useMemo(() => ({ scope, at }), [scope, at]);
+  const deferred = useDeferredValue<{ scope: string | undefined; at: At } | null>(current, null);
+  const [woken, setWoken] = useState<string | null>(null);
+  const settled = woken === scopeKey ? at : ready && deferred !== null && deferred.scope === scope ? deferred.at : null;
   const drawn = useRef(settled);
   useLayoutEffect(() => {
     drawn.current = settled;
@@ -214,7 +217,7 @@ export function usePager<At extends PagerAt>(surface: RefObject<HTMLElement | nu
         if (down.pointerType !== "touch" || !down.isPrimary) return;
         const allowed = latest.current.can;
         if (byEdge(down.clientX, window.innerWidth) || !(allowed(1) || allowed(-1))) return;
-        if (drawn.current !== latest.current.at) setWoken(latest.current.at);
+        if (drawn.current !== latest.current.at) setWoken(latest.current.scopeKey);
         const follows = canMove(element);
         const gesture = new AbortController();
         const on = { signal: gesture.signal };
@@ -266,6 +269,7 @@ export function usePager<At extends PagerAt>(surface: RefObject<HTMLElement | nu
             }
             if (!parts) {
               if (!follows || Math.abs(dx) < Math.abs(dy)) return;
+              paging(element, true);
               parts = partsOf(element);
               width = widthOf(parts);
               base = shiftOf(parts[0]);

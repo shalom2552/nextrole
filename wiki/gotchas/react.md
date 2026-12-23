@@ -11,6 +11,8 @@ Traps in React, TanStack Query, Router, Table and Virtual, and the Calendar's we
 - `crypto.randomUUID` is missing over plain http (no secure context), so adding a Widget failed silently in dev: use `newId` (`lib/new-id.ts`).
 - A color input's `onChange` fires per picker move and only native `change` is final; a date or time box fires `change` per typed segment, so `usePicks` (`controls.tsx`) also wants no key press.
 - `onWheel` is passive, so `preventDefault` there does nothing: add the listener by hand (`useSidewaysWheel`).
+- `DashboardPage` derives `fit` inside its `onContentWidth` callback: storing pixel width in state re-rendered every Widget per resize pixel (`DashboardPage.tsx`).
+- `useMasonry` skips `settle` when card block sizes are unchanged: clearing `minHeight` on horizontal resizes thrashed layout (`use-masonry.ts`).
 - Log buttons use `aria-disabled` and a ref guard: `disabled` drops focus, and state is too late for a double tap.
 - `isPlanned` also needs `occurredAt` a minute past `createdAt` (`loggedNowSlack`), so a log stamped now never reads planned on a slow clock.
 - Sidebar open state stays inside `SidebarProvider`: state held in `AppShell` re-renders the routed page on every change and stalls the animation.

@@ -35,9 +35,10 @@ interface SlidePanelProps extends Omit<ComponentProps<"div">, "ref"> {
   slides: Slides;
   items: readonly Slide[];
   beside: string;
+  bounded?: boolean;
 }
 
-export function SlidePanel({ panel, phone, slides, items, beside, className, children, ...panelProps }: SlidePanelProps) {
+export function SlidePanel({ panel, phone, slides, items, beside, bounded = false, className, children, ...panelProps }: SlidePanelProps) {
   const previous = slides.previous === undefined ? undefined : items[slides.previous]?.content;
   const next = slides.next === undefined ? undefined : items[slides.next]?.content;
   return (
@@ -47,7 +48,7 @@ export function SlidePanel({ panel, phone, slides, items, beside, className, chi
       onPointerDown={phone ? () => placeBeside(panel.current) : undefined}
       className={cn("relative", className, phone && "touch-pan-y touch-pinch-zoom overflow-x-clip")}
     >
-      <div data-pager={phone ? "" : undefined} className="flex flex-1 flex-col">
+      <div data-pager={phone ? "" : undefined} className={cn("flex flex-1 flex-col", bounded && "md:min-h-0")}>
         {children}
         {previous && <BesidePage key={slides.previous} step={-1} className={beside} content={previous} />}
         {next && <BesidePage key={slides.next} step={1} className={beside} content={next} />}

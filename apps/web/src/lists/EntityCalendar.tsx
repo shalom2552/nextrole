@@ -153,7 +153,7 @@ export function EntityCalendar({ type, field, mode, onModeChange, records, query
   const head: CalendarHead = { openDay: oneDay || !timedField ? undefined : drill, openMore: press, openTasks: press, look: headLook };
 
   const frame = useRef<HTMLDivElement>(null);
-  const pager = usePager(frame, start, goStep, { can: () => !preview });
+  const pager = usePager(frame, start, goStep, { can: () => !preview, scope: shownMode });
   const besidePane = (step: Step): WeekItems | null => {
     if (preview) return null;
     const pane = besideWindow(pager, shape, start, step);

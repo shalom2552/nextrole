@@ -23,6 +23,8 @@ import { CalendarRangeIcon, ChevronRightIcon, PlusIcon, RepeatIcon } from "lucid
 import { cn } from "@/lib/utils";
 import { grip } from "../components/drag-start";
 import { IconButton } from "../components/IconButton";
+import { isBelow } from "../hooks/use-below";
+import { rootFontSize } from "../hooks/use-main-reaches";
 import { useMinuteClock } from "../hooks/use-minute-clock";
 import { usePaletteHex } from "../option-lists/colors";
 import { colorStyle } from "../option-lists/OptionBadge";
@@ -32,8 +34,8 @@ import { DayCount, HeadTasks, tickableOf, useDayCounts } from "./DayTasks";
 import { ChipText, dayName, type ItemParts, ItemButton, itemLook, Pane, pressLook, type Slot } from "./item-parts";
 import { MonthGrid, type MonthAdd } from "./MonthGrid";
 import {
+  chipCap,
   chipLanes,
-  chipsFit,
   clickSpan,
   type HeadDay,
   headBusy,
@@ -210,40 +212,251 @@ interface PlacedWeek {
 const withoutChips = (timed: ReadonlyMap<string, Placed[]>) => new Map([...timed].map(([day, placed]) => [day, placed.filter(({ pin }) => pin === null).map((each) => ({ ...each, chipFrom: null }))]));
 
 interface GridScale {
-  width: number;
-  rem: number;
+  chipCap: number;
   minutes: number;
   least: number;
 }
 
-const minutesOf = (length: number, hour: number) => Math.max(shortest, Math.ceil((length * 60) / hour));
+const initialGridScale: GridScale = {
+  chipCap: Number.POSITIVE_INFINITY,
+  minutes: shortest,
+  least: shortest,
+};
 
-function useGridScale(calendar: RefObject<HTMLElement | null>, dayCount: number): GridScale {
-  const [scale, setScale] = useState<GridScale>({ width: 0, rem: 0, minutes: shortest, least: shortest });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new day count changes the column width while the section keeps its size.
+const sameScale = (a: GridScale, b: GridScale) => a.chipCap === b.chipCap && a.minutes === b.minutes && a.least === b.least;
+
+const pxOf = (style: CSSStyleDeclaration, name: string, rem: number) => {
+  const raw = style.getPropertyValue(name).trim();
+  if (!raw) return Number.NaN;
+  const value = Number.parseFloat(raw);
+  return raw.endsWith("rem") ? value * rem : value;
+};
+
+const ceilMinutes = (length: number, hour: number) => Math.ceil((length * 60) / hour);
+
+const minutesOf = (length: number, hour: number) => Math.max(shortest, ceilMinutes(length, hour));
+
+const lanesFor = (usable: number, threshold: number, gap: number) => (threshold + gap > 0 ? Math.floor(usable / (threshold + gap)) : Number.POSITIVE_INFINITY);
+
+interface CalendarTokens {
+  row: number;
+  item: number;
+  gap: number;
+  itemY: number;
+  below: number;
+  hairline: number;
+  titleLine: number;
+  timeLine: number;
+  itemLine: number;
+  endInset: number;
+  itemMark: number;
+  itemClock: number;
+  itemTime: number;
+  chipIcon: number;
+  dayShort: number;
+  dayPlanShort: number;
+  dayStack: number;
+  dayNarrow: number;
+  dayTasks: number;
+  gutterW: number;
+}
+
+function readCalendarTokens(box: HTMLElement, gutter: HTMLElement | null, rem: number): CalendarTokens | null {
+  const style = getComputedStyle(box);
+  const row = Number.parseFloat(style.getPropertyValue("--calendar-over-row"));
+  const item = Number.parseFloat(style.getPropertyValue("--calendar-item-least"));
+  const hairline = pxOf(style, "--spacing-hairline", rem);
+  const below = pxOf(style, "--spacing-calendar-item-below", rem);
+  const itemY = pxOf(style, "--spacing-calendar-item-y", rem);
+  const gap = pxOf(style, "--spacing-calendar-item-gap", rem);
+  const titleLine = pxOf(style, "--text-calendar-title--line-height", rem);
+  const timeLine = pxOf(style, "--text-calendar-time--line-height", rem);
+  const endInset = Number.parseFloat(style.getPropertyValue("--calendar-end-inset"));
+  const itemMark = pxOf(style, "--container-calendar-item-mark", rem);
+  const itemClock = pxOf(style, "--container-calendar-item-clock", rem);
+  const itemTime = pxOf(style, "--container-calendar-item-time", rem);
+  const chipIcon = pxOf(style, "--container-calendar-chip-icon", rem);
+  const dayShort = pxOf(style, "--container-calendar-day-short", rem);
+  const dayPlanShort = pxOf(style, "--container-calendar-plan-short", rem);
+  const dayStack = pxOf(style, "--container-calendar-day-stack", rem);
+  const dayNarrow = pxOf(style, "--container-calendar-day-narrow", rem);
+  const dayTasks = pxOf(style, "--container-calendar-day-tasks", rem);
+  const all = [row, item, hairline, below, itemY, gap, titleLine, timeLine, endInset, itemMark, itemClock, itemTime, chipIcon, dayShort, dayPlanShort, dayStack, dayNarrow, dayTasks];
+  if (all.some((value) => !Number.isFinite(value))) return null;
+  return {
+    row,
+    item,
+    gap,
+    itemY,
+    below,
+    hairline,
+    titleLine,
+    timeLine,
+    itemLine: Math.max(0, item - 2 * hairline - below),
+    endInset,
+    itemMark,
+    itemClock,
+    itemTime,
+    chipIcon,
+    dayShort,
+    dayPlanShort,
+    dayStack,
+    dayNarrow,
+    dayTasks,
+    gutterW: gutter?.offsetWidth ?? 0,
+  };
+}
+
+interface FitThresholds {
+  least: number;
+  timeMinutes: number;
+  tightMinutes: number;
+  chipClear: number;
+  markLanes: number;
+  clockLanes: number;
+  iconLanes: number;
+  timeLanes: number;
+}
+
+const sameFit = (a: FitThresholds | null, b: FitThresholds) =>
+  a !== null &&
+  a.least === b.least &&
+  a.timeMinutes === b.timeMinutes &&
+  a.tightMinutes === b.tightMinutes &&
+  a.chipClear === b.chipClear &&
+  a.markLanes === b.markLanes &&
+  a.clockLanes === b.clockLanes &&
+  a.iconLanes === b.iconLanes &&
+  a.timeLanes === b.timeLanes;
+
+function itemFitAttrs(
+  fit: FitThresholds | null,
+  slot: "calendar-item" | "calendar-busy" | "calendar-draft" | "calendar-tick",
+  lanes: number,
+  rawMinutes: number,
+  pinned: boolean,
+  chipFrom?: number | null,
+) {
+  if (!fit) return undefined;
+  const duration = Math.max(rawMinutes, fit.least);
+  if (slot === "calendar-tick") {
+    return {
+      "data-no-mark": !pinned && lanes > fit.markLanes ? "" : undefined,
+      "data-tight": !pinned && duration < fit.tightMinutes ? "" : undefined,
+    };
+  }
+  return {
+    "data-short-clock": !pinned && lanes > fit.clockLanes ? "" : undefined,
+    "data-no-time": !pinned && (lanes > fit.timeLanes || duration < fit.timeMinutes) ? "" : undefined,
+    "data-tight": !pinned && duration < fit.tightMinutes ? "" : undefined,
+    ...(slot === "calendar-item" && {
+      "data-show-mark": !pinned && lanes <= fit.markLanes ? "" : undefined,
+      "data-no-mark": !pinned && lanes > fit.markLanes ? "" : undefined,
+      "data-no-icon": !pinned && lanes > fit.iconLanes ? "" : undefined,
+      "data-chips-tight": chipFrom !== null && chipFrom !== undefined && chipFrom < fit.chipClear ? "" : undefined,
+    }),
+  };
+}
+
+function applyDayFits(box: HTMLElement, width: number, tokens: CalendarTokens) {
+  box.toggleAttribute("data-day-short", width >= tokens.dayShort);
+  box.toggleAttribute("data-day-plan-short", width >= tokens.dayPlanShort);
+  box.toggleAttribute("data-day-stack", width < tokens.dayStack);
+  box.toggleAttribute("data-day-narrow", width < tokens.dayNarrow);
+  box.toggleAttribute("data-day-tasks", width < tokens.dayTasks);
+}
+
+function applyItemFits(root: ParentNode, fit: FitThresholds) {
+  for (const el of root.querySelectorAll<HTMLElement>("[data-fit-item]")) {
+    const lanes = Number(el.dataset.lanes) || 1;
+    const rawMinutes = Number(el.dataset.minutes) || 0;
+    const duration = Math.max(rawMinutes, fit.least);
+    const pinned = el.hasAttribute("data-pinned");
+    const slot = el.dataset.slot;
+    if (slot === "calendar-tick") {
+      el.toggleAttribute("data-no-mark", !pinned && lanes > fit.markLanes);
+      el.toggleAttribute("data-tight", !pinned && duration < fit.tightMinutes);
+      continue;
+    }
+    el.toggleAttribute("data-short-clock", !pinned && lanes > fit.clockLanes);
+    el.toggleAttribute("data-no-time", !pinned && (lanes > fit.timeLanes || duration < fit.timeMinutes));
+    el.toggleAttribute("data-tight", !pinned && duration < fit.tightMinutes);
+    if (slot === "calendar-item") {
+      el.toggleAttribute("data-show-mark", !pinned && lanes <= fit.markLanes);
+      el.toggleAttribute("data-no-mark", !pinned && lanes > fit.markLanes);
+      el.toggleAttribute("data-no-icon", !pinned && lanes > fit.iconLanes);
+      const chipFrom = el.dataset.chipFrom;
+      el.toggleAttribute("data-chips-tight", chipFrom !== undefined && Number(chipFrom) < fit.chipClear);
+    }
+  }
+}
+
+function useGridScale(calendar: RefObject<HTMLElement | null>, dayCount: number): { scale: GridScale; fitRef: RefObject<FitThresholds | null> } {
+  const [scale, setScale] = useState<GridScale>(initialGridScale);
+  const fitRef = useRef<FitThresholds | null>(null);
   useLayoutEffect(() => {
     const box = calendar.current;
     if (!box) return;
     const grid = box.querySelector<HTMLElement>("[data-slot=calendar-grid]");
-    const measure = () => {
-      const width = box.querySelector<HTMLElement>("[data-step='0'] [data-slot=calendar-day]")?.clientWidth ?? 0;
-      const hour = (grid?.offsetHeight ?? 0) / 24;
-      const style = getComputedStyle(box);
-      const row = Number.parseFloat(style.getPropertyValue("--calendar-over-row"));
-      const item = Number.parseFloat(style.getPropertyValue("--calendar-item-least"));
-      if (width === 0 || hour === 0 || !Number.isFinite(row) || !Number.isFinite(item)) return;
-      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-      const minutes = minutesOf(row, hour);
-      const least = minutesOf(item, hour);
-      setScale((was) => (was.width === width && was.rem === rem && was.minutes === minutes && was.least === least ? was : { width, rem, minutes, least }));
+    const gutter = box.querySelector<HTMLElement>("[data-slot=calendar-gutter]");
+    let cacheKey = "";
+    let tokens: CalendarTokens | null = null;
+    let gridW = 0;
+    let gridH = 0;
+    const apply = () => {
+      const rem = rootFontSize();
+      if (!Number.isFinite(rem) || rem <= 0 || gridW <= 0 || gridH <= 0) return;
+      const nextKey = `${rem}:${isBelow("md")}`;
+      if (!tokens || cacheKey !== nextKey) {
+        cacheKey = nextKey;
+        tokens = readCalendarTokens(box, gutter, rem);
+      }
+      if (!tokens) return;
+      const width = Math.max(0, (gridW - tokens.gutterW) / dayCount);
+      const hour = gridH / 24;
+      if (width <= 0 || hour <= 0) return;
+      applyDayFits(box, width, tokens);
+      const usable = Math.max(0, width - tokens.endInset);
+      const least = minutesOf(tokens.item, hour);
+      const nextFit: FitThresholds = {
+        least,
+        timeMinutes: ceilMinutes(tokens.titleLine + tokens.timeLine + 2 * tokens.itemY + 2 * tokens.hairline + tokens.below, hour),
+        tightMinutes: ceilMinutes(tokens.itemLine + 2 * tokens.itemY + 2 * tokens.hairline + tokens.below, hour),
+        chipClear: ceilMinutes(tokens.itemY + tokens.titleLine + tokens.timeLine, hour),
+        markLanes: lanesFor(usable, tokens.itemMark, tokens.gap),
+        clockLanes: lanesFor(usable, tokens.itemClock, tokens.gap),
+        iconLanes: lanesFor(usable, tokens.chipIcon, tokens.gap),
+        timeLanes: lanesFor(usable, tokens.itemTime, tokens.gap),
+      };
+      if (!sameFit(fitRef.current, nextFit)) {
+        fitRef.current = nextFit;
+        if (grid) applyItemFits(grid, nextFit);
+      }
+      const next: GridScale = {
+        chipCap: chipCap(width, rem),
+        minutes: minutesOf(tokens.row, hour),
+        least,
+      };
+      setScale((was) => (sameScale(was, next) ? was : next));
     };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(box);
+    if (grid) {
+      gridW = grid.clientWidth;
+      gridH = grid.offsetHeight;
+      apply();
+    }
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.target === grid) {
+          gridW = entry.contentBoxSize[0]?.inlineSize ?? grid.clientWidth;
+          gridH = entry.borderBoxSize[0]?.blockSize ?? grid.offsetHeight;
+        }
+      }
+      apply();
+    });
     if (grid) observer.observe(grid);
     return () => observer.disconnect();
   }, [calendar, dayCount]);
-  return scale;
+  return { scale, fitRef };
 }
 
 function useTimed(week: WeekItems | null | undefined, timeZone: string, { minutes, least }: GridScale) {
@@ -269,7 +482,7 @@ export function Calendar(props: CalendarProps) {
   return props.month ? <MonthGrid {...props} /> : <WeekCalendar {...props} />;
 }
 
-function WeekCalendar({
+const WeekCalendar = memo(function WeekCalendar({
   days,
   items,
   external,
@@ -304,11 +517,11 @@ function WeekCalendar({
   const hexOf = usePaletteHex();
   const current = useMemo(() => ({ days, items, external, busy }), [days, items, external, busy]);
   const calendar = useRef<HTMLElement>(null);
-  const scale = useGridScale(calendar, days.length);
+  const { scale, fitRef } = useGridScale(calendar, days.length);
   const shownTimed = useTimed(current, timeZone, scale);
   const beforeTimed = useTimed(previous, timeZone, scale);
   const afterTimed = useTimed(next, timeZone, scale);
-  const fitsWith = (placed: ReadonlyMap<string, Placed[]>) => glance !== undefined || scale.width === 0 || chipsFit(scale.width, scale.rem, chipLanes(placed));
+  const fitsWith = (placed: ReadonlyMap<string, Placed[]>) => glance !== undefined || chipLanes(placed) <= scale.chipCap;
   const fits = fitsWith(shownTimed.timed);
   const shown = usePlaced(0, current, shownTimed, timeZone, fits) as PlacedWeek;
   const before = usePlaced(-1, previous, beforeTimed, timeZone, fitsWith(beforeTimed.timed));
@@ -336,6 +549,7 @@ function WeekCalendar({
   const style = { "--calendar-days": days.length, "--calendar-hours-shown": Math.max(1, (shownHours.to - shownHours.from) / 60), "--calendar-shortest": scale.least } as CSSProperties;
   const headBox = useRef<HTMLDivElement>(null);
   const headHeight = useRef(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: header items change the header height before the next loading state.
   useLayoutEffect(() => {
     const box = headBox.current;
     if (!box) return;
@@ -343,9 +557,9 @@ function WeekCalendar({
       box.style.minHeight = `${headHeight.current}px`;
       return;
     }
-    box.style.minHeight = "";
+    if (box.style.minHeight !== "") box.style.minHeight = "";
     headHeight.current = box.offsetHeight;
-  });
+  }, [busy, shown.head, shown.headExternal]);
 
   return (
     <section
@@ -411,6 +625,7 @@ function WeekCalendar({
         selected={selected}
         selectedExternal={selectedExternal}
         held={held}
+        fitRef={fitRef}
         parts={parts}
         onOpenExternal={onOpenExternal}
         edits={edits}
@@ -420,7 +635,7 @@ function WeekCalendar({
       />
     </section>
   );
-}
+});
 
 function fitAround(hours: { from: number; to: number }, timed: ReadonlyMap<string, Placed[]>, busy: ReadonlyMap<string, PlacedBusy[]>) {
   let { from, to } = hours;
@@ -675,6 +890,7 @@ interface WeekGridProps {
   selected: string | null;
   selectedExternal: string | null;
   held: string | null;
+  fitRef: RefObject<FitThresholds | null>;
   parts: ItemParts;
   onOpenExternal: ((event: ExternalCalendarEvent, opener: HTMLElement) => void) | undefined;
   edits: GridEdits | null;
@@ -700,6 +916,7 @@ const WeekGrid = memo(function WeekGrid({
   selected,
   selectedExternal,
   held,
+  fitRef,
   parts,
   onOpenExternal,
   edits,
@@ -720,7 +937,12 @@ const WeekGrid = memo(function WeekGrid({
     const body = grid.current;
     const calendar = box?.closest<HTMLElement>("[data-slot=calendar]");
     if (!box || !body || !calendar) return;
-    const sizeTo = (tall: number) => calendar.style.setProperty("--calendar-room", `${tall}px`);
+    let room = -1;
+    const sizeTo = (tall: number) => {
+      if (tall === room) return;
+      room = tall;
+      body.style.setProperty("--calendar-room", `${tall}px`);
+    };
     sizeTo(box.clientHeight);
     let height = body.offsetHeight;
     let set = -1;
@@ -833,6 +1055,7 @@ const WeekGrid = memo(function WeekGrid({
                 selectedExternal={week.step === 0 ? selectedExternal : null}
                 held={week.step === 0 ? held : null}
                 canResize={edits?.canResize ?? isBlockItem}
+                fitRef={fitRef}
                 parts={parts}
                 onOpenExternal={onOpenExternal}
               />
@@ -880,11 +1103,28 @@ interface WeekColumnsProps {
   selectedExternal: string | null;
   held: string | null;
   canResize: (item: DatedItem) => boolean;
+  fitRef: RefObject<FitThresholds | null>;
   parts: ItemParts;
   onOpenExternal: ((event: ExternalCalendarEvent, opener: HTMLElement) => void) | undefined;
 }
 
-const WeekColumns = memo(function WeekColumns({ step, days, today, dayLabel, busy, timed, busyTimed, drafted, selected, selectedExternal, held, canResize, parts, onOpenExternal }: WeekColumnsProps) {
+const WeekColumns = memo(function WeekColumns({
+  step,
+  days,
+  today,
+  dayLabel,
+  busy,
+  timed,
+  busyTimed,
+  drafted,
+  selected,
+  selectedExternal,
+  held,
+  canResize,
+  fitRef,
+  parts,
+  onOpenExternal,
+}: WeekColumnsProps) {
   const now = zonedWall(useMinuteClock().toISOString(), parts.timeZone).minutes;
   return (
     <Pane step={step} fill>
@@ -905,6 +1145,7 @@ const WeekColumns = memo(function WeekColumns({ step, days, today, dayLabel, bus
             selectedExternal={selectedExternal !== null && busyBands.some(({ event }) => event.id === selectedExternal) ? selectedExternal : null}
             held={inColumn(placed, held)}
             canResize={canResize}
+            fitRef={fitRef}
             parts={parts}
             onOpenExternal={onOpenExternal}
           />
@@ -944,6 +1185,7 @@ interface DayColumnProps {
   selectedExternal: string | null;
   held: string | null;
   canResize: (item: DatedItem) => boolean;
+  fitRef: RefObject<FitThresholds | null>;
   parts: ItemParts;
   onOpenExternal: ((event: ExternalCalendarEvent, opener: HTMLElement) => void) | undefined;
 }
@@ -957,13 +1199,15 @@ const sameColumn = (a: DayColumnProps, b: DayColumnProps) =>
   a.selectedExternal === b.selectedExternal &&
   a.held === b.held &&
   a.canResize === b.canResize &&
+  a.fitRef === b.fitRef &&
   a.parts === b.parts &&
   a.onOpenExternal === b.onOpenExternal &&
   samePieces(a.placed, b.placed) &&
   sameBusyPieces(a.busyBands, b.busyBands) &&
   samePieces(a.draft, b.draft);
 
-const DayColumn = memo(function DayColumn({ day, name, today, pastUntil, placed, busyBands, draft, selected, selectedExternal, held, canResize, parts, onOpenExternal }: DayColumnProps) {
+const DayColumn = memo(function DayColumn({ day, name, today, pastUntil, placed, busyBands, draft, selected, selectedExternal, held, canResize, fitRef, parts, onOpenExternal }: DayColumnProps) {
+  const fit = fitRef.current;
   return (
     <fieldset aria-label={name} data-slot="calendar-day" data-day={day} data-today={today ? "" : undefined} className="relative min-w-0 overflow-x-clip border-l">
       {busyBands.map((piece) => (
@@ -971,6 +1215,10 @@ const DayColumn = memo(function DayColumn({ day, name, today, pastUntil, placed,
           key={`${piece.event.id}:${piece.span.day}`}
           type="button"
           data-slot="calendar-busy"
+          data-fit-item=""
+          data-lanes={piece.lanes}
+          data-minutes={piece.span.bottom - piece.span.top}
+          {...itemFitAttrs(fit, "calendar-busy", piece.lanes, piece.span.bottom - piece.span.top, false)}
           data-continues={piece.continues ? "" : undefined}
           data-selected={piece.event.id === selectedExternal ? "" : undefined}
           aria-label={copy.calendar.busyName(
@@ -997,6 +1245,7 @@ const DayColumn = memo(function DayColumn({ day, name, today, pastUntil, placed,
           chosen={marked(item, selected, held)}
           past={place.span.bottom <= pastUntil}
           resizable={canResize(item)}
+          fit={fit}
           parts={parts}
         />
       ))}
@@ -1005,6 +1254,10 @@ const DayColumn = memo(function DayColumn({ day, name, today, pastUntil, placed,
           key={piece.span.top}
           aria-hidden
           data-slot="calendar-draft"
+          data-fit-item=""
+          data-lanes={piece.lanes}
+          data-minutes={piece.span.bottom - piece.span.top}
+          {...itemFitAttrs(fit, "calendar-draft", piece.lanes, piece.span.bottom - piece.span.top, false)}
           style={spanStyle(piece)}
           className={cn(itemLook, "pointer-events-none absolute z-10 flex flex-col border-dashed border-ring py-calendar-item-y text-calendar-title")}
         >
@@ -1028,13 +1281,16 @@ interface TimedItemProps {
   chosen: boolean;
   past: boolean;
   resizable: boolean;
+  fit: FitThresholds | null;
   parts: ItemParts;
 }
 
-function TimedItem({ item, place, chosen, past, resizable, parts }: TimedItemProps) {
+function TimedItem({ item, place, chosen, past, resizable, fit, parts }: TimedItemProps) {
   const button = useRef<HTMLButtonElement>(null);
   const ends = resizable && place.ends;
   const task = item.type === taskType.slug && item.end === null;
+  const minutes = place.span.bottom - place.span.top;
+  const pinned = place.pin !== null;
   return (
     <>
       <ItemButton
@@ -1043,11 +1299,15 @@ function TimedItem({ item, place, chosen, past, resizable, parts }: TimedItemPro
         selected={chosen}
         parts={parts}
         data-slot="calendar-item"
+        data-fit-item=""
+        data-lanes={place.lanes}
+        data-minutes={minutes}
+        data-chip-from={place.chipFrom ?? undefined}
+        {...itemFitAttrs(fit, "calendar-item", place.lanes, minutes, pinned, place.chipFrom)}
         data-continues={place.continues ? "" : undefined}
         data-ends={ends ? "" : undefined}
         data-past={past ? "" : undefined}
-        data-pinned={place.pin ? "" : undefined}
-        data-chips={place.chipFrom !== null ? "" : undefined}
+        data-pinned={pinned ? "" : undefined}
         style={placeStyle(place)}
         className={cn("absolute flex flex-col py-calendar-item-y", item.end === null ? "flex-row items-center gap-calendar-chip border-0 text-calendar-chip" : "text-calendar-title")}
       >
@@ -1070,7 +1330,11 @@ function TimedItem({ item, place, chosen, past, resizable, parts }: TimedItemPro
       {task && !item.ahead && (
         <span
           data-slot="calendar-tick"
-          data-pinned={place.pin ? "" : undefined}
+          data-fit-item=""
+          data-lanes={place.lanes}
+          data-minutes={minutes}
+          {...itemFitAttrs(fit, "calendar-tick", place.lanes, minutes, pinned)}
+          data-pinned={pinned ? "" : undefined}
           data-past={past ? "" : undefined}
           style={placeStyle(place)}
           className="pointer-events-none absolute flex items-center border border-transparent py-calendar-item-y data-past:not-data-pinned:opacity-past"
