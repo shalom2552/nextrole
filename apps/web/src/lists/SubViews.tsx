@@ -8,7 +8,7 @@ import { IconButton } from "../components/IconButton";
 import { useBackCloses } from "../components/history-layers";
 import { CommandItem } from "@/components/ui/command";
 import { MenuRule, pickerItem, UncappedLists } from "../components/picker/PickerMenu";
-import { pickerStart, useSheetPages } from "../components/picker/PickerSurface";
+import { pickerStart, useSheetPages, useSurfaceTurn } from "../components/picker/PickerSurface";
 
 interface SubViewHeaderProps {
   title: string;
@@ -77,7 +77,7 @@ export function SubViews<Id extends string>({ touch, list, children, returnTo, o
   const listRoot = useRef<HTMLDivElement>(null);
   const viewRoot = useRef<HTMLDivElement>(null);
   const left = useRef<Id | null>(null);
-  const sheet = useSheetPages();
+  const turn = useSurfaceTurn();
   const view = open === null ? null : children(open, back);
   const shown = view !== null && view !== undefined && view !== false;
 
@@ -105,8 +105,6 @@ export function SubViews<Id extends string>({ touch, list, children, returnTo, o
     window.addEventListener("keydown", goBackOnEscape, true);
     return () => window.removeEventListener("keydown", goBackOnEscape, true);
   }, [open]);
-
-  const turn = (change: () => void) => (sheet ? sheet.turn(change) : change());
 
   function back() {
     if (open === null) return;

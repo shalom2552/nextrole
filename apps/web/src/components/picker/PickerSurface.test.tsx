@@ -2,9 +2,9 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { Command, CommandItem, CommandList } from "@/components/ui/command";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { ResponsiveDialog } from "../ResponsiveDialog";
-import { PickerSurface, useSheetPages } from "./PickerSurface";
+import { PickerSurface, useSheetPages, useSurfaceTurn } from "./PickerSurface";
 
 function Picker() {
   const [open, setOpen] = useState(false);
@@ -253,5 +253,46 @@ test(
 
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Color" })).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Opener" })));
+  }),
+);
+
+function TurningPopover() {
+  const [open, setOpen] = useState(false);
+  return (
+    <PickerSurface open={open} onOpenChange={setOpen} title="City" slot="test-picker" trigger={<button type="button">Pick</button>}>
+      {() => <TurnContent />}
+    </PickerSurface>
+  );
+}
+
+function TurnContent() {
+  const turn = useSurfaceTurn();
+  const [second, setSecond] = useState(false);
+  return (
+    <button type="button" onClick={() => turn(() => setSecond((was) => !was))}>
+      {second ? "Second view" : "First view"}
+    </button>
+  );
+}
+
+test(
+  "on desktop a popover page turn slides the popover height",
+  withWidth(1024, async () => {
+    const animate = vi.fn((_keyframes: Record<string, string[]>) => ({ cancel: vi.fn(), pause: vi.fn(), addEventListener: vi.fn(), startTime: null }));
+    Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, value: animate });
+    try {
+      renderIn(TurningPopover);
+      fireEvent.click(await screen.findByRole("button", { name: "Pick" }));
+      const popover = await screen.findByRole("dialog", { name: "City" });
+      popover.getBoundingClientRect = () => DOMRect.fromRect({ width: 240, height: popover.textContent?.includes("Second view") ? 280 : 120 });
+
+      fireEvent.click(within(popover).getByRole("button", { name: "First view" }));
+
+      expect(within(popover).getByRole("button", { name: "Second view" })).toBeDefined();
+      expect(animate).toHaveBeenCalledTimes(1);
+      expect(animate.mock.calls[0]?.[0]).toMatchObject({ height: ["120px", "280px"] });
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, "animate");
+    }
   }),
 );

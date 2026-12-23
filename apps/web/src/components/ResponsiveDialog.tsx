@@ -15,6 +15,7 @@ import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { layersAt, useBackCloses } from "./history-layers";
 import { TopLayer, useNestedLayer } from "./nested-layer";
 import { IconButton } from "./IconButton";
+import { slideHeight } from "./height-motion";
 import { type Turn, type Unlock, useHeldSheetHeight } from "./held-height";
 import { durationOf } from "../settings/motion";
 import { focusFirst, openedByKey, pressedOpener, useReturnFocus } from "./return-focus";
@@ -199,8 +200,17 @@ export function ResponsiveDialog({
     [exitRef, focus.ref],
   );
   const sheet = open && mobile && !dock ? surface : null;
+  const desktopDialog = open && !mobile && !dock && !tall ? surface : null;
   useMarkSheetOpen(open && mobile && !dock);
   const { turn, unlock } = useHeldSheetHeight(sheet);
+  const turnView = useCallback<Turn>(
+    (change) => {
+      if (sheet) turn(change);
+      else if (desktopDialog) slideHeight(desktopDialog, change);
+      else change();
+    },
+    [sheet, desktopDialog, turn],
+  );
   const onCloseAutoFocus = (event: Event) => {
     event.preventDefault();
     if (open) return;
@@ -244,10 +254,10 @@ export function ResponsiveDialog({
         const opener = pressedOpener();
         const add = () => setPushed((current) => [...current, { ...view, id, opener }]);
         if (view.step) add();
-        else turn(add);
+        else turnView(add);
       },
     }),
-    [turn],
+    [turnView],
   );
 
   function leave(kind: Leaving) {
@@ -255,16 +265,16 @@ export function ResponsiveDialog({
       flushSync(() => setDirty(new Map()));
       return onOpenChange(false);
     }
-    turn(() =>
-      flushSync(() => {
-        setDirty((current) => {
-          const next = new Map(current);
-          next.delete(top.id);
-          return next;
-        });
-        setPushed((current) => current.slice(0, -1));
-      }),
-    );
+    const pop = () => {
+      setDirty((current) => {
+        const next = new Map(current);
+        next.delete(top.id);
+        return next;
+      });
+      setPushed((current) => current.slice(0, -1));
+    };
+    if (sheet || desktopDialog) turnView(pop);
+    else flushSync(pop);
     focusFirst([...top.opener, contentNode.current]);
   }
 
@@ -407,7 +417,7 @@ export function ResponsiveDialog({
   const content = (
     <StackContext.Provider value={stack}>
       <TopLayer>
-        <TurnContext.Provider value={turn}>
+        <TurnContext.Provider value={turnView}>
           <UnlockContext.Provider value={unlock}>
             {views.map((view) => (
               <ViewScope key={view.id} id={view.id} markDirty={markDirty} action={viewAction}>

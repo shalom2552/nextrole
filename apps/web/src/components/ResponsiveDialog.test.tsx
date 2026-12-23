@@ -310,3 +310,26 @@ test.each([".28s", "280ms"])("on a phone a sheet stays marked as entering for th
     window.innerWidth = desktopWidth;
   }
 });
+
+test("on desktop pushing and popping a dialog view slides the dialog height", async () => {
+  const width = window.innerWidth;
+  window.innerWidth = 1024;
+  const animate = vi.fn((_keyframes: Record<string, string[]>) => ({ cancel: vi.fn(), pause: vi.fn(), addEventListener: vi.fn(), startTime: null }));
+  Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, value: animate });
+  try {
+    renderDialog();
+    const dialog = await screen.findByRole("dialog", { name: "New thing" });
+    dialog.getBoundingClientRect = () => DOMRect.fromRect({ width: 400, height: dialog.querySelector('[aria-label="Detail"]') ? 320 : 180 });
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Open detail" }));
+    expect(animate).toHaveBeenCalledTimes(1);
+    expect(animate.mock.calls[0]?.[0]).toMatchObject({ height: ["180px", "320px"] });
+
+    fireEvent.click(within(dialog).getByRole("button", { name: copy.common.back }));
+    expect(animate).toHaveBeenCalledTimes(2);
+    expect(animate.mock.calls[1]?.[0]).toMatchObject({ height: ["320px", "180px"] });
+  } finally {
+    window.innerWidth = width;
+    Reflect.deleteProperty(HTMLElement.prototype, "animate");
+  }
+});

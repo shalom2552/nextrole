@@ -1,12 +1,13 @@
 import { Popover as PopoverPrimitive, Slot } from "radix-ui";
-import { type CSSProperties, createContext, type KeyboardEvent, type ReactElement, type ReactNode, type RefObject, useContext, useMemo, useRef, useState } from "react";
+import { type CSSProperties, createContext, type KeyboardEvent, type ReactElement, type ReactNode, type RefObject, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { canHover } from "@/lib/can-hover";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { useBelow } from "../../hooks/use-below";
+import { slideHeight } from "../height-motion";
+import { type Turn, useHeldHeight } from "../held-height";
 import { useBackCloses } from "../history-layers";
 import { pageGutter } from "../page-gutter";
-import { useHeldHeight } from "../held-height";
 import { NestedLayer, useNestedLayer } from "../nested-layer";
 import { keepForToast, pressedOn, ResponsiveDialog, useDialogStack, useDialogView, useSheetTurn } from "../ResponsiveDialog";
 import { bleedVar, sheetRules, UncappedLists } from "./PickerMenu";
@@ -56,8 +57,16 @@ interface SheetPages {
 }
 
 const SheetPagesContext = createContext<SheetPages | null>(null);
+const SurfaceTurnContext = createContext<Turn | null>(null);
 
 export const useSheetPages = () => useContext(SheetPagesContext);
+
+export function useSurfaceTurn(): Turn {
+  const sheet = useContext(SheetPagesContext);
+  const surface = useContext(SurfaceTurnContext);
+  const dialog = useSheetTurn();
+  return sheet?.turn ?? surface ?? dialog;
+}
 
 interface SheetBodyProps {
   slot: string;
@@ -145,6 +154,13 @@ export function PickerSurface({
   }
   useHeldHeight(hold && !sheet ? content : null);
   useBackCloses(open && !sheet ? 1 : 0, close);
+  const popoverTurn = useCallback<Turn>(
+    (change) => {
+      if (content && !hold) slideHeight(content, change);
+      else change();
+    },
+    [content, hold],
+  );
 
   if (touch && stack && trigger && dialogView) {
     const content = (
@@ -236,18 +252,20 @@ export function PickerSurface({
         )}
       >
         <SheetPagesContext.Provider value={null}>
-          <NestedLayer>
-            <UncappedLists value={false}>
-              {footer || form ? (
-                <>
-                  <div className={cn("flex min-h-0 flex-1 flex-col", form ? "px-dialog-x py-dialog-y" : "p-menu-pad")}>{children(false, close)}</div>
-                  {footer && <div className={surfaceFoot}>{footer(false)}</div>}
-                </>
-              ) : (
-                children(false, close)
-              )}
-            </UncappedLists>
-          </NestedLayer>
+          <SurfaceTurnContext.Provider value={popoverTurn}>
+            <NestedLayer>
+              <UncappedLists value={false}>
+                {footer || form ? (
+                  <>
+                    <div className={cn("flex min-h-0 flex-1 flex-col", form ? "px-dialog-x py-dialog-y" : "p-menu-pad")}>{children(false, close)}</div>
+                    {footer && <div className={surfaceFoot}>{footer(false)}</div>}
+                  </>
+                ) : (
+                  children(false, close)
+                )}
+              </UncappedLists>
+            </NestedLayer>
+          </SurfaceTurnContext.Provider>
         </SheetPagesContext.Provider>
       </PopoverContent>
     </Popover>
