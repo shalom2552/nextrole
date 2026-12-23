@@ -92,7 +92,7 @@ function FoldBox({ fold, className, children }: FoldContentProps & { fold: FoldS
       onFocus={() => {
         if (!open) show(true);
       }}
-      className={cn(over && !open && "edge-fade-y", className)}
+      className={cn(over && "edge-fade-y", className)}
     >
       <div ref={content}>{children}</div>
     </div>

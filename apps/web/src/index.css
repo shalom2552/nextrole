@@ -668,7 +668,8 @@
   --radius-rich-code: 0.25rem;
   --spacing-toolbar: 0.25rem;
   --spacing-toolbar-gap: 0.125rem;
-  --spacing-rich-toolbar: calc(2rem + 2 * var(--spacing-toolbar) + var(--spacing-hairline));
+  --spacing-rich-button: 2rem;
+  --spacing-rich-toolbar: calc(var(--spacing-rich-button) + 2 * var(--spacing-toolbar) + var(--spacing-hairline));
   --spacing-note-button: 1.5rem;
   --spacing-note-toolbar: calc(var(--spacing-note-button) + 2 * var(--spacing-toolbar) + var(--spacing-hairline));
   --spacing-widget-more: calc(var(--text-caption--line-height) + 2 * var(--spacing-linked-row-y) + var(--spacing-hairline));
@@ -1306,6 +1307,9 @@
 @utility edge-fade {
   --fade-start: 0px;
   --fade-end: 0px;
+  transition:
+    --fade-start var(--duration-quick) var(--ease-out),
+    --fade-end var(--duration-quick) var(--ease-out);
   mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
   &[data-more~="start"] {
     --fade-start: var(--spacing-scroll-fade);
@@ -1319,6 +1323,9 @@
   --fade-start: 0px;
   --fade-end: 0px;
   --fade-inset: 0px;
+  transition:
+    --fade-start var(--duration-quick) var(--ease-out),
+    --fade-end var(--duration-quick) var(--ease-out);
   mask-image: linear-gradient(to bottom, #000 var(--fade-inset), transparent var(--fade-inset), #000 calc(var(--fade-inset) + var(--fade-start)), #000 calc(100% - var(--fade-end)), transparent);
   &[data-more~="start"] {
     --fade-start: var(--spacing-scroll-fade);
@@ -1755,7 +1762,24 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
 }
 @media (pointer: coarse) {
   :root {
+    --spacing-rich-button: var(--spacing-button-hit);
     --spacing-note-button: var(--spacing-button-hit);
+  }
+  [data-slot="rich-text-frame"] [role="toolbar"] button {
+    height: var(--spacing-rich-button);
+    min-width: var(--spacing-rich-button);
+    padding-inline: 0;
+  }
+  [data-slot="command-prefixes"] {
+    gap: 0;
+    margin-block: calc(-1 * var(--spacing-dialog-foot-y));
+    & > button {
+      display: inline-flex;
+      min-width: var(--spacing-button-hit);
+      min-height: var(--spacing-button-hit);
+      align-items: center;
+      justify-content: center;
+    }
   }
 }
 
@@ -2907,7 +2931,14 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     @apply ms-0 flex items-start gap-buttons;
   }
   .rich-text ul[data-type="taskList"] li > label {
-    @apply flex h-[1lh] shrink-0 select-none items-center;
+    @apply relative flex h-[1lh] shrink-0 select-none items-center;
+    @media (pointer: coarse) {
+      &::after {
+        content: "";
+        position: absolute;
+        inset: min(0px, 50% - var(--spacing-button-hit) / 2);
+      }
+    }
   }
   .rich-text ul[data-type="taskList"] li > label input[type="checkbox"] {
     @apply size-rich-checkbox cursor-pointer rounded-checkbox accent-primary;
