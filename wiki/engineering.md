@@ -41,6 +41,7 @@ A count that grows with the number of records is a bug. How to measure: docs/age
 - A call does not wait on another it does not depend on.
 - A list cell never calls a query hook: the list reads once and hands the data down.
 - A write's refetch names only the query keys it can change.
+- Record views seed `placeholderData` from list caches and frequent actions (tick, dismiss, archive, delete) update optimistically, keeping interactions under 400 ms.
 - No runtime write to a CSS custom property on `:root` while a page is in use: it restyles every element.
 - Never `[data-slot=...]`, `[role=...]` or a per-row class right after `:has()`: one row's change restyles all.
 - A ticket that adds a list, route, write or dependency measures it at both data sizes and reports the counts.

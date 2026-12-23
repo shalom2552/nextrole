@@ -45,7 +45,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 - Page bar order: title, then at the end the bar, page controls, bell; wide pages center the bar; with no room for it, page controls, icon, bell. The title truncates only once the bar is narrowest. (user, 2026-12-07)
 - Page bar stays clean: a page's switch, tabs and buttons sit in the page body, as in Settings, so every page has one shape; the bar exceptions are Dashboard's Edit and the record page's Details panel toggle. (user, 2026-12-14)
 - The default accent is Neutral: white in dark, near-black in light; not the design's purple. (user)
-- Motion stays calm, never jumpy. (user) Floating surfaces fade and move a little, with no zoom. Nothing moves on press.
+- Motion stays calm, never jumpy: avoid layout shifts, modal zoom or staggered list delays; subtle in-place feedback is fine. (user)
 - A few fixed choices are a segmented control; more go in a menu. (user)
 - On a phone a big button or switch alone in its row fills it, not one side. (user) Side-by-side buttons share it equally; a flex row opts in with `data-fill-row`.
 - One record layout for every type; Details lists every field, empty ones too. (user)

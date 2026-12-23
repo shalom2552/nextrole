@@ -19,6 +19,8 @@ _Topic page, cap 80. How things move here and why; the pieces are in the code._
 | Content folding open in place | `FoldWell` in `components/FoldWell.tsx` |
 | Sliding highlight | `useSlidingThumb` in `components/sliding-thumb.tsx` |
 | Items sliding to a new place | `useFlip` in `components/use-flip.ts` |
+| Crossfade between two icons | `IconSwap` in `components/IconSwap.tsx` |
+| Pulse a confirmation mark once | `useConfirmPulse` in `components/confirm-pulse.ts` |
 | Rows entering, leaving and resizing | `dashboard/row-motion.ts` |
 
 ## Traps
