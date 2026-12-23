@@ -4,12 +4,12 @@ import { type FormEvent, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 import { ApiError, errorMessage } from "../api/client";
 import { MoreMenu } from "../components/Actions";
 import { CardFootRow } from "../components/CardRow";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { IconButton } from "../components/IconButton";
+import { IconSwap } from "../components/IconSwap";
 import { Loaded, LoadingBlock } from "../components/LoadError";
 import { inputName, nativeInput } from "../components/native-input";
 import { DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog";
@@ -110,11 +110,10 @@ function ConnectedCalendarRow({ calendar, syncing, onSync, onEdit, onRemove }: C
         <IconButton
           label={words.syncNow}
           tooltip={words.syncNow}
-          icon={syncing ? LoaderCircleIcon : RefreshCwIcon}
+          icon={<IconSwap state={syncing} icon={syncing ? <LoaderCircleIcon className="animate-spin" /> : RefreshCwIcon} />}
           variant="outline"
           size="icon"
           disabled={syncing}
-          className={cn(syncing && "[&_svg]:animate-spin")}
           onClick={onSync}
         />
         <MoreMenu

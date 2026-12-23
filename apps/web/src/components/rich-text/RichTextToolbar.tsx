@@ -6,6 +6,7 @@ import { Bold, Heading, Heading1, Heading2, Heading3, Italic, List, ListOrdered,
 import { Toggle, toggleVariants } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { IconSwap } from "../IconSwap";
 import { useScrollEdges, useSidewaysWheel } from "../scroll-edges";
 
 interface Action {
@@ -82,7 +83,7 @@ export function RichTextToolbar({ editor, document = false }: { editor: Editor; 
                 <TooltipTrigger asChild>
                   {action.active ? (
                     <Toggle aria-label={action.label} pressed={level > 0} className={pressedStyle} onPressedChange={() => action.run(editor)}>
-                      <Icon />
+                      {action.levelIcons ? <IconSwap state={level} icon={Icon} /> : <Icon />}
                     </Toggle>
                   ) : (
                     <button type="button" aria-label={action.label} className={cn(toggleVariants(), pressedStyle)} onClick={() => action.run(editor)}>

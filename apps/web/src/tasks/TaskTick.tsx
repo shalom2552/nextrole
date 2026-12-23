@@ -1,6 +1,7 @@
 import { copy, type EntityRecord } from "@nextrole/shared";
 import { Checkbox } from "@/components/ui/checkbox";
 import { usePendingTicks } from "../api/pending-ticks";
+import { useConfirmPulse } from "../components/confirm-pulse";
 import { DoneAction } from "../components/DoneAction";
 import { useRowWrite } from "../components/RowActions";
 import { taskTickKey, tickable, tickError, type Tickable, useTick } from "./use-tick";
@@ -14,9 +15,11 @@ export function TaskTick({ task }: { task: Tickable }) {
   const tick = useTick();
   const write = useRowWrite();
   const { done, pending } = useShownDone(task);
+  const pulse = useConfirmPulse(done);
   return (
     <Checkbox
       data-tick
+      {...pulse}
       aria-label={task.title}
       aria-busy={pending || undefined}
       checked={done}

@@ -25,12 +25,12 @@ import { CalendarRangeIcon, ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { focusLost } from "@/lib/focus-lost";
-import { cn } from "@/lib/utils";
 import { browserTimeZone } from "../api/client";
 import { loadFailure } from "../api/query-client";
 import { useFitHeight } from "../components/fit-height";
 import { useReturnedFrom } from "../components/history-trail";
 import { IconButton } from "../components/IconButton";
+import { IconSwap } from "../components/IconSwap";
 import { Loaded, LoadError, LoadingBlock } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { WithSidePanel } from "../components/page-parts";
@@ -366,26 +366,19 @@ function CalendarDays({ settings }: { settings: Settings }) {
         />
       )
     ) : labeled ? (
-      <Button
-        type="button"
-        variant="outline"
-        disabled={syncing}
-        className={cn("text-muted-foreground", syncing && "[&_svg]:animate-spin")}
-        aria-label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`}
-        onClick={syncAllNow}
-      >
-        {syncing ? <LoaderCircleIcon /> : <RefreshCwIcon />}
+      <Button type="button" variant="outline" disabled={syncing} className="text-muted-foreground" aria-label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`} onClick={syncAllNow}>
+        <IconSwap state={syncing} icon={syncing ? <LoaderCircleIcon className="animate-spin" /> : RefreshCwIcon} />
         {syncStatus.text}
       </Button>
     ) : (
       <IconButton
         label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`}
         tooltip={syncStatus.text}
-        icon={syncing ? LoaderCircleIcon : RefreshCwIcon}
+        icon={<IconSwap state={syncing} icon={syncing ? <LoaderCircleIcon className="animate-spin" /> : RefreshCwIcon} />}
         variant="outline"
         size="icon"
         disabled={syncing}
-        className={cn("text-muted-foreground", syncing && "[&_svg]:animate-spin")}
+        className="text-muted-foreground"
         onClick={syncAllNow}
       />
     ));

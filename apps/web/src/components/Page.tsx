@@ -12,6 +12,7 @@ import { Actions, type BarAction } from "./Actions";
 import { backOr, useLeftAt } from "./history-trail";
 import { SectionDescription, WithSidePanel } from "./page-parts";
 import { IconButton } from "./IconButton";
+import { IconSwap } from "./IconSwap";
 import { PageNav, type PageNavProps, plainClick } from "./PageNav";
 import { configScrollerProps, dashboardScrollerProps, recordMainScrollerProps, recordPanelScrollerProps, useInnerScrollsPage } from "./page-scroller";
 import { sectionAnchor } from "./section-anchor";
@@ -121,7 +122,7 @@ export function Page({ title, subtitle, documentTitle, parent, actions = [], chi
           {showToggle && (
             <IconButton
               label={panelOpen ? copy.common.components.record.hidePanel : copy.common.components.record.showPanel}
-              icon={panelOpen ? PanelRightCloseIcon : PanelRightOpenIcon}
+              icon={<IconSwap state={panelOpen} icon={panelOpen ? PanelRightCloseIcon : PanelRightOpenIcon} />}
               variant="outline"
               size="icon"
               aria-expanded={panelOpen}
