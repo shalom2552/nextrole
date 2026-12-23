@@ -66,6 +66,7 @@ test("the toolbar bolds the selection and shows it as pressed", async () => {
 test.each([
   [copy.common.components.richText.bulletList, "bulletList"],
   [copy.common.components.richText.numberedList, "orderedList"],
+  [copy.common.components.richText.checklist, "taskList"],
   [copy.common.components.richText.quote, "blockquote"],
 ])("the toolbar's %s button wraps the paragraph", (name, type) => {
   const { textbox, onChange } = renderEditor(notes("Salary"));
@@ -471,4 +472,138 @@ test("a link opens on click while reading, places the cursor while typing, and o
   fireEvent.mouseDown(link, { ctrlKey: true });
   fireEvent.click(link, { ctrlKey: true });
   expect(open).toHaveBeenCalledTimes(2);
+});
+
+test("typing [ ] at the start of a line creates a checkbox item and toggling updates checked", () => {
+  const { textbox, onChange } = renderEditor(null);
+  const editor = editorOf(textbox);
+
+  act(() => {
+    editor.commands.focus();
+    const { from } = editor.state.selection;
+    editor.view.someProp("handleTextInput", (handler) => handler(editor.view, from, from, "[ ] ", () => editor.state.tr.insertText("[ ] ", from, from)));
+  });
+  act(() => {
+    editor.commands.insertContent("Send CV");
+  });
+
+  expect(onChange.mock.lastCall?.[0].content[0]).toEqual({
+    type: "taskList",
+    content: [{ type: "taskItem", attrs: { checked: false }, content: [{ type: "paragraph", content: [{ type: "text", text: "Send CV" }] }] }],
+  });
+
+  const checkbox = within(textbox).getByRole("checkbox");
+  fireEvent.click(checkbox);
+
+  expect(onChange.mock.lastCall?.[0].content[0].content[0].attrs.checked).toBe(true);
+});
+
+function pasteEvent(data: Record<string, string>) {
+  const event = new Event("paste", { bubbles: true, cancelable: true }) as ClipboardEvent;
+  Object.defineProperty(event, "clipboardData", {
+    value: {
+      getData: (type: string) => data[type] ?? "",
+      types: Object.keys(data),
+    },
+  });
+  return event;
+}
+
+test("pasting markdown into the editor turns it into formatting", () => {
+  const { textbox, onChange } = renderEditor(null);
+  act(() => editorOf(textbox).commands.focus());
+
+  fireEvent(textbox, pasteEvent({ "text/plain": "# Plan\n\n- [ ] Send CV\n- [x] Prep\n\nCall **Dana**" }));
+
+  const doc = onChange.mock.lastCall?.[0];
+  expect(doc.content[0]).toEqual({ type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: "Plan" }] });
+  expect(doc.content[1].type).toBe("taskList");
+  expect(doc.content[1].content[0].attrs.checked).toBe(false);
+  expect(doc.content[1].content[1].attrs.checked).toBe(true);
+  expect(doc.content[2].content[1]).toEqual({ type: "text", text: "Dana", marks: [{ type: "bold" }] });
+});
+
+test("pasting inline markdown inside a sentence keeps it in the same paragraph", () => {
+  const { textbox, onChange } = renderEditor(notes("Met  today"));
+  act(() => editorOf(textbox).commands.focus(5));
+
+  fireEvent(textbox, pasteEvent({ "text/plain": "**Dana**" }));
+
+  expect(onChange.mock.lastCall?.[0]).toEqual({
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Met " },
+          { type: "text", text: "Dana", marks: [{ type: "bold" }] },
+          { type: "text", text: " today" },
+        ],
+      },
+    ],
+  });
+});
+
+test("copying gives markdown as plain text, HTML for rich apps, and keeps mentions when pasted into another editor", async () => {
+  const sourceDoc: RichTextDoc = {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Call ", marks: [{ type: "bold" }] },
+          { type: "mention", attrs: { id: testId(1), type: "organizations", label: "Acme" } },
+        ],
+      },
+      {
+        type: "taskList",
+        content: [{ type: "taskItem", attrs: { checked: false }, content: [{ type: "paragraph", content: [{ type: "text", text: "Follow up" }] }] }],
+      },
+    ],
+  };
+
+  const onTargetChange = vi.fn();
+  const root = createRootRoute({
+    component: () => (
+      <div>
+        <RichTextEditor label="Source" value={sourceDoc} onChange={() => {}} />
+        <RichTextEditor label="Target" value={null} onChange={onTargetChange} />
+      </div>
+    ),
+  });
+  const router = createRouter({ routeTree: root, history: createMemoryHistory() });
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+
+  const sourceBox = await screen.findByRole("textbox", { name: "Source" });
+  const targetBox = await screen.findByRole("textbox", { name: "Target" });
+  act(() => editorOf(sourceBox).chain().focus().selectAll().run());
+
+  const copied: Record<string, string> = {};
+  const copyEvent = new Event("copy", { bubbles: true, cancelable: true }) as ClipboardEvent;
+  Object.defineProperty(copyEvent, "clipboardData", {
+    value: {
+      clearData: () => {},
+      setData: (type: string, value: string) => {
+        copied[type] = value;
+      },
+    },
+  });
+  fireEvent(sourceBox, copyEvent);
+
+  expect(copied["text/plain"]).toContain("**Call**");
+  expect(copied["text/plain"]).toContain("@Acme");
+  expect(copied["text/plain"]).toContain("- [ ] Follow up");
+  expect(copied["text/html"]).toContain("<strong>");
+
+  act(() => editorOf(targetBox).commands.focus());
+  fireEvent(targetBox, pasteEvent(copied));
+
+  expect(onTargetChange.mock.lastCall?.[0].content[0].content[1]).toMatchObject({
+    type: "mention",
+    attrs: { id: testId(1), type: "organizations", label: "Acme" },
+  });
 });

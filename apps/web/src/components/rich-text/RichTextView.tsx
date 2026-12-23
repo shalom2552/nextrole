@@ -21,6 +21,10 @@ function draw(box: HTMLElement, value: RichTextDoc) {
   for (const block of box.querySelectorAll(textblocks)) {
     if (block.lastChild === null || block.lastChild.nodeName === "BR") block.append(document.createElement("br"));
   }
+  for (const checkbox of box.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) {
+    checkbox.disabled = true;
+    checkbox.tabIndex = -1;
+  }
 }
 
 export function RichTextView({ value, className }: { value: RichTextDoc; className?: string }) {

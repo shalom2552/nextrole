@@ -70,6 +70,25 @@ test("lists, quotes and line breaks each start a new line of plain text", () => 
   expect(result.ok && result.value?.text).toBe("Call\nSalary\nStart date\nWe move fast\nand break nothing");
 });
 
+test("task lists validate and derive plain text per item", () => {
+  const doc = {
+    type: "doc",
+    content: [
+      {
+        type: "taskList",
+        content: [
+          { type: "taskItem", attrs: { checked: false }, content: [paragraph(text("Send CV"))] },
+          { type: "taskItem", attrs: { checked: true }, content: [paragraph(text("Prep questions"))] },
+        ],
+      },
+    ],
+  };
+
+  const result = parseRichText("Notes", doc);
+
+  expect(result).toEqual({ ok: true, value: { doc, text: "Send CV\nPrep questions" } });
+});
+
 test("keeps web and mail links", () => {
   const doc = {
     type: "doc",

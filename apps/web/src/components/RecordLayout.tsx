@@ -8,10 +8,13 @@ import { canMove } from "../settings/motion";
 import { Fold, FoldTrigger } from "./Fold";
 import { Button } from "./ui/button";
 import { slideHeightFrom } from "./height-motion";
+import { colorStyle } from "../option-lists/OptionBadge";
 
 interface RecordLayoutProps {
   icon: LucideIcon;
   initials?: string;
+  document?: boolean;
+  tint?: string;
   name: ReactNode;
   facts?: ReactNode;
   action?: ReactNode;
@@ -62,16 +65,45 @@ function useNameCut() {
   return ref;
 }
 
-export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, switches, notes, caption, children }: RecordLayoutProps) {
+export function RecordLayout({ icon: Icon, initials, document = false, tint, name, facts, action, menu, switches, notes, caption, children }: RecordLayoutProps) {
   const nameRef = useNameCut();
   const header = useRef<HTMLDivElement>(null);
   const room = useReaches(header, "--container-record-action");
   const actions = (action || menu) && (
-    <div data-slot="record-end" className="col-start-3 row-start-1 flex items-start gap-buttons pt-(--record-control-top)">
+    <div data-slot="record-end" className={cn("row-start-1 flex items-start gap-buttons pt-(--record-control-top)", document ? "col-start-2" : "col-start-3")}>
       <ActionRoom.Provider value={room}>{action}</ActionRoom.Provider>
       {menu}
     </div>
   );
+  if (document) {
+    return (
+      <div
+        data-slot="note-document-sheet"
+        data-tint={tint === undefined ? undefined : ""}
+        style={tint === undefined ? undefined : colorStyle(tint)}
+        className="flex min-h-[calc(100svh-8rem)] min-w-0 flex-col gap-5 rounded-panel border border-border/80 bg-card px-4 py-5 shadow-xs md:px-10 md:py-8"
+      >
+        <div ref={header} data-slot="record-header" data-document="" className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-tile-gap gap-y-2.5">
+          <div ref={nameRef} data-slot="record-name" className="col-start-1 row-start-1 min-w-0">
+            {name}
+          </div>
+          {actions}
+          {(facts || caption) && (
+            <div data-slot="record-facts" className="col-span-full row-start-2 flex flex-wrap items-center gap-x-fact-gap gap-y-fact-row-gap">
+              {facts}
+              {caption}
+            </div>
+          )}
+        </div>
+        {notes && (
+          <div data-slot="note-document" className="flex min-w-0 flex-1 flex-col">
+            {notes}
+          </div>
+        )}
+        {children}
+      </div>
+    );
+  }
   return (
     <div className="flex min-w-0 flex-col gap-cards">
       <div ref={header} data-slot="record-header" className="grid min-w-0 grid-cols-[var(--spacing-tile)_minmax(0,1fr)_auto] grid-rows-[auto_1fr] items-start gap-x-tile-gap gap-y-label">

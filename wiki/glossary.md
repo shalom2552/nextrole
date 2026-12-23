@@ -31,7 +31,7 @@ Terms are the user's. Terms for features not built yet say what the user asked f
 **Thread**: the run of Interactions behind a record's due Follow-Up or Quiet. A Contact and an Application on one latest Interaction are one Thread, one row in a Widget. _Avoid_: Conversation.
 **Notification**: one line in the inbox saying a record needs the user (decisions-dashboard D82). _Avoid_: Alert.
 **Digest**: the one Notification a day, from Digest Time, that counts the others. _Avoid_: Summary, Daily email.
-**Note**: the user's own note on the Notes page: a title and text with @ mentions, on no record (decisions-records D88). Not a record's notes box. _Avoid_: Document, Memo, Page.
+**Note**: the user's own note on the Notes page: a writing page with title, rich text (with checkboxes and @ mentions) and .md import/export, on no record (decisions-records D88). Not a record's notes box. _Avoid_: Document, Memo, Page.
 **Reminder**: a Note with a date, an optional time and Repeat; due, it shows in the Notifications inbox (decisions-records D88). Not a Follow-Up. _Avoid_: Follow-Up, Task, Alert.
 
 ## Calendar and Planner

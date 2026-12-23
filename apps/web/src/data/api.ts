@@ -2,13 +2,12 @@ import { copy, type DataSummary, dataPath, deleteRecordsPath, exportPath, import
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFile, apiRequest, isRefusal } from "../api/client";
 import { entitiesKey } from "../api/keys";
+import { downloadBlob } from "../lib/download";
 import { refetchEverything, showErrorToast, showToast } from "../undo/undo";
 
 const words = copy.app.settings.data;
 
 const summaryKey = [...entitiesKey, "data-summary"];
-
-const urlLifetimeMs = 60_000;
 
 export function useDataSummary() {
   return useQuery({ queryKey: summaryKey, queryFn: () => apiRequest<DataSummary>(dataPath) });
@@ -16,11 +15,7 @@ export function useDataSummary() {
 
 async function downloadExport() {
   const { file, name } = await apiFile(exportPath);
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(file);
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), urlLifetimeMs);
+  downloadBlob(file, name);
 }
 
 export function useDownloadExport() {

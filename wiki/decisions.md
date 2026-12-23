@@ -47,6 +47,7 @@ This page holds the stack, storage, undo and the generic entity model. Other are
 
 ## D18 Notes are one rich-text field per record, stored as editor JSON with a mentions table
 - Why one field, not dated entries: Interactions are already the timeline. (user)
+- Markdown only enters and leaves at the edges (paste, copy, .md import/export) via `@tiptap/markdown`; stored JSON stays unchanged.
 
 ## D19 Settings live in a typed single-row table
 - Rejected: key-value or JSON settings, because the database stops checking types and defaults.
@@ -57,6 +58,7 @@ This page holds the stack, storage, undo and the generic entity model. Other are
 
 ## D31 The rich-text schema lives in the shared package; the api validates documents and derives their plain text
 - Rejected: the client sending the text too, because the two could disagree. (user)
+- Checkboxes (`TaskList`/`TaskItem`) and markdown conversion live in `packages/shared/src/rich-text/` so validation, paste/copy and .md import/export share one schema.
 
 ## D32 Entities are generic: registry fields drive validation, storage, api and pages
 - Each field kind has one parser, storage part, control and cell, and ships complete. (user)

@@ -85,9 +85,10 @@ interface RecordPagePlacement<Key extends string = string> {
   appliesWhen?: Partial<Record<Key, (values: Readonly<Record<string, unknown>>) => boolean>>;
   shownWhen?: Partial<Record<Key, (values: Readonly<Record<string, unknown>>) => boolean>>;
   notes?: Key;
-  tallNotes?: boolean;
+  document?: boolean;
   notesTint?: Key;
   fieldCards?: readonly Key[];
+  panelCards?: readonly Key[];
 }
 
 export interface DerivedFrom {

@@ -18,7 +18,7 @@ test.each(entityTypes.map((type) => [type.slug, type] as const))("%s places each
   const placed = recordPageFields(type);
   const hiddenKeys: readonly string[] = type.recordPage.hidden ?? [];
   const hidden = type.fields.filter((field) => hiddenKeys.includes(field.key));
-  const all = [placed.name, ...placed.facts, ...placed.switches, ...(placed.notes ? [placed.notes] : []), ...placed.fieldCards, ...placed.card, ...hidden];
+  const all = [placed.name, ...placed.facts, ...placed.switches, ...(placed.notes ? [placed.notes] : []), ...placed.fieldCards, ...placed.panelCards, ...placed.card, ...hidden];
 
   expect(keys(all).sort()).toEqual(keys(type.fields).sort());
   expect(placed.notes === null || placed.notes.kind === "richText").toBe(true);

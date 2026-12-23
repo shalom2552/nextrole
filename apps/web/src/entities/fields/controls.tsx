@@ -60,6 +60,7 @@ interface FieldControlProps<K extends DeclaredFieldKind> {
   onRelated?: (record: RelatedRecord) => void;
   values?: EntityValues;
   tint?: string;
+  document?: boolean;
   draft?: boolean;
   onChange: (value: unknown) => void;
   onCommit?: (value: unknown) => Promise<boolean>;
@@ -101,11 +102,12 @@ export function LongTextControl({ id, name, value, invalid, placeholder, describ
   );
 }
 
-export function RichTextControl({ field, value, invalid, describedBy, placeholder, inPlace, recordId, tint, onChange }: FieldControlProps<"richText">) {
+export function RichTextControl({ field, value, invalid, describedBy, placeholder, inPlace, recordId, tint, document, onChange }: FieldControlProps<"richText">) {
   return (
     <RichTextEditor
       label={field.label}
       tint={tint}
+      document={document}
       invalid={invalid}
       describedBy={describedBy}
       value={(value as RichTextDoc | null) ?? null}

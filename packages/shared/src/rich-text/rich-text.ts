@@ -2,19 +2,26 @@ import { copy } from "../copy/index.js";
 import { getSchema, getTextSerializersFromSchema, isNodeEmpty, type JSONContent } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { isAllowedUri } from "@tiptap/extension-link";
+import { TaskItem, TaskList } from "@tiptap/extension-list";
 import Mention from "@tiptap/extension-mention";
 import StarterKit from "@tiptap/starter-kit";
 import { fail, isRecord, ok, type ParseResult, storableText } from "../parse.js";
 import { linkableTypeOf } from "../registry.js";
 
+const taskItem = TaskItem.configure({ nested: true });
+
 const storedMention = Mention.extend({
   addAttributes() {
     return { ...this.parent?.(), type: { default: null } };
   },
+  renderMarkdown: (node) => `@${node.attrs?.label ?? ""}`,
+  parseMarkdown: (token, helpers) => helpers.createTextNode(token.raw ?? ""),
 });
 
 export const richTextExtensions = [
   StarterKit.configure({ link: { markdownLinks: true, openOnClick: false } }),
+  TaskList,
+  taskItem,
   storedMention.extend({
     addAttributes() {
       return {
@@ -29,7 +36,8 @@ export const richTextExtensions = [
   }),
 ];
 
-const schema = getSchema([StarterKit, storedMention]);
+export const richTextSchema = getSchema([StarterKit, TaskList, taskItem, storedMention]);
+const schema = richTextSchema;
 const textSerializers = getTextSerializersFromSchema(schema);
 
 export type RichTextDoc = JSONContent;

@@ -99,7 +99,11 @@ export const common = {
     selectRow: (name: string) => `Select ${name}`,
     overflowList: { hidden: (joined: string) => `and ${joined}` },
     pageStatus: { saving: "Saving…", refreshError: "Couldn’t refresh", offline: "Offline" },
-    record: { empty: (things: Noun) => `No ${things.title.many}` },
+    record: {
+      empty: (things: Noun) => `No ${things.title.many}`,
+      showPanel: "Show Details",
+      hidePanel: "Hide Details",
+    },
     relationPicker: {
       searchOrCreate: "Search or add",
       searchError: "Couldn’t Search",
@@ -139,6 +143,7 @@ export const common = {
       strikethrough: "Strikethrough",
       bulletList: "Bullet List",
       numberedList: "Numbered List",
+      checklist: "Checklist",
       quote: "Quote",
       heading: "Heading",
       divider: "Divider",

@@ -1,8 +1,9 @@
 import { copy, type EntityRecord, entityTitle, type ListState, noteType, readNoteColor } from "@nextrole/shared";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useVirtualizer, useWindowVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
-import { type LucideIcon, StickyNoteIcon } from "lucide-react";
+import { type LucideIcon, StickyNoteIcon, UploadIcon } from "lucide-react";
 import { type FocusEvent, type RefObject, useDeferredValue, useId, useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { loadFailure, settledQuery } from "../api/query-client";
@@ -33,6 +34,7 @@ import { usePaletteHex } from "../option-lists/colors";
 import { type CardActions, NoteCard } from "./NoteCard";
 import { groupNotes, type ListedNotes, type NoteGroup, type NoteGroups, type NoteSegment, noteSegments, notePreview, readSegment, segmentParam, useShownNotes } from "./note-cards";
 import { useMarkDone } from "../entities/use-mark-done";
+import { useImportMarkdown } from "./use-import-markdown";
 import { useMarkNotDone } from "./use-mark-done";
 import { useNoteColoring } from "./note-color";
 import { pinError, pinnableNote, usePin } from "./use-pin";
@@ -68,9 +70,14 @@ export function NotesPage() {
   const panel = useRef<HTMLDivElement>(null);
   const shown = useShownNotes(data, state, today, segment);
   const coloring = useNoteColoring();
+  const markdownImport = useImportMarkdown();
   const [foldOpen, setFoldOpen] = useState(false);
   const actions = useCardActions(shown ?? noNotes, region, coloring.choose);
-  const newNote = { to: newPath(noteType), search: newSearchOf(segment, today) };
+  const newNote = {
+    to: newPath(noteType),
+    search: newSearchOf(segment, today),
+    menu: [{ label: words.importMarkdown, icon: UploadIcon, disabled: markdownImport.importing, onClick: markdownImport.open }],
+  };
   const create = data?.records.length === 0 ? undefined : { label: newLabel(noteType), ...newNote };
 
   const go = (index: number) => {
@@ -94,6 +101,8 @@ export function NotesPage() {
     now,
     actions,
     fold: { open: foldOpen, toggle: () => setFoldOpen((open) => !open) },
+    onImport: markdownImport.open,
+    importing: markdownImport.importing,
   };
   const slideItems = noteSegments.map((each) => ({ content: () => <BesideNotes segment={each} data={data} state={state} shared={shared} /> }));
   const slides = useSlides(panel, noteSegments.indexOf(segment), slideItems, go, phone, shown !== undefined && data !== undefined);
@@ -123,6 +132,7 @@ export function NotesPage() {
         </SlidePanel>
       </div>
       {coloring.picker}
+      {markdownImport.input}
     </Page>
   );
 }
@@ -137,6 +147,8 @@ interface BodyShared {
   now: Date;
   actions: CardActions;
   fold: Fold;
+  onImport: () => void;
+  importing: boolean;
 }
 
 function NotesBody({ notes, segment, shared }: { notes: readonly EntityRecord[] | undefined; segment: NoteSegment; shared: BodyShared }) {
@@ -144,7 +156,21 @@ function NotesBody({ notes, segment, shared }: { notes: readonly EntityRecord[] 
   if (failure) return <LoadError title={copy.common.loadError(labels.title.many)} error={failure} onRetry={shared.retry} />;
   if (!notes || !shared.loaded) return <CardsLoading />;
   if (notes.length > 0) return <NoteCards notes={notes} segment={segment} today={today} now={shared.now} actions={shared.actions} fold={shared.fold} />;
-  return <ListEmpty type={noteType} hiding={shared.searched ? "search" : null} onClear={shared.clearSearch} newSearch={newSearchOf(segment, today)} none={emptyLooks[segment]} />;
+  return (
+    <ListEmpty
+      type={noteType}
+      hiding={shared.searched ? "search" : null}
+      onClear={shared.clearSearch}
+      newSearch={newSearchOf(segment, today)}
+      none={emptyLooks[segment]}
+      extra={
+        <Button type="button" variant="outline" disabled={shared.importing} onClick={shared.onImport}>
+          <UploadIcon data-icon="inline-start" />
+          {words.importMarkdown}
+        </Button>
+      }
+    />
+  );
 }
 
 function BesideNotes({ segment, data, state, shared }: { segment: NoteSegment; data: ListedNotes | undefined; state: ListState; shared: BodyShared }) {

@@ -13,6 +13,7 @@ import {
   noteType,
   optionLists,
   type Reminder,
+  type RichTextDoc,
   readReminder,
   resolveEntityType,
   updatedKey,
@@ -594,8 +595,9 @@ test("a Note's Color is the fact under its title, not in Details; a pick is one 
   expect(within(screen.getByRole("region", { name: copy.records.page.detailsTitle })).queryByRole("combobox")).toBeNull();
   expect(row.textContent).toBe(copy.optionLists.colors.none);
   const stamp = document.querySelector("[data-slot=note-edited]") as HTMLElement;
-  expect(stamp.compareDocumentPosition(document.querySelector("[data-slot=tall-notes]") as HTMLElement) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
-  expect(stamp.compareDocumentPosition(reminderCard()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(stamp.closest("[data-slot=record-facts]")).not.toBeNull();
+  expect(document.querySelector("[data-slot=note-document]")).not.toBeNull();
+  expect(reminderCard().closest("[data-slot=record-panel]")).not.toBeNull();
   fireEvent.click(row);
   fireEvent.click(await within(await screen.findByRole("dialog", { name: copy.optionLists.colors.choose })).findByRole("radio", { name: red.name }));
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${ideas.id}`, body: { color: red.id } }]));
@@ -611,11 +613,47 @@ test("a colored Note's text box on its page is tinted by its color, as its card 
   await openAddress(`/notes/${testId(1)}`);
   await screen.findByRole("heading", { level: 1, name: "Ideas" });
   const frame = await waitFor(() => {
-    const found = document.querySelector<HTMLElement>("[data-slot=tall-notes] [data-slot=rich-text-frame][data-tint]");
+    const found = document.querySelector<HTMLElement>("[data-slot=note-document-sheet][data-tint]");
     expect(found).not.toBeNull();
     return found as HTMLElement;
   });
   expect(frame.style.getPropertyValue("--option-color")).toBe(red.color);
+});
+
+test("Import .md from the New Note dropdown imports one or more markdown files as Notes titled with their file names", async () => {
+  setup([note(1, "Existing", { body: text("Old") }, 5)]);
+  await openAddress("/notes");
+  await screen.findByText("Existing");
+
+  fireEvent.click(screen.getByRole("button", { name: copy.common.moreActions }));
+  expect(await screen.findByRole("menuitem", { name: words.importMarkdown })).toBeDefined();
+
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+  expect(input).not.toBeNull();
+  const first = new File(["# Prep\n\n- [ ] Send CV\n\nCall @Dana"], "Interview Prep.md", { type: "text/markdown" });
+  const second = new File(["**Salary** notes"], "Offer.markdown", { type: "text/markdown" });
+  Object.defineProperty(first, "text", { value: async () => "# Prep\n\n- [ ] Send CV\n\nCall @Dana" });
+  Object.defineProperty(second, "text", { value: async () => "**Salary** notes" });
+
+  fireEvent.change(input as HTMLInputElement, { target: { files: [first, second] } });
+
+  await waitFor(() => expect(api.writes.filter((write) => write.method === "POST" && write.url === "/api/entities/notes")).toHaveLength(2));
+  const created = api.writes.filter((write) => write.method === "POST" && write.url === "/api/entities/notes").map((write) => write.body as { title: string; body: RichTextDoc });
+  expect(created[0]?.title).toBe("Interview Prep");
+  expect(created[0]?.body.content?.[0]).toEqual({ type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: "Prep" }] });
+  expect(created[0]?.body.content?.[1]?.type).toBe("taskList");
+  expect(JSON.stringify(created[0]?.body)).not.toContain('"type":"mention"');
+  expect(created[1]?.title).toBe("Offer");
+  expect(created[1]?.body.content?.[0]?.content?.[0]).toEqual({ type: "text", text: "Salary", marks: [{ type: "bold" }] });
+  expect(await screen.findByText(words.imported(2))).toBeDefined();
+});
+
+test("when there are no Notes yet, Import .md is available in the empty state", async () => {
+  setup([]);
+  await openAddress("/notes");
+  await screen.findByText(words.empty.all.title);
+
+  expect(screen.getByRole("button", { name: words.importMarkdown })).toBeDefined();
 });
 
 test("a weekly Reminder's days sit under Repeat, its date's own day pressed until days are chosen; a pick is one write of the whole Reminder", async () => {

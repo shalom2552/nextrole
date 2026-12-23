@@ -35,7 +35,7 @@ import { showToast, type ToastOffer, useUndoableMutation } from "../undo/undo";
 import { useToday } from "../hooks/use-today";
 import { pickSaid } from "./done-roll";
 
-function typePath(type: EntityType): string {
+export function typePath(type: EntityType): string {
   return `/api/entities/${type.slug}`;
 }
 

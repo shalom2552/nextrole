@@ -1,7 +1,7 @@
 import { changeToast, copy, optionLists, type RichTextDoc } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
 import { api, openAddress, panelBeside, resetPage, resetPanelBeside, serve } from "./entity-pages-fixtures";
@@ -27,6 +27,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   resetPanelBeside();
   resetPage();
 });
@@ -35,7 +36,7 @@ function header() {
   const color = screen.getByRole("combobox", { name: words.color });
   expect(color.closest("[data-slot=record-facts]")).not.toBeNull();
   const card = screen.getByRole("region", { name: words.reminder });
-  expect(card.closest("[data-slot=field-card]")).not.toBeNull();
+  expect(card.closest("[data-slot=record-panel]")).not.toBeNull();
   return { color, card };
 }
 
@@ -142,4 +143,51 @@ test("Archive on a Note's page shows the banner, and the Notes page then leaves 
   const main = screen.getByRole("main");
   await within(main).findByText("Plans");
   expect(within(main).queryByText("Ideas")).toBeNull();
+});
+
+test("Export .md in a Note's menu downloads the body as markdown with mentions as @Name", async () => {
+  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
+  const body: RichTextDoc = {
+    type: "doc",
+    content: [
+      { type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: "Prep" }] },
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Talk to " },
+          { type: "mention", attrs: { id: testId(40), type: "organizations", label: "Acme" } },
+        ],
+      },
+      {
+        type: "taskList",
+        content: [{ type: "taskItem", attrs: { checked: true }, content: [{ type: "paragraph", content: [{ type: "text", text: "Sent CV" }] }] }],
+      },
+    ],
+  };
+  const idea = testRecord(1, { title: "Interview: Prep", body, reminder: null, state: "open", pinned: false });
+  serve({ records: { contacts: [], organizations: [], applications: [], interactions: [], notes: [idea] }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
+
+  let downloadedBlob: Blob | null = null;
+  let downloadedName = "";
+  vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+    downloadedBlob = blob as Blob;
+    return "blob:note";
+  });
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+  const originalClick = HTMLAnchorElement.prototype.click;
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    downloadedName = this.download;
+    return originalClick.call(this);
+  });
+
+  await openAddress(`/notes/${idea.id}`);
+  fireEvent.click(await screen.findByRole("button", { name: copy.common.moreActions }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: words.exportMarkdown }));
+
+  expect(downloadedName).toBe("Interview Prep.md");
+  expect(downloadedBlob).not.toBeNull();
+  const text = await (downloadedBlob as unknown as Blob).text();
+  expect(text).toContain("# Prep");
+  expect(text).toContain("Talk to @Acme");
+  expect(text).toContain("- [x] Sent CV");
 });

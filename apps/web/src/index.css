@@ -109,6 +109,10 @@
   --text-record-title--line-height: 1.45;
   --text-record-title--font-weight: 600;
   --text-record-title--letter-spacing: -0.015em;
+  --text-document-title: 2rem;
+  --text-document-title--line-height: 1.25;
+  --text-document-title--font-weight: 700;
+  --text-document-title--letter-spacing: -0.025em;
   --text-section-title: var(--text-step-5);
   --text-section-title--line-height: 1.45;
   --text-section-title--font-weight: 600;
@@ -427,6 +431,7 @@
   --container-dashboard-panel: 54rem;
   --spacing-goal-count: 6ch;
   --spacing-record-main: 56rem;
+  --spacing-note-document: 48rem;
   --spacing-record-panel: 18rem;
   --spacing-record-panel-x: 1.125rem;
   --spacing-record-panel-y: 1.25rem;
@@ -635,11 +640,9 @@
   --spacing-note-large: calc(10 * var(--spacing-linked-row-min) + 9 * var(--spacing-hairline) + var(--spacing-widget-more));
   --spacing-note: calc(4lh + var(--spacing-rich-text-y));
   --spacing-fold: calc(10lh + 2 * var(--spacing-rich-text-y));
-  --spacing-fold-tall: calc(max(12lh, 60svh) + 2 * var(--spacing-rich-text-y));
   --spacing-note-line: 75ch;
   --spacing-note-preview: calc(3 * var(--text-body--line-height));
   --spacing-dialog-tall: calc(32rem + var(--spacing-dialog-head));
-  --spacing-note-body: 9rem;
   --spacing-note-picker-rows: 18rem;
 
   --duration-quick: 120ms;
@@ -661,6 +664,7 @@
     --spacing-stage-tile: 7.5rem;
     --text-page-title: var(--text-step-phone-title);
     --text-record-title: var(--text-step-phone-record);
+    --text-document-title: 1.5rem;
     --text-section-title: var(--text-step-phone-record);
     --text-card-title: var(--text-step-phone-body);
     --text-group-title: var(--text-step-phone-title);
@@ -827,9 +831,6 @@
 [data-slot="card"][data-tint] [data-slot="card-icon"] {
   color: color-mix(in oklab, var(--option-color) var(--card-icon-tint), var(--foreground));
 }
-[data-slot="tall-notes"] .rich-text {
-  min-height: var(--spacing-note-body);
-}
 @property --fold-cap {
   syntax: "<length>";
   inherits: false;
@@ -841,9 +842,6 @@
     max-height: var(--fold-cap);
     overflow: clip;
   }
-}
-[data-slot="tall-notes"] [data-slot="fold-content"] {
-  --fold-cap: var(--spacing-fold-tall);
 }
 [data-slot="card"]:has([data-slot="sticky-note"]) {
   position: relative;
@@ -1641,14 +1639,14 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
   translate: calc(var(--spacing-switch-width) - var(--spacing-switch-knob) - 2 * var(--spacing-switch-inset));
 }
 
-[data-slot="inline-field"] [data-slot="rich-text-frame"] {
+[data-slot="inline-field"] [data-slot="rich-text-frame"]:not([data-document]) {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   & > * {
     grid-area: 1 / 1;
   }
 }
-[data-slot="inline-field"] [data-slot="rich-text-frame"] [role="toolbar"] {
+[data-slot="inline-field"] [data-slot="rich-text-frame"]:not([data-document]) [role="toolbar"] {
   align-self: end;
   z-index: 1;
   border-top: var(--spacing-hairline) solid var(--input);
@@ -1658,10 +1656,10 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
     opacity: 0;
   }
 }
-[data-slot="inline-field"] [data-slot="rich-text-frame"]:not(:focus-within) [role="toolbar"] {
+[data-slot="inline-field"] [data-slot="rich-text-frame"]:not([data-document]):not(:focus-within) [role="toolbar"] {
   display: none;
 }
-[data-slot="inline-field"] [data-slot="rich-text-frame"]:focus-within .rich-text:not([data-slot="sticky-note"] *) {
+[data-slot="inline-field"] [data-slot="rich-text-frame"]:not([data-document]):focus-within .rich-text:not([data-slot="sticky-note"] *) {
   padding-bottom: calc(var(--spacing-rich-text-y) + var(--spacing-rich-toolbar));
 }
 [data-slot="inline-field"] [data-slot="sticky-note"] [data-slot="rich-text-frame"] [role="toolbar"] {
@@ -1693,6 +1691,48 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
   --name-leading: var(--text-record-title--line-height);
   --name-weight: var(--text-record-title--font-weight);
   --name-tracking: var(--text-record-title--letter-spacing);
+}
+[data-slot="record-header"][data-document] [data-slot="record-name"] {
+  --name-size: var(--text-document-title);
+  --name-leading: var(--text-document-title--line-height);
+  --name-weight: var(--text-document-title--font-weight);
+  --name-tracking: var(--text-document-title--letter-spacing);
+}
+[data-slot="note-document-sheet"][data-tint] {
+  border-top-width: 3px;
+  border-top-color: var(--option-color);
+}
+[data-slot="note-document-sheet"][data-tint] [role="toolbar"] {
+  background-color: var(--card-fill);
+}
+[data-slot="note-document"] [data-slot="inline-field"] {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+[data-slot="note-document"] .rich-text > * + * {
+  margin-top: 0.85em;
+}
+[data-slot="note-document"] .rich-text h1 {
+  font-size: 1.5rem;
+  line-height: 1.3;
+  font-weight: 700;
+  margin-top: 1.4em;
+}
+[data-slot="note-document"] .rich-text h2 {
+  font-size: 1.25rem;
+  line-height: 1.35;
+  font-weight: 600;
+  margin-top: 1.25em;
+}
+[data-slot="note-document"] .rich-text h3 {
+  font-size: 1.075rem;
+  line-height: 1.4;
+  font-weight: 600;
+  margin-top: 1.1em;
+}
+[data-slot="note-document"] .rich-text > :first-child {
+  margin-top: 0;
 }
 [data-slot="panel-name"] {
   --name-x: var(--spacing-input-x);
@@ -2774,6 +2814,30 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   }
   .rich-text li > * + * {
     @apply mt-rich-item;
+  }
+  .rich-text ul[data-type="taskList"] {
+    @apply list-none;
+  }
+  .rich-text ul[data-type="taskList"] li {
+    @apply ms-0 flex items-start gap-2;
+  }
+  .rich-text ul[data-type="taskList"] li > label {
+    @apply mt-[0.2em] flex shrink-0 select-none items-center;
+  }
+  .rich-text ul[data-type="taskList"] li > label input[type="checkbox"] {
+    @apply size-4 cursor-pointer rounded-xs accent-primary;
+  }
+  .rich-text ul[data-type="taskList"] li > label input[type="checkbox"]:disabled {
+    @apply cursor-default;
+  }
+  .rich-text ul[data-type="taskList"] li > div {
+    @apply min-w-0 flex-1;
+  }
+  .rich-text ul[data-type="taskList"] li[data-checked="true"] > div {
+    @apply text-muted-foreground line-through;
+  }
+  .rich-text ul[data-type="taskList"] ul[data-type="taskList"] {
+    @apply ms-rich-indent mt-rich-item;
   }
   .rich-text blockquote {
     @apply border-s-2 border-rule-strong ps-rich-quote text-muted-foreground;

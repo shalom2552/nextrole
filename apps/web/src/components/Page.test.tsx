@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiError, apiRequest } from "../api/client";
 import { createQueryClient } from "../api/query-client";
+import { panelBeside, resetPanelBeside } from "../entities/entity-pages-fixtures";
 import { createAppRouter } from "../router";
 import { Page } from "./Page";
 
@@ -18,6 +19,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   window.innerWidth = desktopWidth;
   onlineManager.setOnline(true);
+  localStorage.clear();
+  resetPanelBeside();
 });
 
 const setupNav = {
@@ -236,4 +239,54 @@ test("the bar says a refresh failed after the first try with no answer, while th
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(screen.getByText("Loaded thing")).toBeDefined();
   await act(() => client.cancelQueries());
+});
+
+function renderRecordWithPanel() {
+  const entityPages = [
+    {
+      path: "/things/1",
+      load: async () => () => (
+        <Page title="Thing one" layout="record" parent={{ to: "/things", label: "Things" }} panel={<div>Side details</div>}>
+          Main body
+        </Page>
+      ),
+    },
+  ];
+  const router = createAppRouter({ entityNav: { records: [], library: [] }, entityPages, history: createMemoryHistory({ initialEntries: ["/things/1"] }) });
+  return render(
+    <QueryClientProvider client={createQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+}
+
+test("on wide screens the record side panel collapses and reopens from the page bar and remembers its state", async () => {
+  window.innerWidth = desktopWidth;
+  panelBeside();
+  const view = renderRecordWithPanel();
+
+  expect(await screen.findByText("Side details")).toBeDefined();
+  const hide = screen.getByRole("button", { name: copy.common.components.record.hidePanel });
+  expect(hide.getAttribute("aria-expanded")).toBe("true");
+
+  fireEvent.click(hide);
+  expect(screen.queryByText("Side details")).toBeNull();
+  const show = screen.getByRole("button", { name: copy.common.components.record.showPanel });
+  expect(show.getAttribute("aria-expanded")).toBe("false");
+
+  view.unmount();
+  renderRecordWithPanel();
+  await screen.findByText("Main body");
+  expect(screen.queryByText("Side details")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: copy.common.components.record.showPanel }));
+  expect(await screen.findByText("Side details")).toBeDefined();
+});
+
+test("on a phone the record side panel stays visible below the body with no toggle in the page bar", async () => {
+  renderRecordWithPanel();
+
+  expect(await screen.findByText("Side details")).toBeDefined();
+  expect(screen.queryByRole("button", { name: copy.common.components.record.hidePanel })).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.common.components.record.showPanel })).toBeNull();
 });

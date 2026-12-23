@@ -39,6 +39,7 @@ interface EntityInlineFieldProps {
   required?: boolean;
   values?: EntityValues;
   tint?: string;
+  document?: boolean;
   draft?: boolean;
   saveOn?: InlineSaveOn;
   onSave: SaveField;
@@ -65,6 +66,7 @@ export function EntityInlineField({
   required,
   values,
   tint,
+  document,
   draft,
   saveOn,
   onSave,
@@ -104,6 +106,7 @@ export function EntityInlineField({
           onRelated={onRelated}
           values={values}
           tint={tint}
+          document={document}
           draft={draft}
           onChange={control.onChange}
           onCommit={control.commit}

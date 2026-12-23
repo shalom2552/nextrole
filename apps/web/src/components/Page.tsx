@@ -1,10 +1,11 @@
 import { copy } from "@nextrole/shared";
 import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
-import { ArrowLeftIcon, ChevronRightIcon, CloudOffIcon, LoaderCircleIcon } from "lucide-react";
-import { createContext, type MouseEvent, type ReactNode, useContext, useEffect, useLayoutEffect, useState } from "react";
+import { ArrowLeftIcon, ChevronRightIcon, CloudOffIcon, LoaderCircleIcon, PanelRightCloseIcon, PanelRightOpenIcon } from "lucide-react";
+import { createContext, type MouseEvent, type ReactNode, useContext, useEffect, useId, useLayoutEffect, useState } from "react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { useOnline, useRefreshFailed } from "../api/query-client";
 import { cn } from "@/lib/utils";
+import { usePanelBeside } from "../entities/use-panel-beside";
 import { Actions, type BarAction } from "./Actions";
 import { backOr, useLeftAt } from "./history-trail";
 import { SectionDescription, WithSidePanel } from "./page-parts";
@@ -21,7 +22,7 @@ type PageLayout =
   | { layout: "collection"; nav?: never; panel?: never; banner?: never; onContentWidth?: never }
   | { layout: "dashboard"; nav?: never; panel?: never; banner?: never; onContentWidth: (width: number) => void }
   | { layout: "fill"; nav?: never; panel?: never; banner?: never; onContentWidth?: never }
-  | { layout: "record"; nav?: never; panel?: ReactNode; banner?: ReactNode; onContentWidth?: never }
+  | { layout: "record"; nav?: never; panel?: ReactNode; banner?: ReactNode; document?: boolean; onContentWidth?: never }
   | { layout: "config"; nav: SectionsNav; panel?: never; banner?: never; onContentWidth?: never };
 
 export interface PageParent {
@@ -52,6 +53,30 @@ const pageTitle = "min-w-0 truncate text-page-title";
 
 const home: PageParent = { to: "/", label: "" };
 
+const recordPanelKey = "nextrole:record-panel";
+
+function readRecordPanelOpen(): boolean {
+  try {
+    return localStorage.getItem(recordPanelKey) !== "closed";
+  } catch {
+    return true;
+  }
+}
+
+function useRecordPanelOpen() {
+  const [open, setOpen] = useState(readRecordPanelOpen);
+  const toggle = () => {
+    setOpen((previous) => {
+      const next = !previous;
+      try {
+        localStorage.setItem(recordPanelKey, next ? "open" : "closed");
+      } catch {}
+      return next;
+    });
+  };
+  return [open, toggle] as const;
+}
+
 export function Page({ title, subtitle, documentTitle, parent, actions = [], children, ...layout }: PageProps) {
   const parentLabel = parent?.label;
   const back = parent ?? (layout.layout === "config" ? home : undefined);
@@ -59,6 +84,12 @@ export function Page({ title, subtitle, documentTitle, parent, actions = [], chi
   const { middle, end } = useContext(PageBarContext);
   const [header, setHeader] = useState<HTMLElement | null>(null);
   const crowded = useCrowdedBar(header);
+  const beside = usePanelBeside();
+  const [panelOpen, togglePanel] = useRecordPanelOpen();
+  const panelId = useId();
+  const hasPanel = layout.layout === "record" && Boolean(layout.panel);
+  const showToggle = hasPanel && beside;
+  const showPanel = hasPanel && (!beside || panelOpen);
   useEffect(() => {
     document.title = tab;
   }, [tab]);
@@ -95,14 +126,28 @@ export function Page({ title, subtitle, documentTitle, parent, actions = [], chi
         <div className="flex shrink-0 items-center justify-self-end">
           <PageStatus />
           {actions.length > 0 && <Actions actions={actions} />}
-          {end && <span className={cn("flex shrink-0 gap-buttons", actions.length > 0 && "ms-buttons")}>{end}</span>}
+          {showToggle && (
+            <IconButton
+              label={panelOpen ? copy.common.components.record.hidePanel : copy.common.components.record.showPanel}
+              icon={panelOpen ? PanelRightCloseIcon : PanelRightOpenIcon}
+              variant="outline"
+              size="icon"
+              aria-expanded={panelOpen}
+              aria-controls={panelId}
+              onClick={togglePanel}
+              className={cn(actions.length > 0 && "ms-buttons")}
+            />
+          )}
+          {end && <span className={cn("flex shrink-0 gap-buttons", (actions.length > 0 || showToggle) && "ms-buttons")}>{end}</span>}
         </div>
       </header>
       {layout.banner}
       {layout.layout === "config" ? (
         <ConfigPage nav={layout.nav}>{children}</ConfigPage>
       ) : layout.layout === "record" ? (
-        <RecordColumns panel={layout.panel}>{children}</RecordColumns>
+        <RecordColumns panel={showPanel ? layout.panel : undefined} panelId={panelId} document={layout.document}>
+          {children}
+        </RecordColumns>
       ) : layout.layout === "dashboard" ? (
         <DashboardFrame onContentWidth={layout.onContentWidth}>{children}</DashboardFrame>
       ) : layout.layout === "fill" ? (
@@ -140,27 +185,33 @@ function useCrowdedBar(header: HTMLElement | null) {
   return crowded;
 }
 
-function RecordColumns({ panel, children }: { panel?: ReactNode; children: ReactNode }) {
-  const beside = panel ? "@record-panel-beside/main:min-h-0 @record-panel-beside/main:overflow-y-auto" : undefined;
+function RecordColumns({ panel, panelId, document = false, children }: { panel?: ReactNode; panelId: string; document?: boolean; children: ReactNode }) {
+  const scrollBeside = "@record-panel-beside/main:min-h-0 @record-panel-beside/main:overflow-y-auto";
   return (
     <div
       className={cn(
-        "grid flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] @record-panel-beside/main:grid-cols-[minmax(0,1fr)_var(--spacing-record-panel)] @record-panel-beside/main:grid-rows-1",
-        panel && "@record-panel-beside/main:min-h-0",
+        "grid flex-1 grid-cols-[minmax(0,1fr)] @record-panel-beside/main:min-h-0",
+        panel ? "grid-rows-[auto_1fr] @record-panel-beside/main:grid-cols-[minmax(0,1fr)_var(--spacing-record-panel)] @record-panel-beside/main:grid-rows-1" : "grid-rows-[1fr]",
       )}
     >
-      <div {...recordMainScrollerProps} className={cn("relative min-w-0", beside)}>
-        <div className="@container/record-main mx-auto flex w-full min-w-0 max-w-record-main flex-col gap-sections px-edge pt-record-phone-y pb-record-phone-bottom md:pt-record-y md:pb-record-bottom">
+      <div {...recordMainScrollerProps} className={cn("relative min-w-0", scrollBeside)}>
+        <div
+          className={cn(
+            "@container/record-main mx-auto flex w-full min-w-0 flex-col gap-sections px-edge pt-record-phone-y pb-record-phone-bottom md:pt-record-y md:pb-record-bottom",
+            document ? "max-w-note-document" : "max-w-record-main",
+          )}
+        >
           {children}
         </div>
       </div>
       {panel && (
         <aside
+          id={panelId}
           {...recordPanelScrollerProps}
           data-slot="record-panel"
           className={cn(
             "relative flex min-w-0 flex-col gap-cards border-t bg-panel-tint px-edge pt-record-panel-y pb-record-phone-bottom md:pb-record-panel-bottom @record-panel-beside/main:border-t-0 @record-panel-beside/main:border-l @record-panel-beside/main:px-record-panel-x",
-            beside,
+            scrollBeside,
             "@record-panel-beside/main:*:shrink-0",
           )}
         >

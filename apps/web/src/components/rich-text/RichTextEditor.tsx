@@ -10,9 +10,10 @@ import { FoldContent } from "../Fold";
 import { useScrollEdges } from "../scroll-edges";
 import { autoDirection } from "./auto-direction";
 import { links } from "./links";
+import { markdownClipboard } from "./markdown-clipboard";
 import { mentionSuggestion } from "./MentionList";
 import { MentionView } from "./MentionView";
-import { RichTextFrame, richTextEditorContent, richTextSize } from "./RichTextFrame";
+import { RichTextFrame, richTextDocumentContent, richTextEditorContent, richTextSize } from "./RichTextFrame";
 import { useHeightSlide } from "../height-motion";
 import { RichTextToolbar } from "./RichTextToolbar";
 import { scrollerOf, shownSpan } from "../page-scroller";
@@ -28,6 +29,7 @@ interface RichTextEditorProps {
   invalid?: boolean;
   describedBy?: string;
   capped?: boolean;
+  document?: boolean;
   tint?: string;
   ref?: Ref<RichTextEditorHandle>;
 }
@@ -36,12 +38,12 @@ export interface RichTextEditorHandle {
   focusEnd: () => void;
 }
 
-function contentAttributes(label: string, invalid: boolean, describedBy: string | undefined, focused: boolean): Record<string, string> {
+function contentAttributes(label: string, invalid: boolean, describedBy: string | undefined, focused: boolean, document: boolean): Record<string, string> {
   return {
     role: "textbox",
     "aria-multiline": "true",
     "aria-label": label,
-    class: richTextEditorContent,
+    class: document ? richTextDocumentContent : richTextEditorContent,
     spellcheck: String(focused),
     ...(invalid && { "aria-invalid": "true" }),
     ...(describedBy && { "aria-describedby": describedBy }),
@@ -110,7 +112,7 @@ function caretRoom(dom: () => Element | undefined) {
   };
 }
 
-export function RichTextEditor({ label, value, onChange, placeholder, className, recordId, invalid = false, describedBy, capped = false, tint, ref }: RichTextEditorProps) {
+export function RichTextEditor({ label, value, onChange, placeholder, className, recordId, invalid = false, describedBy, capped = false, document = false, tint, ref }: RichTextEditorProps) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const recordIdRef = useRef(recordId);
@@ -121,9 +123,9 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
   const editorRef = useRef<Editor | null>(null);
   const [room] = useState(() => caretRoom(() => editorRef.current?.view.dom));
   const editor = useEditor({
-    extensions: [...webExtensions(() => recordIdRef.current), saveKey, edgeKeys, autoDirection, links, Placeholder.configure({ placeholder })],
+    extensions: [...webExtensions(() => recordIdRef.current), saveKey, edgeKeys, autoDirection, links, markdownClipboard, Placeholder.configure({ placeholder })],
     content: value,
-    editorProps: { attributes: contentAttributes(label, invalid, describedBy, focused), scrollThreshold: room, scrollMargin: room },
+    editorProps: { attributes: contentAttributes(label, invalid, describedBy, focused, document), scrollThreshold: room, scrollMargin: room },
     onFocus: () => setFocused(true),
     onBlur: () => setFocused(false),
     onUpdate: ({ editor }) => onChangeRef.current(editor.isEmpty ? null : editor.getJSON()),
@@ -139,15 +141,32 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
 
   const frame = (content: ReactNode) => (
     <RichTextFrame
-      ref={box}
+      ref={document ? undefined : box}
       tint={tint}
-      className={cn("transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-[[aria-invalid=true]]:border-destructive", className)}
+      document={document}
+      className={cn(!document && "transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-[[aria-invalid=true]]:border-destructive", className)}
     >
-      <RichTextToolbar editor={editor} />
+      <RichTextToolbar editor={editor} document={document} />
       {content}
     </RichTextFrame>
   );
   if (capped) return frame(<CappedContent editor={editor} />);
+  if (document) {
+    return frame(
+      // biome-ignore lint/a11y/noStaticElementInteractions: clicking blank canvas below text focuses the editor.
+      <div
+        className="flex min-h-[50vh] flex-1 cursor-text flex-col pt-6 pb-16"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) {
+            event.preventDefault();
+            editor.commands.focus("end");
+          }
+        }}
+      >
+        <EditorContent editor={editor} />
+      </div>,
+    );
+  }
   return frame(
     <FoldContent className={richTextSize}>
       <EditorContent editor={editor} />

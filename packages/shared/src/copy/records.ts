@@ -197,6 +197,11 @@ export const records = {
       done: (title: string) => `${terms.note.title.one} ${quote(title)} pinned`,
       undone: (title: string) => `${terms.note.title.one} ${quote(title)} unpinned`,
     },
+    exportMarkdown: "Export .md",
+    importMarkdown: "Import .md",
+    imported: (n: number) => `${count(n, terms.note.title)} imported`,
+    importError: (n: number) => `Couldn’t import ${n === 1 ? `the ${terms.note.sentence.one}` : `the ${terms.note.sentence.many}`}.`,
+    untitled: terms.note.title.one,
     more: (title: string) => `${common.moreActions} for ${title}`,
   },
 
