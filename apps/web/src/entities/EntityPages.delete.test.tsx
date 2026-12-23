@@ -366,6 +366,24 @@ describe("bulk actions", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(api.writes).toEqual([]);
   });
+
+  test("bulk Archive hides the picked rows before the server answers, and restores them if the write fails", async () => {
+    let settle: (response: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => {
+      settle = resolve;
+    });
+    const fetchRest = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (url === "/api/entities/organizations/archive" ? pending : fetchRest(url, init)));
+    const bar = await pick("Acme");
+
+    fireEvent.click(within(bar).getByRole("button", { name: copy.common.archive }));
+
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Acme" })).toBeNull());
+    expect(screen.getByRole("link", { name: "Bootcamp" })).toBeDefined();
+
+    settle(Response.json({ message: copy.common.unexpectedError }, { status: 500 }));
+    expect(await screen.findByRole("link", { name: "Acme" })).toBeDefined();
+  });
 });
 
 test("Archive in the menu keeps the page and shows the banner and an Undo toast; the banner's Restore takes it away", async () => {

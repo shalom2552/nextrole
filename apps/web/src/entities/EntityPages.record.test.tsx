@@ -477,3 +477,18 @@ test("the list shows a relation's titles", async () => {
   ).toContain("Partner");
   expect(within(rows[1] as HTMLElement).getAllByText("Bootcamp").length).toBeGreaterThan(0);
 });
+
+test("opening a record from a loaded list shows its details at once from the list cache while the server read runs", async () => {
+  await openList();
+  const link = await screen.findByRole("link", { name: "Acme" });
+  const held = holdRecordGet();
+
+  fireEvent.click(link);
+
+  await waitFor(() => expect(held.asked).toBe(true));
+  expect(screen.getByRole("heading", { level: 1, name: "Acme" })).toBeDefined();
+  expect(box("Website").value).toBe("acme.com");
+
+  held.release();
+  await waitFor(() => expect(box(nameLabel).value).toBe("Acme"));
+});

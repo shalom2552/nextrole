@@ -930,3 +930,27 @@ test("Ctrl+Z while a dismiss's Undo toast shows runs that Undo and nothing else,
   await waitFor(() => expect(undone()).toBe(1));
   expect(stateWrites()).toHaveLength(2);
 });
+
+test("Dismiss hides the row and updates counts before the server answers, and puts it back if the write fails", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  let settle: (response: Response) => void = () => {};
+  const pending = new Promise<Response>((resolve) => {
+    settle = resolve;
+  });
+  const fetchRest = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (url === "/api/notifications/state" ? pending : fetchRest(url, init)));
+
+  const panel = await openInboxOnContacts(2);
+  const lena = words.followUpDue.title("Lena Hartmann");
+  await within(panel).findByText(lena);
+
+  fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.dismiss }));
+
+  await waitFor(() => expect(within(panel).queryByText(lena)).toBeNull());
+  expect(within(panel).getByRole("radio", { name: words.all(1) })).toBeDefined();
+  expect(within(panel).getByRole("radio", { name: words.unreadTab(1) })).toBeDefined();
+
+  settle(Response.json({ message: copy.common.unexpectedError }, { status: 500 }));
+  expect(await within(panel).findByText(lena)).toBeDefined();
+  expect(within(panel).getByRole("radio", { name: words.all(2) })).toBeDefined();
+});
