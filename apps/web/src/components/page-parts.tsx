@@ -42,7 +42,7 @@ export function WithSidePanel({
 }) {
   const [panel, setPanel] = useState<HTMLElement | null>(null);
   return (
-    <div ref={frame} data-slot={slot} className={cn("flex w-full flex-1 md:min-h-0", className)}>
+    <div ref={frame} data-slot={slot} className={cn("flex w-full flex-1 overflow-x-clip md:min-h-0", className)}>
       <DockFromContext.Provider value={dockFrom}>
         <SidePanelContext.Provider value={panel}>{children}</SidePanelContext.Provider>
       </DockFromContext.Provider>

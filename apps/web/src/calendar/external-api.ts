@@ -128,3 +128,17 @@ export function useSyncExternalCalendar() {
     onError: (error) => showErrorToast(error, words.syncError),
   });
 }
+
+export function useSyncAllExternalCalendars() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (ids: readonly string[]) => Promise.all(ids.map(async (id) => (await apiRequest<{ data: ExternalCalendar }>(externalCalendarSyncPath(id), { method: "POST", body: {} })).data)),
+    onSuccess: (synced) => {
+      const byId = new Map(synced.map((item) => [item.id, item]));
+      queryClient.setQueryData<ExternalCalendar[]>(externalCalendarsKey, (current) => (current ?? noCalendars).map((item) => byId.get(item.id) ?? item));
+      void queryClient.invalidateQueries({ queryKey: externalBusyRoot });
+      if (synced.length > 0 && synced.every((item) => item.lastError === null)) showToast(words.syncedToast);
+    },
+    onError: (error) => showErrorToast(error, words.syncError),
+  });
+}

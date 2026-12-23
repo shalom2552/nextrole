@@ -20,10 +20,11 @@ import {
   zonedWall,
 } from "@nextrole/shared";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { CalendarRangeIcon, ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, RefreshCwIcon } from "lucide-react";
+import { CalendarRangeIcon, ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, LoaderCircleIcon, RefreshCwIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { focusLost } from "@/lib/focus-lost";
+import { cn } from "@/lib/utils";
 import { browserTimeZone } from "../api/client";
 import { loadFailure } from "../api/query-client";
 import { useFitHeight } from "../components/fit-height";
@@ -46,7 +47,7 @@ import { settingsSections } from "../settings/layout";
 import { settingsSectionPath } from "../settings/paths";
 import { SearchField } from "../lists/SearchField";
 import { useBesideWeeks, useDated, useDatedAhead, useDatedTicksForgotten, useDatedWeeks } from "./api";
-import { useBesideExternalBusy, useVisibleExternalBusy } from "./external-api";
+import { useBesideExternalBusy, useSyncAllExternalCalendars, useVisibleExternalBusy } from "./external-api";
 import { ExternalEventPanel } from "./ExternalEventPanel";
 import { useBlockEditing } from "./block-editing";
 import { Calendar, type CalendarHead, type HeadLook, itemLabel, nounsOf, type WeekItems } from "./Calendar";
@@ -304,6 +305,8 @@ function CalendarDays({ settings }: { settings: Settings }) {
   ) : (
     <IconButton label={copy.app.nav.planner} icon={CalendarRangeIcon} to={plannerPath} variant="outline" size="icon" />
   );
+  const syncAll = useSyncAllExternalCalendars();
+  const syncing = syncAll.isPending;
   const syncStatus = useMemo(() => {
     if (phone || externalCalendars.length === 0) return null;
     const failed = externalCalendars.some((calendar) => calendar.lastError !== null);
@@ -315,24 +318,50 @@ function CalendarDays({ settings }: { settings: Settings }) {
     const text = failed ? copy.calendar.syncFailed : latestLabel ? copy.calendar.syncedAt(latestLabel) : copy.calendar.notSynced;
     return { failed, text };
   }, [phone, externalCalendars, timeZone, today]);
+  const syncAllNow = () => syncAll.mutate(externalCalendars.map((calendar) => calendar.id));
   const syncButton =
     syncStatus &&
-    (labeled ? (
-      <Button variant="outline" asChild className={syncStatus.failed ? "text-destructive" : "text-muted-foreground"}>
-        <Link to={calendarSettingsPath} aria-label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`}>
-          {syncStatus.failed ? <CircleAlertIcon /> : <RefreshCwIcon />}
-          {syncStatus.text}
-        </Link>
+    (syncStatus.failed ? (
+      labeled ? (
+        <Button variant="outline" asChild className="text-destructive">
+          <Link to={calendarSettingsPath} aria-label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`}>
+            <CircleAlertIcon />
+            {syncStatus.text}
+          </Link>
+        </Button>
+      ) : (
+        <IconButton
+          label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`}
+          tooltip={syncStatus.text}
+          icon={CircleAlertIcon}
+          to={calendarSettingsPath}
+          variant="outline"
+          size="icon"
+          className="text-destructive"
+        />
+      )
+    ) : labeled ? (
+      <Button
+        type="button"
+        variant="outline"
+        disabled={syncing}
+        className={cn("text-muted-foreground", syncing && "[&_svg]:animate-spin")}
+        aria-label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`}
+        onClick={syncAllNow}
+      >
+        {syncing ? <LoaderCircleIcon /> : <RefreshCwIcon />}
+        {syncStatus.text}
       </Button>
     ) : (
       <IconButton
         label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`}
         tooltip={syncStatus.text}
-        icon={syncStatus.failed ? CircleAlertIcon : RefreshCwIcon}
-        to={calendarSettingsPath}
+        icon={syncing ? LoaderCircleIcon : RefreshCwIcon}
         variant="outline"
         size="icon"
-        className={syncStatus.failed ? "text-destructive" : "text-muted-foreground"}
+        disabled={syncing}
+        className={cn("text-muted-foreground", syncing && "[&_svg]:animate-spin")}
+        onClick={syncAllNow}
       />
     ));
   const showProps = {

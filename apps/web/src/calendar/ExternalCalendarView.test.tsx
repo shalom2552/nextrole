@@ -1,4 +1,4 @@
-import { blockType, copy, type DatedItem, type ExternalCalendar, type ExternalCalendarEvent, externalBusyPath, externalCalendarsPath, wallInstant } from "@nextrole/shared";
+import { blockType, copy, type DatedItem, type ExternalCalendar, type ExternalCalendarEvent, externalBusyPath, externalCalendarSyncPath, externalCalendarsPath, wallInstant } from "@nextrole/shared";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { api } from "../entities/entity-pages-fixtures";
@@ -89,10 +89,14 @@ describe("placeSchedule and headBusy", () => {
 });
 
 describe("Calendar with connected calendars", () => {
-  function serveExternal(calendars: ExternalCalendar[], busy: ExternalCalendarEvent[] | "fail") {
+  function serveExternal(calendars: ExternalCalendar[], busy: ExternalCalendarEvent[] | "fail", onSync?: (id: string) => ExternalCalendar) {
     const base = api.fetch.getMockImplementation();
     api.fetch.mockImplementation(async (url, init) => {
       if (url === externalCalendarsPath) return Response.json({ items: calendars });
+      if (init?.method === "POST") {
+        const matched = calendars.find((calendar) => url === externalCalendarSyncPath(calendar.id));
+        if (matched) return Response.json({ data: onSync ? onSync(matched.id) : matched });
+      }
       if (url.startsWith(`${externalBusyPath}?`)) {
         if (busy === "fail") return Response.json({ message: copy.common.unexpectedError }, { status: 500 });
         return Response.json({ items: busy });
@@ -101,8 +105,12 @@ describe("Calendar with connected calendars", () => {
     });
   }
 
-  test("places busy bands side by side with overlapping Blocks, opens read-only details, and toggles in Show", async () => {
-    serveExternal([personalCal], [dentist, vacation]);
+  test("places busy bands side by side with overlapping Blocks, opens read-only details, syncs in place, and toggles in Show", async () => {
+    const synced: string[] = [];
+    serveExternal([personalCal], [dentist, vacation], (id) => {
+      synced.push(id);
+      return { ...personalCal, lastSyncedAt: "2026-12-09T12:15:00.000Z" };
+    });
 
     await openCalendar();
     const busyBand = (await screen.findByText("Dentist")).closest<HTMLButtonElement>("[data-slot=calendar-busy]");
@@ -125,8 +133,10 @@ describe("Calendar with connected calendars", () => {
     fireEvent.click(within(panel).getByRole("button", { name: copy.common.close }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Dentist" })).toBeNull());
 
-    const syncLink = screen.getByRole("link", { name: new RegExp(`^${copy.calendar.connectedCalendars}, `) });
-    expect(syncLink.getAttribute("href")).toBe("/settings/calendar");
+    const syncButton = screen.getByRole("button", { name: new RegExp(`^${copy.calendar.connectedCalendars}, `) });
+    fireEvent.click(syncButton);
+    await waitFor(() => expect(synced).toEqual([personalCal.id]));
+    await screen.findByText(copy.app.settings.calendar.connected.syncedToast);
 
     fireEvent.click(screen.getByRole("button", { name: copy.calendar.show }));
     const toggle = await screen.findByRole("checkbox", { name: "Personal" });
@@ -134,11 +144,19 @@ describe("Calendar with connected calendars", () => {
     await waitFor(() => expect(screen.queryByText("Dentist")).toBeNull());
   });
 
+  test("links the sync status to Calendar settings when a connected calendar failed", async () => {
+    serveExternal([{ ...personalCal, lastError: copy.server.externalCalendar.unreachableError }], [dentist]);
+    await openCalendar();
+    const syncLink = await screen.findByRole("link", { name: new RegExp(`^${copy.calendar.connectedCalendars}, `) });
+    expect(syncLink.getAttribute("href")).toBe("/settings/calendar");
+  });
+
   test("shows busy bands on phone Day view and hides toolbar sync status", async () => {
     serveExternal([personalCal], [dentist]);
     await onPhone(async () => {
       await openCalendar("/calendar?day=2026-12-07");
       await screen.findByText("Dentist");
+      expect(screen.queryByRole("button", { name: new RegExp(`^${copy.calendar.connectedCalendars}, `) })).toBeNull();
       expect(screen.queryByRole("link", { name: new RegExp(`^${copy.calendar.connectedCalendars}, `) })).toBeNull();
     });
   });
