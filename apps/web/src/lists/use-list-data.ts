@@ -52,7 +52,7 @@ type ListShape = Pick<ListData, "type" | "fields">;
 
 export function useListData(builtIn: EntityType, showArchived = false): LoadingQuery<ListData> & { shape: ListShape | undefined } {
   const { type, fields: definitions } = useResolvedType(builtIn);
-  const live = useEntityList(builtIn);
+  const live = useEntityList(builtIn, !showArchived);
   const archived = useArchivedList(builtIn, showArchived);
   const liveRecords = live.data;
   const archivedRecords = showArchived ? archived.data : undefined;

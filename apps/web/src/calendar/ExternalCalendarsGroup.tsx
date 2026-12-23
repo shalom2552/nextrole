@@ -1,5 +1,5 @@
 import { copy, type ExternalCalendar, externalCalendarNameMax, readDate } from "@nextrole/shared";
-import { LoaderCircleIcon, PencilIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
+import { LoaderCircleIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -9,7 +9,7 @@ import { MoreMenu } from "../components/Actions";
 import { CardFootRow } from "../components/CardRow";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { IconButton } from "../components/IconButton";
-import { IconSwap } from "../components/IconSwap";
+import { SyncIcon } from "./SyncIcon";
 import { Loaded, LoadingBlock } from "../components/LoadError";
 import { inputName, nativeInput } from "../components/native-input";
 import { DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog";
@@ -107,15 +107,7 @@ function ConnectedCalendarRow({ calendar, syncing, onSync, onEdit, onRemove }: C
       layout="inline-fixed"
     >
       <div className="flex items-center gap-buttons">
-        <IconButton
-          label={words.syncNow}
-          tooltip={words.syncNow}
-          icon={<IconSwap state={syncing} icon={syncing ? <LoaderCircleIcon className="animate-spin" /> : RefreshCwIcon} />}
-          variant="outline"
-          size="icon"
-          disabled={syncing}
-          onClick={onSync}
-        />
+        <IconButton label={words.syncNow} tooltip={words.syncNow} icon={<SyncIcon syncing={syncing} />} variant="outline" size="icon" disabled={syncing} onClick={onSync} />
         <MoreMenu
           actions={[
             { label: words.edit, icon: PencilIcon, onClick: onEdit },

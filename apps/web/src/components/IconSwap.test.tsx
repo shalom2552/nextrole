@@ -69,6 +69,17 @@ test("rapid swaps settle on the latest icon once animations finish", () => {
   expect(container.querySelector('[data-testid="c"]')).not.toBeNull();
 });
 
+test("re-rendering with a new inline icon element and unchanged state does not trigger a swap", () => {
+  stubRunningAnimation();
+  const { container, rerender } = render(<IconSwap state="same" icon={<CopyIcon data-testid="first" />} />);
+
+  rerender(<IconSwap state="same" icon={<CopyIcon data-testid="second" />} />);
+
+  expect(container.querySelector('[data-icon-swap="out"]')).toBeNull();
+  expect(container.querySelector('[data-icon-swap="in"]')).toBeNull();
+  expect(container.querySelector('[data-testid="second"]')).not.toBeNull();
+});
+
 function PulseHost({ active }: { active: boolean }) {
   const pulse = useConfirmPulse(active);
   return <div data-testid="host" {...pulse} />;

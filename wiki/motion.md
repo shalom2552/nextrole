@@ -5,7 +5,7 @@ _Topic page, cap 80. How things move here and why; the pieces are in the code._
 ## Rules
 
 - Move things with `translate`, `scale` and `opacity`: box offsets and `height` run on the main thread and freeze under a heavy render.
-- Height is the one exception. A box whose height changes by state slides through `components/height-motion.ts`; inline fold wells (`[data-slot="fold-well"]`) use their CSS keyframes, and rows use `row-motion.ts`.
+- Container resize is the exception: boxes slide height or width through `components/height-motion.ts`, inline fold wells (`[data-slot="fold-well"]`) use CSS keyframes, `[data-slot="record-columns"]` transitions its panel track, and rows use `row-motion.ts`.
 - Reduce motion: script animations ask `canMove` first; CSS ones are stopped by the unlayered reduce-motion block.
 - A surface that closes keeps its last content until it is gone: `useLast` for the value, `useExit` for the node.
 
@@ -15,7 +15,7 @@ _Topic page, cap 80. How things move here and why; the pieces are in the code._
 | --- | --- |
 | Start a script animation safely | `startOnNextFrame` in `settings/motion.ts` |
 | Durations and easings from the tokens | `timing`, `easingOf` in `settings/motion.ts` |
-| Grow or shrink a box | `slideHeight`, `slideHeightFrom`, `useHeightSlide` in `components/height-motion.ts` |
+| Grow or shrink a box | `slideHeight`, `slideHeightFrom`, `useHeightSlide`, `slideWidthFrom`, `useWidthSlide` in `components/height-motion.ts` |
 | Content folding open in place | `FoldWell` in `components/FoldWell.tsx` |
 | Sliding highlight | `useSlidingThumb` in `components/sliding-thumb.tsx` |
 | Items sliding to a new place | `useFlip` in `components/use-flip.ts` |

@@ -690,6 +690,10 @@
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --motion-shift: 0.25rem;
   --motion-panel-shift: 1rem;
+  --motion-blur: 2px;
+  --motion-swap-scale: 0.88;
+  --motion-pulse-low: 0.82;
+  --motion-pulse-high: 1.12;
 }
 
 :root {
@@ -1057,10 +1061,15 @@
   animation: stacked-lead-swap var(--duration-quick) var(--ease-out);
 }
 [data-slot="subview"] {
-  animation: subview-in var(--duration-quick) var(--ease-out);
+  animation: fade-in var(--duration-quick) var(--ease-out);
 }
-@keyframes subview-in {
+@keyframes fade-in {
   from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
     opacity: 0;
   }
 }
@@ -1091,7 +1100,7 @@
 @keyframes stacked-lead-swap {
   from {
     opacity: 0;
-    scale: 0.85;
+    scale: var(--motion-swap-scale);
   }
 }
 @media (pointer: coarse) {
@@ -2526,20 +2535,10 @@ html {
     }
   }
   [data-slot="record-panel"][data-animated] {
-    animation: record-panel-in var(--duration-surface) var(--ease-out);
+    animation: fade-in var(--duration-surface) var(--ease-out);
   }
   [data-slot="record-panel"][data-state="closed"] {
-    animation: record-panel-out var(--duration-surface) var(--ease-out) forwards;
-  }
-}
-@keyframes record-panel-in {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes record-panel-out {
-  to {
-    opacity: 0;
+    animation: fade-out var(--duration-surface) var(--ease-out) forwards;
   }
 }
 [data-slot="fold-well"] {
@@ -2605,15 +2604,15 @@ html {
 @keyframes icon-swap-in {
   from {
     opacity: 0;
-    filter: blur(2px);
-    scale: 0.88;
+    filter: blur(var(--motion-blur));
+    scale: var(--motion-swap-scale);
   }
 }
 @keyframes icon-swap-out {
   to {
     opacity: 0;
-    filter: blur(2px);
-    scale: 0.88;
+    filter: blur(var(--motion-blur));
+    scale: var(--motion-swap-scale);
   }
 }
 [data-slot="checkbox"][data-confirm] [data-mark="checked"] {
@@ -2621,10 +2620,10 @@ html {
 }
 @keyframes confirm-pulse {
   0% {
-    scale: 0.82;
+    scale: var(--motion-pulse-low);
   }
   55% {
-    scale: 1.12;
+    scale: var(--motion-pulse-high);
   }
   100% {
     scale: 1;

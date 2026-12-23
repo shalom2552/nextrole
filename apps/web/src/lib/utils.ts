@@ -406,6 +406,7 @@ export const spacingTokens = [
   "rich-code",
   "toolbar",
   "toolbar-gap",
+  "rich-button",
   "rich-toolbar",
   "note-toolbar",
   "note-button",

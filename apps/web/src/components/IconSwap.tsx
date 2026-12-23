@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { type AnimationEvent, createElement, isValidElement, type ReactElement, useCallback, useEffect, useRef, useState } from "react";
+import { type AnimationEvent, createElement, isValidElement, type ReactElement, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { motionIsReduced } from "../settings/motion";
 
@@ -7,6 +7,10 @@ export type IconChoice = LucideIcon | ReactElement;
 
 interface Shown {
   state: string | number | boolean;
+  round: number;
+}
+
+interface Leaving {
   icon: IconChoice;
   round: number;
 }
@@ -20,16 +24,19 @@ interface IconSwapProps {
 const glyph = (icon: IconChoice) => (isValidElement(icon) ? icon : createElement(icon));
 
 export function IconSwap({ state, icon, className }: IconSwapProps) {
-  const [shown, setShown] = useState<Shown>({ state, icon, round: 0 });
-  const [leaving, setLeaving] = useState<Shown | null>(null);
+  const [shown, setShown] = useState<Shown>({ state, round: 0 });
+  const [leaving, setLeaving] = useState<Leaving | null>(null);
+  const previous = useRef<IconChoice>(icon);
   const out = useRef<HTMLSpanElement | null>(null);
 
   if (state !== shown.state) {
-    setLeaving(shown);
-    setShown({ state, icon, round: shown.round + 1 });
-  } else if (icon !== shown.icon) {
-    setShown({ state, icon, round: shown.round });
+    setLeaving({ icon: previous.current, round: shown.round });
+    setShown({ state, round: shown.round + 1 });
   }
+
+  useLayoutEffect(() => {
+    previous.current = icon;
+  }, [icon]);
 
   useEffect(() => {
     if (leaving !== null && (motionIsReduced() || !out.current?.getAnimations?.().length)) setLeaving(null);
@@ -47,7 +54,7 @@ export function IconSwap({ state, icon, className }: IconSwapProps) {
         </span>
       )}
       <span key={`in-${shown.round}`} data-icon-swap={shown.round > 0 ? "in" : undefined}>
-        {glyph(shown.icon)}
+        {glyph(icon)}
       </span>
     </span>
   );

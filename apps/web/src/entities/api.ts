@@ -51,11 +51,11 @@ export const recordKey = (type: EntityType, id: string) => [...entitiesKey, type
 
 export const recordCopyPrefix = (type: EntityType, id: string) => `${type.slug}/${id}/`;
 
-export function useEntityList(type: EntityType) {
+export function useEntityList(type: EntityType, hideArchived = true) {
   return useQuery({
     queryKey: listKey(type),
     queryFn: () => apiRequest<EntityRecord[]>(typePath(type)),
-    select: useLeavingIds(type, false),
+    select: useLeavingIds(type, false, hideArchived),
   });
 }
 
@@ -64,7 +64,7 @@ export function useArchivedList(type: EntityType, enabled = true) {
     queryKey: listKey(type, true),
     queryFn: () => apiRequest<EntityRecord[]>(`${typePath(type)}?archived=true`),
     enabled,
-    select: useLeavingIds(type, true),
+    select: useLeavingIds(type, true, true),
   });
 }
 
@@ -85,16 +85,17 @@ function targetIds(variables: unknown): readonly string[] {
   return [];
 }
 
-function useLeavingIds(type: EntityType, archived: boolean): (rows: EntityRecord[]) => EntityRecord[] {
+function useLeavingIds(type: EntityType, archived: boolean, hideMoved: boolean): (rows: EntityRecord[]) => EntityRecord[] {
   const deleting = useMutationState({ filters: { mutationKey: deleteKey(type), status: "pending" }, select: (mutation) => targetIds(mutation.state.variables) });
   const moving = useMutationState({ filters: { mutationKey: archiveKey(type, !archived), status: "pending" }, select: (mutation) => targetIds(mutation.state.variables) });
   return useCallback(
     (rows: EntityRecord[]) => {
-      if (deleting.length === 0 && moving.length === 0) return rows;
-      const leaving = new Set([...deleting.flat(), ...moving.flat()]);
+      const moved = hideMoved ? moving : [];
+      if (deleting.length === 0 && moved.length === 0) return rows;
+      const leaving = new Set([...deleting.flat(), ...moved.flat()]);
       return leaving.size === 0 ? rows : rows.filter((row) => !leaving.has(row.id));
     },
-    [deleting, moving],
+    [deleting, moving, hideMoved],
   );
 }
 
@@ -315,12 +316,15 @@ function forgetRecord(queryClient: QueryClient, type: EntityType, id: string) {
   queryClient.removeQueries({ queryKey: recordKey(type, id), exact: true });
 }
 
-function dropDeleted(queryClient: QueryClient, type: EntityType, id: string) {
-  dropRow(queryClient, listsKey(type), id);
+function dropDeleted(queryClient: QueryClient, type: EntityType, ids: readonly string[]) {
+  const dropped = new Set(ids);
+  for (const id of ids) {
+    dropRow(queryClient, listsKey(type), id);
+    dropDraftCopies(recordCopyPrefix(type, id));
+  }
   queryClient.setQueriesData<ViewCut>({ queryKey: viewCutRoot }, (cut) =>
-    cut?.view.entityType === type.slug ? { ...cut, groups: cut.groups.map((group) => ({ ...group, rows: group.rows.filter((row) => row.id !== id) })) } : cut,
+    cut?.view.entityType === type.slug ? { ...cut, groups: cut.groups.map((group) => ({ ...group, rows: group.rows.filter((row) => !dropped.has(row.id)) })) } : cut,
   );
-  dropDraftCopies(recordCopyPrefix(type, id));
 }
 
 export function useBulkDeleteEntities(type: EntityType) {
@@ -329,10 +333,12 @@ export function useBulkDeleteEntities(type: EntityType) {
     mutationFn: (ids: readonly string[]) => apiRequest<Written<EntityRecord[]>>(`${typePath(type)}/delete`, { method: "POST", body: { ids } }),
     said: (_, records) => ({ kind: "deleted", thing: type.labels, n: records.length }),
     cache: (queryClient, records) => {
-      for (const record of records) {
-        dropDeleted(queryClient, type, record.id);
-        forgetRecord(queryClient, type, record.id);
-      }
+      dropDeleted(
+        queryClient,
+        type,
+        records.map((record) => record.id),
+      );
+      for (const record of records) forgetRecord(queryClient, type, record.id);
     },
     refetch: entityWrites,
   });
@@ -350,7 +356,7 @@ export function useDeleteEntity(type: EntityType, { errorToast, onDeleted }: Del
     mutationFn: (id: string) => apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "DELETE" }),
     said: { kind: "deleted", thing: type.labels },
     errorToast,
-    cache: (queryClient, record) => dropDeleted(queryClient, type, record.id),
+    cache: (queryClient, record) => dropDeleted(queryClient, type, [record.id]),
     onSuccess: async (record) => {
       await onDeleted?.();
       forgetRecord(queryClient, type, record.id);

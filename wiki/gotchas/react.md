@@ -17,6 +17,7 @@ Traps in React, TanStack Query, Router, Table and Virtual, and the Calendar's we
 - `isPlanned` also needs `occurredAt` a minute past `createdAt` (`loggedNowSlack`), so a log stamped now never reads planned on a slow clock.
 - Sidebar open state stays inside `SidebarProvider`: state held in `AppShell` re-renders the routed page on every change and stalls the animation.
 - `sidebarCollapsed` in localStorage is written only on a user toggle: a write on mount breaks tests that count stored entries, and would save the forced rail.
+- `BodyRowProps.done` in `DataTable.tsx` is intentionally unread inside `BodyRow`: passing it busts `sameRow` memoization when pending ticks flip done state before `original` updates.
 
 ## TanStack Query
 
