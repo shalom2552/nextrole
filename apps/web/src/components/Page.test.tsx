@@ -260,13 +260,15 @@ function renderRecordWithPanel() {
   );
 }
 
-test("on wide screens the record side panel collapses and reopens from the page bar and remembers its state", async () => {
+test("on wide screens the record side panel collapses and reopens from the panel divider and remembers its state", async () => {
   window.innerWidth = desktopWidth;
   panelBeside();
   const view = renderRecordWithPanel();
 
   expect(await screen.findByText("Side details")).toBeDefined();
   const hide = screen.getByRole("button", { name: copy.common.components.record.hidePanel });
+  expect(hide.closest("header")).toBeNull();
+  expect(hide.closest('[data-slot="record-divider"]')).not.toBeNull();
   expect(hide.getAttribute("aria-expanded")).toBe("true");
 
   fireEvent.click(hide);
@@ -283,7 +285,7 @@ test("on wide screens the record side panel collapses and reopens from the page 
   expect(await screen.findByText("Side details")).toBeDefined();
 });
 
-test("on a phone the record side panel stays visible below the body with no toggle in the page bar", async () => {
+test("on a phone the record side panel stays visible below the body with no divider toggle", async () => {
   renderRecordWithPanel();
 
   expect(await screen.findByText("Side details")).toBeDefined();

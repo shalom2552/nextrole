@@ -472,6 +472,11 @@
   --spacing-record-panel-x: 1.125rem;
   --spacing-record-panel-y: 1.25rem;
   --spacing-record-panel-bottom: 1.75rem;
+  --spacing-record-divider-toggle-w: 1.25rem;
+  --spacing-record-divider-toggle-h: 2.25rem;
+  --spacing-record-divider-svg-w: 0.875rem;
+  --spacing-record-divider-svg-h: 1.625rem;
+  --spacing-record-divider-clear: 1.5rem;
   --spacing-record-y: 1.5rem;
   --spacing-record-bottom: 2rem;
   --spacing-record-phone-y: 1rem;
@@ -2525,13 +2530,75 @@ html {
   animation: side-panel-out var(--duration-surface) var(--ease-out) forwards;
 }
 @container main (width >= --theme(--container-record-panel-beside)) {
-  [data-slot="record-columns"] {
-    grid-template-columns: minmax(0, 1fr) 0px;
+  [data-slot="record-columns"][data-has-panel] {
+    grid-template-columns: minmax(0, 1fr) 0px 0px;
     &[data-panel-open] {
-      grid-template-columns: minmax(0, 1fr) var(--spacing-record-panel);
+      grid-template-columns: minmax(0, 1fr) 0px var(--spacing-record-panel);
     }
     &[data-animated] {
       transition: grid-template-columns var(--duration-surface) var(--ease-out);
+    }
+  }
+  [data-slot="record-panel-toggle"] {
+    position: absolute;
+    top: 50%;
+    inset-inline-start: 0;
+    width: var(--spacing-record-divider-toggle-w);
+    height: var(--spacing-record-divider-toggle-h);
+    border-radius: var(--radius-item);
+    translate: -50% -50%;
+    transition:
+      translate var(--duration-surface) var(--ease-out),
+      box-shadow var(--duration-quick) var(--ease-out);
+    & > svg {
+      width: var(--spacing-record-divider-svg-w);
+      height: var(--spacing-record-divider-svg-h);
+      & > path {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2.25;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        d: path("M 7 3 L 7 13 L 7 23");
+        transition:
+          d var(--duration-quick) var(--ease-out),
+          stroke var(--duration-quick) var(--ease-out);
+      }
+    }
+    &[aria-expanded="false"] {
+      translate: -100% -50%;
+      & > svg > path {
+        d: path("M 9 4 L 5.5 13 L 9 22");
+      }
+    }
+    &:focus-visible {
+      color: var(--foreground);
+      box-shadow: 0 0 0 var(--spacing-focus-ring) color-mix(in oklab, var(--ring) 50%, transparent);
+      & > svg > path {
+        d: path("M 5 4 L 9.5 13 L 5 22");
+      }
+      &[aria-expanded="false"] > svg > path {
+        d: path("M 9.5 4 L 4.5 13 L 9.5 22");
+      }
+    }
+  }
+  @media (hover: hover) {
+    [data-slot="record-panel-toggle"]:hover {
+      color: var(--foreground);
+      & > svg > path {
+        d: path("M 5 4 L 9.5 13 L 5 22");
+      }
+      &[aria-expanded="false"] > svg > path {
+        d: path("M 9.5 4 L 4.5 13 L 9.5 22");
+      }
+    }
+  }
+  @media (pointer: coarse) {
+    [data-slot="record-panel-toggle"]::after {
+      content: "";
+      position: absolute;
+      inset-inline: calc((var(--spacing-record-divider-toggle-w) - var(--spacing-button-hit)) / 2);
+      inset-block: calc((var(--spacing-record-divider-toggle-h) - var(--spacing-button-hit)) / 2);
     }
   }
   [data-slot="record-panel"][data-animated] {

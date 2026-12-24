@@ -1,6 +1,6 @@
 import { copy } from "@nextrole/shared";
 import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
-import { ArrowLeftIcon, ChevronRightIcon, CloudOffIcon, LoaderCircleIcon, PanelRightCloseIcon, PanelRightOpenIcon } from "lucide-react";
+import { ArrowLeftIcon, ChevronRightIcon, CloudOffIcon, LoaderCircleIcon } from "lucide-react";
 import { createContext, type MouseEvent, type ReactNode, useContext, useEffect, useId, useLayoutEffect, useState } from "react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { useOnline, useRefreshFailed } from "../api/query-client";
@@ -12,8 +12,8 @@ import { rootFontSize } from "../hooks/use-main-reaches";
 import { Actions, type BarAction } from "./Actions";
 import { backOr, useLeftAt } from "./history-trail";
 import { SectionDescription, WithSidePanel } from "./page-parts";
+import { HoverTip } from "./HoverTip";
 import { IconButton } from "./IconButton";
-import { IconSwap } from "./IconSwap";
 import { PageNav, type PageNavProps, plainClick } from "./PageNav";
 import { configScrollerProps, dashboardScrollerProps, recordMainScrollerProps, recordPanelScrollerProps, useInnerScrollsPage } from "./page-scroller";
 import { sectionAnchor } from "./section-anchor";
@@ -122,26 +122,23 @@ export function Page({ title, subtitle, documentTitle, parent, actions = [], chi
         <div className="flex shrink-0 items-center justify-self-end">
           <PageStatus />
           {actions.length > 0 && <Actions actions={actions} />}
-          {showToggle && (
-            <IconButton
-              label={panelOpen ? copy.common.components.record.hidePanel : copy.common.components.record.showPanel}
-              icon={<IconSwap state={panelOpen} icon={panelOpen ? PanelRightCloseIcon : PanelRightOpenIcon} />}
-              variant="outline"
-              size="icon"
-              aria-expanded={panelOpen}
-              aria-controls={panelId}
-              onClick={togglePanel}
-              className={cn(actions.length > 0 && "ms-buttons")}
-            />
-          )}
-          {end && <span className={cn("flex shrink-0 gap-buttons", (actions.length > 0 || showToggle) && "ms-buttons")}>{end}</span>}
+          {end && <span className={cn("flex shrink-0 gap-buttons", actions.length > 0 && "ms-buttons")}>{end}</span>}
         </div>
       </header>
       {layout.banner}
       {layout.layout === "config" ? (
         <ConfigPage nav={layout.nav}>{children}</ConfigPage>
       ) : layout.layout === "record" ? (
-        <RecordColumns panel={showPanel ? layout.panel : undefined} panelId={panelId} animated={panelToggled && beside} document={layout.document}>
+        <RecordColumns
+          panel={showPanel ? layout.panel : undefined}
+          hasPanel={hasPanel}
+          panelOpen={panelOpen}
+          showToggle={showToggle}
+          onTogglePanel={togglePanel}
+          panelId={panelId}
+          animated={panelToggled && beside}
+          document={layout.document}
+        >
           {children}
         </RecordColumns>
       ) : layout.layout === "dashboard" ? (
@@ -181,13 +178,34 @@ function useCrowdedBar(header: HTMLElement | null) {
   return crowded;
 }
 
-function RecordColumns({ panel, panelId, animated = false, document = false, children }: { panel?: ReactNode; panelId: string; animated?: boolean; document?: boolean; children: ReactNode }) {
+function RecordColumns({
+  panel,
+  hasPanel,
+  panelOpen,
+  showToggle,
+  onTogglePanel,
+  panelId,
+  animated = false,
+  document = false,
+  children,
+}: {
+  panel?: ReactNode;
+  hasPanel: boolean;
+  panelOpen: boolean;
+  showToggle: boolean;
+  onTogglePanel: () => void;
+  panelId: string;
+  animated?: boolean;
+  document?: boolean;
+  children: ReactNode;
+}) {
   const exit = useExit(panel ?? null);
   const scrollBeside = "@record-panel-beside/main:min-h-0 @record-panel-beside/main:overflow-y-auto";
+  const toggleLabel = panelOpen ? copy.common.components.record.hidePanel : copy.common.components.record.showPanel;
   return (
     <div
       data-slot="record-columns"
-      data-has-panel={exit.value !== null ? "" : undefined}
+      data-has-panel={hasPanel ? "" : undefined}
       data-panel-open={exit.shown ? "" : undefined}
       data-animated={animated || undefined}
       className={cn(
@@ -195,16 +213,39 @@ function RecordColumns({ panel, panelId, animated = false, document = false, chi
         exit.value !== null ? "grid-rows-[auto_1fr] @record-panel-beside/main:grid-rows-1" : "grid-rows-[1fr]",
       )}
     >
-      <div {...recordMainScrollerProps} className={cn("relative min-w-0", scrollBeside)}>
+      <div {...recordMainScrollerProps} className={cn("relative min-w-0 @record-panel-beside/main:col-start-1", scrollBeside)}>
         <div
           className={cn(
             "@container/record-main mx-auto flex w-full min-w-0 flex-col gap-sections px-edge pt-record-phone-y pb-record-phone-bottom md:pt-record-y md:pb-record-bottom",
+            hasPanel && "@record-panel-beside/main:pe-record-divider-clear",
             document ? "max-w-note-document" : "max-w-record-main",
           )}
         >
           {children}
         </div>
       </div>
+      {showToggle && (
+        <div data-slot="record-divider" className="relative z-10 hidden @record-panel-beside/main:col-start-2 @record-panel-beside/main:block">
+          <HoverTip tip={toggleLabel} side="left">
+            <button
+              type="button"
+              data-slot="record-panel-toggle"
+              aria-label={toggleLabel}
+              aria-expanded={panelOpen}
+              aria-controls={panelId}
+              onClick={(event) => {
+                if (event.detail !== 0) event.currentTarget.blur();
+                onTogglePanel();
+              }}
+              className="flex cursor-pointer items-center justify-center bg-transparent text-faint outline-none select-none"
+            >
+              <svg aria-hidden viewBox="0 0 14 26" className="overflow-visible">
+                <path />
+              </svg>
+            </button>
+          </HoverTip>
+        </div>
+      )}
       {exit.value !== null && (
         <aside
           {...exit.props}
@@ -213,7 +254,7 @@ function RecordColumns({ panel, panelId, animated = false, document = false, chi
           data-slot="record-panel"
           data-animated={animated || undefined}
           className={cn(
-            "relative flex min-w-0 flex-col border-t bg-panel-tint @record-panel-beside/main:overflow-x-hidden @record-panel-beside/main:border-t-0 @record-panel-beside/main:border-l",
+            "relative flex min-w-0 flex-col border-t bg-panel-tint @record-panel-beside/main:col-start-3 @record-panel-beside/main:overflow-x-hidden @record-panel-beside/main:border-t-0 @record-panel-beside/main:border-l",
             scrollBeside,
           )}
         >
