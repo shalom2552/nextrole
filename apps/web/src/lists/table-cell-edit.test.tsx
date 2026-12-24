@@ -401,3 +401,44 @@ test("keyboard Escape restores cell focus, Tab leaves a popover or inline editor
   await waitFor(() => expect(screen.queryByRole("textbox", { name: "Rating" })).toBeNull());
   expect(document.activeElement).toBe(editButton("Tagline", "Acme"));
 });
+
+test("editing a task due cell renders flat without a nested card or repeat popover, and Escape reverts Repeat before closing Due", async () => {
+  const task = testRecord(91, { title: "Prepare CV", day: null, state: "open", links: [], notes: null });
+  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
+  serve({
+    records: { tasks: [task] },
+    fallback: fakeViewsApi([], lists.fetch).fetch,
+  });
+
+  await openAddress("/tasks");
+  await screen.findByRole("link", { name: "Prepare CV" });
+
+  fireEvent.click(editButton(copy.records.tasks.day, "Prepare CV"));
+  const dueDialog = await screen.findByRole("dialog", { name: copy.records.tasks.day });
+  expect(within(dueDialog).queryByRole("region", { name: copy.records.tasks.day })).toBeNull();
+
+  fireEvent.click(within(dueDialog).getByRole("switch", { name: copy.records.tasks.day }));
+  await waitFor(() => expect(api.writes).toHaveLength(1));
+
+  const repeatButton = await within(dueDialog).findByRole("button", { name: new RegExp(`^${copy.records.notes.repeat}`) });
+  fireEvent.click(repeatButton);
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  const repeatWell = within(dueDialog).getByRole("group", { name: copy.records.notes.repeat });
+  fireEvent.click(within(repeatWell).getByRole("radio", { name: copy.optionLists.fixed.repeats.daily }));
+  fireEvent.keyDown(within(repeatWell).getByRole("radio", { name: copy.optionLists.fixed.repeats.daily }), { key: "Escape" });
+
+  await waitFor(() => expect(within(dueDialog).queryByRole("group", { name: copy.records.notes.repeat })).toBeNull());
+  expect(screen.getByRole("dialog", { name: copy.records.tasks.day })).toBeDefined();
+  expect(document.activeElement).toBe(repeatButton);
+  expect(api.writes).toHaveLength(1);
+
+  fireEvent.click(repeatButton);
+  const repeatAgain = within(dueDialog).getByRole("group", { name: copy.records.notes.repeat });
+  fireEvent.click(within(repeatAgain).getByRole("radio", { name: copy.optionLists.fixed.repeats.daily }));
+  fireEvent.click(repeatButton);
+  await waitFor(() => expect(api.writes).toHaveLength(2));
+  expect(api.writes[1]).toMatchObject({ method: "PATCH", url: `/api/entities/${taskType.slug}/${task.id}`, body: { day: expect.objectContaining({ repeat: "daily" }) } });
+
+  fireEvent.keyDown(repeatButton, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: copy.records.tasks.day })).toBeNull());
+});

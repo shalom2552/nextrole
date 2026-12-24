@@ -251,6 +251,7 @@ export const spacingTokens = [
   "property-min",
   "property-columns",
   "property-label",
+  "reminder-label",
   "repeat-label",
   "block-times",
   "property-gap",

@@ -26,7 +26,6 @@ Traps in CSS, Tailwind and generated shadcn pieces, and why rules that look need
 ## Layout
 
 - `z-10` content ties with a sticky section nav and draws over it: `isolate` on the card around the rows.
-- In Details a date box is `flex: 1 1 0`, so a width does nothing: use `flex-basis`.
 - A sticky cell needs an opaque fill, so row hover is a `background-image` over `--row-fill`; `td[data-pinned]` clips its background to the padding box, or it covered the row rule at a fractional y.
 - A sticky header's bottom line is an inset shadow: with collapsed borders a border stays where the row was.
 - A fixed bar inside a page pins to its container, so the phone New page portals its Save bar to `body`.

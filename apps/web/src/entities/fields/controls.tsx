@@ -232,7 +232,6 @@ export function DateTimeInput({ ref, id, name, value, max, invalid, describedBy,
       id={id}
       name={name}
       type="datetime-local"
-      className="w-auto max-w-full"
       max={max && localDateTime(max)}
       value={localDateTime(value)}
       data-empty={localDateTime(value) === "" || undefined}
@@ -299,12 +298,13 @@ export function DateControl({ id, name, field, value, invalid, placeholder, desc
   const read = inPlace && shown !== "" && !invalid ? readDate(field.time ? String(value) : shown, today, { time: field.time }) : null;
   const text = read ?? (inPlace && shown === "" ? (placeholder ?? "") : null);
   const words = focused ? null : text;
+  const clearable = shown !== "" && !required;
   function clear() {
     void (onCommit ?? onChange)(null);
     picks.box.current?.focus();
   }
   return (
-    <DateBox clearable={!required} worded={words !== null}>
+    <DateBox clearable={clearable} worded={words !== null}>
       {text !== null && (
         <span
           data-slot="date-words"
@@ -324,7 +324,6 @@ export function DateControl({ id, name, field, value, invalid, placeholder, desc
           name={name}
           type="date"
           {...focus}
-          className="w-input-date"
           min={min}
           max={max}
           value={shown}
@@ -334,7 +333,7 @@ export function DateControl({ id, name, field, value, invalid, placeholder, desc
           onChange={(event) => onChange(fromText(event.target.value))}
         />
       )}
-      {shown !== "" && !required && <IconButton label={copy.records.fields.clear(field.label)} tooltip={copy.common.clear} icon={XIcon} className="absolute" onClick={clear} />}
+      {clearable && <IconButton label={copy.records.fields.clear(field.label)} tooltip={copy.common.clear} icon={XIcon} className="absolute" onClick={clear} />}
     </DateBox>
   );
 }
@@ -419,7 +418,6 @@ export function DayTimeBoxes({ id, name, field, value, invalid, placeholder, des
             ref={timePicks.ref}
             name={inputName(name, "time")}
             type="time"
-            className="w-input-date"
             value={time ?? ""}
             aria-label={timeLabel}
             aria-describedby={describedBy}

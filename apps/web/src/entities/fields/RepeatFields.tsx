@@ -162,7 +162,7 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
                 <span className="text-field-label text-faint">{words.ends}</span>
                 <SegmentedControl label={words.ends} className={segmentedFill} options={endings} value={draft.ending} onChange={(ending: Ending) => edit({ ending })} />
                 {draft.ending === "on" && (
-                  <div className="col-start-2 min-w-0 **:data-[slot=input]:w-full">
+                  <div className="col-start-2 min-w-0">
                     <label htmlFor={ids.ends} className="sr-only">
                       {words.endDay}
                     </label>

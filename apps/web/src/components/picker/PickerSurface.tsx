@@ -257,7 +257,7 @@ export function PickerSurface({
               <UncappedLists value={false}>
                 {footer || form ? (
                   <>
-                    <div className={cn("flex min-h-0 flex-1 flex-col", form ? "px-dialog-x py-dialog-y" : "p-menu-pad")}>{children(false, close)}</div>
+                    <div className={cn("flex min-h-0 flex-1 flex-col", form ? "overflow-y-auto px-dialog-x py-dialog-y" : "p-menu-pad")}>{children(false, close)}</div>
                     {footer && <div className={surfaceFoot}>{footer(false)}</div>}
                   </>
                 ) : (

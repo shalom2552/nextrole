@@ -1,9 +1,10 @@
-import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { matchesChord } from "@/lib/chord";
 import { cn } from "@/lib/utils";
 import { ownChords } from "../commands/keys";
 import { useBelow } from "../hooks/use-below";
 import { FoldWell } from "./FoldWell";
+import { useNestedLayer } from "./nested-layer";
 import { PickerSurface } from "./picker/PickerSurface";
 import { PickerTrigger } from "./picker/PickerTrigger";
 import { RecordProperty } from "./RecordLayout";
@@ -61,7 +62,8 @@ export function CardField<Value, Draft extends object>({
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const below = useBelow("md");
-  const folds = below && foldsOnPhone;
+  const nested = useNestedLayer();
+  const folds = (below || nested) && foldsOnPhone;
   if (off && (open || draft)) {
     setOpen(false);
     setDraft(null);
@@ -165,14 +167,22 @@ export function CardField<Value, Draft extends object>({
     setOpen(next);
   }
 
-  function cancel(event: KeyboardEvent<HTMLElement>) {
-    if (!open || !matchesChord(event.nativeEvent, ownChords.cancelEdit) || !(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
+  const cancel = useRef<(event: KeyboardEvent) => void>(() => {});
+  cancel.current = (event) => {
+    if (!matchesChord(event, ownChords.cancelEdit) || !(event.target instanceof Node) || !root.current?.contains(event.target)) return;
     event.preventDefault();
     event.stopPropagation();
     revert();
     setOpen(false);
     document.getElementById(id)?.focus();
-  }
+  };
+
+  useEffect(() => {
+    if (!folds || !open) return;
+    const onKeyDown = (event: KeyboardEvent) => cancel.current(event);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [folds, open]);
 
   const { text, placeholder, name, invalid, describedBy, className } = triggerOf(shown);
   const trigger = (
@@ -221,7 +231,6 @@ export function CardField<Value, Draft extends object>({
       data-slot={`${slot}-fields`}
       data-editing={open || undefined}
       className="flex min-w-0 flex-col"
-      onKeyDown={folds ? cancel : undefined}
       onBlur={blurred}
       onFocus={() => window.clearTimeout(leaving.current)}
       onPointerDownCapture={() => {

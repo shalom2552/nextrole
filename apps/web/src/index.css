@@ -492,6 +492,7 @@
   --spacing-property-min: 17.5rem;
   --spacing-property-columns: 1.5rem;
   --spacing-property-label: 6.5rem;
+  --spacing-reminder-label: 3.5rem;
   --spacing-repeat-label: 2.5rem;
   --spacing-block-times: 15.5rem;
   --spacing-property-gap: 0.5rem;
@@ -1494,10 +1495,8 @@
   color: transparent;
   transition-property: none;
 }
-[data-setting-control][data-grow] [data-slot="date-input"] > input {
-  flex: 1 1 0;
-  width: auto;
-  min-width: 0;
+[data-setting-control][data-grow] [data-slot="date-input"] {
+  width: 100%;
 }
 [data-slot="date-words"] {
   right: 0;
@@ -1709,7 +1708,7 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
   --line-box: calc(var(--spacing-table-row) - 2 * var(--spacing-cell-edit-y));
   border-radius: var(--radius-item);
 }
-[data-slot="table-cell-form"] :is([data-slot="day-time"], [data-slot="inline-field"]) {
+[data-slot="table-cell-form"] [data-slot="inline-field"] {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-label);
@@ -2076,18 +2075,13 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
     min-width: var(--spacing-fact-min);
   }
 }
-[data-slot="record-properties"] :is([data-slot="inline-field"], [data-slot="day-time"]) > [data-slot="date-input"] > [data-slot="input"] {
-  flex: 1 1 0;
-  width: auto;
-  min-width: 0;
-}
 [data-slot="record-properties"] [data-slot="date-input"] > input::-webkit-datetime-edit,
 [data-slot="record-properties"] [data-slot="date-input"] > input::-webkit-datetime-edit-fields-wrapper,
 [data-slot="record-properties"] [data-slot="date-input"] > input::-webkit-datetime-edit-month-field {
   padding: 0;
 }
 [data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="option-picker-trigger"],
-[data-slot="reminder-fields"] [data-slot="option-picker-trigger"] {
+[data-slot="reminder-fields"] [data-slot="option-picker-trigger"]:where(:not([data-field-look] *)) {
   width: calc(100% + var(--spacing-choice-x));
   max-width: none;
 }
@@ -2097,7 +2091,7 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
   max-width: none;
 }
 [data-slot="record-properties"] [data-slot="inline-field"] [data-slot="option-picker-trigger"],
-[data-slot="reminder-fields"] [data-slot="option-picker-trigger"] {
+[data-slot="reminder-fields"] [data-slot="option-picker-trigger"]:where(:not([data-field-look] *)) {
   justify-content: flex-start;
 }
 @variant md {
@@ -2173,10 +2167,9 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
 [data-slot="reminder-fields"] [data-slot="date-input"]:where(:not([data-field-look] *)) {
   margin-inline-start: calc(-1 * (var(--spacing-input-x) + var(--spacing-hairline)));
 }
-[data-slot="reminder-fields"] [data-slot="date-input"]:where(:not([data-field-look] *)) > input {
-  flex: 1 1 0;
-  width: auto;
-  min-width: 0;
+[data-field-look] [data-slot="reminder-fields"] {
+  --spacing-property-label: var(--spacing-reminder-label);
+  row-gap: var(--spacing-label);
 }
 @media (pointer: coarse) {
   [data-slot="reminder-fields"] [data-slot="date-input"]:where(:not([data-field-look] *)) > [data-slot="input"] {

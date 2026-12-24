@@ -808,7 +808,15 @@ function FormCellPopover({
   }
 
   return (
-    <CellPopover anchor={cell.anchor} title={field.label} slot="table-cell-form" form className="w-table-popover" onDone={onDone} onBeforeClose={onBeforeClose}>
+    <CellPopover
+      anchor={cell.anchor}
+      title={field.label}
+      slot="table-cell-form"
+      form
+      className={field.kind === "reminder" ? "w-picker-menu-max" : "w-table-popover"}
+      onDone={onDone}
+      onBeforeClose={onBeforeClose}
+    >
       {(closeWith) => (
         <div ref={formRef} data-field-look="" className="flex min-w-0 flex-col gap-label">
           {field.kind !== "reminder" && (
