@@ -8,13 +8,14 @@ const OUT = `.browser/demo-${new Date().toISOString().slice(0, 19).replaceAll(":
 const FRAME_MS = 16;
 const LONGEST_FRAME_MS = 40;
 const KEY_MS = 25;
+const FAST_KEY_MS = 8;
 const PRESS_MS = 60;
 const SETTLE_MS = 200;
 const READ_MS = 1100;
 const SCROLL_MS = 320;
 const MOVE_MS = 150;
 const MOVE_MS_PER_PX = 0.12;
-const DRAG_SLOWER = 4;
+const DRAG_SLOWER = 1.8;
 const BULK_ROWS = [1, 4, 5, 9, 12];
 
 const api = devApi(BASE);
@@ -139,6 +140,11 @@ async function type(text) {
   await pause(SETTLE_MS);
 }
 
+async function jot(...lines) {
+  await page.keyboard.type(lines.join("\n"), { delay: FAST_KEY_MS });
+  await pause(SETTLE_MS);
+}
+
 async function fill(box, text, across) {
   await click(box, across);
   await type(text);
@@ -183,11 +189,11 @@ async function command(typed, row, { shortcut = false, enter = false } = {}) {
   await press("Enter");
 }
 
-async function dropTile(kind, zone) {
+async function dropTile(kind, card, down) {
   await click(button("Add Widget"));
   const from = await spot(slot("gallery-kind").and(button(kind)));
-  const box = await boxOf(slot("dashboard-zone").and(page.locator(`[data-zone="${zone}"]`)));
-  await drag(from, { x: box.x + box.width / 2, y: box.y + 44 });
+  const box = await boxOf(card);
+  await drag(from, { x: box.x + box.width / 2, y: box.y + box.height * down });
   await appears(option(/./, slot("widget-picker")));
 }
 
@@ -201,11 +207,12 @@ const closePanel = (within = page.getByRole("dialog")) => click(button("Close", 
 const scenes = {
   async "Dashboard and Notifications"() {
     await pause(READ_MS);
-    await click(page.getByRole("button", { name: /^Notifications/ }));
+    const bell = page.getByRole("button", { name: /^Notifications/ });
+    await click(bell);
     const marking = page.waitForResponse("**/api/notifications/state");
     await click(button("Mark as Read", slot("notification-controls")));
     marked = (await (await marking).json()).marked;
-    await press("Escape");
+    await click(bell);
     const dashboard = page.locator("[data-dashboard-scroller]");
     await moveTo(await spot(dashboard));
     for (const fraction of [0.3, 0.6, 0.75]) {
@@ -294,6 +301,14 @@ const scenes = {
     await type("Equity Roles");
     await page.keyboard.press("Enter");
     await appears(page.getByRole("tab", { name: "Equity Roles", exact: true }));
+    await click(page.getByRole("button", { name: /^Edit Stage for Paperplane Studio/ }));
+    await pick("Applied");
+    await pause(READ_MS);
+
+    await goTo("/interactions");
+    await click(page.getByRole("radio", { name: "Calendar", exact: true }));
+    await loaded();
+    await pause(READ_MS);
   },
 
   async "Edit Dashboard"() {
@@ -301,12 +316,13 @@ const scenes = {
     await arriveAt(/^\/$/);
     await click(button("Hide Sidebar"));
     await click(button("Edit Dashboard"));
-    const widget = slot("dashboard-widget", page.locator('[data-zone="main"]')).filter({ visible: true });
-    const from = await boxOf(widget);
-    const to = await boxOf(widget.nth(1));
+    const widgets = (zone) => slot("dashboard-widget", page.locator(`[data-zone="${zone}"]`)).filter({ visible: true });
+    const widget = widgets("main");
+    const from = await boxOf(widget.nth(1));
+    const to = await boxOf(widget.nth(2));
     await drag({ x: from.x + 72, y: from.y + 24 }, { x: to.x + to.width * 0.58, y: to.y + to.height * 0.58 });
 
-    await dropTile("Sticky Note", "right");
+    await dropTile("Sticky Note", widgets("right"), 0.2);
     const notes = option(/./, slot("widget-picker"));
     for (let row = 0; row < 3; row++) {
       await moveTo(await spot(notes.nth(row)));
@@ -315,9 +331,9 @@ const scenes = {
     await pick("Salary research", { within: slot("widget-picker") });
     await appears(page.getByRole("region", { name: "Salary research", exact: true }));
 
-    await dropTile("Saved View", "main");
+    await dropTile("Saved View", widget, 1.7);
     await pick("Equity Roles", { typed: "Equ", within: slot("widget-picker") });
-    await appears(page.getByRole("region", { name: "Equity Roles", exact: true }));
+    await appears(page.getByRole("region", { name: /Equity Roles$/ }));
     await click(button("Done"));
     await click(button("Show Sidebar"));
   },
@@ -352,13 +368,14 @@ const scenes = {
     await loaded();
     await click(slot("docked-panel").locator('[data-tick][aria-label="Reply to the recruiter"]'));
     await click(button("Count One for Gym"));
-    await pause(SETTLE_MS);
+    await click(page.getByRole("radio", { name: "Month", exact: true }));
+    await loaded();
+    await pause(READ_MS / 2);
   },
 
   async Planner() {
     await goTo("/planner", page);
     await click(page.getByRole("switch", { name: "Read an Industry Article" }));
-    await pause(READ_MS);
   },
 
   async "Notes and Tasks"() {
@@ -369,7 +386,10 @@ const scenes = {
     await fill(page.locator("main [contenteditable=true]"), "Review distributed cache notes for @Pap");
     await appears(option("Paperplane Studio").and(page.locator('[aria-selected="true"]')));
     await press("Enter");
+    await jot("", "---## Talking points", "Keep it to ten minutes.", "- Cache invalidation", "Hot keys and sharding", "Failure modes", "", "[] Draw the diagram", "Time a dry run");
+    await click(page.getByRole("checkbox", { name: "Draw the diagram", exact: true }));
     await saveRecord("notes");
+    await pause(READ_MS);
 
     await goTo("/tasks");
     await fill(page.locator('[name="tasks-add"]'), "Send portfolio link to Maya");

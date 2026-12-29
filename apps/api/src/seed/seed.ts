@@ -823,14 +823,23 @@ async function main() {
   ];
   for (const [type, id] of archived) await call("POST", `/api/entities/${type}/${id}/archive`);
 
-  const pinned = { id: crypto.randomUUID(), kind: "stickyNote", options: { note: ownNoteIds[0] }, width: 1, home: "left", stack: 0 };
-  const viewWidget = (name: string, show: number, width: number) => ({ id: crypto.randomUUID(), kind: "savedView", options: { view: viewIds.get(name), show }, width, home: "main", stack: 0 });
-  const viewWidgets = [viewWidget("Deadline in 2 Weeks", 5, 1), viewWidget("Open Pipeline", 10, 2)];
-  const placed = (kind: string, home: string) => ({ id: crypto.randomUUID(), kind, options: {}, width: 1, home, stack: 0 });
+  const placed = (home: string, kind: string, options: Json = {}, width = 1) => ({ id: crypto.randomUUID(), kind, options, width, home, stack: 0 });
   await call("PUT", "/api/dashboard", {
     ...defaultDashboard,
     sides: "both",
-    widgets: [pinned, placed("today", "left"), placed("tasks", "main"), placed("timeline", "right"), ...defaultDashboard.widgets, ...viewWidgets],
+    widgets: [
+      placed("left", "stickyNote", { note: ownNoteIds[0] }),
+      placed("left", "tasks"),
+      placed("left", "followUpsDue"),
+      placed("left", "quiet"),
+      placed("right", "today"),
+      placed("right", "reminders"),
+      placed("right", "timeline", { size: "compact" }),
+      placed("main", "pipeline", {}, 2),
+      placed("main", "recentInteractions"),
+      placed("main", "savedView", { view: viewIds.get("Deadline in 2 Weeks"), show: 5 }),
+      placed("main", "savedView", { view: viewIds.get("Open Pipeline"), show: 10 }, 2),
+    ],
   });
 
   const { notifications } = await call<{ notifications: { key: string; cause: string; kind: string }[] }>("GET", "/api/notifications?timeZone=UTC");

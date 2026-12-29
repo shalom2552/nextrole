@@ -103,7 +103,7 @@ docker compose run --rm browser node scripts/ui-flows.mjs tick
 
 ### demo
 
-`scripts/demo.mjs` records the demo video of the app, 1920x1080, about two minutes. It clicks and types through one scene per entry in `scenes`, then undoes every change it made and puts the Notification it read back to unread, also when a scene fails.
+`scripts/demo.mjs` records the demo video of the app, 1920x1080, about two and a half minutes. It clicks and types through one scene per entry in `scenes`, then undoes every change it made and puts the Notification it read back to unread, also when a scene fails.
 
 ```sh
 docker compose run --rm browser node scripts/demo.mjs
@@ -114,7 +114,7 @@ docker compose run --rm browser node scripts/demo.mjs
 - Each run writes a new `.browser/demo-<date>.webm`. A step that cannot be done stops the run: no video, exit 1, the scene's name and a screenshot in `.browser/demo-<date>-failed.png`. An error in the browser console keeps the video and exits 1.
 - A run killed midway undoes nothing: reset and seed before the next one.
 - Pace is set once, in the constants at the top. `scripts/dev-changes.mjs`, shared with `ui-flows`, finds and undoes the changes.
-- Planned: the demo gets a fixed database of its own. (user)
+- The Dashboard it opens on is the layout in the seed, arranged by the user for the demo: change it only when they ask. (user)
 
 ### Changing data for a live check
 
