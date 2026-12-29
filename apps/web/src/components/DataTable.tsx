@@ -1020,6 +1020,30 @@ const StackedRow = memo(function StackedRow<Row>({
     setWasBoxed(boxed);
     setSwapped(true);
   }
+  const name = (
+    <RowLink to={rowLink(row)} className={cn("text-row-title transition-colors", stackedLine, done && doneTitle)}>
+      {primary?.cell(row)}
+    </RowLink>
+  );
+  const under = (subtitle || fact2) && (
+    <div data-slot="stacked-subtitle" className="flex h-stacked-second text-caption text-muted-foreground leading-(--spacing-stacked-second)">
+      {subtitle && (
+        <span data-slot="stacked-part" data-none={subtitle.none} className="max-w-full shrink-0 truncate">
+          {subtitle.cell(row, true, true)}
+        </span>
+      )}
+      {fact2 && (
+        <span data-slot="stacked-part" className="min-w-0 truncate">
+          {fact2.cell(row, true, true)}
+        </span>
+      )}
+    </div>
+  );
+  const status = fact && (
+    <div data-slot="stacked-fact" className={cn("text-body", stackedLine)}>
+      {fact.cell(row, true)}
+    </div>
+  );
   return (
     <li
       ref={measure}
@@ -1053,43 +1077,30 @@ const StackedRow = memo(function StackedRow<Row>({
           </div>
         )
       )}
-      <div data-slot="stacked-name" className="flex min-w-0 shrink-0 grow basis-stacked-name flex-col">
-        <RowLink to={rowLink(row)} className={cn("text-row-title transition-colors", stackedLine, done && doneTitle)}>
-          {primary?.cell(row)}
-        </RowLink>
-        {(subtitle || fact2) && (
-          <div data-slot="stacked-subtitle" className="flex h-stacked-line text-caption text-muted-foreground leading-(--spacing-stacked-line)">
-            {subtitle && (
-              <span data-slot="stacked-part" data-none={subtitle.none} className="max-w-full shrink-0 truncate">
-                {subtitle.cell(row, true, true)}
-              </span>
-            )}
-            {fact2 && (
-              <span data-slot="stacked-part" className="min-w-0 truncate">
-                {fact2.cell(row, true, true)}
-              </span>
+      {day ? (
+        <div data-slot="stacked-lines" className="flex min-w-0 flex-1 flex-col">
+          <div className="flex gap-x-stacked-gap">
+            <div className="flex min-w-0 shrink-0 grow basis-stacked-name flex-col">{name}</div>
+            <div className="min-w-0 max-w-stacked-fact flex-initial text-right">{status}</div>
+          </div>
+          <div className="flex gap-x-stacked-gap">
+            <div className="flex min-w-0 flex-1 flex-col">{under}</div>
+            {dayText && (
+              <div data-slot="stacked-day" className="flex h-stacked-second max-w-stacked-fact shrink-0 text-caption text-muted-foreground leading-(--spacing-stacked-second)">
+                <span className="min-w-0 truncate">{day.label}</span>
+                <span className="shrink-0 whitespace-pre tabular-nums"> {dayText}</span>
+              </div>
             )}
           </div>
-        )}
-      </div>
-      {(fact || day) && (
-        <div className="flex min-w-0 max-w-stacked-fact flex-initial flex-col self-center text-right">
-          {fact && (
-            <div data-slot="stacked-fact" className={cn("text-body", stackedLine)}>
-              {fact.cell(row, true)}
-            </div>
-          )}
-          {day && (
-            <div data-slot="stacked-day" className="flex h-stacked-line justify-end text-caption text-muted-foreground leading-(--spacing-stacked-line) [contain:inline-size]">
-              {dayText && (
-                <span className="flex min-w-0 max-w-stacked-fact shrink-0">
-                  <span className="min-w-0 truncate">{day.label}</span>
-                  <span className="shrink-0 whitespace-pre tabular-nums"> {dayText}</span>
-                </span>
-              )}
-            </div>
-          )}
         </div>
+      ) : (
+        <>
+          <div data-slot="stacked-name" className="flex min-w-0 shrink-0 grow basis-stacked-name flex-col">
+            {name}
+            {under}
+          </div>
+          {status && <div className="flex min-w-0 max-w-stacked-fact flex-initial flex-col self-center text-right">{status}</div>}
+        </>
       )}
     </li>
   );

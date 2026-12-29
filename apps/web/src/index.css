@@ -427,6 +427,7 @@
   --spacing-stacked-name: 50%;
   --spacing-line: 1.5rem;
   --spacing-stacked-line: 1.25rem;
+  --spacing-stacked-second: 1.25rem;
   --spacing-message-y: 2.5rem;
   --spacing-empty-icon: 1.5rem;
   --spacing-card-header: 2.625rem;
@@ -857,6 +858,8 @@
 }
 [data-slot="saved-view"] {
   --spacing-edge: var(--spacing-card);
+  --spacing-stacked-y: var(--spacing-linked-row-y);
+  --spacing-stacked-second: var(--text-caption--line-height);
   --background: var(--card);
   --spacing-kanban-column: min(var(--spacing-widget-column), calc(100cqw - 2 * var(--spacing-card) - var(--spacing-widget-peek)));
   container-type: inline-size;
@@ -1743,11 +1746,17 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
   content: " · ";
   white-space: pre;
 }
-[data-slot="stacked-row"]:has([data-slot="stacked-subtitle"]):not(:has([data-slot="stacked-part"]:is(:not(:empty), [data-none]))) {
+[data-slot="stacked-row"]:has([data-slot="stacked-subtitle"]):not(:has([data-slot="stacked-part"]:is(:not(:empty), [data-none]), [data-slot="stacked-day"])) {
   align-items: center;
 }
+[data-slot="stacked-lines"] {
+  min-height: calc(var(--spacing-stacked-line) + var(--spacing-stacked-second));
+}
+[data-slot="stacked-lines"]:has([data-slot="stacked-subtitle"]):not(:has([data-slot="stacked-part"]:is(:not(:empty), [data-none]), [data-slot="stacked-day"])) {
+  justify-content: center;
+}
 [data-slot="stacked-name"]:has(> [data-slot="stacked-subtitle"]):not(:has([data-slot="stacked-part"]:is(:not(:empty), [data-none]))) {
-  min-height: calc(2 * var(--spacing-stacked-line));
+  min-height: calc(var(--spacing-stacked-line) + var(--spacing-stacked-second));
   justify-content: center;
 }
 [data-slot="stacked-subtitle"]:not(:has(> :is(:not(:empty), [data-none]))),

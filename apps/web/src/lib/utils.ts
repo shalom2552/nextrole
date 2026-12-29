@@ -229,6 +229,7 @@ export const spacingTokens = [
   "stacked-name",
   "line",
   "stacked-line",
+  "stacked-second",
   "message-y",
   "empty-icon",
   "card-header",
