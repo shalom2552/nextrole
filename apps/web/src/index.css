@@ -1736,14 +1736,18 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
   content: attr(data-none);
   color: var(--faint);
 }
-[data-slot="stacked-row"]:has([data-slot="stacked-subtitle"]:empty:not([data-none])) {
+[data-slot="stacked-part"]:is(:not(:empty), [data-none]:not([data-none=""])) + [data-slot="stacked-part"]:not(:empty)::before {
+  content: " · ";
+  white-space: pre;
+}
+[data-slot="stacked-row"]:has([data-slot="stacked-subtitle"]):not(:has([data-slot="stacked-part"]:is(:not(:empty), [data-none]))) {
   align-items: center;
 }
-[data-slot="stacked-name"]:has(> [data-slot="stacked-subtitle"]:empty:not([data-none])) {
+[data-slot="stacked-name"]:has(> [data-slot="stacked-subtitle"]):not(:has([data-slot="stacked-part"]:is(:not(:empty), [data-none]))) {
   min-height: calc(2 * var(--spacing-stacked-line));
   justify-content: center;
 }
-[data-slot="stacked-subtitle"]:empty:not([data-none]),
+[data-slot="stacked-subtitle"]:not(:has(> :is(:not(:empty), [data-none]))),
 [data-slot="stacked-fact"]:empty {
   display: none;
 }

@@ -137,6 +137,12 @@ test("a Follow-Up due days ago says how many", () => {
   expect(screen.getByText(stateLabels.followUpOverdue(3))).toBeDefined();
 });
 
+test("a dotless state shows its name alone", () => {
+  const { container } = render(<FixedOptionCell field={waitingField} value="quiet" dotless />);
+
+  expect(container.innerHTML).toBe(stateLabels.quiet);
+});
+
 test("a Follow-Up due today shows the state's name alone", () => {
   const followUp = { at: new Date(2026, 10, 23).toISOString(), timed: false, note: null };
   const { container } = render(<FixedOptionCell field={waitingField} value="followUpDue" values={{ followUp }} today="2026-11-23" />);

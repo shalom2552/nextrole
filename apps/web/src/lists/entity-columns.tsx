@@ -36,11 +36,11 @@ export function entityColumns(type: ResolvedEntityType, fields: readonly ListFie
     sortable: sortable.has(field.key),
     numeric,
     none: blankWhenEmpty(field) && !look?.dashed?.includes(field.key) ? "" : look?.noValue?.[field.key],
-    cell: (record, plain) =>
+    cell: (record, plain, dotless) =>
       field.key === type.titleField ? (
         <MarkedName name={recordIdentity(type, record).title} archived={isArchived(record)} compact />
       ) : (
-        <Cell field={field} value={record.values[field.key]} plain={plain} related={record.related} values={record.values} today={today} />
+        <Cell field={field} value={record.values[field.key]} plain={plain} dotless={dotless} related={record.related} values={record.values} today={today} />
       ),
   }));
 }

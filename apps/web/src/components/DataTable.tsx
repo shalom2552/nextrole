@@ -50,7 +50,7 @@ export interface DataTableColumn<Row> {
   sortable?: boolean;
   numeric?: boolean;
   none?: string;
-  cell: (row: Row, plain?: boolean) => ReactNode;
+  cell: (row: Row, plain?: boolean, dotless?: boolean) => ReactNode;
 }
 
 export const sortDirectionFaces: Record<SortDirection, { word: "ascending" | "descending"; label: string; icon: LucideIcon }> = {
@@ -1012,7 +1012,6 @@ const StackedRow = memo(function StackedRow<Row>({
   done,
   boxed,
 }: StackedRowProps<Row>) {
-  const second = fact2?.cell(row, true);
   const dayText = day?.text(row) ?? null;
   const selectExit = useExit(picking && boxed && !lead ? true : null);
   const [swapped, setSwapped] = useState(false);
@@ -1058,22 +1057,26 @@ const StackedRow = memo(function StackedRow<Row>({
         <RowLink to={rowLink(row)} className={cn("text-row-title transition-colors", stackedLine, done && doneTitle)}>
           {primary?.cell(row)}
         </RowLink>
-        {subtitle && (
-          <div data-slot="stacked-subtitle" data-none={subtitle.none} className={cn("text-caption text-muted-foreground", stackedLine)}>
-            {subtitle.cell(row, true)}
+        {(subtitle || fact2) && (
+          <div data-slot="stacked-subtitle" className="flex h-stacked-line text-caption text-muted-foreground leading-(--spacing-stacked-line)">
+            {subtitle && (
+              <span data-slot="stacked-part" data-none={subtitle.none} className="max-w-full shrink-0 truncate">
+                {subtitle.cell(row, true, true)}
+              </span>
+            )}
+            {fact2 && (
+              <span data-slot="stacked-part" className="min-w-0 truncate">
+                {fact2.cell(row, true, true)}
+              </span>
+            )}
           </div>
         )}
       </div>
-      {(fact || second || day) && (
+      {(fact || day) && (
         <div className="flex min-w-0 max-w-stacked-fact flex-initial flex-col self-center text-right">
-          {(fact || day) && (
+          {fact && (
             <div data-slot="stacked-fact" className={cn("text-body", stackedLine)}>
-              {fact?.cell(row, true)}
-            </div>
-          )}
-          {(second || day) && (
-            <div data-slot="stacked-fact" className={cn("text-caption text-muted-foreground", stackedLine)}>
-              {second}
+              {fact.cell(row, true)}
             </div>
           )}
           {day && (

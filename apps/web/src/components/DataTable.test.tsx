@@ -272,7 +272,7 @@ test("below md each record is one link: its primary column, then three more", as
   const grace = items[1] as HTMLElement;
   expect(within(grace).getByRole("link").getAttribute("href")).toBe("/people/p2");
   expect(within(grace).getByRole("link").textContent).toBe("Grace");
-  expect(grace.textContent).toBe("GraceNew YorkAdmiralNavy");
+  expect(grace.textContent).toBe("GraceNew YorkNavyAdmiral");
 });
 
 test("below md a column marked off the stacked row stays a table column but leaves the phone row", async () => {
@@ -506,17 +506,14 @@ test("the grouped field's value is left out of a stacked row", async () => {
   expect(row.textContent).toBe("AdaLondon");
 });
 
-test("a stacked row's side values share one capped column that each line fills, and an empty one leaves its line empty", async () => {
+test("a stacked row keeps one value at its side, and its third joins the subtitle without a dot", async () => {
   window.innerWidth = 400;
-  renderTable({ columns: columns.map((column) => (column.id === "team" ? { ...column, cell: () => <>{""}</> } : column)) });
+  renderTable({ columns: columns.map((column) => ({ ...column, cell: (person, _, dotless) => `${dotless ? "" : "• "}${column.id} ${person.id}` })) });
 
   const row = (await screen.findAllByRole("listitem"))[0] as HTMLElement;
-  const lines = [...row.querySelectorAll("[data-slot=stacked-fact]")];
-  expect(lines.map((line) => line.textContent)).toEqual(["Engineer", ""]);
-  expect(lines[1]?.matches(":empty")).toBe(true);
-  const side = lines[0]?.parentElement;
-  expect(side?.className).toContain("max-w-stacked-fact");
-  expect(lines.some((line) => /max-w|ml-auto/.test(line.className))).toBe(false);
+  const texts = (slot: string) => [...row.querySelectorAll(`[data-slot=${slot}]`)].map((part) => part.textContent);
+  expect(texts("stacked-fact")).toEqual(["• role p1"]);
+  expect(texts("stacked-part")).toEqual(["city p1", "team p1"]);
 });
 
 const box = (name: string) => screen.getByRole("checkbox", { name });

@@ -333,16 +333,16 @@ const phoneRowSides = async (name: string) => {
   return [...row.children].filter((part) => !part.matches("[data-select]") && !part.querySelector("[data-select]")) as HTMLElement[];
 };
 
-test("on a phone a row shows the role under the Organization and the Stage on the right", async () => {
+test("on a phone a row shows the role and its state under the Organization, and only the Stage on the right", async () => {
   window.innerWidth = 360;
   await openAddress("/applications");
 
   const [left, right] = await phoneRowSides("Acme");
-  expect(left?.textContent).toBe("AcmeBackend Engineer");
-  await waitFor(() => expect(right?.firstElementChild?.textContent).toBe("Applied"));
+  expect(left?.textContent).toBe(`AcmeBackend Engineer${copy.optionLists.fixed.waitingStates.quiet}`);
+  await waitFor(() => expect(right?.textContent).toBe("Applied"));
 });
 
-test("on a phone a row shows Follow-Up Due under its Stage, and nothing for a Follow-Up still ahead or a closed one", async () => {
+test("on a phone a row shows Follow-Up Due after its role, and nothing for a Follow-Up still ahead or a closed one", async () => {
   window.innerWidth = 360;
   const due = { at: new Date(Date.now() - 1000).toISOString(), timed: true, note: null };
   const ahead = { at: new Date(Date.now() + 3 * dayMs).toISOString(), timed: false, note: null };
@@ -351,7 +351,7 @@ test("on a phone a row shows Follow-Up Due under its Stage, and nothing for a Fo
   await openAddress("/applications");
 
   const states = copy.optionLists.fixed.waitingStates;
-  await waitFor(async () => expect((await phoneRowSides("Acme"))[1]?.textContent).toBe(`Applied${states.followUpDue}`));
+  await waitFor(async () => expect((await phoneRowSides("Acme"))[0]?.textContent).toBe(`AcmeBackend Engineer${states.followUpDue}`));
   const others = screen.getAllByRole("link", { name: "Bootcamp" }).map((link) => (link.closest("li") as HTMLElement).textContent);
   expect(others).toHaveLength(2);
   expect(others.filter((text) => text?.includes(states.followUpDue))).toEqual([]);

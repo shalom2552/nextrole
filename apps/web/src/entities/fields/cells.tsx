@@ -40,6 +40,7 @@ interface FieldCellProps<K extends DeclaredFieldKind> {
   value: unknown;
   plain?: boolean;
   colorless?: boolean;
+  dotless?: boolean;
   related?: Record<string, RelatedRecord>;
   values?: EntityValues;
   today?: string;
@@ -127,12 +128,13 @@ export function ReminderCell({ field, value, values, today }: FieldCellProps<"re
   );
 }
 
-export function FixedOptionCell({ field, value, values, today }: FieldCellProps<"fixedOption">) {
+export function FixedOptionCell({ field, value, values, today, dotless }: FieldCellProps<"fixedOption">) {
   const found = fixedValueOf(fixedListOf(field.fixedList), value);
   const marks = fixedListMarks[field.fixedList];
   const tone = found && marks?.tones[found.value];
   if (!found || !tone) return found?.label ?? null;
-  return <FixedValueMark label={found.label} tone={tone} age={values && today !== undefined ? marks.age?.(found.value, values, today) : null} />;
+  const age = values && today !== undefined ? marks.age?.(found.value, values, today) : null;
+  return dotless ? (age ?? found.label) : <FixedValueMark label={found.label} tone={tone} age={age} />;
 }
 
 export function CheckboxCell({ field, value }: FieldCellProps<"checkbox">) {
@@ -191,7 +193,7 @@ export function OptionCell(props: FieldCellProps<"singleOption" | "multiOption">
   return sourceOf ? <OptionValue {...props} source={sourceOf(props.field.list)} /> : <OwnOptionCell {...props} />;
 }
 
-function OptionValue({ value, plain, colorless, source: { definition, options, hexOf } }: FieldCellProps<"singleOption" | "multiOption"> & { source: OptionSource }) {
+function OptionValue({ value, plain, colorless, dotless, source: { definition, options, hexOf } }: FieldCellProps<"singleOption" | "multiOption"> & { source: OptionSource }) {
   const ids = idsOf(value);
   if (ids.length === 0) return null;
   if (options.data === undefined) {
@@ -200,7 +202,7 @@ function OptionValue({ value, plain, colorless, source: { definition, options, h
   }
   const chosen = options.data.filter((option) => ids.includes(option.id));
   const names = chosen.map((option) => option.name).join(", ");
-  if (colorless || !isColored(definition)) return names;
+  if (colorless || dotless || !isColored(definition)) return names;
   const [only] = chosen;
   if (chosen.length === 1 && only) return <ColorOption name={only.name} hex={hexOf(only.color)} />;
   if (plain) return names;
