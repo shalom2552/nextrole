@@ -86,23 +86,6 @@ export function resetPage() {
   window.history.replaceState(null, "", "/");
 }
 
-export function panelBeside() {
-  document.documentElement.style.setProperty("--container-record-panel-beside", "37rem");
-  document.documentElement.style.fontSize = "16px";
-  Object.defineProperty(HTMLElement.prototype, "clientWidth", {
-    configurable: true,
-    get(this: HTMLElement) {
-      return this.tagName === "MAIN" ? 1200 : 0;
-    },
-  });
-}
-
-export function resetPanelBeside() {
-  document.documentElement.style.removeProperty("--container-record-panel-beside");
-  document.documentElement.style.removeProperty("font-size");
-  Reflect.deleteProperty(HTMLElement.prototype, "clientWidth");
-}
-
 export async function openAddress(path: string) {
   window.history.replaceState(null, "", path);
   render(<App />);

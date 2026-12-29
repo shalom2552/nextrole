@@ -34,7 +34,7 @@ export const RecordLinksControl: FieldControl<"recordLinks"> = ({ id, field, val
         label={field.label}
         exclude={[...refs.map((link) => link.id), ...(recordId ? [recordId] : [])]}
         onPick={pick}
-        trigger={<AddButton aria-label={copy.records.relation.addLink} aria-invalid={invalid || undefined} />}
+        trigger={<AddButton iconOnly={links.length > 0} aria-label={copy.records.relation.addLink} aria-invalid={invalid || undefined} />}
       />
     </fieldset>
   );

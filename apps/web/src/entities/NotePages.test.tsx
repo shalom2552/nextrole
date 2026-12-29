@@ -4,7 +4,7 @@ import type { Editor } from "@tiptap/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
-import { api, openAddress, panelBeside, resetPage, resetPanelBeside, serve } from "./entity-pages-fixtures";
+import { api, openAddress, resetPage, serve } from "./entity-pages-fixtures";
 import { testRecord } from "./fake-api";
 
 const words = copy.records.notes;
@@ -28,7 +28,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  resetPanelBeside();
   resetPage();
 });
 
@@ -41,7 +40,6 @@ function header() {
 }
 
 test("with Details beside the page, a New Note has Color under its title, the Reminder card under the text and Details beside, before and after dating it", async () => {
-  panelBeside();
   await openAddress("/notes/new");
   await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.note) });
 
@@ -57,6 +55,7 @@ test("with Details beside the page, a New Note has Color under its title, the Re
 });
 
 test("on a phone a Note shows Details with its Fields link and No fields, Color under its title and the Reminder card", async () => {
+  vi.stubGlobal("innerWidth", 500);
   const idea = testRecord(1, { title: "Ideas", body: null, reminder: null, state: "open", pinned: false });
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
   serve({ records: { contacts: [], organizations: [], applications: [], interactions: [], notes: [idea] }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
@@ -70,6 +69,7 @@ test("on a phone a Note shows Details with its Fields link and No fields, Color 
 });
 
 test("on a phone a New Note shows Color under its title, the Reminder card, and Details with No fields and the Fields link, as its record page", async () => {
+  vi.stubGlobal("innerWidth", 500);
   await openAddress("/notes/new");
   await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.note) });
   header();

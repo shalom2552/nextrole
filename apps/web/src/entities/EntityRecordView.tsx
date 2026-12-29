@@ -9,6 +9,7 @@ import { Page } from "../components/Page";
 import { ActionRow } from "../components/page-parts";
 import { RecordFact, RecordLayout, RecordProperties, RecordProperty, RecordSwitch } from "../components/RecordLayout";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
+import { useIsMobile } from "../hooks/use-mobile";
 import { useToday } from "../hooks/use-today";
 import { EntityInlineField, type SaveField } from "./EntityInlineField";
 import { webKindPart } from "./fields/kinds";
@@ -18,7 +19,6 @@ import { showsInitials } from "./look";
 import { usePaletteHex } from "../option-lists/colors";
 import { listParent } from "./paths";
 import { recordPageFields } from "./record-page";
-import { usePanelBeside } from "./use-panel-beside";
 
 export type ComputedControl = { control: (id: string) => ReactNode } | { shown: ReactNode };
 
@@ -79,7 +79,6 @@ export function EntityRecordSkeleton({
 }) {
   const { facts, switches, notes, fieldCards, panelCards, card } = recordPageFields(type);
   const isDocument = Boolean(type.recordPage.document);
-  const beside = usePanelBeside();
   const switchRow =
     switches.length > 0 &&
     switches.map((field) => (
@@ -99,7 +98,7 @@ export function EntityRecordSkeleton({
           {panelCards.map((field) => (
             <Skeleton key={field.key} className="box-content h-card-header w-full rounded-card border border-transparent" />
           ))}
-          <RecordProperties title={copy.records.page.detailsTitle} switches={beside && switchRow}>
+          <RecordProperties title={copy.records.page.detailsTitle}>
             {card.length > 0
               ? card.map((field) => (
                   <RecordProperty key={field.key} label={field.label} wide={webKindPart(field).wide}>
@@ -134,7 +133,7 @@ export function EntityRecordSkeleton({
         }
         action={action && <Skeleton className="h-control w-loading-value max-sm:w-control" />}
         menu={menu && <Skeleton className="size-control" />}
-        switches={!beside && switchRow}
+        switches={switchRow}
         notes={notes && <Skeleton className={cn("box-content w-full rounded-frame border border-transparent", isDocument ? "h-note-skeleton" : "h-rich-text", richTextSize)} />}
         caption={caption && <Skeleton className="h-(--text-caption--line-height) w-loading-value" />}
       />
@@ -183,7 +182,7 @@ export function EntityRecordView({
   const switches = placed.switches.filter(shows);
   const all = placed.card.filter(shows);
   const appliesRule = (field: FieldDefinition) => type.recordPage.appliesWhen?.[field.key];
-  const beside = usePanelBeside();
+  const beside = !useIsMobile();
   const draft = draftDirty !== undefined;
   const card = draft ? all.filter(isStoredField) : all;
   const notesTint = usePaletteHex()(tint === null ? null : (values[tint.key] as string | null));
@@ -244,8 +243,8 @@ export function EntityRecordView({
   };
 
   const switchRow = switches.length > 0 && switches.map((field) => <RecordSwitch key={field.key}>{inline(field)}</RecordSwitch>);
-  const details = (card.length > 0 || fieldsPath !== undefined || (beside && (all.length > 0 || switches.length > 0))) && (
-    <RecordProperties title={copy.records.page.detailsTitle} fieldsPath={fieldsPath} switches={beside && switchRow}>
+  const details = (card.length > 0 || fieldsPath !== undefined || (beside && all.length > 0)) && (
+    <RecordProperties title={copy.records.page.detailsTitle} fieldsPath={fieldsPath}>
       {card.map((field) => {
         const { placeholder = copy.common.none, wide } = webKindPart(field);
         return (
@@ -293,7 +292,7 @@ export function EntityRecordView({
         facts={shownFacts.length > 0 ? shownFacts.map((field) => fact(field)) : undefined}
         action={headerAction}
         menu={menu && <MoreMenu actions={menu} look={isDocument ? "ghost" : "outline"} size={isDocument ? "icon" : undefined} trigger={recordMenu} />}
-        switches={!beside && switchRow}
+        switches={switchRow}
         notes={notes && inline(notes, notes.placeholder ?? notes.label, isDocument ? undefined : notesTint, isDocument)}
         caption={notesCaption}
       />

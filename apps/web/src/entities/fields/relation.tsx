@@ -81,7 +81,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
         exclude={[...ids, ...self]}
         onPick={pick}
         onCreate={onCreate}
-        trigger={<AddButton aria-label={copy.records.relation.add(target.labels)} aria-invalid={invalid || undefined} />}
+        trigger={<AddButton iconOnly={ids.length > 0} aria-label={copy.records.relation.add(target.labels)} aria-invalid={invalid || undefined} />}
       />
     </fieldset>
   );

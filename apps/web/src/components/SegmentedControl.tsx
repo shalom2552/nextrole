@@ -17,8 +17,9 @@ interface SegmentedControlProps<V extends string> extends Pick<ComponentProps<"d
   className?: string;
 }
 
-export const segmentedTrack = "inline-flex max-w-full gap-segment rounded-control border bg-panel-tint p-segment";
-export const segmentedChoice = "relative flex h-segment-choice min-w-0 items-center justify-center rounded-item px-segment-x text-button text-muted-foreground transition-colors hover:text-foreground";
+export const segmentedTrack = "inline-flex max-w-full gap-segment rounded-control border bg-panel-tint p-segment select-none";
+export const segmentedChoice =
+  "relative flex h-segment-choice min-w-0 items-center justify-center rounded-item px-segment-x text-button text-muted-foreground transition-colors not-disabled:hover:text-foreground";
 export const segmentedHit = "pointer-coarse:min-w-button-hit";
 export const segmentedCurrent = "text-foreground";
 export const segmentedThumb = "bg-segment-thumb shadow-segment-thumb";

@@ -431,7 +431,6 @@
   --spacing-empty-icon: 1.5rem;
   --spacing-card-header: 2.625rem;
   --spacing-card-hint: 0.5rem;
-  --container-record-panel-beside: 37rem;
   --container-record-panel-roomy: 48rem;
   --container-record-panel-wide: 65rem;
   --container-record-panel-wider: 100rem;
@@ -492,9 +491,10 @@
   --spacing-drop: 8.75rem;
   --spacing-drop-icon: 1.375rem;
   --radius-drop: var(--radius-card);
-  --spacing-property-min: 17.5rem;
+  --spacing-property-min: 20rem;
   --spacing-property-columns: 1.5rem;
   --spacing-property-label: 6.5rem;
+  --spacing-details-label: 7.5rem;
   --spacing-reminder-label: 3.5rem;
   --spacing-repeat-label: 2.5rem;
   --spacing-block-times: 15.5rem;
@@ -2164,7 +2164,7 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
   min-height: var(--spacing-choice);
   padding-block: calc((var(--spacing-choice) - 1lh) / 2);
 }
-[data-slot="record-properties"] [data-slot="inline-field"] :is([data-slot="option-picker-trigger"] > span > span:last-child, [data-slot="relation-chip"] > a > span) {
+[data-slot="record-properties"] [data-slot="inline-field"] [data-slot="option-picker-trigger"] > span > span:last-child {
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -2176,11 +2176,17 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
     --text-button: var(--text-step-phone-label);
   }
 }
-[data-slot="record-properties"] [data-slot="relation-chip"] {
-  height: auto;
-  min-height: var(--spacing-chip);
-  & > a {
-    padding-block: calc((var(--spacing-chip) - 1lh) / 2);
+[data-slot="record-properties"] {
+  @variant max-md {
+    --spacing-property-label: var(--spacing-details-label);
+  }
+}
+fieldset > [data-slot="relation-chip"] {
+  max-width: calc(100% - var(--spacing-chip) - var(--spacing-inline));
+}
+@media (pointer: coarse) {
+  button[data-add-chip="icon"][data-variant][data-size]::after {
+    inset-inline: 0 min(0px, 100% - var(--spacing-button-hit));
   }
 }
 [data-slot="record-facts"] :is([data-slot="record-fact"], [data-slot="record-fact"] > [data-slot="inline-field"]) {
@@ -2544,7 +2550,7 @@ html {
   inset-inline-end: 0;
   animation: side-panel-out var(--duration-surface) var(--ease-out) forwards;
 }
-@container main (width >= --theme(--container-record-panel-beside)) {
+@variant md {
   [data-slot="record-columns"][data-has-panel] {
     grid-template-columns: minmax(0, 1fr) calc(var(--spacing-record-divider-toggle-w) + var(--spacing-focus-ring)) 0px;
     &[data-panel-open] {

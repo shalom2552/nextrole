@@ -32,7 +32,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 ## Rows and values
 
 - Rows never wrap: table, list and editor rows are one line; text truncates, options collapse to "+N". (user)
-- A name does wrap in a phone dialog title or picker row, and in Details, since a cut name cannot be read on touch.
+- A name does wrap in a phone dialog title or picker row, since a cut name cannot be read on touch; a linked name in Details stays on one line so rows keep their height, and its record shows it whole. (user)
 - Data never disappears without notice: hidden board columns are counted, and table columns never hide by width. (user)
 - A "+N" in a row is not a control: the row is a link.
 - Options show as plain text unless the list's Color switch is on (Stages always); color shows as a dot. (user)
@@ -48,6 +48,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 - Motion stays calm, never jumpy. (user) Floating surfaces fade and move a little, with no zoom; subtle in-place feedback (like a check pulse or icon crossfade) is fine.
 - A few fixed choices are a segmented control; more go in a menu. (user)
 - On a phone a big button or switch alone in its row fills it, not one side. (user) Side-by-side buttons share it equally; a flex row opts in with `data-fill-row`.
+- A record's Details sit beside the page in the desktop layout and under it in the phone layout, on the same `md` switch, never at a width of their own. (user)
 - One record layout for every type; Details lists every field, empty ones too. (user)
 - Settings and Fields & Lists share one look: section header, then cards of ruled rows; the card holds still and only its content scrolls, on a phone the page. Lost once in a rework. (user)
 

@@ -5,7 +5,6 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiError, apiRequest } from "../api/client";
 import { createQueryClient } from "../api/query-client";
-import { panelBeside, resetPanelBeside } from "../entities/entity-pages-fixtures";
 import { createAppRouter } from "../router";
 import { Page } from "./Page";
 
@@ -20,7 +19,6 @@ afterEach(() => {
   window.innerWidth = desktopWidth;
   onlineManager.setOnline(true);
   localStorage.clear();
-  resetPanelBeside();
 });
 
 const setupNav = {
@@ -262,7 +260,6 @@ function renderRecordWithPanel() {
 
 test("on wide screens the record side panel collapses and reopens from the panel divider and remembers its state", async () => {
   window.innerWidth = desktopWidth;
-  panelBeside();
   const view = renderRecordWithPanel();
 
   expect(await screen.findByText("Side details")).toBeDefined();
@@ -295,7 +292,6 @@ test("on a phone the record side panel stays visible below the body with no divi
 
 test("on wide screens toggling the record side panel fades out until its transition ends and fades back in, without sliding on initial load", async () => {
   window.innerWidth = desktopWidth;
-  panelBeside();
   Object.defineProperty(HTMLElement.prototype, "getAnimations", { configurable: true, value: () => [{} as Animation] });
   try {
     renderRecordWithPanel();
@@ -323,7 +319,6 @@ test("on wide screens toggling the record side panel fades out until its transit
 
 test("a record opened with its side panel closed never draws the panel, even where a leaving one would fade", async () => {
   window.innerWidth = desktopWidth;
-  panelBeside();
   localStorage.setItem("nextrole:record-panel", "closed");
   Object.defineProperty(HTMLElement.prototype, "getAnimations", { configurable: true, value: () => [{} as Animation] });
   try {
@@ -337,7 +332,6 @@ test("a record opened with its side panel closed never draws the panel, even whe
 
 test("a mouse press on the side panel's toggle leaves focus on it", async () => {
   window.innerWidth = desktopWidth;
-  panelBeside();
   renderRecordWithPanel();
   const toggle = await screen.findByRole("button", { name: copy.common.components.record.hidePanel });
 

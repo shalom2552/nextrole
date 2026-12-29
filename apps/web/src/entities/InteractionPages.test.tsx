@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
-import { api, backend, json, loadedRows, openAddress, openMoreMenu, panelBeside, resetPage, resetPanelBeside, serve, setupApplications, titles } from "./entity-pages-fixtures";
+import { api, backend, json, loadedRows, openAddress, openMoreMenu, resetPage, serve, setupApplications, titles } from "./entity-pages-fixtures";
 import { testRecord } from "./fake-api";
 
 const shown = (at: string) => readDate(at, dayOf(new Date()), { time: true });
@@ -176,8 +176,6 @@ test("the record page has no Mentioned In and asks for no mentions, since nothin
 
 const switchNames = [copy.records.interactions.kind, copy.records.interactions.direction];
 
-afterEach(resetPanelBeside);
-
 function expectOnlyTheDateInHeader() {
   const header = document.querySelector("[data-slot=record-header]") as HTMLElement;
   const facts = header.querySelectorAll("[data-slot=record-fact]");
@@ -186,16 +184,6 @@ function expectOnlyTheDateInHeader() {
   for (const label of switchNames) expect(screen.queryByText(label)).toBeNull();
   expect(within(details()).getByText(copy.terms.medium.title.one)).toBeDefined();
   return header;
-}
-
-function expectSwitchesFirstInDetails() {
-  const header = expectOnlyTheDateInHeader();
-  const firstProperty = details().querySelector("[data-slot=record-property]") as HTMLElement;
-  for (const label of switchNames) {
-    const group = within(details()).getByRole("radiogroup", { name: label });
-    expect(header.contains(group)).toBe(false);
-    expect(group.compareDocumentPosition(firstProperty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  }
 }
 
 function expectSwitchesUnderHeader() {
@@ -207,13 +195,12 @@ function expectSwitchesUnderHeader() {
   }
 }
 
-test("with Details beside the page, Type and Direction lead Details with no visible names, and still save", async () => {
-  panelBeside();
+test("Type and Direction sit under the header with no visible names, and still save", async () => {
   setupInteractions([reply]);
   await openAddress(`/interactions/${reply.id}`);
   await screen.findByRole("heading", { level: 1, name: made("message", "incoming", ["Amit Levi"]) });
 
-  expectSwitchesFirstInDetails();
+  expectSwitchesUnderHeader();
   expect(await within(details()).findByText(linkedin.name)).toBeDefined();
 
   fireEvent.click(screen.getByRole("radio", { name: copy.optionLists.fixed.interactionDirections.outgoing }));
@@ -221,20 +208,7 @@ test("with Details beside the page, Type and Direction lead Details with no visi
   expect(await screen.findByRole("heading", { level: 1, name: made("message", "outgoing", ["Amit Levi"]) })).toBeDefined();
 });
 
-test("with Details beside the page, the New page places Type, Direction and Medium as the record page does", async () => {
-  panelBeside();
-  await openNew();
-  expectSwitchesFirstInDetails();
-});
-
-test("with Details under the page, Type and Direction sit under the header with no visible names", async () => {
-  setupInteractions([reply]);
-  await openAddress(`/interactions/${reply.id}`);
-  await screen.findByRole("heading", { level: 1, name: made("message", "incoming", ["Amit Levi"]) });
-  expectSwitchesUnderHeader();
-});
-
-test("with Details under the page, New puts Type and Direction under the header, before Cancel and Save", async () => {
+test("New puts Type and Direction under the header, before Cancel and Save", async () => {
   await openNew();
   expectSwitchesUnderHeader();
   const direction = screen.getByRole("radiogroup", { name: copy.records.interactions.direction });

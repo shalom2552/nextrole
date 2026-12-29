@@ -126,11 +126,7 @@ export function RecordLayout({ icon: Icon, initials, document = false, tint, nam
           </div>
         )}
         {switches && (
-          <div
-            data-slot="record-switches"
-            data-fill-row=""
-            className="col-span-full row-start-3 mt-(--record-switches-top) flex min-w-0 flex-col gap-buttons md:flex-row md:flex-wrap md:gap-x-fact-gap"
-          >
+          <div data-slot="record-switches" data-fill-row="" className="col-span-full row-start-3 mt-(--record-switches-top) flex min-w-0 flex-col gap-buttons md:flex-row md:flex-wrap">
             {switches}
           </div>
         )}
@@ -206,11 +202,10 @@ export function RecordSectionEmpty({ children }: { children: ReactNode }) {
 interface RecordPropertiesProps {
   title: string;
   fieldsPath?: string;
-  switches?: ReactNode;
   children: ReactNode;
 }
 
-export function RecordProperties({ title, fieldsPath, switches, children }: RecordPropertiesProps) {
+export function RecordProperties({ title, fieldsPath, children }: RecordPropertiesProps) {
   return (
     <RecordSection
       title={title}
@@ -225,17 +220,12 @@ export function RecordProperties({ title, fieldsPath, switches, children }: Reco
         )
       }
     >
-      {switches && (
-        <div data-slot="record-switches" className="flex min-w-0 flex-wrap gap-x-fact-gap gap-y-buttons">
-          {switches}
-        </div>
-      )}
       {Children.toArray(children).length > 0 ? (
         <div data-slot="record-properties" className="columns-(--spacing-property-min) gap-x-property-columns">
           {children}
         </div>
       ) : (
-        !switches && <RecordSectionEmpty>{copy.common.components.record.empty(copy.terms.field)}</RecordSectionEmpty>
+        <RecordSectionEmpty>{copy.common.components.record.empty(copy.terms.field)}</RecordSectionEmpty>
       )}
     </RecordSection>
   );

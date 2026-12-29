@@ -69,7 +69,7 @@ export function RichTextToolbar({ editor, document = false }: { editor: Editor; 
         className={cn(
           "edge-fade flex items-center gap-toolbar-gap overflow-x-auto overflow-y-hidden [scrollbar-width:none]",
           document
-            ? "sticky top-bar-clear z-10 -mx-note-sheet-x border-y border-border/60 bg-card px-note-sheet-x py-note-toolbar-y @record-panel-beside/main:top-0 md:-mx-note-sheet-x-wide md:px-note-sheet-x-wide"
+            ? "sticky top-bar-clear z-10 -mx-note-sheet-x border-y border-border/60 bg-card px-note-sheet-x py-note-toolbar-y md:top-0 md:-mx-note-sheet-x-wide md:px-note-sheet-x-wide"
             : "border-b border-input p-toolbar",
         )}
       >

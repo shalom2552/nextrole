@@ -6,9 +6,9 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbS
 import { useOnline, useRefreshFailed } from "../api/query-client";
 import { cn } from "@/lib/utils";
 import { storedValue, storeValue } from "../lib/stored";
-import { usePanelBeside } from "../entities/use-panel-beside";
 import { useExit } from "../hooks/use-exit";
 import { rootFontSize } from "../hooks/use-main-reaches";
+import { useIsMobile } from "../hooks/use-mobile";
 import { Actions, type BarAction } from "./Actions";
 import { backOr, useLeftAt } from "./history-trail";
 import { SectionDescription, WithSidePanel } from "./page-parts";
@@ -80,7 +80,7 @@ export function Page({ title, subtitle, documentTitle, parent, actions = [], chi
   const { middle, end } = useContext(PageBarContext);
   const [header, setHeader] = useState<HTMLElement | null>(null);
   const crowded = useCrowdedBar(header);
-  const beside = usePanelBeside();
+  const beside = !useIsMobile();
   const [panelOpen, togglePanel, panelToggled] = useRecordPanelOpen();
   const panelId = useId();
   const hasPanel = layout.layout === "record" && Boolean(layout.panel);
@@ -201,7 +201,7 @@ function RecordColumns({
 }) {
   const exit = useExit(panel ?? null);
   const shownPanel = exit.shown || animated ? exit.value : null;
-  const scrollBeside = "@record-panel-beside/main:min-h-0 @record-panel-beside/main:overflow-y-auto";
+  const scrollBeside = "md:min-h-0 md:overflow-y-auto";
   const toggleLabel = panelOpen ? copy.common.components.record.hidePanel : copy.common.components.record.showPanel;
   return (
     <div
@@ -209,16 +209,13 @@ function RecordColumns({
       data-has-panel={hasPanel ? "" : undefined}
       data-panel-open={exit.shown ? "" : undefined}
       data-animated={animated || undefined}
-      className={cn(
-        "relative grid flex-1 grid-cols-[minmax(0,1fr)] overflow-x-clip @record-panel-beside/main:min-h-0",
-        shownPanel !== null ? "grid-rows-[auto_1fr] @record-panel-beside/main:grid-rows-1" : "grid-rows-[1fr]",
-      )}
+      className={cn("relative grid flex-1 grid-cols-[minmax(0,1fr)] overflow-x-clip md:min-h-0", shownPanel !== null ? "grid-rows-[auto_1fr] md:grid-rows-1" : "grid-rows-[1fr]")}
     >
-      <div {...recordMainScrollerProps} className={cn("relative min-w-0 @record-panel-beside/main:col-start-1", scrollBeside)}>
+      <div {...recordMainScrollerProps} className={cn("relative min-w-0 md:col-start-1", scrollBeside)}>
         <div
           className={cn(
             "@container/record-main mx-auto flex w-full min-w-0 flex-col gap-sections px-edge pt-record-phone-y pb-record-phone-bottom md:pt-record-y md:pb-record-bottom",
-            hasPanel && "@record-panel-beside/main:pe-record-divider-clear",
+            hasPanel && "md:pe-record-divider-clear",
             document ? "max-w-note-document" : "max-w-record-main",
           )}
         >
@@ -226,7 +223,7 @@ function RecordColumns({
         </div>
       </div>
       {showToggle && (
-        <div data-slot="record-divider" className="relative z-10 hidden @record-panel-beside/main:col-start-2 @record-panel-beside/main:block">
+        <div data-slot="record-divider" className="relative z-10 hidden md:col-start-2 md:block">
           <HoverTip tip={toggleLabel} side="left">
             <button
               type="button"
@@ -254,12 +251,9 @@ function RecordColumns({
           {...recordPanelScrollerProps}
           data-slot="record-panel"
           data-animated={animated || undefined}
-          className={cn(
-            "relative flex min-w-0 flex-col border-t bg-panel-tint @record-panel-beside/main:col-start-3 @record-panel-beside/main:overflow-x-hidden @record-panel-beside/main:border-t-0 @record-panel-beside/main:border-l",
-            scrollBeside,
-          )}
+          className={cn("relative flex min-w-0 flex-col border-t bg-panel-tint md:col-start-3 md:overflow-x-hidden md:border-t-0 md:border-l", scrollBeside)}
         >
-          <div className="flex min-w-0 flex-col gap-cards px-edge pt-record-panel-y pb-record-phone-bottom md:pb-record-panel-bottom @record-panel-beside/main:w-record-panel @record-panel-beside/main:shrink-0 @record-panel-beside/main:px-record-panel-x">
+          <div className="flex min-w-0 flex-col gap-cards px-edge pt-record-panel-y pb-record-phone-bottom md:pb-record-panel-bottom md:w-record-panel md:shrink-0 md:px-record-panel-x">
             {shownPanel}
           </div>
         </aside>
