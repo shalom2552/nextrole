@@ -3,7 +3,6 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, notes, notificationStates, pushConfig, pushDeliveries, pushSubscriptions, settings } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { countStatements, createTestApp, type TestApp } from "../test-app.js";
-import { pushDispatcherOf } from "./push-dispatcher.js";
 import type { PushSender, PushSendResult, PushTarget, VapidKeys } from "./push-sender.js";
 
 const validP256dh = Buffer.alloc(65, 7).toString("base64url");
@@ -15,6 +14,7 @@ const zone = "Europe/Berlin";
 let testApp: TestApp;
 let clock: Date;
 let sent: { target: PushTarget; message: PushMessage; vapid: VapidKeys }[] = [];
+let beforeSend: ((target: PushTarget) => Promise<void>) | null = null;
 let nextResult: ((target: PushTarget, message: PushMessage) => PushSendResult) | null = null;
 
 const fakeSender: PushSender = {
@@ -24,6 +24,7 @@ const fakeSender: PushSender = {
     subject: "mailto:notifications@nextrole.local",
   }),
   async send(target, message, vapid) {
+    await beforeSend?.(target);
     const result = nextResult ? nextResult(target, message) : ({ ok: true } as const);
     if (result.ok) sent.push({ target, message, vapid });
     return result;
@@ -42,6 +43,7 @@ beforeEach(async () => {
   clock = new Date(zonedInstant("2026-11-24", "07:00", zone));
   sent = [];
   nextResult = null;
+  beforeSend = null;
   await withoutJournal(testApp.database.db, async (tx) => {
     await tx.delete(contacts);
     await tx.delete(notes);
@@ -72,11 +74,7 @@ function subscribe(endpoint = phoneEndpoint, timeZone = zone) {
   });
 }
 
-function dispatch() {
-  const dispatcher = pushDispatcherOf(testApp.app);
-  if (!dispatcher) throw new Error("missing push dispatcher");
-  return dispatcher.dispatch();
-}
+const dispatch = () => testApp.app.pushDispatcher.dispatch();
 
 test("generates and reuses one VAPID public key", async () => {
   const first = await request("GET", "/api/push/key");
@@ -218,9 +216,75 @@ test("removes stale subscriptions on 410 Gone and retries transient failures wit
   expect((await request("POST", "/api/push/status", { endpoint: desktopEndpoint })).json()).toEqual({ subscribed: true });
 
   nextResult = null;
+  expect((await dispatch()).sent).toBe(0);
+  clock = new Date(clock.getTime() + 60_000);
   expect((await dispatch()).sent).toBe(1);
   expect(sent).toHaveLength(1);
   expect(sent[0]?.target.endpoint).toBe(desktopEndpoint);
+});
+
+test("a long outage keeps every device, tries less often, and sends once it is over", async () => {
+  expect((await subscribe(phoneEndpoint)).statusCode).toBe(200);
+  const due = zonedInstant("2026-11-24", "07:30", zone);
+  await create("contacts", { name: "Ada", followUp: { at: due, timed: true, note: null } });
+
+  let tries = 0;
+  nextResult = () => {
+    tries++;
+    return { ok: false, gone: false, error: new Error("unreachable") };
+  };
+  clock = new Date(due);
+  for (let minute = 0; minute < 180; minute++) {
+    await dispatch();
+    clock = new Date(clock.getTime() + 60_000);
+  }
+  expect(tries).toBeLessThan(12);
+  expect((await request("POST", "/api/push/status", { endpoint: phoneEndpoint })).json()).toEqual({ subscribed: true });
+
+  nextResult = null;
+  clock = new Date(clock.getTime() + 60 * 60_000);
+  expect((await dispatch()).sent).toBe(1);
+});
+
+test("waits as long as the push service asks", async () => {
+  expect((await subscribe(phoneEndpoint)).statusCode).toBe(200);
+  const due = zonedInstant("2026-11-24", "07:30", zone);
+  await create("contacts", { name: "Ada", followUp: { at: due, timed: true, note: null } });
+  clock = new Date(due);
+  nextResult = () => ({ ok: false, gone: false, retryAfterMs: 10 * 60_000, error: new Error("busy") });
+  await dispatch();
+  nextResult = null;
+  clock = new Date(clock.getTime() + 9 * 60_000);
+  expect((await dispatch()).sent).toBe(0);
+  clock = new Date(clock.getTime() + 60_000);
+  expect((await dispatch()).sent).toBe(1);
+});
+
+test("a device removed while it is being sent to does not make the others ring twice", async () => {
+  expect((await subscribe(phoneEndpoint)).statusCode).toBe(200);
+  expect((await subscribe(desktopEndpoint)).statusCode).toBe(200);
+  const due = zonedInstant("2026-11-24", "07:30", zone);
+  await create("contacts", { name: "Ada", followUp: { at: due, timed: true, note: null } });
+  clock = new Date(due);
+  beforeSend = async (target) => {
+    if (target.endpoint === phoneEndpoint) await request("DELETE", "/api/push/subscriptions", { endpoint: phoneEndpoint });
+  };
+  await dispatch();
+  expect(sent.filter(({ target }) => target.endpoint === desktopEndpoint)).toHaveLength(1);
+  expect((await dispatch()).sent).toBe(0);
+});
+
+test("two servers on one database send each notification once", async () => {
+  expect((await subscribe(phoneEndpoint)).statusCode).toBe(200);
+  const due = zonedInstant("2026-11-24", "07:30", zone);
+  await create("contacts", { name: "Ada", followUp: { at: due, timed: true, note: null } });
+  clock = new Date(due);
+  beforeSend = async () => {
+    beforeSend = null;
+    await dispatch();
+  };
+  await dispatch();
+  expect(sent).toHaveLength(1);
 });
 
 test("still-due unread notifications do not re-push after 30 days", async () => {
@@ -247,11 +311,18 @@ test("importing data does not flood existing subscribed devices with old due ite
   expect(sent).toHaveLength(0);
 });
 
-test("push routes run a fixed number of SQL statements", async () => {
-  const keyStatements = await countStatements(() => request("GET", "/api/push/key"));
-  const statusStatements = await countStatements(() => request("POST", "/api/push/status", { endpoint: phoneEndpoint }));
-  const subscribeStatements = await countStatements(() => subscribe(phoneEndpoint));
-  expect(keyStatements).toBeLessThanOrEqual(4);
-  expect(statusStatements).toBeLessThanOrEqual(2);
-  expect(subscribeStatements).toBeLessThanOrEqual(20);
+test("a dispatch runs as many statements for thirty due records as for five", async () => {
+  expect((await subscribe(phoneEndpoint)).statusCode).toBe(200);
+  const due = zonedInstant("2026-11-24", "07:30", zone);
+  const dispatchWith = async (records: number) => {
+    for (let index = 0; index < records; index++) await create("contacts", { name: `${clock.toISOString()} ${index}`, followUp: { at: due, timed: true, note: null } });
+    clock = new Date(due);
+    return countStatements(async () => {
+      await dispatch();
+      return { statusCode: 200 };
+    });
+  };
+  await dispatchWith(1);
+  const few = await dispatchWith(5);
+  expect(await dispatchWith(30)).toBe(few);
 });

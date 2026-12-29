@@ -28,6 +28,7 @@ import { rootFontSize } from "../hooks/use-main-reaches";
 import { useMinuteClock } from "../hooks/use-minute-clock";
 import { usePaletteHex } from "../option-lists/colors";
 import { colorStyle } from "../option-lists/OptionBadge";
+import { BusyChip } from "./BusyChip";
 import { type GridDragOptions, type GridDragParts, useGridDrag } from "./grid-drag";
 import { TaskTick, useShownDone } from "../tasks/TaskTick";
 import { DayCount, HeadTasks, tickableOf, useDayCounts } from "./DayTasks";
@@ -366,34 +367,9 @@ function applyDayFits(box: HTMLElement, width: number, tokens: CalendarTokens) {
   box.toggleAttribute("data-day-tasks", width < tokens.dayTasks);
 }
 
-function applyItemFits(root: ParentNode, fit: FitThresholds) {
-  for (const el of root.querySelectorAll<HTMLElement>("[data-fit-item]")) {
-    const lanes = Number(el.dataset.lanes) || 1;
-    const rawMinutes = Number(el.dataset.minutes) || 0;
-    const duration = Math.max(rawMinutes, fit.least);
-    const pinned = el.hasAttribute("data-pinned");
-    const slot = el.dataset.slot;
-    if (slot === "calendar-tick") {
-      el.toggleAttribute("data-no-mark", !pinned && lanes > fit.markLanes);
-      el.toggleAttribute("data-tight", !pinned && duration < fit.tightMinutes);
-      continue;
-    }
-    el.toggleAttribute("data-short-clock", !pinned && lanes > fit.clockLanes);
-    el.toggleAttribute("data-no-time", !pinned && (lanes > fit.timeLanes || duration < fit.timeMinutes));
-    el.toggleAttribute("data-tight", !pinned && duration < fit.tightMinutes);
-    if (slot === "calendar-item") {
-      el.toggleAttribute("data-show-mark", !pinned && lanes <= fit.markLanes);
-      el.toggleAttribute("data-no-mark", !pinned && lanes > fit.markLanes);
-      el.toggleAttribute("data-no-icon", !pinned && lanes > fit.iconLanes);
-      const chipFrom = el.dataset.chipFrom;
-      el.toggleAttribute("data-chips-tight", chipFrom !== undefined && Number(chipFrom) < fit.chipClear);
-    }
-  }
-}
-
-function useGridScale(calendar: RefObject<HTMLElement | null>, dayCount: number): { scale: GridScale; fitRef: RefObject<FitThresholds | null> } {
+function useGridScale(calendar: RefObject<HTMLElement | null>, dayCount: number): { scale: GridScale; fit: FitThresholds | null } {
   const [scale, setScale] = useState<GridScale>(initialGridScale);
-  const fitRef = useRef<FitThresholds | null>(null);
+  const [fit, setFit] = useState<FitThresholds | null>(null);
   useLayoutEffect(() => {
     const box = calendar.current;
     if (!box) return;
@@ -428,10 +404,7 @@ function useGridScale(calendar: RefObject<HTMLElement | null>, dayCount: number)
         iconLanes: lanesFor(usable, tokens.chipIcon, tokens.gap),
         timeLanes: lanesFor(usable, tokens.itemTime, tokens.gap),
       };
-      if (!sameFit(fitRef.current, nextFit)) {
-        fitRef.current = nextFit;
-        if (grid) applyItemFits(grid, nextFit);
-      }
+      setFit((was) => (sameFit(was, nextFit) ? was : nextFit));
       const next: GridScale = {
         chipCap: chipCap(width, rem),
         minutes: minutesOf(tokens.row, hour),
@@ -456,7 +429,7 @@ function useGridScale(calendar: RefObject<HTMLElement | null>, dayCount: number)
     if (grid) observer.observe(grid);
     return () => observer.disconnect();
   }, [calendar, dayCount]);
-  return { scale, fitRef };
+  return { scale, fit };
 }
 
 function useTimed(week: WeekItems | null | undefined, timeZone: string, { minutes, least }: GridScale) {
@@ -517,7 +490,7 @@ const WeekCalendar = memo(function WeekCalendar({
   const hexOf = usePaletteHex();
   const current = useMemo(() => ({ days, items, external, busy }), [days, items, external, busy]);
   const calendar = useRef<HTMLElement>(null);
-  const { scale, fitRef } = useGridScale(calendar, days.length);
+  const { scale, fit: itemFit } = useGridScale(calendar, days.length);
   const shownTimed = useTimed(current, timeZone, scale);
   const beforeTimed = useTimed(previous, timeZone, scale);
   const afterTimed = useTimed(next, timeZone, scale);
@@ -625,7 +598,7 @@ const WeekCalendar = memo(function WeekCalendar({
         selected={selected}
         selectedExternal={selectedExternal}
         held={held}
-        fitRef={fitRef}
+        itemFit={itemFit}
         parts={parts}
         onOpenExternal={onOpenExternal}
         edits={edits}
@@ -721,11 +694,7 @@ function DaySummary({
               <ChipText item={first} />
             </span>
           ) : (
-            firstExternal && (
-              <span data-slot="calendar-busy-chip" className={cn("rounded-item", summaryChipLook)}>
-                <span className="min-w-0 truncate">{firstExternal.title}</span>
-              </span>
-            )
+            firstExternal && <BusyChip event={firstExternal} className="h-chip" />
           )}
           {restCount > 0 && <span className={cn(itemLook, summaryChipLook, "shrink-0 tabular-nums")}>{`+${restCount}`}</span>}
         </span>
@@ -817,20 +786,7 @@ function DayCell({ day, name, today, content, external, busy, selected, selected
           ))}
           {busyChips.map((event, index) => (
             <div key={event.id} className={cn(headLine, "gap-calendar-chips")}>
-              <button
-                type="button"
-                data-slot="calendar-busy-chip"
-                data-selected={event.id === selectedExternal ? "" : undefined}
-                title={event.title}
-                aria-label={copy.calendar.busyName(event.title, event.calendarName, copy.calendar.allDay)}
-                onClick={(click) => onOpenExternal?.(event, click.currentTarget)}
-                className={cn(
-                  "flex h-calendar-task min-w-0 flex-1 items-center rounded-item px-calendar-chip-x text-start text-calendar-chip outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  onOpenExternal && "cursor-pointer",
-                )}
-              >
-                <span className="min-w-0 truncate">{event.title}</span>
-              </button>
+              <BusyChip event={event} selected={event.id === selectedExternal} onOpen={onOpenExternal} className="h-calendar-task flex-1" />
               {index === busyChips.length - 1 && rest}
             </div>
           ))}
@@ -890,7 +846,7 @@ interface WeekGridProps {
   selected: string | null;
   selectedExternal: string | null;
   held: string | null;
-  fitRef: RefObject<FitThresholds | null>;
+  itemFit: FitThresholds | null;
   parts: ItemParts;
   onOpenExternal: ((event: ExternalCalendarEvent, opener: HTMLElement) => void) | undefined;
   edits: GridEdits | null;
@@ -916,7 +872,7 @@ const WeekGrid = memo(function WeekGrid({
   selected,
   selectedExternal,
   held,
-  fitRef,
+  itemFit,
   parts,
   onOpenExternal,
   edits,
@@ -1018,6 +974,7 @@ const WeekGrid = memo(function WeekGrid({
             canResize: edits.canResize,
             canDraft: edits.canDraft,
             canLand: edits.canLand,
+            tightMinutes: itemFit?.tightMinutes ?? 0,
             onLift: edits.onLift,
             onHeld,
           }}
@@ -1055,7 +1012,7 @@ const WeekGrid = memo(function WeekGrid({
                 selectedExternal={week.step === 0 ? selectedExternal : null}
                 held={week.step === 0 ? held : null}
                 canResize={edits?.canResize ?? isBlockItem}
-                fitRef={fitRef}
+                itemFit={itemFit}
                 parts={parts}
                 onOpenExternal={onOpenExternal}
               />
@@ -1072,7 +1029,7 @@ const WeekGrid = memo(function WeekGrid({
                 data-slot="calendar-ghost"
                 className={cn(
                   itemLook,
-                  "absolute top-0 left-0 flex flex-col px-calendar-item-x py-calendar-item-y text-calendar-title data-[kind=block]:shadow-lg data-[kind=new]:border-dashed data-[kind=new]:border-ring",
+                  "absolute top-0 left-0 flex flex-col px-calendar-item-x data-tight:justify-center py-calendar-item-y text-calendar-title data-[kind=block]:shadow-lg data-[kind=new]:border-dashed data-[kind=new]:border-ring",
                 )}
               >
                 <span data-slot="calendar-ghost-title" className="w-full truncate max-md:text-clip" />
@@ -1103,7 +1060,7 @@ interface WeekColumnsProps {
   selectedExternal: string | null;
   held: string | null;
   canResize: (item: DatedItem) => boolean;
-  fitRef: RefObject<FitThresholds | null>;
+  itemFit: FitThresholds | null;
   parts: ItemParts;
   onOpenExternal: ((event: ExternalCalendarEvent, opener: HTMLElement) => void) | undefined;
 }
@@ -1121,7 +1078,7 @@ const WeekColumns = memo(function WeekColumns({
   selectedExternal,
   held,
   canResize,
-  fitRef,
+  itemFit,
   parts,
   onOpenExternal,
 }: WeekColumnsProps) {
@@ -1145,7 +1102,7 @@ const WeekColumns = memo(function WeekColumns({
             selectedExternal={selectedExternal !== null && busyBands.some(({ event }) => event.id === selectedExternal) ? selectedExternal : null}
             held={inColumn(placed, held)}
             canResize={canResize}
-            fitRef={fitRef}
+            itemFit={itemFit}
             parts={parts}
             onOpenExternal={onOpenExternal}
           />
@@ -1185,7 +1142,7 @@ interface DayColumnProps {
   selectedExternal: string | null;
   held: string | null;
   canResize: (item: DatedItem) => boolean;
-  fitRef: RefObject<FitThresholds | null>;
+  itemFit: FitThresholds | null;
   parts: ItemParts;
   onOpenExternal: ((event: ExternalCalendarEvent, opener: HTMLElement) => void) | undefined;
 }
@@ -1199,15 +1156,14 @@ const sameColumn = (a: DayColumnProps, b: DayColumnProps) =>
   a.selectedExternal === b.selectedExternal &&
   a.held === b.held &&
   a.canResize === b.canResize &&
-  a.fitRef === b.fitRef &&
+  a.itemFit === b.itemFit &&
   a.parts === b.parts &&
   a.onOpenExternal === b.onOpenExternal &&
   samePieces(a.placed, b.placed) &&
   sameBusyPieces(a.busyBands, b.busyBands) &&
   samePieces(a.draft, b.draft);
 
-const DayColumn = memo(function DayColumn({ day, name, today, pastUntil, placed, busyBands, draft, selected, selectedExternal, held, canResize, fitRef, parts, onOpenExternal }: DayColumnProps) {
-  const fit = fitRef.current;
+const DayColumn = memo(function DayColumn({ day, name, today, pastUntil, placed, busyBands, draft, selected, selectedExternal, held, canResize, itemFit, parts, onOpenExternal }: DayColumnProps) {
   return (
     <fieldset aria-label={name} data-slot="calendar-day" data-day={day} data-today={today ? "" : undefined} className="relative min-w-0 overflow-x-clip border-l">
       {busyBands.map((piece) => (
@@ -1215,21 +1171,21 @@ const DayColumn = memo(function DayColumn({ day, name, today, pastUntil, placed,
           key={`${piece.event.id}:${piece.span.day}`}
           type="button"
           data-slot="calendar-busy"
-          data-fit-item=""
-          data-lanes={piece.lanes}
-          data-minutes={piece.span.bottom - piece.span.top}
-          {...itemFitAttrs(fit, "calendar-busy", piece.lanes, piece.span.bottom - piece.span.top, false)}
+          {...itemFitAttrs(itemFit, "calendar-busy", piece.lanes, piece.span.bottom - piece.span.top, false)}
           data-continues={piece.continues ? "" : undefined}
-          data-selected={piece.event.id === selectedExternal ? "" : undefined}
+          data-selected={piece.event.id === selectedExternal ? "true" : undefined}
+          data-past={piece.span.bottom <= pastUntil ? "" : undefined}
           aria-label={copy.calendar.busyName(
             piece.event.title,
             piece.event.calendarName,
-            copy.calendar.timeRange(formatClock(piece.event.startAt, parts.timeZone), formatClock(piece.event.endAt, parts.timeZone)),
+            piece.event.endAt === piece.event.startAt
+              ? formatClock(piece.event.startAt, parts.timeZone)
+              : copy.calendar.timeRange(formatClock(piece.event.startAt, parts.timeZone), formatClock(piece.event.endAt, parts.timeZone)),
           )}
           style={spanStyle(piece)}
           onClick={(click) => onOpenExternal?.(piece.event, click.currentTarget)}
           className={cn(
-            "absolute flex flex-col overflow-hidden rounded-item py-calendar-item-y text-start text-calendar-chip outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "absolute flex flex-col overflow-hidden rounded-item py-calendar-item-y text-start data-past:not-data-selected:opacity-past data-tight:justify-center text-calendar-chip outline-none focus-visible:ring-2 focus-visible:ring-ring",
             onOpenExternal && "cursor-pointer",
           )}
         >
@@ -1245,7 +1201,7 @@ const DayColumn = memo(function DayColumn({ day, name, today, pastUntil, placed,
           chosen={marked(item, selected, held)}
           past={place.span.bottom <= pastUntil}
           resizable={canResize(item)}
-          fit={fit}
+          fit={itemFit}
           parts={parts}
         />
       ))}
@@ -1254,12 +1210,9 @@ const DayColumn = memo(function DayColumn({ day, name, today, pastUntil, placed,
           key={piece.span.top}
           aria-hidden
           data-slot="calendar-draft"
-          data-fit-item=""
-          data-lanes={piece.lanes}
-          data-minutes={piece.span.bottom - piece.span.top}
-          {...itemFitAttrs(fit, "calendar-draft", piece.lanes, piece.span.bottom - piece.span.top, false)}
+          {...itemFitAttrs(itemFit, "calendar-draft", piece.lanes, piece.span.bottom - piece.span.top, false)}
           style={spanStyle(piece)}
-          className={cn(itemLook, "pointer-events-none absolute z-10 flex flex-col border-dashed border-ring py-calendar-item-y text-calendar-title")}
+          className={cn(itemLook, "pointer-events-none absolute z-10 flex flex-col border-dashed border-ring data-tight:justify-center py-calendar-item-y text-calendar-title")}
         >
           <span className="w-full truncate max-md:text-clip">{copy.records.page.new(copy.terms.block)}</span>
           {piece.item.at && piece.item.end && <ItemClock start={piece.item.at} end={piece.item.end} timeZone={parts.timeZone} />}
@@ -1299,17 +1252,16 @@ function TimedItem({ item, place, chosen, past, resizable, fit, parts }: TimedIt
         selected={chosen}
         parts={parts}
         data-slot="calendar-item"
-        data-fit-item=""
-        data-lanes={place.lanes}
-        data-minutes={minutes}
-        data-chip-from={place.chipFrom ?? undefined}
         {...itemFitAttrs(fit, "calendar-item", place.lanes, minutes, pinned, place.chipFrom)}
         data-continues={place.continues ? "" : undefined}
         data-ends={ends ? "" : undefined}
         data-past={past ? "" : undefined}
         data-pinned={pinned ? "" : undefined}
         style={placeStyle(place)}
-        className={cn("absolute flex flex-col py-calendar-item-y", item.end === null ? "flex-row items-center gap-calendar-chip border-0 text-calendar-chip" : "text-calendar-title")}
+        className={cn(
+          "absolute flex flex-col py-calendar-item-y",
+          item.end === null ? "flex-row items-center gap-calendar-chip border-0 text-calendar-chip" : "text-calendar-title data-tight:justify-center",
+        )}
       >
         {item.end === null ? (
           task ? (
@@ -1330,9 +1282,6 @@ function TimedItem({ item, place, chosen, past, resizable, fit, parts }: TimedIt
       {task && !item.ahead && (
         <span
           data-slot="calendar-tick"
-          data-fit-item=""
-          data-lanes={place.lanes}
-          data-minutes={minutes}
           {...itemFitAttrs(fit, "calendar-tick", place.lanes, minutes, pinned)}
           data-pinned={pinned ? "" : undefined}
           data-past={past ? "" : undefined}

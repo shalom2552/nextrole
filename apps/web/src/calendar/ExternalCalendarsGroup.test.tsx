@@ -93,4 +93,30 @@ describe("ExternalCalendarsGroup in Settings", () => {
     fireEvent.click(within(confirm).getByRole("button", { name: words.remove }));
     await waitFor(() => expect(screen.queryByText("Home")).toBeNull());
   });
+
+  test("each calendar shows its own sync, and an emptied name is sent so the feed's name returns", async () => {
+    const both = [makeCalendar(), makeCalendar({ id: "01960000-0000-7000-8000-000000000002", name: "Work" })];
+    const patches: unknown[] = [];
+    const base = api.fetch.getMockImplementation();
+    api.fetch.mockImplementation(async (url, init) => {
+      if (url === externalCalendarsPath) return Response.json({ items: both });
+      if (both.some(({ id }) => url === externalCalendarSyncPath(id))) return new Promise<Response>(() => {});
+      if (init?.method === "PATCH") {
+        patches.push(JSON.parse(String(init.body)));
+        return Response.json({ data: both[0] });
+      }
+      return base ? base(url, init) : Response.json([]);
+    });
+    await openAddress("/settings/calendar");
+    const buttons = await screen.findAllByRole<HTMLButtonElement>("button", { name: words.syncNow });
+    for (const button of buttons) fireEvent.click(button);
+    await waitFor(() => expect(buttons.map(({ disabled }) => disabled)).toEqual([true, true]));
+
+    fireEvent.click(screen.getAllByRole("button", { name: copy.common.moreActions })[0] as HTMLElement);
+    fireEvent.click(await screen.findByRole("menuitem", { name: words.edit }));
+    const dialog = await screen.findByRole("dialog", { name: words.editTitle });
+    fireEvent.change(within(dialog).getByLabelText(words.nameLabel), { target: { value: "" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: copy.common.save }));
+    await waitFor(() => expect(patches).toEqual([{ name: "" }]));
+  });
 });

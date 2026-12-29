@@ -86,6 +86,16 @@ describe("placeSchedule and headBusy", () => {
     expect(allDay.get("2026-12-07")).toEqual([]);
     expect(allDay.get("2026-12-08")?.map((each) => each.title)).toEqual(["Conference"]);
   });
+
+  test("keeps an event with no length and gives it a lane at the shortest height", () => {
+    const pickup = { ...dentist, id: "evt-4", title: "Pickup", endAt: dentist.startAt };
+    const soon = { ...dentist, id: "evt-5", title: "Call", startAt: at("2026-12-07", 9, 15), endAt: at("2026-12-07", 10) };
+    const { busy } = placeSchedule([], [pickup, soon], ["2026-12-07"], zone, shortestMinutes);
+    expect(busy.get("2026-12-07")?.map((each) => ({ title: each.event.title, top: each.span.top, lane: each.lane, lanes: each.lanes }))).toEqual([
+      { title: "Pickup", top: 9 * 60, lane: 0, lanes: 2 },
+      { title: "Call", top: 9 * 60 + 15, lane: 1, lanes: 2 },
+    ]);
+  });
 });
 
 describe("Calendar with connected calendars", () => {
@@ -144,6 +154,50 @@ describe("Calendar with connected calendars", () => {
     await waitFor(() => expect(screen.queryByText("Dentist")).toBeNull());
   });
 
+  test.each([
+    ["the week is turned", () => fireEvent.click(screen.getByRole("button", { name: copy.calendar.nextWeek, hidden: true }))],
+    ["Month is picked", () => fireEvent.click(screen.getByRole("radio", { name: copy.calendar.monthView, hidden: true }))],
+    [
+      "its calendar is hidden",
+      async () => {
+        fireEvent.click(screen.getByRole("button", { name: copy.calendar.show, hidden: true }));
+        fireEvent.click(await screen.findByRole("checkbox", { name: "Personal", hidden: true }));
+      },
+    ],
+  ])("closes an open event once %s", async (_case, leave) => {
+    serveExternal([personalCal], [dentist]);
+    await openCalendar();
+    fireEvent.click(await screen.findByRole("button", { name: /^Dentist, / }));
+    await screen.findByRole("dialog", { name: "Dentist" });
+    await leave();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Dentist" })).toBeNull());
+  });
+
+  test("keeps an open event open and marked through a sync", async () => {
+    serveExternal([personalCal], [dentist]);
+    await openCalendar();
+    const band = await screen.findByRole("button", { name: /^Dentist, / });
+    fireEvent.click(band);
+    await screen.findByRole("dialog", { name: "Dentist" });
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${copy.calendar.connectedCalendars}, `), hidden: true }));
+    await screen.findByText(copy.app.settings.calendar.connected.syncedToast);
+    expect(screen.getByRole("dialog", { name: "Dentist" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Dentist, /, hidden: true }).hasAttribute("data-selected")).toBe(true);
+  });
+
+  test("names an event with no length by its one time", async () => {
+    serveExternal([personalCal], [{ ...dentist, endAt: dentist.startAt }]);
+    await openCalendar();
+    expect(await screen.findByRole("button", { name: "Dentist, Personal, 9:00 AM" })).toBeTruthy();
+  });
+
+  test("Month says where connected calendars show", async () => {
+    serveExternal([personalCal], [dentist]);
+    await openCalendar("/calendar?view=month");
+    fireEvent.click(await screen.findByRole("button", { name: copy.calendar.show }));
+    expect(await screen.findByText(copy.calendar.leftOut(true, true) as string)).toBeTruthy();
+  });
+
   test("links the sync status to Calendar settings when a connected calendar failed", async () => {
     serveExternal([{ ...personalCal, lastError: copy.server.externalCalendar.unreachableError }], [dentist]);
     await openCalendar();
@@ -161,10 +215,35 @@ describe("Calendar with connected calendars", () => {
     });
   });
 
-  test("keeps the Calendar working when busy times fail to load", async () => {
+  test("offers the way to a failed calendar in the phone's Show sheet", async () => {
+    serveExternal([{ ...personalCal, lastError: copy.server.externalCalendar.unreachableError }], [dentist]);
+    await onPhone(async () => {
+      await openCalendar("/calendar?day=2026-12-07");
+      await screen.findByText("Dentist");
+      fireEvent.click(screen.getByRole("button", { name: copy.calendar.show }));
+      expect((await screen.findByRole("link", { name: copy.calendar.syncFailed })).getAttribute("href")).toBe("/settings/calendar");
+    });
+  });
+
+  test("keeps the synced calendars when one of them cannot be reached, and says so", async () => {
+    const work = { ...personalCal, id: "01960000-0000-7000-8000-000000000011", name: "Work" };
+    serveExternal([personalCal, work], [dentist], (id) => {
+      if (id === work.id) throw new TypeError("offline");
+      return { ...personalCal, lastSyncedAt: "2026-12-09T12:15:00.000Z" };
+    });
+    await openCalendar();
+    const button = await screen.findByRole("button", { name: new RegExp(`^${copy.calendar.connectedCalendars}, `) });
+    const before = button.getAttribute("aria-label");
+    fireEvent.click(button);
+    await waitFor(() => expect(button.getAttribute("aria-label")).not.toBe(before));
+    expect(screen.queryByText(copy.app.settings.calendar.connected.syncedToast)).toBeNull();
+  });
+
+  test("keeps the Calendar working when busy times fail to load, and says so on the sync button", async () => {
     serveExternal([personalCal], "fail");
     await openCalendar();
     expect(await screen.findByRole("button", { name: /^Outreach, / })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: `${copy.calendar.connectedCalendars}, ${copy.calendar.syncFailed}` })).toBeTruthy();
     expect(screen.queryByText(copy.calendar.loadError)).toBeNull();
   });
 });

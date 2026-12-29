@@ -26,7 +26,7 @@ import { LinkedRecordRow } from "../links/LinkedRecordRow";
 import { BulkBar } from "../lists/bulk/BulkBar";
 import { restoreAction } from "../lists/bulk/ArchiveAction";
 import { deleteAction } from "../lists/bulk/DeleteAction";
-import { RowBox, type RowPicking, type RowSelection, SelectAllButton, StartSelectingButton, usePickedRecords, useRowSelection } from "../lists/bulk/row-selection";
+import { RowBox, type RowPicking, type RowSelection, SelectAllButton, StartSelectingButton, useBulkWriting, usePickedRecords, useRowSelection } from "../lists/bulk/row-selection";
 import { optionSourceOf } from "../lists/entity-columns";
 import { useTypeOptions } from "../lists/use-list-data";
 import { useListDefinitionOf } from "../option-lists/api";
@@ -134,7 +134,7 @@ function useArchived(type: EntityType) {
   const ids = useMemo(() => records?.map((record) => record.id), [records]);
   const { identify } = data;
   const name = useMemo(() => (record: EntityRecord) => identify?.(type, record).oneLine ?? "", [identify, type]);
-  const selection = useRowSelection(identify ? ids : undefined, type.slug, name);
+  const selection = useRowSelection(identify ? ids : undefined, type.slug, name, useBulkWriting(type));
   return { data, records, counted, selection };
 }
 

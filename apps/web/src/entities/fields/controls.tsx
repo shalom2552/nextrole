@@ -115,7 +115,7 @@ export function RichTextControl({ field, value, invalid, describedBy, placeholde
       recordId={recordId}
       className={inPlace ? undefined : "bg-field-fill"}
       onChange={onChange}
-      onCommit={onCommit ? (next) => void onCommit(next) : undefined}
+      onCommit={(next) => void (onCommit ?? onChange)(next)}
     />
   );
 }

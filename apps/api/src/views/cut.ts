@@ -118,7 +118,7 @@ export function viewCutRoutes(db: Db, { views, stores, registrations, now }: Vie
       const result = applyListState(records, shown, fields, context, today);
       const state = resolveListState(shown, fields, context, today);
       const next = soonestFollowUp(records, now().getTime());
-      return { view, state, ...cutListResult(result, state, show), next: next === null ? null : new Date(next).toISOString() };
+      return { view, state, ...cutListResult(result, { state, fields, context, today }, show), next: next === null ? null : new Date(next).toISOString() };
     });
   };
 }

@@ -37,6 +37,6 @@ export function useNoteMenu(record: EntityRecord): readonly Action[] {
   const note = pinnableNote(record);
   return [
     { label: note.pinned ? words.pin.unpin : words.pin.pin, icon: note.pinned ? PinOffIcon : PinIcon, inMenu: true, afterClose: () => write.run(() => pin(note), pinError(note)) },
-    { label: words.exportMarkdown, icon: DownloadIcon, inMenu: true, onClick: () => exportNoteMarkdown(record) },
+    { label: words.exportMarkdown, icon: DownloadIcon, inMenu: true, onClick: () => write.run(() => exportNoteMarkdown(record), words.exportError) },
   ];
 }

@@ -492,3 +492,25 @@ test("opening a record from a loaded list shows its details at once from the lis
   held.release();
   await waitFor(() => expect(box(nameLabel).value).toBe("Acme"));
 });
+
+test("a record opened from a list stays open with its typed text when the server read fails", async () => {
+  await openList();
+  const link = await screen.findByRole("link", { name: "Acme" });
+  const rest = globalThis.fetch;
+  let failed = 0;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url !== `/api/entities/organizations/${acme.id}` || (init?.method ?? "GET") !== "GET") return rest(url, init);
+    failed += 1;
+    return Response.json({ message: "No." }, { status: 400 });
+  });
+
+  fireEvent.click(link);
+  await waitFor(() => expect(box("Website").value).toBe("acme.com"));
+  fireEvent.focus(box("Website"));
+  typeInto("Website", "acme.dev");
+  await waitFor(() => expect(failed).toBeGreaterThan(0));
+  await waitFor(() => expect(pageBarStatus().textContent).not.toBe(""));
+
+  expect(box("Website").value).toBe("acme.dev");
+  expect(screen.queryByText(copy.common.loadError("Organization"))).toBeNull();
+});

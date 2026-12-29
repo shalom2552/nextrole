@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { canMove } from "../settings/motion";
 import { FoldButton } from "./FoldButton";
 import { useHeightSlide } from "./height-motion";
+import { letFadeMove } from "./scroll-edges";
 
 const words = copy.common.components.fold;
 
@@ -36,10 +37,14 @@ export function Fold({ className, children }: { className?: string; children: Re
     root.current?.scrollIntoView({ block: "nearest", behavior: canMove(root.current) ? "smooth" : "auto" });
   }, [open]);
   const box = useHeightSlide<HTMLDivElement>(open);
-  const show = useCallback((next: boolean) => {
-    folded.current = !next;
-    setOpen(next);
-  }, []);
+  const show = useCallback(
+    (next: boolean) => {
+      folded.current = !next;
+      letFadeMove(box.current);
+      setOpen(next);
+    },
+    [box],
+  );
   return (
     <FoldContext value={{ box, contentId, open, over, show, setOver }}>
       <div ref={root} data-slot="fold" className={cn("flex w-full min-w-0 flex-col", className)}>

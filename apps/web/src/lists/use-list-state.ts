@@ -49,6 +49,8 @@ type Search = Record<string, unknown>;
 
 const viewParam = "view";
 
+export const drilledInto = (search: Search, day: string): Search => ({ ...search, day, drilled: true });
+
 const searchPause = 200;
 
 interface Typed {
@@ -91,6 +93,7 @@ function withoutSettings(search: Search): Search {
   const next = { ...search };
   for (const key of listStateKeys) delete next[params[key]];
   delete next.day;
+  delete next.drilled;
   return next;
 }
 
@@ -207,6 +210,7 @@ export function useListState({ search, place, read: inUrl }: ListUrl, loaded: Li
       const patch = typeof change === "function" ? change(resolve(live)) : change;
       const next = gone ? withoutSettings(previous) : { ...previous };
       if (gone || builtIn) delete next[viewParam];
+      if (Object.hasOwn(patch, "calendarMode") || Object.hasOwn(patch, "viewType")) delete next.drilled;
       const cleaned = base && resolve(base);
       const editable = editableKeys(builtIn);
       for (const key of listStateKeys) {
@@ -224,7 +228,8 @@ export function useListState({ search, place, read: inUrl }: ListUrl, loaded: Li
 
   const shown = useMemo(() => (typed !== null && (typed.sentFrom === undefined || typed.sentFrom === search) ? patched(search, { search: typed.text }) : search), [typed, search, patched]);
   const read = useMemo(() => (shown === search ? inUrl : readSearch(shown, views, place)), [shown, search, inUrl, views, place]);
-  const state = useMemo(() => resolve(read.live), [resolve, read]);
+  const drilled = shown.drilled === true;
+  const state = useMemo(() => resolve(drilled ? { ...read.live, calendarMode: "day" } : read.live), [resolve, read, drilled]);
   const saving = useMemo(() => asSaved(read.live), [read]);
   const dirty = useMemo(() => !!data && read.base !== null && !isSameSetting(asSaved(resolve(saving)), asSaved(resolve(read.base))), [data, read, saving, resolve]);
 

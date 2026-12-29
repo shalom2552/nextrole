@@ -1,5 +1,5 @@
 import { isCalendarDay } from "@nextrole/shared";
-import { useLocation } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { focusLost } from "@/lib/focus-lost";
 import type { Pager } from "../components/pager";
@@ -7,7 +7,9 @@ import type { Step } from "../components/swipe";
 import { shownOnly } from "./item-parts";
 import type { ViewShape } from "./views";
 
-export function dayFromSearch(search: Record<string, unknown>, today: string): string {
+type Search = Record<string, unknown>;
+
+export function dayFromSearch(search: Search, today: string): string {
   return isCalendarDay(search.day) ? search.day : today;
 }
 
@@ -23,7 +25,28 @@ export function besideWindow(pager: Pick<Pager<string>, "beside" | "settled">, s
   return { start: at, drawn };
 }
 
-export function useDrilledFocus(enabled = true) {
+interface DayNavigation {
+  to?: string;
+  keep?: (search: Search) => Search;
+  state?: true;
+}
+
+const keepAll = (search: Search) => search;
+
+export function useDayNavigation(shape: Pick<ViewShape, "step">, today: string, { to = ".", keep = keepAll, state }: DayNavigation) {
+  const navigate = useNavigate();
+  const go = (search: (current: Search) => Search) => navigate({ to, search, replace: true, resetScroll: false, ...(state && { state }) });
+  return {
+    goToday: () =>
+      go((current) => {
+        const { day: _, ...rest } = keep(current);
+        return rest;
+      }),
+    goStep: (by: Step) => go((current) => ({ ...keep(current), day: shape.step(dayFromSearch(current, today), by) })),
+  };
+}
+
+export function useDrilledFocus(drawn: string | null) {
   const historyIndex = useLocation({ select: (location) => location.state.__TSR_index });
   const drilled = useRef<{ historyIndex: number; selector: string; on: string } | null>(null);
 
@@ -32,17 +55,18 @@ export function useDrilledFocus(enabled = true) {
   };
 
   useEffect(() => {
-    if (!enabled) return;
     const from = drilled.current;
-    if (!from) return;
+    if (drawn === null || !from) return;
     const back = from.historyIndex === historyIndex;
-    if (back) drilled.current = null;
     const target = back ? from.selector : `[data-slot=calendar-day-summary][data-day="${from.on}"]`;
     const raf = requestAnimationFrame(() => {
-      if (focusLost()) shownOnly(document, `[data-slot=calendar] ${target}`)[0]?.focus({ preventScroll: true });
+      const [found] = shownOnly(document, `[data-slot=calendar] ${target}`);
+      if (!found) return;
+      if (back) drilled.current = null;
+      if (focusLost()) found.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(raf);
-  }, [historyIndex, enabled]);
+  }, [historyIndex, drawn]);
 
   return noteDrill;
 }

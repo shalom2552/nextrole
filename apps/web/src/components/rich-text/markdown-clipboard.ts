@@ -1,6 +1,7 @@
-import { markdownToRichText, type RichTextDoc, richTextToMarkdown } from "@nextrole/shared";
+import type { RichTextDoc } from "@nextrole/shared";
+import { markdownToRichText, richTextToMarkdown } from "@nextrole/shared/markdown";
 import { Extension, type JSONContent } from "@tiptap/core";
-import { Slice } from "@tiptap/pm/model";
+import { Fragment, type Node, type ResolvedPos, Slice } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 
@@ -33,25 +34,46 @@ function sliceToDoc(slice: Slice, view: EditorView): RichTextDoc | null {
   return { type: "doc", content: nodes };
 }
 
+function onlyBlock(content: Fragment): Node | null {
+  const node = content.childCount === 1 ? content.firstChild : null;
+  return !node || node.isTextblock ? node : onlyBlock(node.content);
+}
+
+const readsAsWritten = (node: Node) => node.marks.every((mark) => mark.type.name === "link" && mark.attrs.href === node.text);
+
+function plainLine(slice: Slice): string | null {
+  const block = onlyBlock(slice.content);
+  if (!block) return null;
+  if (!block.type.spec.code && !block.children.every(readsAsWritten)) return null;
+  return block.textBetween(0, block.content.size, "\n", (node) => (node.type.name === "mention" ? `@${node.attrs.label}` : "\n"));
+}
+
+function paragraphs(text: string, $context: ResolvedPos): Slice {
+  const { schema } = $context.doc.type;
+  const lines = text.split(/(?:\r\n?|\n)+/).map((line) => schema.node("paragraph", null, line === "" ? [] : [schema.text(line, $context.marks())]));
+  return new Slice(Fragment.from(lines), 0, 0);
+}
+
+const markdownSlice = (doc: RichTextDoc, { schema }: Node["type"]) => new Slice(schema.nodeFromJSON(doc).content, 0, 0);
+
 export const markdownClipboard = Extension.create({
   name: "markdownClipboard",
   addProseMirrorPlugins: () => [
     new Plugin({
       props: {
-        clipboardTextSerializer: (slice, view) => richTextToMarkdown(sliceToDoc(slice, view)),
+        clipboardTextSerializer: (slice, view) => plainLine(slice) ?? richTextToMarkdown(sliceToDoc(slice, view)),
         handlePaste: (view, event) => {
-          const data = event.clipboardData;
-          if (!data) return false;
-          const explicit = data.getData("text/markdown");
-          if (!explicit && data.getData("text/html").trim() !== "") return false;
-          const text = explicit || data.getData("text/plain");
-          if (!text || (!explicit && !markdownPattern.test(text))) return false;
-          const doc = markdownToRichText(text);
-          if (!doc) return false;
-          const node = view.state.schema.nodeFromJSON(doc);
-          const slice = node.childCount === 1 && node.firstChild?.type.name === "paragraph" ? new Slice(node.firstChild.content, 0, 0) : new Slice(node.content, 0, 0);
-          view.dispatch(view.state.tr.replaceSelection(slice).scrollIntoView());
+          const { selection, tr, doc } = view.state;
+          const pasted = event.clipboardData?.getData("text/markdown");
+          const parsed = pasted && !selection.$from.parent.type.spec.code ? markdownToRichText(pasted) : null;
+          if (!parsed) return false;
+          const { content } = markdownSlice(parsed, doc.type);
+          view.dispatch(tr.replaceSelection(Slice.maxOpen(content)).scrollIntoView());
           return true;
+        },
+        clipboardTextParser: (text, $context, plain) => {
+          const doc = !plain && markdownPattern.test(text) ? markdownToRichText(text) : null;
+          return doc ? markdownSlice(doc, $context.doc.type) : paragraphs(text, $context);
         },
       },
     }),

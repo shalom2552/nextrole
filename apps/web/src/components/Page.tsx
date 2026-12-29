@@ -200,6 +200,7 @@ function RecordColumns({
   children: ReactNode;
 }) {
   const exit = useExit(panel ?? null);
+  const shownPanel = exit.shown || animated ? exit.value : null;
   const scrollBeside = "@record-panel-beside/main:min-h-0 @record-panel-beside/main:overflow-y-auto";
   const toggleLabel = panelOpen ? copy.common.components.record.hidePanel : copy.common.components.record.showPanel;
   return (
@@ -210,7 +211,7 @@ function RecordColumns({
       data-animated={animated || undefined}
       className={cn(
         "relative grid flex-1 grid-cols-[minmax(0,1fr)] overflow-x-clip @record-panel-beside/main:min-h-0",
-        exit.value !== null ? "grid-rows-[auto_1fr] @record-panel-beside/main:grid-rows-1" : "grid-rows-[1fr]",
+        shownPanel !== null ? "grid-rows-[auto_1fr] @record-panel-beside/main:grid-rows-1" : "grid-rows-[1fr]",
       )}
     >
       <div {...recordMainScrollerProps} className={cn("relative min-w-0 @record-panel-beside/main:col-start-1", scrollBeside)}>
@@ -233,20 +234,20 @@ function RecordColumns({
               aria-label={toggleLabel}
               aria-expanded={panelOpen}
               aria-controls={panelId}
-              onClick={(event) => {
-                if (event.detail !== 0) event.currentTarget.blur();
-                onTogglePanel();
-              }}
+              onClick={onTogglePanel}
               className="flex cursor-pointer items-center justify-center bg-transparent text-faint outline-none select-none"
             >
               <svg aria-hidden viewBox="0 0 14 26" className="overflow-visible">
-                <path />
+                <g>
+                  <line x1="7" y1="13" x2="7" y2="3" />
+                  <line x1="7" y1="13" x2="7" y2="23" />
+                </g>
               </svg>
             </button>
           </HoverTip>
         </div>
       )}
-      {exit.value !== null && (
+      {shownPanel !== null && (
         <aside
           {...exit.props}
           id={panelId}
@@ -259,7 +260,7 @@ function RecordColumns({
           )}
         >
           <div className="flex min-w-0 flex-col gap-cards px-edge pt-record-panel-y pb-record-phone-bottom md:pb-record-panel-bottom @record-panel-beside/main:w-record-panel @record-panel-beside/main:shrink-0 @record-panel-beside/main:px-record-panel-x">
-            {exit.value}
+            {shownPanel}
           </div>
         </aside>
       )}

@@ -21,7 +21,7 @@ import {
   zonedWall,
 } from "@nextrole/shared";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { CalendarRangeIcon, ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon } from "lucide-react";
+import { CalendarRangeIcon, CircleAlertIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { focusLost } from "@/lib/focus-lost";
@@ -35,7 +35,6 @@ import { Loaded, LoadError, LoadingBlock } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { WithSidePanel } from "../components/page-parts";
 import { usePager } from "../components/pager";
-import type { Step } from "../components/swipe";
 import { useAllCustomFields } from "../custom-fields/api";
 import { recordPath } from "../entities/paths";
 import { useBelow } from "../hooks/use-below";
@@ -44,25 +43,26 @@ import { plannerPath } from "../planner/paths";
 import { useToday } from "../hooks/use-today";
 import { ToolbarShell } from "../lists/ToolbarShell";
 import { useSettings } from "../settings/api";
-import { settingsSections } from "../settings/layout";
-import { settingsSectionPath } from "../settings/paths";
+import { calendarSettingsPath } from "../settings/paths";
 import { SearchField } from "../lists/SearchField";
 import { useBesideWeeks, useDated, useDatedAhead, useDatedTicksForgotten, useDatedWeeks } from "./api";
-import { useBesideExternalBusy, useSyncAllExternalCalendars, useVisibleExternalBusy } from "./external-api";
+import { useBesideExternalBusy, useSyncExternalCalendars, useVisibleExternalBusy } from "./external-api";
 import { ExternalEventPanel } from "./ExternalEventPanel";
 import { useBlockEditing } from "./block-editing";
 import { Calendar, type CalendarHead, type HeadLook, itemLabel, nounsOf, type WeekItems } from "./Calendar";
 import { dayName, shownOnly } from "./item-parts";
 import { CalendarList, listWeeksAtStart } from "./CalendarList";
 import { CalendarPanel } from "./CalendarPanel";
+import { CalendarSteps } from "./CalendarSteps";
 import { type DayGroup, DayTasksSurface, type OpenDay } from "./DayTasks";
 import { dayTasks, headBusy, headDays } from "./layout";
 import { useSearchOn } from "./block-route";
 import { calendarPath } from "./paths";
 import { ShowMenu } from "./ShowMenu";
 import { daysOf, type ViewShape, viewShape, weekRanges } from "./views";
-import { type BesideWindow, besideWindow, dayFromSearch, useDrilledFocus } from "./navigation";
+import { type BesideWindow, besideWindow, dayFromSearch, useDayNavigation, useDrilledFocus } from "./navigation";
 import { useHiddenGroups } from "./shown-groups";
+import { useOpenEvent } from "./use-open-event";
 import { type CalendarView, isCalendarView, ViewSwitch } from "./ViewSwitch";
 
 type Search = Record<string, unknown>;
@@ -70,7 +70,6 @@ type Search = Record<string, unknown>;
 const noItems: readonly DatedItem[] = [];
 const noExternal: readonly ExternalCalendarEvent[] = [];
 const noRanges: ReturnType<typeof weekRanges> = [];
-const calendarSettingsPath = settingsSectionPath(settingsSections.calendar);
 const viewOnly = (search: Search): Search => (isCalendarView(search.view) ? { view: search.view } : {});
 const settleNothing = () => {};
 
@@ -160,6 +159,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const {
     calendars: externalCalendars,
     enabled: hasExternal,
+    failed: busyFailed,
     events: external,
     filter: externalOf,
     hidden: hiddenCalendars,
@@ -168,8 +168,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   } = useVisibleExternalBusy(week, !listing && !month);
   const answered = read.data?.items;
   const [openDay, setOpenDay] = useState<OpenDay | null>(null);
-  const [openExternal, setOpenExternal] = useState<ExternalCalendarEvent | null>(null);
-  const closeExternal = useCallback(() => setOpenExternal(null), []);
+  const { event: openExternal, open: showExternal, close: closeExternal } = useOpenEvent(external, days, timeZone);
   const tasksShown = kinds.tasks !== null && !hidden.has(kinds.tasks);
   const press = useCallback((pressed: string, anchor: HTMLElement, overBlocks: boolean) => setOpenDay({ day: pressed, anchor, open: true, overBlocks }), []);
   const itemsOf = useCallback<ItemsOf>(
@@ -188,25 +187,24 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const editing = useBlockEditing({ dated: read, shown, days: editDays, lead, today, timeZone, weekStart, hours, snap });
   const { items, close: closeBlock, leavePanel } = editing;
   useEffect(() => {
-    if (editing.open) setOpenExternal(null);
-  }, [editing.open]);
+    if (editing.open) closeExternal();
+  }, [editing.open, closeExternal]);
   const shownExternal = editing.open ? null : openExternal;
   const openExternalEvent = useCallback(
     (event: ExternalCalendarEvent) =>
       leavePanel(() => {
         closeBlock();
-        setOpenExternal(event);
+        showExternal(event);
       }),
-    [leavePanel, closeBlock],
+    [leavePanel, closeBlock, showExternal],
   );
 
+  const { goToday: showToday, goStep } = useDayNavigation(shape, today, { to: calendarPath, keep: viewOnly });
   const goToday = () => {
     if (listing && day === today) frame.current?.querySelector("[data-slot=calendar-list]")?.scrollTo({ top: 0 });
-    return navigate({ to: calendarPath, search: viewOnly, replace: true, resetScroll: false });
+    return showToday();
   };
   const pagerOptions = { can: () => !listing && !editing.unsaved, scope: view };
-  const goStep = (by: Step) =>
-    navigate({ to: calendarPath, search: (current: Search) => ({ ...viewOnly(current), day: shape.step(dayFromSearch(current, today), by) }), replace: true, resetScroll: false });
   const [switched, setSwitched] = useState<CalendarView | null>(null);
   const pickView = useCallback(
     (picked: CalendarView, on = picked === "day" ? (editing.blockDay ?? (month ? lead : null)) : null, push = false) => {
@@ -228,7 +226,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const taskOpener = useRef({ panelShown, pickPanelDay });
   taskOpener.current = { panelShown, pickPanelDay };
   const openTasks = useCallback<CalendarHead["openTasks"]>((on, anchor, overBlocks) => (taskOpener.current.panelShown ? taskOpener.current.pickPanelDay(on) : press(on, anchor, overBlocks)), [press]);
-  const noteDrill = useDrilledFocus();
+  const noteDrill = useDrilledFocus(view);
   const drill = useCallback(
     (on: string, opener: HTMLElement) => {
       noteDrill(on, opener);
@@ -245,17 +243,17 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const gridOnDraft = editing.grid.onDraft;
   const onOpenItem = useCallback(
     (item: DatedItem) => {
-      setOpenExternal(null);
+      closeExternal();
       gridOnOpen(item);
     },
-    [gridOnOpen],
+    [gridOnOpen, closeExternal],
   );
   const onDraftItem = useCallback(
     (times: BlockTimes) => {
-      setOpenExternal(null);
+      closeExternal();
       gridOnDraft?.(times);
     },
-    [gridOnDraft],
+    [gridOnDraft, closeExternal],
   );
   const sheet = useMemo(() => {
     if (!openDay) return null;
@@ -306,20 +304,6 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const labelOf = useCallback((labelled: DatedItem) => itemLabel(labelled, kinds.nounOf(labelled), timeZone), [kinds, timeZone]);
   const fit = useFitHeight(frame, phone, "var(--spacing-calendar-min)");
   const range = shape.title(start, today.slice(0, 4), phone);
-  const todayButton = (
-    <Button variant="outline" onClick={() => leavePanel(() => (listing ? goToday() : pager.to(shape.first(today), goToday)))}>
-      {copy.common.when.today}
-    </Button>
-  );
-  const stepButton = (by: Step) => (
-    <IconButton
-      label={by < 0 ? shape.previous : shape.next}
-      icon={by < 0 ? ChevronLeftIcon : ChevronRightIcon}
-      variant="outline"
-      size="icon"
-      onClick={() => leavePanel(() => (listing ? goStep(by) : pager.step(by)))}
-    />
-  );
   const plannerButton = labeled ? (
     <Button variant="outline" asChild>
       <Link to={plannerPath}>
@@ -330,55 +314,50 @@ function CalendarDays({ settings }: { settings: Settings }) {
   ) : (
     <IconButton label={copy.app.nav.planner} icon={CalendarRangeIcon} to={plannerPath} variant="outline" size="icon" />
   );
-  const syncAll = useSyncAllExternalCalendars();
+  const syncAll = useSyncExternalCalendars();
   const syncing = syncAll.isPending;
   const syncStatus = useMemo(() => {
-    if (phone || externalCalendars.length === 0) return null;
-    const failed = externalCalendars.some((calendar) => calendar.lastError !== null);
+    if (externalCalendars.length === 0) return null;
+    const calendarFailed = externalCalendars.some((calendar) => calendar.lastError !== null);
+    const failed = calendarFailed || busyFailed;
     const latest = externalCalendars.reduce<string | null>((best, calendar) => {
       if (!calendar.lastSyncedAt) return best;
       return best === null || calendar.lastSyncedAt > best ? calendar.lastSyncedAt : best;
     }, null);
     const latestLabel = latest ? (zonedWall(latest, timeZone).day === today ? formatClock(latest, timeZone) : readDate(latest, today, { time: true })) : null;
     const text = failed ? copy.calendar.syncFailed : latestLabel ? copy.calendar.syncedAt(latestLabel) : copy.calendar.notSynced;
-    return { failed, text };
-  }, [phone, externalCalendars, timeZone, today]);
+    return { failed, calendarFailed, text };
+  }, [externalCalendars, busyFailed, timeZone, today]);
   const syncAllNow = () => syncAll.mutate(externalCalendars.map((calendar) => calendar.id));
+  const syncVariant = syncStatus?.failed ? "destructive" : "outline";
+  const syncIcon = syncStatus?.failed && !syncing ? <CircleAlertIcon /> : <SyncIcon syncing={syncing} />;
   const syncButton =
     syncStatus &&
-    (syncStatus.failed ? (
+    !phone &&
+    (syncStatus.calendarFailed ? (
       labeled ? (
-        <Button variant="outline" asChild className="text-destructive">
+        <Button variant="destructive" asChild>
           <Link to={calendarSettingsPath} aria-label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`}>
             <CircleAlertIcon />
             {syncStatus.text}
           </Link>
         </Button>
       ) : (
-        <IconButton
-          label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`}
-          tooltip={syncStatus.text}
-          icon={CircleAlertIcon}
-          to={calendarSettingsPath}
-          variant="outline"
-          size="icon"
-          className="text-destructive"
-        />
+        <IconButton label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`} tooltip={syncStatus.text} icon={CircleAlertIcon} to={calendarSettingsPath} variant="destructive" size="icon" />
       )
     ) : labeled ? (
-      <Button type="button" variant="outline" disabled={syncing} className="text-muted-foreground" aria-label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`} onClick={syncAllNow}>
-        <SyncIcon syncing={syncing} />
+      <Button type="button" variant={syncVariant} disabled={syncing} aria-label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`} onClick={syncAllNow}>
+        {syncIcon}
         {syncStatus.text}
       </Button>
     ) : (
       <IconButton
         label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`}
         tooltip={syncStatus.text}
-        icon={<SyncIcon syncing={syncing} />}
-        variant="outline"
+        icon={syncIcon}
+        variant={syncVariant}
         size="icon"
         disabled={syncing}
-        className="text-muted-foreground"
         onClick={syncAllNow}
       />
     ));
@@ -387,29 +366,39 @@ function CalendarDays({ settings }: { settings: Settings }) {
     hidden,
     onToggle: toggle,
     onShowAll: showAll,
-    calendars: hasExternal ? { list: externalCalendars, hidden: hiddenCalendars, onToggle: toggleCalendar, onShowAll: showAllCalendars } : undefined,
+    calendars: hasExternal
+      ? {
+          list: externalCalendars,
+          hidden: hiddenCalendars,
+          onToggle: toggleCalendar,
+          onShowAll: showAllCalendars,
+          failed: phone && syncStatus?.failed === true,
+          onRetry: syncStatus?.calendarFailed ? undefined : syncAllNow,
+        }
+      : undefined,
   };
   const create = {
     ...editing.create,
     onClick: () => {
-      setOpenExternal(null);
+      closeExternal();
       editing.create.onClick();
     },
     label: copy.records.page.new(copy.terms.block),
   };
   const tools = (
     <>
-      {todayButton}
-      <div data-joined="" className="me-auto flex">
-        {stepButton(-1)}
-        {stepButton(1)}
-      </div>
+      <CalendarSteps
+        shape={shape}
+        onToday={() => leavePanel(() => (listing ? goToday() : pager.to(shape.first(today), goToday)))}
+        onStep={(by) => leavePanel(() => (listing ? goStep(by) : pager.step(by)))}
+        className="me-auto"
+      />
       {syncButton}
       {plannerButton}
       {!phone && <ViewSwitch view={view} onChange={pickView} />}
       <ShowMenu
         {...showProps}
-        note={month ? copy.calendar.routineInMonth : undefined}
+        note={copy.calendar.leftOut(month, many && externalCalendars.length > 0)}
         view={phone ? { view, onChange: pickView } : undefined}
         goals={phone ? { day: today, timeZone, weekStart } : undefined}
       />

@@ -1,4 +1,4 @@
-import { copy, type RichTextDoc, richTextExtensions } from "@nextrole/shared";
+import { type RichTextDoc, richTextExtensions } from "@nextrole/shared";
 import type Mention from "@tiptap/extension-mention";
 import { Extension, type Node as TiptapNode } from "@tiptap/core";
 import { Placeholder } from "@tiptap/extensions";
@@ -16,6 +16,7 @@ import { MentionView } from "./MentionView";
 import { RichTextFrame, richTextDocumentContent, richTextEditorContent, richTextSize } from "./RichTextFrame";
 import { useHeightSlide } from "../height-motion";
 import { RichTextToolbar } from "./RichTextToolbar";
+import { taskName } from "./task-name";
 import { scrollerOf, shownSpan } from "../page-scroller";
 import { showsValue } from "./shows-value";
 
@@ -23,7 +24,7 @@ interface RichTextEditorProps {
   label: string;
   value: RichTextDoc | null;
   onChange: (value: RichTextDoc | null) => void;
-  onCommit?: (value: RichTextDoc | null) => void;
+  onCommit: (value: RichTextDoc | null) => void;
   placeholder?: string;
   className?: string;
   recordId?: string;
@@ -68,7 +69,7 @@ function taskItemNodeView(extension: TiptapNode, onUnfocusedToggle: (editor: Edi
         const content = document.createElement("div");
 
         const updateLabel = (item: typeof node) => {
-          checkbox.setAttribute("aria-label", item.textContent.trim() || copy.common.components.richText.checklist);
+          checkbox.setAttribute("aria-label", taskName(item.firstChild?.textContent));
         };
 
         listItem.dataset.type = "taskItem";
@@ -192,7 +193,7 @@ export function RichTextEditor({ label, value, onChange, onCommit, placeholder, 
     extensions: [
       ...webExtensions(
         () => recordIdRef.current,
-        (current) => onCommitRef.current?.(current.isEmpty ? null : current.getJSON()),
+        (current) => onCommitRef.current(current.isEmpty ? null : current.getJSON()),
       ),
       saveKey,
       edgeKeys,

@@ -1,10 +1,13 @@
 import { pushBundleTag } from "@nextrole/shared";
 import { apiRequest, browserTimeZone } from "../api/client";
-import { base64UrlToUint8Array, updateAppBadge } from "./push-shared";
+import { freshSubscription, updateAppBadge } from "./push-shared";
 
 export type PushSupport = "supported" | "insecure" | "installRequired" | "unsupported" | "denied";
 
-export type EnablePushResult = { ok: true } | { ok: false; reason: "denied" | "dismissed" | "error"; error?: unknown };
+export interface DevicePushStatus {
+  support: PushSupport;
+  subscribed: boolean;
+}
 
 const timeZoneStorageKey = "nextrole:push-tz";
 
@@ -36,6 +39,34 @@ async function getRegistration(): Promise<ServiceWorkerRegistration | null> {
   }
 }
 
+async function heldSubscription(): Promise<PushSubscription | null> {
+  return (await (await getRegistration())?.pushManager?.getSubscription()) ?? null;
+}
+
+async function isKnown({ endpoint }: PushSubscription): Promise<boolean> {
+  return (await apiRequest<{ subscribed: boolean }>("/api/push/status", { method: "POST", body: { endpoint } })).subscribed;
+}
+
+async function subscribeDevice(): Promise<void> {
+  const registration = (await getRegistration()) ?? (await navigator.serviceWorker.ready);
+  const { publicKey } = await apiRequest<{ publicKey: string }>("/api/push/key");
+  await saveSubscription(await freshSubscription(registration.pushManager, publicKey));
+}
+
+function savedTimeZone(): string | null {
+  try {
+    return window.localStorage.getItem(timeZoneStorageKey);
+  } catch {
+    return null;
+  }
+}
+
+function forgetTimeZone() {
+  try {
+    window.localStorage.removeItem(timeZoneStorageKey);
+  } catch {}
+}
+
 async function saveSubscription(subscription: PushSubscription): Promise<void> {
   const json = subscription.toJSON();
   if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) throw new Error("incomplete push subscription");
@@ -49,75 +80,37 @@ async function saveSubscription(subscription: PushSubscription): Promise<void> {
   } catch {}
 }
 
-export async function readDevicePushStatus(): Promise<{ support: PushSupport; subscribed: boolean }> {
+const canPush = () => detectPushSupport() === "supported" && Notification.permission === "granted";
+
+export async function readDevicePushStatus(): Promise<DevicePushStatus> {
   const support = detectPushSupport();
-  if (support !== "supported" || Notification.permission !== "granted") return { support, subscribed: false };
-  const registration = await getRegistration();
-  if (!registration?.pushManager) return { support, subscribed: false };
-  const subscription = await registration.pushManager.getSubscription();
-  if (!subscription) return { support, subscribed: false };
-  try {
-    const { subscribed } = await apiRequest<{ subscribed: boolean }>("/api/push/status", {
-      method: "POST",
-      body: { endpoint: subscription.endpoint },
-    });
-    return { support, subscribed };
-  } catch {
-    return { support, subscribed: false };
-  }
+  const subscription = canPush() ? await heldSubscription() : null;
+  return { support, subscribed: subscription !== null && (await isKnown(subscription)) };
 }
 
-export async function enableDevicePush(): Promise<EnablePushResult> {
-  try {
-    const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
-    if (permission === "denied") return { ok: false, reason: "denied" };
-    if (permission !== "granted") return { ok: false, reason: "dismissed" };
-
-    const registration = (await getRegistration()) ?? (await navigator.serviceWorker.ready);
-    const { publicKey } = await apiRequest<{ publicKey: string }>("/api/push/key");
-    const existing = await registration.pushManager.getSubscription();
-    const subscription =
-      existing ??
-      (await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: base64UrlToUint8Array(publicKey),
-      }));
-    await saveSubscription(subscription);
-    return { ok: true };
-  } catch (error) {
-    return { ok: false, reason: "error", error };
-  }
+export async function enableDevicePush(): Promise<boolean> {
+  const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+  if (permission !== "granted") return false;
+  await subscribeDevice();
+  return true;
 }
 
 export async function disableDevicePush(): Promise<void> {
-  const registration = await getRegistration();
-  const subscription = await registration?.pushManager?.getSubscription();
-  if (!subscription) return;
-  await apiRequest<{ subscribed: false }>("/api/push/subscriptions", {
-    method: "DELETE",
-    body: { endpoint: subscription.endpoint },
-  });
-  await subscription.unsubscribe();
-  try {
-    window.localStorage.removeItem(timeZoneStorageKey);
-  } catch {}
+  const subscription = await heldSubscription();
+  if (subscription) {
+    await apiRequest<{ subscribed: false }>("/api/push/subscriptions", { method: "DELETE", body: { endpoint: subscription.endpoint } });
+    await subscription.unsubscribe();
+  }
+  forgetTimeZone();
 }
 
-export async function syncDevicePushTimeZone(): Promise<void> {
-  if (detectPushSupport() !== "supported" || Notification.permission !== "granted") return;
-  const currentZone = browserTimeZone();
+export async function restoreDevicePush(): Promise<void> {
+  const savedZone = savedTimeZone();
+  if (savedZone === null || !canPush()) return;
   try {
-    if (window.localStorage.getItem(timeZoneStorageKey) === currentZone) return;
-  } catch {}
-  const registration = await getRegistration();
-  const subscription = await registration?.pushManager?.getSubscription();
-  if (!subscription) return;
-  try {
-    const { subscribed } = await apiRequest<{ subscribed: boolean }>("/api/push/status", {
-      method: "POST",
-      body: { endpoint: subscription.endpoint },
-    });
-    if (subscribed) await saveSubscription(subscription);
+    const subscription = await heldSubscription();
+    if (!subscription || !(await isKnown(subscription))) await subscribeDevice();
+    else if (savedZone !== browserTimeZone()) await saveSubscription(subscription);
   } catch {}
 }
 

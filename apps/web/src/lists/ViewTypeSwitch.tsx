@@ -10,14 +10,13 @@ export function availableViewTypes(fields: readonly ListField[]): readonly ViewT
 }
 
 interface ViewTypeSwitchProps extends Pick<ListControls, "state" | "onChange"> {
-  fields?: readonly ListField[];
+  types: readonly ViewTypeId[];
   disabled: boolean;
   text?: boolean;
 }
 
-export function ViewTypeSwitch({ fields, state, onChange, disabled, text = false }: ViewTypeSwitchProps) {
-  const shown = fields && fields.length > 0 ? availableViewTypes(fields) : (["table", "kanban"] as const);
-  const options = shown.map((id) => ({ value: id, label: copy.lists.viewType[id], ...(text ? {} : { icon: viewTypeIcons[id] }) }));
+export function ViewTypeSwitch({ types, state, onChange, disabled, text = false }: ViewTypeSwitchProps) {
+  const options = types.map((id) => ({ value: id, label: copy.lists.viewType[id], ...(text ? {} : { icon: viewTypeIcons[id] }) }));
   return (
     <SegmentedControl
       label={copy.lists.viewType.label}

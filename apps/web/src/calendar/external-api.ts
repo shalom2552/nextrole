@@ -15,6 +15,7 @@ import { queryOptions, useMutation, useQueries, useQuery, useQueryClient } from 
 import { useCallback, useMemo } from "react";
 import { apiRequest } from "../api/client";
 import { externalBusyRoot, externalCalendarsKey } from "../api/keys";
+import { loadFailure } from "../api/query-client";
 import { showErrorToast, showToast } from "../undo/undo";
 import { hiddenCalendarsStorageKey, useHiddenGroups } from "./shown-groups";
 
@@ -42,19 +43,16 @@ export function useExternalCalendars() {
   });
 }
 
-export function useExternalBusy(range: DatedRange, enabled: boolean): readonly ExternalCalendarEvent[] {
-  const query = useQuery(busyOptions(range, enabled));
-  return enabled ? (query.data?.items ?? noEvents) : noEvents;
-}
-
 export function useVisibleExternalBusy(range: DatedRange, active = true) {
   const calendars = useExternalCalendars().data ?? noCalendars;
   const { hidden, toggle, showAll } = useHiddenGroups(hiddenCalendarsStorageKey);
   const enabled = active && calendars.length > 0;
-  const raw = useExternalBusy(range, enabled);
+  const busy = useQuery(busyOptions(range, enabled));
+  const raw = (enabled && busy.data?.items) || noEvents;
+  const failed = enabled && loadFailure(busy) !== null;
   const filter = useCallback((all: readonly ExternalCalendarEvent[]) => (all.length === 0 ? noEvents : all.filter((event) => !hidden.has(event.calendarId))), [hidden]);
   const events = useMemo(() => filter(raw), [filter, raw]);
-  return { calendars, enabled, events, filter, hidden, toggle, showAll };
+  return { calendars, enabled, failed, events, filter, hidden, toggle, showAll };
 }
 
 export function useBesideExternalBusy(ranges: readonly DatedRange[], drawn: boolean, enabled: boolean): readonly ExternalCalendarEvent[] {
@@ -116,29 +114,17 @@ export function useRemoveExternalCalendar() {
   });
 }
 
-export function useSyncExternalCalendar() {
+export function useSyncExternalCalendars() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (id: string) => (await apiRequest<{ data: ExternalCalendar }>(externalCalendarSyncPath(id), { method: "POST", body: {} })).data,
-    onSuccess: (synced) => {
-      queryClient.setQueryData<ExternalCalendar[]>(externalCalendarsKey, (current) => (current ?? noCalendars).map((item) => (item.id === synced.id ? synced : item)));
+    mutationFn: (ids: readonly string[]) => Promise.allSettled(ids.map(async (id) => (await apiRequest<{ data: ExternalCalendar }>(externalCalendarSyncPath(id), { method: "POST", body: {} })).data)),
+    onSuccess: (results) => {
+      const synced = new Map(results.flatMap((result) => (result.status === "fulfilled" ? [[result.value.id, result.value] as const] : [])));
+      const refused = results.find((result) => result.status === "rejected");
+      queryClient.setQueryData<ExternalCalendar[]>(externalCalendarsKey, (current) => (current ?? noCalendars).map((item) => synced.get(item.id) ?? item));
       void queryClient.invalidateQueries({ queryKey: externalBusyRoot });
-      if (synced.lastError === null) showToast(words.syncedToast);
+      if (refused) showErrorToast(refused.reason, words.syncError);
+      else if ([...synced.values()].every((item) => item.lastError === null)) showToast(words.syncedToast);
     },
-    onError: (error) => showErrorToast(error, words.syncError),
-  });
-}
-
-export function useSyncAllExternalCalendars() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (ids: readonly string[]) => Promise.all(ids.map(async (id) => (await apiRequest<{ data: ExternalCalendar }>(externalCalendarSyncPath(id), { method: "POST", body: {} })).data)),
-    onSuccess: (synced) => {
-      const byId = new Map(synced.map((item) => [item.id, item]));
-      queryClient.setQueryData<ExternalCalendar[]>(externalCalendarsKey, (current) => (current ?? noCalendars).map((item) => byId.get(item.id) ?? item));
-      void queryClient.invalidateQueries({ queryKey: externalBusyRoot });
-      if (synced.length > 0 && synced.every((item) => item.lastError === null)) showToast(words.syncedToast);
-    },
-    onError: (error) => showErrorToast(error, words.syncError),
   });
 }

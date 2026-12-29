@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { ListChange } from "./use-list-state";
 import { ListToolbar, type ListToolbarProps } from "./ListToolbar";
+import { availableViewTypes } from "./ViewTypeSwitch";
 
 const fields = listFieldsOf(resolveEntityType(organizationType, []));
 const filterTitle = copy.lists.filter.title;
@@ -42,6 +43,7 @@ function Harness({ onChange, initial, ...props }: Given & { onChange: (patch: Pa
       context={context}
       matched={12}
       labels={organizationType.labels}
+      viewTypes={availableViewTypes(props.fields ?? fields)}
       loading={false}
       create={{ label: newOrganization, to: "/organizations/new" }}
       searching={{ typeSearch: (search) => change({ search }), settleSearch: () => {} }}
@@ -226,7 +228,7 @@ test("on a phone a fixed view shows no view type switch and no Group box in Disp
 });
 
 test("while the list loads the view type switch shows and waits", async () => {
-  renderToolbar({ fields: [], matched: undefined, loading: true });
+  renderToolbar({ fields: [], viewTypes: availableViewTypes(fields), matched: undefined, loading: true });
   await screen.findByRole("button", { name: displayTitle });
 
   expect(screen.getByRole("radio", { name: viewType.kanban })).toHaveProperty("disabled", true);

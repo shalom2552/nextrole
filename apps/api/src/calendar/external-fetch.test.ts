@@ -1,97 +1,79 @@
+import type { OutgoingHttpHeaders } from "node:http";
+import { Readable } from "node:stream";
 import { copy } from "@nextrole/shared";
 import { describe, expect, test } from "vitest";
-import { createExternalFetcher, isPublicIp } from "./external-fetch.js";
+import { createExternalFetcher, type FeedResponse } from "./external-fetch.js";
 
-describe("isPublicIp", () => {
-  test("blocks loopback, private, link-local and mapped private addresses", () => {
-    for (const blocked of [
-      "127.0.0.1",
-      "10.0.0.5",
-      "172.16.0.1",
-      "172.31.255.254",
-      "192.168.1.10",
-      "169.254.169.254",
-      "0.0.0.0",
-      "::1",
-      "fc00::1",
-      "fd12::1",
-      "fe80::1",
-      "::ffff:127.0.0.1",
-      "::ffff:10.0.0.1",
-    ]) {
-      expect(isPublicIp(blocked), blocked).toBe(false);
-    }
-  });
+const errors = copy.server.externalCalendar;
+const feedUrl = "https://calendar.example.com/secret/basic.ics";
+const calendar = "BEGIN:VCALENDAR\r\nEND:VCALENDAR";
 
-  test("allows public IPv4 and IPv6 addresses", () => {
-    for (const allowed of ["142.250.185.78", "1.1.1.1", "2607:f8b0:4005:80b::200e"]) {
-      expect(isPublicIp(allowed), allowed).toBe(true);
-    }
-  });
-});
+function answer(statusCode: number, body: string | Readable = "", headers: Record<string, string> = {}): FeedResponse {
+  return Object.assign(typeof body === "string" ? Readable.from([Buffer.from(body)]) : body, { statusCode, headers });
+}
 
 describe("createExternalFetcher", () => {
-  const publicLookup = async () => [{ address: "142.250.185.78", family: 4 }];
-
-  test("refuses private resolved addresses without making a request", async () => {
-    let called = false;
-    const fetcher = createExternalFetcher({
-      lookup: async () => [{ address: "127.0.0.1", family: 4 }],
-      fetchImpl: async () => {
-        called = true;
-        return new Response("");
+  test("refuses private addresses, in the link or behind the name, before it connects", async () => {
+    const links = ["https://127.0.0.1/x", "https://localhost/x", "https://[::ffff:127.0.0.1]:8443/x", "https://[64:ff9b::7f00:1]/x", "https://[::ffff:100.100.1.1]/x"];
+    let asked = 0;
+    const byLink = createExternalFetcher({
+      request: async () => {
+        asked++;
+        return answer(200, calendar);
       },
     });
-    const result = await fetcher("https://internal.example/basic.ics", {});
-    expect(called).toBe(false);
-    expect(result).toEqual({ ok: false, message: copy.server.externalCalendar.urlPrivateError });
+    for (const link of links) expect(await byLink(link, {}), link).toEqual({ ok: false, message: errors.urlPrivateError });
+    expect(asked).toBe(0);
+
+    const byName = createExternalFetcher({ resolve: (_host, done) => done(null, [{ address: "127.0.0.1", family: 4 }]) });
+    expect(await byName("https://rebound.example/x", {})).toEqual({ ok: false, message: errors.urlPrivateError });
   });
 
-  test("sends conditional headers and handles 304 Not Modified", async () => {
-    const seen: Headers[] = [];
+  test("sends the validators and keeps them on 304, and forgets them when a full answer brings none", async () => {
+    const seen: OutgoingHttpHeaders[] = [];
+    let status = 304;
     const fetcher = createExternalFetcher({
-      lookup: publicLookup,
-      fetchImpl: async (_url, init) => {
-        seen.push(new Headers(init?.headers));
-        return new Response(null, { status: 304, headers: { etag: '"v2"' } });
+      request: async (_url, { headers }) => {
+        seen.push(headers);
+        return status === 304 ? answer(304) : answer(200, calendar);
       },
     });
-    const result = await fetcher("https://calendar.google.com/secret/basic.ics", { etag: '"v1"', lastModified: "Mon, 01 Dec 2026 00:00:00 GMT" });
-    expect(seen[0]?.get("if-none-match")).toBe('"v1"');
-    expect(seen[0]?.get("if-modified-since")).toBe("Mon, 01 Dec 2026 00:00:00 GMT");
-    expect(result).toEqual({ ok: true, notModified: true, etag: '"v2"', lastModified: "Mon, 01 Dec 2026 00:00:00 GMT" });
+    const validators = { etag: '"v1"', lastModified: "Mon, 01 Dec 2026 00:00:00 GMT" };
+    expect(await fetcher(feedUrl, validators)).toEqual({ ok: true, notModified: true, ...validators });
+    expect(seen[0]).toMatchObject({ "if-none-match": '"v1"', "if-modified-since": validators.lastModified });
+
+    status = 200;
+    expect(await fetcher(feedUrl, validators)).toEqual({ ok: true, notModified: false, body: calendar, etag: null, lastModified: null });
   });
 
-  test("follows safe redirects and refuses redirects to private addresses", async () => {
+  test("follows redirects, but not to a private address or for ever", async () => {
+    const targets: Record<string, string> = { good: "https://calendar.example.com/final.ics", bad: "https://192.168.1.5/secret.ics", loop: "https://calendar.example.com/loop" };
     const fetcher = createExternalFetcher({
-      lookup: async (host) => (host === "private.local" ? [{ address: "192.168.1.5", family: 4 }] : [{ address: "142.250.185.78", family: 4 }]),
-      fetchImpl: async (url) => {
-        if (String(url).includes("good-redirect")) return new Response(null, { status: 302, headers: { location: "https://calendar.google.com/final.ics" } });
-        if (String(url).includes("bad-redirect")) return new Response(null, { status: 302, headers: { location: "https://private.local/secret.ics" } });
-        return new Response("BEGIN:VCALENDAR\r\nEND:VCALENDAR", { status: 200, headers: { etag: '"ok"' } });
+      request: async (url) => {
+        const target = targets[new URL(url).pathname.slice(1)];
+        return target ? answer(302, "", { location: target }) : answer(200, calendar);
       },
     });
-
-    const good = await fetcher("https://example.com/good-redirect", {});
-    expect(good).toEqual({ ok: true, notModified: false, body: "BEGIN:VCALENDAR\r\nEND:VCALENDAR", etag: '"ok"', lastModified: null });
-
-    const bad = await fetcher("https://example.com/bad-redirect", {});
-    expect(bad).toEqual({ ok: false, message: copy.server.externalCalendar.urlPrivateError });
+    expect(await fetcher("https://calendar.example.com/good", {})).toMatchObject({ ok: true, body: calendar });
+    expect(await fetcher("https://calendar.example.com/bad", {})).toEqual({ ok: false, message: errors.urlPrivateError });
+    expect(await fetcher("https://calendar.example.com/loop", {})).toEqual({ ok: false, message: errors.redirectError });
   });
 
-  test("rejects oversized responses and maps HTTP failures without leaking the URL", async () => {
-    const fetcher = createExternalFetcher({
-      lookup: publicLookup,
-      maxBytes: 10,
-      fetchImpl: async (url) => {
-        if (String(url).includes("big")) return new Response("0123456789ABCDEF", { status: 200 });
-        return new Response("", { status: 404 });
+  test("answers a body that is too large, stalls or breaks with its own error", async () => {
+    const stalled = new Readable({ read() {} });
+    stalled.push("B");
+    const broken = new Readable({
+      read() {
+        this.destroy(new Error("reset"));
       },
     });
+    const fetching = (body: string | Readable) => createExternalFetcher({ maxBytes: 40, timeoutMs: 100, request: async () => answer(200, body) })(feedUrl, {});
+    expect(await fetching("x".repeat(41))).toEqual({ ok: false, message: errors.tooLargeError });
+    expect(await fetching(stalled)).toEqual({ ok: false, message: errors.timeoutError });
+    expect(await fetching(broken)).toEqual({ ok: false, message: errors.unreachableError });
+  });
 
-    expect(await fetcher("https://calendar.google.com/big/secret-token", {})).toEqual({ ok: false, message: copy.server.externalCalendar.tooLargeError });
-    const missing = await fetcher("https://calendar.google.com/missing/secret-token", {});
-    expect(missing).toEqual({ ok: false, message: copy.server.externalCalendar.httpError(404) });
-    if (!missing.ok) expect(missing.message).not.toContain("secret-token");
+  test("names the status of a refused request", async () => {
+    expect(await createExternalFetcher({ request: async () => answer(404) })(feedUrl, {})).toEqual({ ok: false, message: errors.httpError(404) });
   });
 });

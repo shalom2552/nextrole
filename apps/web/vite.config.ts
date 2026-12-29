@@ -71,7 +71,8 @@ const libraryChunks = [
   { name: "tanstack", test: /node_modules[\\/](@tanstack[\\/](?!react-table|table-core)|use-sync-external-store)/, priority: 6 },
   { name: "table", test: /node_modules[\\/]@tanstack[\\/](react-table|table-core)[\\/]/, priority: 5 },
   { name: "radix", test: /node_modules[\\/](@radix-ui|radix-ui)[\\/]/, priority: 4 },
-  { name: "editor", test: /node_modules[\\/](@tiptap|prosemirror-[^\\/]+|linkifyjs|orderedmap|rope-sequence|w3c-keyname|markdown-it)[\\/]/, priority: 3 },
+  { name: "editor", test: /node_modules[\\/](@tiptap[\\/](?!markdown[\\/])[^\\/]+|prosemirror-[^\\/]+|linkifyjs|orderedmap|rope-sequence|w3c-keyname|markdown-it)[\\/]/, priority: 3 },
+  { name: "markdown", test: /node_modules[\\/](@tiptap[\\/]markdown|marked)[\\/]/, priority: 2 },
   { name: "drag", test: /node_modules[\\/]@dnd-kit[\\/]/, priority: 2 },
   { name: "libs", test: /node_modules[\\/]/, priority: 1 },
 ];

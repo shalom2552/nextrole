@@ -141,6 +141,7 @@ function NoteText({ record, label, height }: { record: EntityRecord; label: stri
             capped
             className="flex-1"
             onChange={control.onChange}
+            onCommit={(next) => void control.commit(next)}
           />
         </div>
       )}

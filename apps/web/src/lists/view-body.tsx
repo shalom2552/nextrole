@@ -117,6 +117,7 @@ export function BesideView({ type, data, records, saved, name, move, lead, done 
         name={name}
         move={move}
         errorTitle={errorTitle}
+        empty={empty}
         preview
       />
     );

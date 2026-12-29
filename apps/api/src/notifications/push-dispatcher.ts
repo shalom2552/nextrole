@@ -1,11 +1,11 @@
-import { buildPushMessages, dayMs, type Notification } from "@nextrole/shared";
-import { inArray, sql } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import { buildPushMessages, dayMs, type Notification, type PushMessage } from "@nextrole/shared";
+import { and, eq, inArray, lt } from "drizzle-orm";
 import { inBatches, rowParameters } from "../db/batches.js";
 import type { Db } from "../db/database.js";
 import { inIdOrder } from "../db/lock-order.js";
-import type { PushSender, VapidKeys } from "./push-sender.js";
-import { type PushStore, pushDeliveryKey } from "./push-store.js";
+import { runAlone } from "../db/run-alone.js";
+import type { PushSender, PushSendResult, VapidKeys } from "./push-sender.js";
+import { type PushStore, pushDeliveryKey, type ZoneReady } from "./push-store.js";
 import { pushDeliveries, pushSubscriptions } from "./push-table.js";
 
 export interface PushDispatchResult {
@@ -24,17 +24,19 @@ const keptForMs = 30 * dayMs;
 const minDelayMs = 1_000;
 const maxDelayMs = 60_000;
 const wakeDebounceMs = 250;
-const maxConsecutiveFailures = 20;
+const firstRetryMs = 60_000;
+const maxRetryMs = 60 * 60_000;
 
-const dispatchers = new WeakMap<FastifyInstance, PushDispatcher>();
+type Subscription = typeof pushSubscriptions.$inferSelect;
 
-export function setPushDispatcher(app: FastifyInstance, dispatcher: PushDispatcher): void {
-  dispatchers.set(app, dispatcher);
+declare module "fastify" {
+  interface FastifyInstance {
+    pushDispatcher: PushDispatcher;
+  }
 }
 
-export function pushDispatcherOf(app: FastifyInstance): PushDispatcher | undefined {
-  return dispatchers.get(app);
-}
+const retryAt = ({ failures, lastFailedAt }: Pick<Subscription, "failures" | "lastFailedAt">) =>
+  lastFailedAt === null ? 0 : lastFailedAt.getTime() + Math.min(maxRetryMs, firstRetryMs * 2 ** (failures - 1));
 
 export function createPushDispatcher(db: Db, store: PushStore, sender: PushSender, now: () => Date, onError?: (error: unknown) => void): PushDispatcher {
   let started = false;
@@ -43,7 +45,72 @@ export function createPushDispatcher(db: Db, store: PushStore, sender: PushSende
   let timer: ReturnType<typeof setTimeout> | null = null;
   let wakeTimer: ReturnType<typeof setTimeout> | null = null;
 
-  async function dispatch(): Promise<PushDispatchResult> {
+  const heldUntil = new Map<string, number>();
+
+  async function deliveredOf(subscriptionIds: readonly string[], keys: readonly string[]): Promise<Map<string, Set<string>>> {
+    const rows = await inBatches(keys, 1, (batch) =>
+      db
+        .select({ subscriptionId: pushDeliveries.subscriptionId, key: pushDeliveries.key, cause: pushDeliveries.cause })
+        .from(pushDeliveries)
+        .where(and(inArray(pushDeliveries.subscriptionId, [...subscriptionIds]), inArray(pushDeliveries.key, batch))),
+    );
+    const seen = new Map(subscriptionIds.map((id) => [id, new Set<string>()]));
+    for (const { subscriptionId, key, cause } of rows) seen.get(subscriptionId)?.add(pushDeliveryKey(key, cause));
+    return seen;
+  }
+
+  async function sendTo(sub: Subscription, fresh: readonly Notification[], messages: readonly PushMessage[], vapid: VapidKeys, at: Date): Promise<number> {
+    const delivered: Notification[] = [];
+    let failed: Extract<PushSendResult, { ok: false }> | null = null;
+    let sent = 0;
+    for (const [index, message] of messages.entries()) {
+      const result = await sender.send(sub, message, vapid);
+      if (!result.ok) {
+        failed = result;
+        break;
+      }
+      sent++;
+      delivered.push(...(messages.length === 1 ? fresh : fresh.slice(index, index + 1)));
+    }
+    if (failed?.gone) {
+      await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, sub.id));
+      return sent;
+    }
+    await db.transaction(async (tx) => {
+      const [live] = await tx.select({ id: pushSubscriptions.id }).from(pushSubscriptions).where(eq(pushSubscriptions.id, sub.id)).for("update");
+      if (!live) return;
+      await inBatches(delivered, rowParameters(pushDeliveries), async (batch) => {
+        await tx
+          .insert(pushDeliveries)
+          .values(batch.map(({ key, cause }) => ({ subscriptionId: sub.id, key, cause, deliveredAt: at })))
+          .onConflictDoNothing();
+      });
+      if (!failed && sub.failures === 0) return;
+      await tx
+        .update(pushSubscriptions)
+        .set(failed ? { failures: sub.failures + 1, lastFailedAt: at, updatedAt: at } : { failures: 0, lastFailedAt: null, updatedAt: at })
+        .where(eq(pushSubscriptions.id, sub.id));
+    });
+    if (failed) {
+      onError?.(failed.error);
+      if (failed.retryAfterMs !== undefined) heldUntil.set(sub.id, at.getTime() + failed.retryAfterMs);
+    }
+    return sent;
+  }
+
+  async function dropStaleDeliveries(byZone: ReadonlyMap<string, ZoneReady>, at: Date) {
+    const old = await db
+      .select({ id: pushDeliveries.id, key: pushDeliveries.key, cause: pushDeliveries.cause, timeZone: pushSubscriptions.timeZone })
+      .from(pushDeliveries)
+      .innerJoin(pushSubscriptions, eq(pushSubscriptions.id, pushDeliveries.subscriptionId))
+      .where(lt(pushDeliveries.deliveredAt, new Date(at.getTime() - keptForMs)));
+    const stale = old.filter(({ key, cause, timeZone }) => byZone.get(timeZone)?.derivedKeys.has(pushDeliveryKey(key, cause)) === false).map(({ id }) => id);
+    await inBatches(stale, 1, async (batch) => {
+      await db.delete(pushDeliveries).where(inIdOrder(pushDeliveries, inArray(pushDeliveries.id, batch)));
+    });
+  }
+
+  async function dispatchAlone(): Promise<PushDispatchResult> {
     const subscriptions = await db.select().from(pushSubscriptions);
     if (subscriptions.length === 0) return { sent: 0, next: null };
 
@@ -53,116 +120,36 @@ export function createPushDispatcher(db: Db, store: PushStore, sender: PushSende
       at,
       subscriptions.map((sub) => sub.timeZone),
     );
-    const existingDeliveries = await db
-      .select({
-        id: pushDeliveries.id,
-        subscriptionId: pushDeliveries.subscriptionId,
-        key: pushDeliveries.key,
-        cause: pushDeliveries.cause,
-        deliveredAt: pushDeliveries.deliveredAt,
-      })
-      .from(pushDeliveries)
-      .where(
-        inArray(
-          pushDeliveries.subscriptionId,
-          subscriptions.map((sub) => sub.id),
-        ),
-      );
-    const deliveredBySub = new Map<string, Set<string>>();
-    for (const row of existingDeliveries) {
-      let seen = deliveredBySub.get(row.subscriptionId);
-      if (!seen) {
-        seen = new Set();
-        deliveredBySub.set(row.subscriptionId, seen);
-      }
-      seen.add(pushDeliveryKey(row.key, row.cause));
-    }
-
+    const readyKeys = new Set([...byZone.values()].flatMap(({ ready }) => ready.map(({ key }) => key)));
+    const seen = await deliveredOf(
+      subscriptions.map(({ id }) => id),
+      [...readyKeys],
+    );
     const work = subscriptions.flatMap((sub) => {
       const batch = byZone.get(sub.timeZone);
-      if (!batch) return [];
-      const seen = deliveredBySub.get(sub.id);
-      const fresh = batch.ready.filter((notification) => !seen?.has(pushDeliveryKey(notification.key, notification.cause)));
+      if (!batch || at.getTime() < Math.max(retryAt(sub), heldUntil.get(sub.id) ?? 0)) return [];
+      const fresh = batch.ready.filter((notification) => !seen.get(sub.id)?.has(pushDeliveryKey(notification.key, notification.cause)));
       return fresh.length > 0 ? [{ sub, fresh, messages: buildPushMessages(fresh, { today: batch.today }, batch.unread) }] : [];
     });
 
     let sent = 0;
-    const toRecord: { subscriptionId: string; key: string; cause: string; deliveredAt: Date }[] = [];
-    const goneIds: string[] = [];
-    const failedIds: string[] = [];
-    const recoveredIds: string[] = [];
-
     if (work.length > 0) {
-      const vapid: VapidKeys = await store.getConfig(db);
-      await Promise.all(
-        work.map(async ({ sub, fresh, messages }) => {
-          let subGone = false;
-          let subFailed = false;
-          for (let index = 0; index < messages.length; index++) {
-            const message = messages[index];
-            if (!message) continue;
-            const result = await sender.send(sub, message, vapid);
-            if (result.ok) {
-              sent++;
-              const covered = messages.length === 1 && fresh.length > 1 ? fresh : [fresh[index]].filter((item): item is Notification => item !== undefined);
-              for (const item of covered) toRecord.push({ subscriptionId: sub.id, key: item.key, cause: item.cause, deliveredAt: at });
-            } else if (result.gone) {
-              subGone = true;
-              goneIds.push(sub.id);
-              break;
-            } else {
-              subFailed = true;
-              onError?.(result.error);
-              break;
-            }
-          }
-          if (!subGone && subFailed) {
-            if (sub.failures + 1 >= maxConsecutiveFailures) goneIds.push(sub.id);
-            else failedIds.push(sub.id);
-          } else if (!subGone && sub.failures > 0) {
-            recoveredIds.push(sub.id);
-          }
-        }),
+      const vapid = await store.getConfig(db);
+      const counts = await Promise.all(
+        work.map(({ sub, fresh, messages }) =>
+          sendTo(sub, fresh, messages, vapid, at).catch((error: unknown) => {
+            onError?.(error);
+            return 0;
+          }),
+        ),
       );
+      sent = counts.reduce((total, count) => total + count, 0);
     }
-
-    const goneSet = new Set(goneIds);
-    const liveRecords = toRecord.filter((row) => !goneSet.has(row.subscriptionId));
-    await inBatches(liveRecords, rowParameters(pushDeliveries), async (batch) => {
-      await db.insert(pushDeliveries).values(batch).onConflictDoNothing();
-    });
-    await inBatches(failedIds, 1, async (batch) => {
-      await db
-        .update(pushSubscriptions)
-        .set({ failures: sql`${pushSubscriptions.failures} + 1`, lastFailedAt: at, updatedAt: sql`now()` })
-        .where(inIdOrder(pushSubscriptions, inArray(pushSubscriptions.id, batch)));
-    });
-    await inBatches(recoveredIds, 1, async (batch) => {
-      await db
-        .update(pushSubscriptions)
-        .set({ failures: 0, lastFailedAt: null, updatedAt: sql`now()` })
-        .where(inIdOrder(pushSubscriptions, inArray(pushSubscriptions.id, batch)));
-    });
-    await inBatches(goneIds, 1, async (batch) => {
-      await db.delete(pushSubscriptions).where(inIdOrder(pushSubscriptions, inArray(pushSubscriptions.id, batch)));
-    });
-
-    const cutoff = at.getTime() - keptForMs;
-    const subById = new Map(subscriptions.map((sub) => [sub.id, sub]));
-    const staleDeliveryIds = existingDeliveries
-      .filter((row) => {
-        if (goneSet.has(row.subscriptionId) || row.deliveredAt.getTime() >= cutoff) return false;
-        const sub = subById.get(row.subscriptionId);
-        const active = sub ? byZone.get(sub.timeZone)?.derivedKeys : undefined;
-        return !active?.has(pushDeliveryKey(row.key, row.cause));
-      })
-      .map((row) => row.id);
-    await inBatches(staleDeliveryIds, 1, async (batch) => {
-      await db.delete(pushDeliveries).where(inIdOrder(pushDeliveries, inArray(pushDeliveries.id, batch)));
-    });
-
+    await dropStaleDeliveries(byZone, at);
     return { sent, next: earliestNext };
   }
+
+  const dispatch = async () => (await runAlone(db, "push-dispatch", dispatchAlone)) ?? { sent: 0, next: now().toISOString() };
 
   function clearTimers() {
     if (timer) {

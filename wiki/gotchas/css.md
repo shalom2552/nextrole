@@ -48,6 +48,7 @@ Traps in CSS, Tailwind and generated shadcn pieces, and why rules that look need
 - A size container nothing queried skipped a header's relayout (blank Widget titles, `CardHeader`).
 - `@source not inline("container")` stops Tailwind generating unused `.container` from JS identifiers, which caused a 45-70 ms style recalc spike at `80rem` (`1280px`) (as of 2026-12-23).
 - Never write a bare `:has(...)` inside `@container main`: it checks every element on every page at container breakpoints (`[data-slot=record-columns][data-has-panel]`, `Page.tsx`).
-- `--table-gutter-x` and `--table-gutter-y` are `inherits: false`, and `--table-box` lives on `[data-slot=table-add-body]`: inherited vars on `table-frame` restyled all rows on resize and scroll (`DataTable.tsx`).
+- `--table-gutter-x`, `--table-gutter-y` and `--row-fill` are `inherits: false`, since inherited ones restyled every row or cell. The part that reads one (`::after`, `[data-pinned]`) must say `inherit`, or it gets the initial value.
+- `--table-box` lives on `[data-slot=table-add-body]`, not `table-frame`, for the same reason (`DataTable.tsx`).
 - `--calendar-room` and `--calendar-hour` stay `inherits: false` on `calendar-grid`: inheriting them restyled every item on height resize (as of 2026-12-23).
 - Off-screen Calendar `[data-beside]` panes use `content-visibility: hidden` and items use fit attributes instead of size containers: 220 containers stalled resize (as of 2026-12-23).

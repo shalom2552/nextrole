@@ -1,4 +1,4 @@
-import { type AnimationEvent, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { type AnimationEvent, type RefObject, type TransitionEvent, useCallback, useEffect, useRef, useState } from "react";
 
 export interface Exit<T> {
   value: T | null;
@@ -9,6 +9,7 @@ export interface Exit<T> {
     "data-state": "open" | "closed";
     inert: boolean;
     onAnimationEnd: (event: AnimationEvent<HTMLElement>) => void;
+    onTransitionEnd: (event: TransitionEvent<HTMLElement>) => void;
   };
 }
 
@@ -35,6 +36,9 @@ export function useExit<T>(value: T | null): Exit<T> {
       inert: !shown,
       onAnimationEnd: (event) => {
         if (!shown && event.target === event.currentTarget) setHeld(null);
+      },
+      onTransitionEnd: (event) => {
+        if (!shown && event.target === event.currentTarget && !event.currentTarget.getAnimations?.().length) setHeld(null);
       },
     },
   };

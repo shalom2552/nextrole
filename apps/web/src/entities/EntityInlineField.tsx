@@ -1,5 +1,5 @@
 import { type EntityRecord, type EntityType, type EntityValues, type FieldDefinition, isRequiredField, parseEntityValues, type RelatedRecord } from "@nextrole/shared";
-import { InlineField, type InlineSaveOn } from "../components/InlineField";
+import { type HeldDraft, InlineField, type InlineSaveOn } from "../components/InlineField";
 import { inputName } from "../components/native-input";
 import { useQueryClient } from "@tanstack/react-query";
 import { recordCopyPrefix, recordKey, useUpdateEntity } from "./api";
@@ -44,6 +44,7 @@ interface EntityInlineFieldProps {
   saveOn?: InlineSaveOn;
   onSave: SaveField;
   onEnter?: () => void;
+  held?: HeldDraft<unknown>;
 }
 
 const shapeOf = (field: FieldDefinition) => [field.kind, field.list, field.target, field.several && "several"].filter(Boolean).join(":");
@@ -71,6 +72,7 @@ export function EntityInlineField({
   saveOn,
   onSave,
   onEnter,
+  held,
 }: EntityInlineFieldProps) {
   const { Control, saveOn: kindSaveOn, equals } = webKindPart(field);
   const savesWhileTyping = saveOn === "change" && kindSaveOn === "commit";
@@ -88,6 +90,7 @@ export function EntityInlineField({
       revertRefused={type.atLeastOne?.keys.some((key) => key === field.key)}
       onSave={(next) => onSave(field, next)}
       onEnter={onEnter}
+      held={held}
     >
       {(control) => (
         <Control

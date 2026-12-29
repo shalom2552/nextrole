@@ -29,5 +29,7 @@ Do these in order:
      docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "${APP_DB:-$POSTGRES_DB}" -c "DROP SCHEMA public, drizzle CASCADE; CREATE SCHEMA public"'
   3. Run ./start again.
   4. In NextRole, open Settings and Import the file from step 1.
+  5. The file leaves out calendar links and devices: connect your calendars
+     and turn on push notifications again.
 EOF
 exit 1

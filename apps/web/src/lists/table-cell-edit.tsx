@@ -29,15 +29,14 @@ import {
   type ReminderState,
   type ResolvedEntityType,
 } from "@nextrole/shared";
-import { type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { matchesChord } from "@/lib/chord";
-import { errorMessage } from "../api/client";
 import { ownChords } from "../commands/keys";
 import { ChoiceMenu } from "../components/ChoiceField";
 import type { ActiveTableCell, CellCloseFocus, CellEditMode, DataTableCellEdit } from "../components/DataTable";
-import { ErrorText } from "../components/ErrorText";
+import { type HeldDraft, type InlineDraft, InlineField, type InlineFieldControl } from "../components/InlineField";
 import { isComposing, LineInput } from "../components/LineInput";
 import { NumberBox, parseNumber } from "../components/NumberBox";
 import { inputName, nativeInput } from "../components/native-input";
@@ -72,12 +71,14 @@ export function fieldEditMode(type: EntityType, field: FieldDefinition, values: 
 }
 
 interface PendingEdit {
+  id: string;
   values: EntityValues;
-  related?: Record<string, RelatedRecord>;
-  token: number;
+  related: Record<string, RelatedRecord> | undefined;
 }
 
-const nothingPending: ReadonlyMap<string, PendingEdit> = new Map();
+const nothingPending: readonly PendingEdit[] = [];
+
+const refusedBox = ":is([data-slot=table-cell-input], [data-slot=table-cell-form]) [aria-invalid=true]";
 
 interface UseTableCellEditOptions {
   type: ResolvedEntityType | undefined;
@@ -104,9 +105,8 @@ export function useTableCellEdit({ type, builtIn, fields, state, context, today,
   const toRelated = useRelatedRecord();
   const [pending, setPending] = useState(nothingPending);
   const [editingList, setEditingList] = useState<OptionListDefinition | null>(null);
-  const tokens = useRef(0);
+  const [editingRow, setEditingRow] = useState<string | null>(null);
   const queues = useRef(new Map<string, Promise<unknown>>());
-  const blocked = useRef(false);
 
   const fieldByKey = useMemo(() => new Map((type?.fields ?? []).map((field) => [field.key, field])), [type]);
 
@@ -138,73 +138,79 @@ export function useTableCellEdit({ type, builtIn, fields, state, context, today,
     [builtIn, fields, context, state, today],
   );
 
+  const send = useCallback(
+    async (record: EntityRecord, field: FieldDefinition, value: unknown, related?: Record<string, RelatedRecord>) => {
+      const done = doneFieldsOf(builtIn);
+      if (done?.state === field.key && value === ("done" satisfies ReminderState)) {
+        await markDone({ id: record.id, reminder: readReminder(record.values[done.due]) });
+        return;
+      }
+      await update({ id: record.id, values: { [field.key]: value }, said: saidFor(record, field, value, related) });
+    },
+    [builtIn, markDone, update, saidFor],
+  );
+
   const saveCell = useCallback<SaveCell>(
     async (record, field, value, related) => {
       if (!type) return null;
       const refusal = checkEntityField(type, field, value);
       if (refusal) return refusal;
-      if (sameFieldValue(field, record.values[field.key], value)) return null;
-      const done = doneFieldsOf(builtIn);
-      if (done?.state === field.key && value === ("done" satisfies ReminderState)) {
-        await markDone({ id: record.id, reminder: readReminder(record.values[done.due]) });
+      const { id } = record;
+      const edit: PendingEdit = { id, values: { [field.key]: value }, related };
+      setPending((before) => [...before, edit]);
+      const sent = (queues.current.get(id) ?? Promise.resolve()).then(() => send(record, field, value, related));
+      const settled = sent.catch(() => {});
+      queues.current.set(id, settled);
+      try {
+        await sent;
         return null;
+      } finally {
+        if (queues.current.get(id) === settled) queues.current.delete(id);
+        setPending((before) => before.filter((one) => one !== edit));
       }
-      await update({ id: record.id, values: { [field.key]: value }, said: saidFor(record, field, value, related) });
-      return null;
     },
-    [type, builtIn, markDone, update, saidFor],
+    [type, send],
   );
 
   const commitImmediate = useCallback<CommitImmediate>(
     (record, field, value, related) => {
-      if (!type) return;
       if (sameFieldValue(field, record.values[field.key], value)) return;
-      const token = ++tokens.current;
-      const { id } = record;
-      setPending((before) => {
-        const previous = before.get(id);
-        return new Map(before).set(id, {
-          values: { ...previous?.values, [field.key]: value },
-          related: related ? { ...previous?.related, ...related } : previous?.related,
-          token,
-        });
-      });
-      const send = () =>
-        saveCell(record, field, value, related).then(
-          (refusal) => {
-            if (refusal) showErrorToast(new Error(refusal), copy.lists.tableEdit.saveError(field.label));
-          },
-          (error: unknown) => {
-            showErrorToast(error, copy.lists.tableEdit.saveError(field.label));
-          },
-        );
-      const sent = (queues.current.get(id) ?? Promise.resolve()).then(send);
-      queues.current.set(id, sent);
-      void sent.finally(() => {
-        if (queues.current.get(id) === sent) queues.current.delete(id);
-        setPending((before) => {
-          if (before.get(id)?.token !== token) return before;
-          const after = new Map(before);
-          after.delete(id);
-          return after;
-        });
-      });
+      const failed = (error: unknown) => showErrorToast(error, copy.lists.tableEdit.saveError(field.label));
+      void saveCell(record, field, value, related).then((refusal) => refusal && failed(new Error(refusal)), failed);
     },
-    [type, saveCell],
+    [saveCell],
   );
 
   const shownRecords = useMemo(() => {
-    if (!records || pending.size === 0) return records;
+    if (!records || pending.length === 0) return records;
     return records.map((record) => {
-      const edit = pending.get(record.id);
-      if (!edit) return record;
+      const edits = pending.filter((edit) => edit.id === record.id);
+      if (edits.length === 0) return record;
+      const related = edits.flatMap((edit) => (edit.related ? [edit.related] : []));
       return {
         ...record,
-        values: { ...record.values, ...edit.values },
-        ...(edit.related && { related: { ...record.related, ...edit.related } }),
+        values: Object.assign({}, record.values, ...edits.map((edit) => edit.values)),
+        ...(related.length > 0 && { related: Object.assign({}, record.related, ...related) }),
       };
     });
   }, [records, pending]);
+
+  const savedRecords = useRef(records);
+  savedRecords.current = records;
+  const drafts = useRef(new Map<string, InlineDraft<unknown>>());
+
+  const editorOf = useCallback(({ row, rowId, columnId }: ActiveTableCell<EntityRecord>) => {
+    const key = `${rowId}:${columnId}`;
+    const held: HeldDraft<unknown> = {
+      draft: drafts.current.get(key),
+      hold: (draft) => {
+        if (draft) drafts.current.set(key, draft);
+        else drafts.current.delete(key);
+      },
+    };
+    const saved = savedRecords.current?.find((record) => record.id === rowId) ?? row;
+    return { key, held, value: saved.values[columnId] };
+  }, []);
 
   const cellEdit = useMemo<DataTableCellEdit<EntityRecord> | undefined>(() => {
     if (!enabled || !type) return undefined;
@@ -220,37 +226,40 @@ export function useTableCellEdit({ type, builtIn, fields, state, context, today,
         return field.kind === "checkbox" ? copy.lists.tableEdit.toggleCell(field.label, recordName) : copy.lists.tableEdit.editCell(field.label, recordName);
       },
       checked: (record, columnId) => record.values[columnId] === true,
-      canSwitch: () => !blocked.current,
+      canSwitch: () => document.querySelector(refusedBox) === null,
+      onActive: setEditingRow,
       onToggle: (record, columnId) => {
         const field = fieldByKey.get(columnId);
         if (field) commitImmediate(record, field, !(record.values[field.key] === true));
       },
       renderInline: (cell, onDone) => {
         const field = fieldByKey.get(cell.columnId);
-        return field ? (
-          <InlineCellEditor key={`${cell.rowId}:${cell.columnId}`} type={type} cell={cell} field={field as FieldOfKind<InlineFieldKind>} blocked={blocked} onSave={saveCell} onDone={onDone} />
-        ) : null;
+        if (!field) return null;
+        const { key, ...editor } = editorOf(cell);
+        return <InlineCellEditor key={key} type={type} cell={cell} field={field as FieldOfKind<InlineFieldKind>} {...editor} onSave={saveCell} onDone={onDone} />;
       },
       renderPopover: (cell, onDone) => {
         const field = fieldByKey.get(cell.columnId);
-        return field ? (
+        if (!field) return null;
+        const { key, ...editor } = editorOf(cell);
+        return (
           <PopoverCellEditor
-            key={`${cell.rowId}:${cell.columnId}`}
+            key={key}
             type={type}
             cell={cell}
             field={field}
             definitionOf={definitionOf}
             toRelated={toRelated}
-            blocked={blocked}
+            {...editor}
             onSave={saveCell}
             onCommit={commitImmediate}
             onEditList={setEditingList}
             onDone={onDone}
           />
-        ) : null;
+        );
       },
     };
-  }, [enabled, type, fieldByKey, name, definitionOf, toRelated, commitImmediate, saveCell]);
+  }, [enabled, type, fieldByKey, name, definitionOf, toRelated, commitImmediate, saveCell, editorOf]);
 
   const editView = editingList ? listEditView(editingList) : null;
   const dialog = editView ? (
@@ -259,176 +268,127 @@ export function useTableCellEdit({ type, builtIn, fields, state, context, today,
     </ResponsiveDialog>
   ) : null;
 
-  return { records: shownRecords, cellEdit, dialog };
+  return { records: shownRecords, cellEdit, editingRow, dialog };
 }
 
-interface InlineCellEditorProps {
+interface CellEditorProps {
   type: ResolvedEntityType;
   cell: ActiveTableCell<EntityRecord>;
-  field: FieldOfKind<InlineFieldKind>;
-  blocked: RefObject<boolean>;
+  value: unknown;
+  held: HeldDraft<unknown>;
   onSave: SaveCell;
   onDone: (focus: CellCloseFocus) => void;
 }
 
-function InlineCellEditor({ type, cell, field, blocked, onSave, onDone }: InlineCellEditorProps) {
-  const { row: record } = cell;
-  const initial = record.values[field.key];
-  const [draft, setDraft] = useState<unknown>(initial);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const closed = useRef(false);
-  const mounted = useRef(true);
-  const errorId = useId();
-  const fieldName = inputName(type.slug, field.key);
-
-  useEffect(() => {
-    mounted.current = true;
+function useCellSave(record: EntityRecord, field: FieldDefinition, onSave: SaveCell) {
+  const open = useRef(true);
+  useLayoutEffect(() => {
+    open.current = true;
     return () => {
-      mounted.current = false;
-      blocked.current = false;
+      open.current = false;
     };
-  }, [blocked]);
+  }, []);
+  return async (value: unknown) => {
+    const failed = (error: unknown) => {
+      if (!open.current) showErrorToast(error, copy.lists.tableEdit.saveError(field.label));
+    };
+    try {
+      const refusal = await onSave(record, field, value);
+      if (refusal) failed(new Error(refusal));
+      return refusal;
+    } catch (error) {
+      failed(error);
+      throw error;
+    }
+  };
+}
+
+function InlineCellEditor({ type, cell, field, value, held, onSave, onDone }: CellEditorProps & { field: FieldOfKind<InlineFieldKind> }) {
+  const box = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const control = useRef<InlineFieldControl<unknown> | null>(null);
+  const save = useCellSave(cell.row, field, onSave);
 
   useLayoutEffect(() => {
-    const input = inputRef.current;
-    if (!input) return;
-    input.focus();
-    const end = input.value.length;
-    input.setSelectionRange(end, end);
+    input.current?.focus();
+    input.current?.setSelectionRange(input.current.value.length, input.current.value.length);
+    return () => {
+      if (!control.current?.invalid) void control.current?.commit();
+    };
   }, []);
 
-  async function commit(focus: CellCloseFocus) {
-    if (closed.current || saving) return;
-    const refusal = checkEntityField(type, field, draft);
-    if (refusal) {
-      blocked.current = true;
-      setError(refusal);
-      return;
-    }
-    blocked.current = false;
-    if (sameFieldValue(field, initial, draft)) {
-      closed.current = true;
-      onDone(focus);
-      return;
-    }
-    setSaving(true);
-    try {
-      const failure = await onSave(record, field, draft);
-      if (failure) {
-        if (mounted.current) {
-          blocked.current = true;
-          setError(failure);
-          setSaving(false);
-        } else {
-          showErrorToast(new Error(failure), copy.lists.tableEdit.saveError(field.label));
-        }
-        return;
-      }
-      closed.current = true;
-      onDone(focus);
-    } catch (thrown) {
-      if (mounted.current) {
-        blocked.current = true;
-        setError(errorMessage(thrown));
-        setSaving(false);
-      } else {
-        showErrorToast(thrown, copy.lists.tableEdit.saveError(field.label));
-      }
-    }
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (isComposing(event) || !matchesChord(event.nativeEvent, ownChords.cancelEdit)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onDone("refocus");
   }
-
-  function onChange(next: unknown) {
-    setDraft(next);
-    if (error !== null) {
-      const nextError = checkEntityField(type, field, next);
-      blocked.current = nextError !== null;
-      setError(nextError);
-    }
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (isComposing(event)) return;
-    if (matchesChord(event.nativeEvent, ownChords.cancelEdit)) {
-      event.preventDefault();
-      event.stopPropagation();
-      blocked.current = false;
-      closed.current = true;
-      onDone("refocus");
-      return;
-    }
-    if (event.key === "Enter") {
-      event.preventDefault();
-      event.stopPropagation();
-      void commit("refocus");
-      return;
-    }
-    if (event.key === "Tab") {
-      event.preventDefault();
-      void commit(event.shiftKey ? "prev" : "next");
-    }
-  }
-
-  function onBlur(event: FocusEvent<HTMLTextAreaElement>) {
-    if (closed.current || saving) return;
-    if (event.relatedTarget instanceof Node && wrapRef.current?.contains(event.relatedTarget)) return;
-    void commit("none");
-  }
-
-  const shared = {
-    ref: inputRef,
-    name: fieldName,
-    "aria-label": field.label,
-    "aria-invalid": error !== null || undefined,
-    "aria-describedby": error ? errorId : undefined,
-    onKeyDown,
-    onBlur,
-  };
-
-  const control =
-    field.kind === "number" ? (
-      <NumberBox {...shared} {...(field.whole ? nativeInput.integer : nativeInput.decimal)} value={numberOf(draft)} parse={parseNumber} className="text-end tabular-nums" onChange={onChange} />
-    ) : (
-      <LineInput {...shared} {...nativeInput[field.kind]} value={asText(draft)} onChange={(event) => onChange(fromText(event.target.value))} />
-    );
 
   return (
-    <div ref={wrapRef} data-slot="table-cell-input" className="relative flex h-table-row items-center">
-      {control}
-      {error && (
-        <Popover open>
-          <PopoverAnchor virtualRef={wrapRef} />
-          <PopoverContent
-            side="bottom"
-            align="start"
-            onOpenAutoFocus={(event) => event.preventDefault()}
-            onInteractOutside={(event) => event.preventDefault()}
-            className="w-auto max-w-table-popover rounded-menu px-dialog-x py-rows"
-          >
-            <ErrorText id={errorId}>{error}</ErrorText>
-          </PopoverContent>
-        </Popover>
-      )}
+    // biome-ignore lint/a11y/noStaticElementInteractions: it only hears Escape bubbling up from the box inside.
+    <div ref={box} data-slot="table-cell-input" className="relative flex items-center" onKeyDown={onKeyDown}>
+      <InlineField
+        boxed
+        className="flex-1"
+        value={value}
+        equals={(a, b) => sameFieldValue(field, a, b)}
+        check={(next) => checkEntityField(type, field, next)}
+        held={held}
+        onSave={save}
+        onEnter={() => onDone("refocus")}
+        onLeave={onDone}
+        showError={(error) => (
+          <Popover open>
+            <PopoverAnchor virtualRef={box} />
+            <PopoverContent
+              side="bottom"
+              align="start"
+              onOpenAutoFocus={(event) => event.preventDefault()}
+              onInteractOutside={(event) => event.preventDefault()}
+              className="w-auto max-w-table-popover rounded-menu px-dialog-x py-rows"
+            >
+              {error}
+            </PopoverContent>
+          </Popover>
+        )}
+      >
+        {(given) => {
+          control.current = given;
+          const shared = {
+            ref: input,
+            id: given.id,
+            name: inputName(type.slug, field.key),
+            "aria-label": field.label,
+            "aria-invalid": given.invalid || undefined,
+            "aria-describedby": given.describedBy,
+          };
+          return field.kind === "number" ? (
+            <NumberBox
+              {...shared}
+              {...(field.whole ? nativeInput.integer : nativeInput.decimal)}
+              value={numberOf(given.value)}
+              parse={parseNumber}
+              className="text-end tabular-nums"
+              onChange={given.onChange}
+            />
+          ) : (
+            <LineInput {...shared} {...nativeInput[field.kind]} value={asText(given.value)} onChange={(event) => given.onChange(fromText(event.target.value))} />
+          );
+        }}
+      </InlineField>
     </div>
   );
 }
 
-interface PopoverCellEditorProps {
-  type: ResolvedEntityType;
-  cell: ActiveTableCell<EntityRecord>;
+interface PopoverCellEditorProps extends CellEditorProps {
   field: FieldDefinition;
   definitionOf: (ref: OptionListRef) => OptionListDefinition;
   toRelated: ToRelated;
-  blocked: RefObject<boolean>;
-  onSave: SaveCell;
   onCommit: CommitImmediate;
   onEditList: (definition: OptionListDefinition) => void;
-  onDone: (focus: CellCloseFocus) => void;
 }
 
-function PopoverCellEditor({ type, cell, field, definitionOf, toRelated, blocked, onSave, onCommit, onEditList, onDone }: PopoverCellEditorProps) {
+function PopoverCellEditor({ type, cell, field, value, held, definitionOf, toRelated, onSave, onCommit, onEditList, onDone }: PopoverCellEditorProps) {
   if (field.kind === "singleOption" || field.kind === "multiOption") {
     return <OptionCellPopover type={type} cell={cell} field={field} definitionOf={definitionOf} onCommit={onCommit} onEditList={onEditList} onDone={onDone} />;
   }
@@ -441,7 +401,7 @@ function PopoverCellEditor({ type, cell, field, definitionOf, toRelated, blocked
   if (field.kind === "recordLinks") {
     return <RecordLinksCellPopover cell={cell} field={field} toRelated={toRelated} onCommit={onCommit} onDone={onDone} />;
   }
-  return <FormCellPopover type={type} cell={cell} field={field} blocked={blocked} onSave={onSave} onDone={onDone} />;
+  return <FormCellPopover type={type} cell={cell} field={field} value={value} held={held} onSave={onSave} onDone={onDone} />;
 }
 
 const skipFocus = () => true;
@@ -748,63 +708,18 @@ function RecordLinksCellPopover({
   );
 }
 
-function FormCellPopover({
-  type,
-  cell,
-  field,
-  blocked,
-  onSave,
-  onDone,
-}: {
-  type: ResolvedEntityType;
-  cell: ActiveTableCell<EntityRecord>;
-  field: FieldDefinition;
-  blocked: RefObject<boolean>;
-  onSave: SaveCell;
-  onDone: (focus: CellCloseFocus) => void;
-}) {
-  const formRef = useRef<HTMLDivElement>(null);
-  const mounted = useRef(true);
+function FormCellPopover({ type, cell, field, value, held, onSave, onDone }: CellEditorProps & { field: FieldDefinition }) {
+  const form = useRef<HTMLDivElement>(null);
+  const cancelled = useRef(false);
   const controlId = useId();
-  const value = cell.row.values[field.key];
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      blocked.current = false;
-    };
-  }, [blocked]);
-
-  async function saveValue(_: FieldDefinition, next: unknown) {
-    try {
-      const refusal = await onSave(cell.row, field, next);
-      if (refusal && !mounted.current) showErrorToast(new Error(refusal), copy.lists.tableEdit.saveError(field.label));
-      return refusal;
-    } catch (error) {
-      if (!mounted.current) {
-        showErrorToast(error, copy.lists.tableEdit.saveError(field.label));
-        return null;
-      }
-      throw error;
-    }
-  }
+  const save = useCellSave(cell.row, field, onSave);
 
   function onBeforeClose(escaped: boolean) {
-    if (escaped) {
-      blocked.current = false;
-      return true;
-    }
+    cancelled.current = escaped;
+    if (escaped) return true;
     const focused = document.activeElement;
-    if (focused instanceof HTMLElement && formRef.current?.contains(focused) && focused.closest("[data-editing]")) {
-      flushSync(() => focused.blur());
-      if (formRef.current.querySelector("[aria-invalid='true']")) {
-        blocked.current = true;
-        return false;
-      }
-    }
-    blocked.current = false;
-    return true;
+    if (focused instanceof HTMLElement && form.current?.contains(focused) && focused.closest("[data-editing]")) flushSync(() => focused.blur());
+    return !form.current?.querySelector("[aria-invalid='true']");
   }
 
   return (
@@ -818,7 +733,7 @@ function FormCellPopover({
       onBeforeClose={onBeforeClose}
     >
       {(closeWith) => (
-        <div ref={formRef} data-field-look="" className="flex min-w-0 flex-col gap-label">
+        <div ref={form} data-field-look="" className="flex min-w-0 flex-col gap-label">
           {field.kind !== "reminder" && (
             <label htmlFor={controlId} className="text-field-label text-faint">
               {field.label}
@@ -832,7 +747,8 @@ function FormCellPopover({
             value={value}
             values={cell.row.values}
             required={isRequiredField(type, field)}
-            onSave={saveValue}
+            held={{ draft: held.draft, hold: (draft) => held.hold(cancelled.current ? null : draft) }}
+            onSave={(_, next) => save(next)}
             onEnter={() => closeWith("refocus")}
           />
         </div>

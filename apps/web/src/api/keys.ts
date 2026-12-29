@@ -5,6 +5,7 @@ export const filledCountsKey = ["custom-field-counts"];
 export const userListsKey = ["user-lists"];
 export const optionListKeyOf = (slug: string) => ["option-lists", slug];
 export const notificationsKey = [...entitiesKey, "notifications"];
+export const pushStatusKey = ["push", "status"];
 export const searchKey = [...entitiesKey, "search"];
 export const archiveCountsKey = [...entitiesKey, "archive", "counts"];
 export const datedRoot = [...entitiesKey, "dated"];

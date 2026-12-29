@@ -13,6 +13,7 @@ import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
 import { AddTaskRow } from "../tasks/AddTaskRow";
 import { TaskTick, useShownDone } from "../tasks/TaskTick";
 import { taskTickKey } from "../tasks/use-tick";
+import { BusyChip } from "./BusyChip";
 
 export interface DayGroup {
   key: string;
@@ -270,6 +271,12 @@ export function DayTasksSurface({
 }: DayTasksSurfaceProps) {
   const emptyMessage = emptyText ?? copy.lists.empty.none(taskType.labels.title.many);
   const nothing = tasks.length === 0 && others.length === 0 && external.length === 0 && !onGrid;
+  const openEvent =
+    onOpenExternal &&
+    ((event: ExternalCalendarEvent, opener: HTMLElement) => {
+      onOpenChange(false);
+      onOpenExternal(event, opener);
+    });
   const hasSections = others.length > 0 || external.length > 0;
   const rows = (
     <>
@@ -311,21 +318,9 @@ export function DayTasksSurface({
                   <ul className="flex flex-col gap-calendar-rows px-card pb-calendar-cell">
                     {external.map((event) => (
                       <li key={event.id}>
-                        <button
-                          type="button"
-                          data-slot="calendar-busy-chip"
-                          onClick={(click) => {
-                            onOpenChange(false);
-                            onOpenExternal?.(event, click.currentTarget);
-                          }}
-                          className={cn(
-                            "flex min-h-calendar-task w-full items-center justify-between gap-inline rounded-item px-calendar-chip-x py-calendar-item-y text-start text-calendar-chip outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                            onOpenExternal && "cursor-pointer",
-                          )}
-                        >
-                          <span className="min-w-0 truncate">{event.title}</span>
+                        <BusyChip event={event} onOpen={openEvent} className="min-h-calendar-task w-full justify-between gap-inline py-calendar-item-y">
                           <span className="shrink-0 text-calendar-time text-faint">{event.calendarName}</span>
-                        </button>
+                        </BusyChip>
                       </li>
                     ))}
                   </ul>

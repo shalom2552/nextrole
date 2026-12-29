@@ -1,4 +1,5 @@
-import type { FastifyInstance } from "fastify";
+import type { Db } from "../db/database.js";
+import { runAlone } from "../db/run-alone.js";
 import type { ExternalCalendarStore } from "./external-store.js";
 
 export interface ExternalCalendarSyncer {
@@ -7,17 +8,8 @@ export interface ExternalCalendarSyncer {
 }
 
 const defaultIntervalMs = 15 * 60_000;
-const syncers = new WeakMap<FastifyInstance, ExternalCalendarSyncer>();
 
-export function setExternalCalendarSyncer(app: FastifyInstance, syncer: ExternalCalendarSyncer): void {
-  syncers.set(app, syncer);
-}
-
-export function externalCalendarSyncerOf(app: FastifyInstance): ExternalCalendarSyncer | undefined {
-  return syncers.get(app);
-}
-
-export function createExternalCalendarSyncer(store: ExternalCalendarStore, onError?: (error: unknown) => void, intervalMs = defaultIntervalMs): ExternalCalendarSyncer {
+export function createExternalCalendarSyncer(db: Db, store: ExternalCalendarStore, onError: (error: unknown) => void, intervalMs = defaultIntervalMs): ExternalCalendarSyncer {
   let started = false;
   let running = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -35,9 +27,9 @@ export function createExternalCalendarSyncer(store: ExternalCalendarStore, onErr
     if (running) return;
     running = true;
     try {
-      await store.syncAll();
+      await runAlone(db, "external-calendar-sync", () => store.syncAll(onError));
     } catch (error) {
-      onError?.(error);
+      onError(error);
     } finally {
       running = false;
       schedule();

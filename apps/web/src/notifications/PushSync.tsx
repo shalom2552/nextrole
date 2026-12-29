@@ -1,21 +1,21 @@
-import { pushInboxParam, pushInboxValue } from "@nextrole/shared";
+import { isRecord, pushInboxParam, pushInboxValue } from "@nextrole/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { notificationsKey } from "../api/keys";
+import { notificationsKey, pushStatusKey } from "../api/keys";
 import type { createAppRouter } from "../router";
 import { inboxRequest } from "./open";
-import { syncDevicePushTimeZone } from "./push";
-import { isPlainRecord, stripPushInboxParam, swMessageTypes } from "./push-shared";
+import { restoreDevicePush } from "./push";
+import { stripPushInboxParam, swMessageTypes } from "./push-shared";
 
 export function PushSync({ router }: { router: ReturnType<typeof createAppRouter> }) {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    void syncDevicePushTimeZone();
+    void restoreDevicePush().then(() => queryClient.invalidateQueries({ queryKey: pushStatusKey }));
     if (!("serviceWorker" in navigator)) return;
     const onMessage = (event: MessageEvent) => {
       const data: unknown = event.data;
-      if (!isPlainRecord(data) || typeof data.type !== "string") return;
+      if (!isRecord(data) || typeof data.type !== "string") return;
       if (data.type === swMessageTypes.pushReceived) {
         void queryClient.invalidateQueries({ queryKey: notificationsKey });
         return;

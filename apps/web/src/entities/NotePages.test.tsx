@@ -184,7 +184,7 @@ test("Export .md in a Note's menu downloads the body as markdown with mentions a
   fireEvent.click(await screen.findByRole("button", { name: copy.common.moreActions }));
   fireEvent.click(await screen.findByRole("menuitem", { name: words.exportMarkdown }));
 
-  expect(downloadedName).toBe("Interview Prep.md");
+  await waitFor(() => expect(downloadedName).toBe("Interview Prep.md"));
   expect(downloadedBlob).not.toBeNull();
   const text = await (downloadedBlob as unknown as Blob).text();
   expect(text).toContain("# Prep");

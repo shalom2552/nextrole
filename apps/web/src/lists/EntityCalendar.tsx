@@ -17,21 +17,19 @@ import {
   taskType,
 } from "@nextrole/shared";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { useCallback, useDeferredValue, useMemo, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { type ReactNode, useCallback, useDeferredValue, useMemo, useRef, useState } from "react";
 import { browserTimeZone } from "../api/client";
 import { type LoadingQuery, loadFailure } from "../api/query-client";
 import { Calendar, type CalendarHead, type HeadLook, itemLabel, nounsOf, type WeekItems } from "../calendar/Calendar";
+import { CalendarSteps } from "../calendar/CalendarSteps";
 import { DayTasksSurface, type OpenDay } from "../calendar/DayTasks";
 import { dayName } from "../calendar/item-parts";
 import { headDays, monthCells } from "../calendar/layout";
 import type { MonthAdd } from "../calendar/MonthGrid";
-import { besideWindow, dayFromSearch, useDrilledFocus } from "../calendar/navigation";
+import { besideWindow, dayFromSearch, useDayNavigation, useDrilledFocus } from "../calendar/navigation";
 import { CalendarModeSwitch } from "../calendar/ViewSwitch";
 import { viewShape } from "../calendar/views";
 import { useFitHeight } from "../components/fit-height";
-import { IconButton } from "../components/IconButton";
 import { LoadError } from "../components/LoadError";
 import { usePager } from "../components/pager";
 import type { Step } from "../components/swipe";
@@ -40,6 +38,7 @@ import { useBelow } from "../hooks/use-below";
 import { useToday } from "../hooks/use-today";
 import { useSettings } from "../settings/api";
 import type { CardMoves } from "./use-card-moves";
+import { drilledInto } from "./use-list-state";
 
 type Search = Record<string, unknown>;
 
@@ -53,13 +52,14 @@ interface EntityCalendarProps {
   name: (record: EntityRecord) => string;
   move: CardMoves["move"];
   errorTitle: string;
+  empty: ReactNode;
   preview?: boolean;
 }
 
 const noItems: readonly DatedItem[] = [];
 const neverResize = () => false;
 
-export function EntityCalendar({ type, field, mode, onModeChange, records, query, name, move, errorTitle, preview = false }: EntityCalendarProps) {
+export function EntityCalendar({ type, field, mode, onModeChange, records, query, name, move, errorTitle, empty, preview = false }: EntityCalendarProps) {
   const settings = { ...settingDefaults, ...useSettings().data };
   const today = useToday();
   const phone = useBelow("md");
@@ -99,53 +99,18 @@ export function EntityCalendar({ type, field, mode, onModeChange, records, query
   const snap = Number(settings.calendarSnap);
   const byId = useMemo(() => new Map((records ?? []).map((record) => [record.id, record])), [records]);
 
-  const goToday = () =>
-    navigate({
-      to: ".",
-      search: ({ day: _, ...current }: Search) => current,
-      replace: true,
-      state: true,
-      resetScroll: false,
-    });
-
-  const goStep = (by: Step) =>
-    navigate({
-      to: ".",
-      search: (current: Search) => ({ ...current, day: shape.step(dayFromSearch(current, today), by) }),
-      replace: true,
-      state: true,
-      resetScroll: false,
-    });
-
+  const { goToday, goStep } = useDayNavigation(shape, today, { state: true });
   const [switched, setSwitched] = useState<CalendarMode | null>(null);
-  const pickMode = (picked: CalendarMode, on?: string, push = false) => {
+  const pickMode = (picked: CalendarMode) => {
     setSwitched(picked);
-    if (push) {
-      void navigate({
-        to: ".",
-        search: (current: Search) => ({ ...current, mode: picked, ...(on && { day: on }) }),
-        state: true,
-        replace: false,
-        resetScroll: false,
-      });
-      return;
-    }
     onModeChange(picked);
-    if (on) {
-      void navigate({
-        to: ".",
-        search: (current: Search) => ({ ...current, day: on }),
-        state: true,
-        replace: true,
-        resetScroll: false,
-      });
-    }
   };
 
-  const noteDrill = useDrilledFocus(!preview);
+  const noteDrill = useDrilledFocus(preview ? null : shownMode);
   const drill = (on: string, opener: HTMLElement) => {
     noteDrill(on, opener);
-    pickMode("day", on, true);
+    setSwitched("day");
+    void navigate({ to: ".", search: (current: Search) => drilledInto(current, on), state: true, resetScroll: false });
   };
 
   const [openDay, setOpenDay] = useState<OpenDay | null>(null);
@@ -220,48 +185,46 @@ export function EntityCalendar({ type, field, mode, onModeChange, records, query
   const fit = useFitHeight(frame, phone && !preview, "var(--spacing-calendar-min)");
   const range = shape.title(start, today.slice(0, 4), phone);
 
-  if (failure && records === undefined) return <LoadError title={errorTitle} error={failure} onRetry={() => void query.refetch()} />;
-
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div data-slot="list-calendar-bar" className="flex shrink-0 items-center gap-buttons border-b px-edge py-list-toolbar-rows">
         <p aria-live="polite" className={phone ? "me-auto min-w-0 truncate text-group-title" : "min-w-0 truncate text-group-title"}>
           {range}
         </p>
-        <Button variant="outline" onClick={() => pager.to(shape.first(today), goToday)}>
-          {copy.common.when.today}
-        </Button>
-        <div data-joined="" className={phone ? "flex shrink-0" : "me-auto flex shrink-0"}>
-          <IconButton label={shape.previous} icon={ChevronLeftIcon} variant="outline" size="icon" onClick={() => pager.step(-1)} />
-          <IconButton label={shape.next} icon={ChevronRightIcon} variant="outline" size="icon" onClick={() => pager.step(1)} />
-        </div>
-        {!phone && timedField && <CalendarModeSwitch mode={effectiveMode} onChange={(picked) => pickMode(picked)} />}
+        <CalendarSteps shape={shape} onToday={() => pager.to(shape.first(today), goToday)} onStep={pager.step} className={phone ? "" : "me-auto"} />
+        {!phone && timedField && <CalendarModeSwitch mode={effectiveMode} onChange={pickMode} />}
       </div>
       <div ref={frame} style={fit} data-view-switched={switched === shownMode ? shownMode : undefined} className="flex min-h-0 min-w-0 flex-1 touch-pan-y touch-pinch-zoom flex-col">
-        <Calendar
-          days={days}
-          items={items}
-          busy={busy && failure === null}
-          previous={previous}
-          next={next}
-          month={month}
-          add={month ? monthAdd : undefined}
-          timeZone={timeZone}
-          today={today}
-          hours={hours}
-          snap={snap}
-          selected={null}
-          draft={null}
-          labelOf={labelOf}
-          head={head}
-          onOpen={onOpen}
-          onDraft={editable && timedField ? onSlotCreate : undefined}
-          onPlace={onPlace}
-          onMoveDay={onMoveDay}
-          canMove={canMove}
-          canResize={neverResize}
-          canDraft={false}
-        />
+        {failure && records === undefined ? (
+          <LoadError title={errorTitle} error={failure} onRetry={() => void query.refetch()} />
+        ) : records?.length === 0 ? (
+          empty
+        ) : (
+          <Calendar
+            days={days}
+            items={items}
+            busy={busy && failure === null}
+            previous={previous}
+            next={next}
+            month={month}
+            add={month ? monthAdd : undefined}
+            timeZone={timeZone}
+            today={today}
+            hours={hours}
+            snap={snap}
+            selected={null}
+            draft={null}
+            labelOf={labelOf}
+            head={head}
+            onOpen={onOpen}
+            onDraft={editable && timedField ? onSlotCreate : undefined}
+            onPlace={onPlace}
+            onMoveDay={onMoveDay}
+            canMove={canMove}
+            canResize={neverResize}
+            canDraft={false}
+          />
+        )}
       </div>
       {openDay && sheet && type && (
         <DayTasksSurface

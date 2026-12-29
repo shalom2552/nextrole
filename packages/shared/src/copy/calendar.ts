@@ -50,7 +50,10 @@ export const calendar = {
   more: (hidden: number) => `${hidden} more`,
   moreShown: (hidden: number) => `+${hidden} more`,
   dayItems: (day: string, items: number) => `${day}, ${count(items, { one: "item", many: "items" })}`,
-  routineInMonth: `Routine ${terms.block.sentence.many} show in ${dayView} and ${weekView}.`,
+  leftOut: (routine: boolean, connected: boolean) => {
+    const kinds = [...(routine ? [`routine ${terms.block.sentence.many}`] : []), ...(connected ? ["connected calendars"] : [])].join(" and ");
+    return kinds === "" ? undefined : `${kinds.charAt(0).toUpperCase()}${kinds.slice(1)} show in ${dayView} and ${weekView}.`;
+  },
   linkedMore: (more: number) => `+${more}`,
   linked: (title: string, more: number) => (more > 0 ? `${title} +${more}` : title),
   allDay: "all day",

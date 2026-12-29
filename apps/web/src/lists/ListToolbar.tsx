@@ -1,4 +1,4 @@
-import { count, type Noun, copy } from "@nextrole/shared";
+import { count, type Noun, copy, type ViewTypeId } from "@nextrole/shared";
 import { type MenuEntry, MoreMenu } from "../components/Actions";
 import { useBelow } from "../hooks/use-below";
 import type { BoardDisplay } from "./board-columns";
@@ -8,13 +8,14 @@ import { FilterButton } from "./FilterButton";
 import type { ListControls } from "./list-controls";
 import { type ToolbarSearch, ToolbarShell, type ToolbarShellProps } from "./ToolbarShell";
 import type { ViewTabsParts } from "./ViewTabs";
-import { availableViewTypes, ViewTypeSwitch } from "./ViewTypeSwitch";
+import { ViewTypeSwitch } from "./ViewTypeSwitch";
 
 export interface ListToolbarProps extends ListControls, Pick<ToolbarShellProps, "create"> {
   searching: ToolbarSearch["searching"];
   searchRef?: ToolbarSearch["ref"];
   matched: number | undefined;
   labels: Noun;
+  viewTypes: readonly ViewTypeId[];
   loading: boolean;
   views?: ViewTabsParts;
   fixed?: boolean;
@@ -29,6 +30,7 @@ export interface ListToolbarProps extends ListControls, Pick<ToolbarShellProps, 
 export function ListToolbar({
   matched,
   labels,
+  viewTypes,
   loading,
   searchRef,
   views,
@@ -46,7 +48,7 @@ export function ListToolbar({
   const phone = useBelow("md");
   const compact = useBelow("lg");
   const narrow = useBelow("sm");
-  const canSwitch = availableViewTypes(controls.fields).length > 1;
+  const canSwitch = viewTypes.length > 1;
   const button = { ...controls, touch: phone, disabled: loading };
   const menus = (
     <>
@@ -60,7 +62,7 @@ export function ListToolbar({
       />
     </>
   );
-  const viewType = !fixed && (loading || canSwitch) && <ViewTypeSwitch {...controls} disabled={loading} />;
+  const viewType = !fixed && canSwitch && <ViewTypeSwitch types={viewTypes} state={controls.state} onChange={controls.onChange} disabled={loading} />;
   const matchedText = matched !== undefined && count(matched, labels.sentence);
   const chips = <FilterChips {...controls} archived={archived} />;
   const countShown = !phone && !fixed;

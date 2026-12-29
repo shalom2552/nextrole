@@ -159,7 +159,8 @@ export function CardField<Value, Draft extends object>({
 
   const cancel = useRef<(event: KeyboardEvent) => void>(() => {});
   cancel.current = (event) => {
-    if (!matchesChord(event, ownChords.cancelEdit) || !(event.target instanceof Node) || !root.current?.contains(event.target)) return;
+    if (!matchesChord(event, ownChords.cancelEdit) || !(event.target instanceof Node) || !root.current) return;
+    if (!root.current.contains(event.target) && !event.target.contains(root.current)) return;
     event.preventDefault();
     event.stopPropagation();
     revert();

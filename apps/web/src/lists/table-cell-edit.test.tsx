@@ -1,6 +1,6 @@
 import { applicationType, contactType, copy, interactionType, optionLists, stagesList, taskType, type Option } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { testCustomField } from "../custom-fields/fake-api";
 import { acme, api, bootcamp, course, employer, haifa, json, openAddress, openList, patchOf, resetPage, serve, setup, telAviv, watchUndo, website } from "../entities/entity-pages-fixtures";
 import { testRecord } from "../entities/fake-api";
@@ -161,6 +161,7 @@ test("compound popovers save date and salary values on Enter and discard on Esca
   fireEvent.click(editButton("Budget", "Acme"));
   const budgetDialog = await screen.findByRole("dialog", { name: "Budget" });
   const amountInput = within(budgetDialog).getByLabelText("Budget") as HTMLTextAreaElement;
+  await waitFor(() => expect(document.activeElement).toBe(amountInput));
   fireEvent.change(amountInput, { target: { value: "120000" } });
   fireEvent.keyDown(amountInput, { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Budget" })).toBeNull());
@@ -439,6 +440,140 @@ test("editing a task due cell renders flat without a nested card or repeat popov
   await waitFor(() => expect(api.writes).toHaveLength(2));
   expect(api.writes[1]).toMatchObject({ method: "PATCH", url: `/api/entities/${taskType.slug}/${task.id}`, body: { day: expect.objectContaining({ repeat: "daily" }) } });
 
+  fireEvent.click(repeatButton);
+  fireEvent.click(within(within(dueDialog).getByRole("group", { name: copy.records.notes.repeat })).getByRole("radio", { name: copy.optionLists.fixed.repeats.weekly }));
+  act(() => dueDialog.focus());
+  fireEvent.keyDown(dueDialog, { key: "Escape" });
+  await waitFor(() => expect(within(dueDialog).queryByRole("group", { name: copy.records.notes.repeat })).toBeNull());
+  expect(screen.getByRole("dialog", { name: copy.records.tasks.day })).toBeDefined();
+  expect(api.writes).toHaveLength(2);
+
   fireEvent.keyDown(repeatButton, { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog", { name: copy.records.tasks.day })).toBeNull());
+});
+
+const rowOf = (name: string) => screen.getByRole("link", { name }).closest("tr") as HTMLElement;
+const cellBox = () => screen.getByRole("textbox", { name: "Website" }) as HTMLTextAreaElement;
+
+function answerWrites() {
+  const answers: ((fails: boolean) => void)[] = [];
+  const through = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method !== "PATCH") return through(url, init);
+    const fails = await new Promise<boolean>((resolve) => answers.push(resolve));
+    return fails ? Response.json({ message: "The server is down." }, { status: 500 }) : through(url, init);
+  });
+  return async (fails: boolean) => {
+    await waitFor(() => expect(answers.length).toBeGreaterThan(0));
+    await act(async () => answers.shift()?.(fails));
+  };
+}
+
+test("text typed in a cell is saved when the browser goes Back to another page", async () => {
+  await openAddress("/contacts");
+  fireEvent.click((await screen.findAllByRole("link", { name: copy.terms.organization.title.many }))[0] as HTMLElement);
+  await screen.findByRole("link", { name: "Acme" });
+  fireEvent.click(editButton("Website", "Acme"));
+  fireEvent.change(cellBox(), { target: { value: "https://typed.io" } });
+
+  act(() => window.history.back());
+
+  await waitFor(() => expect(api.writes).toContainEqual(patchOf({ [website.id]: "https://typed.io" })));
+  await waitFor(() => expect(window.location.pathname).toBe("/contacts"));
+});
+
+test("a cell left for another shows its new text before the server answers; a failed save takes it back, says so, and the text returns with the box", async () => {
+  await openList();
+  await screen.findByText("Employer");
+  const answer = answerWrites();
+  fireEvent.click(editButton("Website", "Acme"));
+  fireEvent.change(cellBox(), { target: { value: "https://typed.io" } });
+  act(() => cellBox().blur());
+  fireEvent.click(editButton("Website", "Bootcamp"));
+
+  expect(await within(rowOf("Acme")).findByRole("link", { name: "typed.io" })).toBeDefined();
+  await answer(true);
+
+  await screen.findAllByText(/The server is down/);
+  expect(within(rowOf("Acme")).getByRole("link", { name: "acme.com" })).toBeDefined();
+  expect(within(rowOf("Bootcamp")).getByRole("textbox", { name: "Website" })).toBeDefined();
+  fireEvent.keyDown(cellBox(), { key: "Escape" });
+  fireEvent.click(editButton("Website", "Acme"));
+  expect(cellBox().value).toBe("https://typed.io");
+
+  fireEvent.keyDown(cellBox(), { key: "Escape" });
+  fireEvent.click(editButton("Website", "Acme"));
+  expect(cellBox().value).toBe("https://acme.com");
+});
+
+test("letters typed while a cell saves stay in the box for the next save", async () => {
+  await openList();
+  await screen.findByText("Employer");
+  const answer = answerWrites();
+  fireEvent.click(editButton("Website", "Acme"));
+  fireEvent.change(cellBox(), { target: { value: "https://typed.io" } });
+  fireEvent.keyDown(cellBox(), { key: "Enter" });
+  fireEvent.change(cellBox(), { target: { value: "https://typed.io/more" } });
+  await answer(false);
+  await waitFor(() => expect(api.writes).toContainEqual(patchOf({ [website.id]: "https://typed.io" })));
+
+  expect(cellBox().value).toBe("https://typed.io/more");
+  fireEvent.keyDown(cellBox(), { key: "Enter" });
+  await answer(false);
+  await waitFor(() => expect(api.writes).toContainEqual(patchOf({ [website.id]: "https://typed.io/more" })));
+  await waitFor(() => expect(document.activeElement).toBe(editButton("Website", "Acme")));
+});
+
+test("an edit that moves the row to another group keeps its picker open; closing it moves the row and leaves focus on the cell", async () => {
+  const offices = testCustomField(18, { entityType: "organizations", label: "Offices", kind: "list", list: "locations", several: true, showInTable: true });
+  setup([testRecord(1, { ...acme.values, [offices.id]: [telAviv.id] }), testRecord(2, { ...bootcamp.values, [offices.id]: [haifa.id] })], {}, [offices]);
+  await openAddress(`/organizations?group=${json(offices.id)}`);
+  await screen.findByRole("link", { name: "Acme" });
+
+  fireEvent.click(editButton("Offices", "Acme"));
+  fireEvent.click(await screen.findByRole("option", { name: "Tel Aviv" }));
+  await waitFor(() => expect(api.writes).toHaveLength(1));
+  fireEvent.click(screen.getByRole("option", { name: "Haifa" }));
+  await waitFor(() => expect(api.writes).toContainEqual(patchOf({ [offices.id]: [haifa.id] })));
+  expect(screen.getByRole("rowheader", { name: /Tel Aviv/ })).toBeDefined();
+
+  fireEvent.keyDown(screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate), { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("rowheader", { name: /Tel Aviv/ })).toBeNull());
+  expect(document.activeElement).toBe(editButton("Offices", "Acme"));
+});
+
+test("Ctrl+click and a middle click on a cell open the record in a new tab and edit nothing", async () => {
+  await openList();
+  await screen.findByText("Employer");
+  const opened = vi.spyOn(window, "open").mockReturnValue(null);
+  onTestFinished(() => opened.mockRestore());
+
+  fireEvent.click(editButton("Website", "Acme"), { ctrlKey: true });
+  fireEvent(editButton("Website", "Acme"), new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }));
+
+  expect(opened.mock.calls.map(([to]) => to)).toEqual([`/organizations/${acme.id}`, `/organizations/${acme.id}`]);
+  expect(screen.queryByRole("textbox", { name: "Website" })).toBeNull();
+});
+
+test("records picked for a bulk archive stay picked when it fails", async () => {
+  await openList();
+  await screen.findByText("Employer");
+  const through = globalThis.fetch;
+  let fail = () => {};
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+    url.endsWith("/organizations/archive")
+      ? new Promise<Response>((resolve) => {
+          fail = () => resolve(Response.json({ message: "The server is down." }, { status: 500 }));
+        })
+      : through(url, init),
+  );
+  fireEvent.click(screen.getByRole("checkbox", { name: copy.common.components.selectRow("Acme") }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.lists.bulk.archive }));
+  await waitFor(() => expect(screen.queryByRole("link", { name: "Acme" })).toBeNull());
+
+  await act(async () => fail());
+
+  await screen.findByRole("link", { name: "Acme" });
+  expect(screen.getByRole("checkbox", { name: copy.common.components.selectRow("Acme") }).getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByRole("checkbox", { name: copy.common.components.selectRow("Bootcamp") }).getAttribute("aria-checked")).toBe("false");
 });

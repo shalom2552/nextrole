@@ -65,10 +65,6 @@ export function useHeightSlide<T extends HTMLElement>(key: unknown) {
   return useAxisSlide<T>("height", key);
 }
 
-export function slideWidthFrom(box: HTMLElement, from: number, easing = timing().easing): Animation | undefined {
-  return slideAxisFrom("width", box, from, easing);
-}
-
 export function useWidthSlide<T extends HTMLElement>(key: unknown) {
   return useAxisSlide<T>("width", key);
 }

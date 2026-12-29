@@ -110,7 +110,7 @@ export function usePager<At extends PagerAt>(surface: RefObject<HTMLElement | nu
     const forget = () => {
       besideGo.current = null;
       asked.current = false;
-      paging(surface.current, false);
+      paging(surface.current, rebase.current !== null);
       setBeside(null);
       setHeading(null);
       setAim(null);
@@ -173,7 +173,7 @@ export function usePager<At extends PagerAt>(surface: RefObject<HTMLElement | nu
     besideGo.current = null;
     asked.current = false;
     const element = surface.current;
-    paging(element, false);
+    paging(element, rebase.current !== null);
     if (element) {
       const parts = partsOf(element);
       hold(parts, null);

@@ -661,6 +661,60 @@ test.each([
   }
 });
 
+const cityEdit: NonNullable<DataTableProps<Person>["cellEdit"]> = {
+  mode: (_, columnId) => (columnId === "city" ? "inline" : false),
+  label: (person) => `Edit City for ${person.name}`,
+  onToggle: () => {},
+  renderInline: () => <input aria-label="City" />,
+  renderPopover: () => null,
+};
+
+test("on a wide touch screen a hold on an editable cell picks its row, a tap on one then picks too, and with nothing picked a tap edits", async () => {
+  touchOnly();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    renderTable({ cellEdit: cityEdit }, { selectable: true });
+    const cellOf = (name: string) => screen.getByRole("button", { name: `Edit City for ${name}` });
+    await vi.waitFor(() => cellOf("Grace"));
+
+    holdOn(cellOf("Grace"));
+    expect(pickedState("Grace")).toBe("true");
+    fireEvent.click(cellOf("Ada"));
+    expect(pickedState("Ada")).toBe("true");
+    expect(screen.queryByRole("textbox", { name: "City" })).toBeNull();
+
+    fireEvent.click(cellOf("Ada"));
+    fireEvent.click(cellOf("Grace"));
+    fireEvent.click(cellOf("Grace"));
+    expect(screen.getByRole("textbox", { name: "City" })).toBeDefined();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+function TickedTable(props: Partial<DataTableProps<Person>>) {
+  const [done, setDone] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setDone(true)}>
+        Tick Ada
+      </button>
+      <PeopleTable {...props} done={(person) => done && person.id === "p1"} />
+    </>
+  );
+}
+
+test("a row done by a tick is struck while the other rows keep their links, and with them focus", async () => {
+  renderTable({}, { Table: TickedTable });
+  const grace = await screen.findByRole("link", { name: "Grace" });
+  act(() => grace.focus());
+
+  fireEvent.click(screen.getByRole("button", { name: "Tick Ada" }));
+
+  expect(screen.getByRole("link", { name: "Ada" }).className).toContain("line-through");
+  expect(document.activeElement).toBe(grace);
+});
+
 function touchOnly() {
   const real = window.matchMedia;
   vi.spyOn(window, "matchMedia").mockImplementation((query) => (query === "(any-hover: hover)" ? { ...real(query), matches: false } : real(query)));

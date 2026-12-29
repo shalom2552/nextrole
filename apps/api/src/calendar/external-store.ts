@@ -8,16 +8,18 @@ import {
   type ExternalCalendar,
   type ExternalCalendarEvent,
   externalCalendarNameMax,
+  externalFutureDays,
+  externalPastDays,
   isRecord,
   isUuid,
   normalizeExternalCalendarUrl,
   zonedDay,
 } from "@nextrole/shared";
-import { and, asc, eq, gt, lt, or } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import { inBatches, rowParameters } from "../db/batches.js";
 import type { Db } from "../db/database.js";
 import { Refusal, refusingViolations } from "../errors.js";
-import type { ExternalFetcher } from "./external-fetch.js";
+import type { ExternalFetcher, ExternalFetchOptions } from "./external-fetch.js";
 import { type ParsedExternalEvent, parseIcalFeed } from "./external-parse.js";
 import { externalCalendarEvents, externalCalendars } from "./external-table.js";
 
@@ -27,12 +29,11 @@ export interface ExternalCalendarStore {
   update: (id: string, body: unknown) => Promise<ExternalCalendar>;
   remove: (id: string) => Promise<void>;
   syncOne: (id: string) => Promise<ExternalCalendar>;
-  syncAll: () => Promise<void>;
+  syncAll: (onError: (error: unknown) => void) => Promise<void>;
   busyInRange: (range: DatedRange) => Promise<ExternalCalendarEvent[]>;
 }
 
-const pastWindowDays = 60;
-const futureWindowDays = 180;
+const freshMs = 10 * 60_000;
 const errors = copy.server.externalCalendar;
 const urlConstraint = { external_calendars_url: new Refusal(409, errors.duplicateError, { url: errors.duplicateError }) };
 
@@ -54,8 +55,8 @@ function publicRow(row: CalendarRow): ExternalCalendar {
 
 function windowAt(now: Date) {
   return {
-    from: new Date(now.getTime() - pastWindowDays * dayMs),
-    to: new Date(now.getTime() + futureWindowDays * dayMs),
+    from: new Date(now.getTime() - externalPastDays * dayMs),
+    to: new Date(now.getTime() + externalFutureDays * dayMs),
   };
 }
 
@@ -63,7 +64,6 @@ function parseName(raw: unknown): string | undefined {
   if (raw === undefined || raw === null) return undefined;
   if (typeof raw !== "string") throw new Refusal(400, errors.nameTypeError, { name: errors.nameTypeError });
   const trimmed = raw.trim();
-  if (trimmed.length === 0) return undefined;
   if (trimmed.length > externalCalendarNameMax) {
     const message = errors.nameTooLongError(externalCalendarNameMax);
     throw new Refusal(400, message, { name: message });
@@ -75,24 +75,64 @@ function assertId(id: string) {
   if (!isUuid(id)) throw new Refusal(404, errors.notFoundError);
 }
 
-async function replaceEvents(tx: Parameters<Parameters<Db["transaction"]>[0]>[0], calendarId: string, events: readonly ParsedExternalEvent[], at: Date) {
-  await tx.delete(externalCalendarEvents).where(eq(externalCalendarEvents.calendarId, calendarId));
-  if (events.length === 0) return;
-  const rows = events.map((event) => ({
-    calendarId,
-    uid: event.uid,
-    title: event.title,
-    startAt: event.startAt,
-    endAt: event.endAt,
-    allDay: event.allDay,
-    location: event.location,
-    description: event.description,
-    url: event.url,
-    createdAt: at,
-    updatedAt: at,
-  }));
-  await inBatches(rows, rowParameters(externalCalendarEvents), async (batch) => {
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+type StoredEvent = typeof externalCalendarEvents.$inferSelect;
+
+const eventColumns = ["uid", "title", "startAt", "endAt", "allDay", "location", "description", "url"] as const;
+const occurrenceKey = ({ uid, startAt }: ParsedExternalEvent) => `${uid}\0${startAt.getTime()}`;
+const contentKey = (event: ParsedExternalEvent) => JSON.stringify(eventColumns.map((column) => event[column]));
+
+function byKey<T>(rows: readonly T[], keyOf: (row: T) => string): Map<string, T[]> {
+  const found = new Map<string, T[]>();
+  for (const row of rows) {
+    const same = found.get(keyOf(row));
+    if (same) same.push(row);
+    else found.set(keyOf(row), [row]);
+  }
+  return found;
+}
+
+function matchEvents(stored: readonly StoredEvent[], events: readonly ParsedExternalEvent[]) {
+  const sameOccurrence = byKey(stored, occurrenceKey);
+  const storedByUid = byKey(stored, ({ uid }) => uid);
+  const eventsByUid = byKey(events, ({ uid }) => uid);
+  return events.map((event) => {
+    const alone = eventsByUid.get(event.uid)?.length === 1 && storedByUid.get(event.uid)?.length === 1;
+    return { event, was: sameOccurrence.get(occurrenceKey(event))?.shift() ?? (alone ? storedByUid.get(event.uid)?.[0] : undefined) };
+  });
+}
+
+async function writeEvents(tx: Tx, calendarId: string, events: readonly ParsedExternalEvent[], at: Date) {
+  const stored = await tx.select().from(externalCalendarEvents).where(eq(externalCalendarEvents.calendarId, calendarId));
+  const matched = matchEvents(stored, events);
+  const kept = new Set(matched.map(({ was }) => was?.id));
+  const gone = stored.filter(({ id }) => !kept.has(id)).map(({ id }) => id);
+  await inBatches(gone, 1, async (batch) => {
+    await tx.delete(externalCalendarEvents).where(inArray(externalCalendarEvents.id, batch));
+  });
+  const rowOf = (event: ParsedExternalEvent) => ({ ...event, calendarId, createdAt: at, updatedAt: at });
+  const added = matched.flatMap(({ event, was }) => (was ? [] : [rowOf(event)]));
+  await inBatches(added, rowParameters(externalCalendarEvents), async (batch) => {
     await tx.insert(externalCalendarEvents).values(batch);
+  });
+  const changed = matched.flatMap(({ event, was }) => (was && contentKey(was) !== contentKey(event) ? [{ ...rowOf(event), id: was.id, createdAt: was.createdAt }] : []));
+  await inBatches(changed, rowParameters(externalCalendarEvents), async (batch) => {
+    await tx
+      .insert(externalCalendarEvents)
+      .values(batch)
+      .onConflictDoUpdate({
+        target: externalCalendarEvents.id,
+        set: {
+          title: sql`excluded.title`,
+          startAt: sql`excluded.start_at`,
+          endAt: sql`excluded.end_at`,
+          allDay: sql`excluded.all_day`,
+          location: sql`excluded.location`,
+          description: sql`excluded.description`,
+          url: sql`excluded.url`,
+          updatedAt: at,
+        },
+      });
   });
 }
 
@@ -111,17 +151,70 @@ function busyOrder(a: ExternalCalendarEvent, b: ExternalCalendarEvent): number {
   );
 }
 
-export function createExternalCalendarStore(db: Db, fetcher: ExternalFetcher, now: () => Date): ExternalCalendarStore {
-  async function fetchAndParse(url: string, etag?: string | null, lastModified?: string | null) {
-    const fetched = await fetcher(url, { etag, lastModified });
+export function createExternalCalendarStore(db: Db, fetcher: ExternalFetcher, now: () => Date, onSkipped?: (host: string, events: number) => void): ExternalCalendarStore {
+  const syncing = new Map<string, Promise<ExternalCalendar>>();
+
+  async function rowOf(id: string): Promise<CalendarRow> {
+    assertId(id);
+    const [row] = await db.select().from(externalCalendars).where(eq(externalCalendars.id, id)).limit(1);
+    if (!row) throw new Refusal(404, errors.notFoundError);
+    return row;
+  }
+
+  async function read({ url, host }: Pick<CalendarRow, "url" | "host">, validators: ExternalFetchOptions = {}) {
+    const fetched = await fetcher(url, validators);
     if (!fetched.ok) return { ok: false as const, message: fetched.message };
-    if (fetched.notModified) return { ok: true as const, notModified: true as const, etag: fetched.etag, lastModified: fetched.lastModified };
+    const { etag, lastModified } = fetched;
+    if (fetched.notModified) return { ok: true as const, etag, lastModified, name: null, events: null };
     try {
-      const parsed = parseIcalFeed(fetched.body, windowAt(now()));
-      return { ok: true as const, notModified: false as const, parsed, etag: fetched.etag, lastModified: fetched.lastModified };
+      const { name, events, skipped } = await parseIcalFeed(fetched.body, windowAt(now()));
+      if (skipped > 0) onSkipped?.(host, skipped);
+      return { ok: true as const, etag, lastModified, name, events };
     } catch {
       return { ok: false as const, message: errors.parseError };
     }
+  }
+
+  async function readNew(feed: Pick<CalendarRow, "url" | "host">, field: "url" | "name") {
+    const result = await read(feed);
+    if (!result.ok) throw new Refusal(400, result.message, { [field]: result.message });
+    return result;
+  }
+
+  const syncedValues = ({ etag, lastModified }: { etag: string | null; lastModified: string | null }, at: Date) => ({
+    etag,
+    lastModified,
+    lastFetchedAt: at,
+    lastSyncedAt: at,
+    lastError: null,
+    updatedAt: at,
+  });
+
+  async function save(row: CalendarRow, target: SQL | undefined, values: Partial<CalendarRow>, events: readonly ParsedExternalEvent[] | null, at: Date): Promise<ExternalCalendar> {
+    const saved = await refusingViolations(urlConstraint, () =>
+      db.transaction(async (tx) => {
+        const [updated] = await tx.update(externalCalendars).set(values).where(target).returning();
+        if (updated && events) await writeEvents(tx, row.id, events, at);
+        return updated;
+      }),
+    );
+    return publicRow(saved ?? (await rowOf(row.id)));
+  }
+
+  async function sync(row: CalendarRow): Promise<ExternalCalendar> {
+    const sameFeed = and(eq(externalCalendars.id, row.id), eq(externalCalendars.url, row.url));
+    const syncedToday = row.lastSyncedAt !== null && utcDay(row.lastSyncedAt) === utcDay(now());
+    const result = await read(row, syncedToday ? row : {});
+    const at = now();
+    if (!result.ok) return save(row, sameFeed, { lastFetchedAt: at, lastError: result.message, updatedAt: at }, null, at);
+    return save(row, sameFeed, syncedValues(result, at), result.events, at);
+  }
+
+  function syncShared(row: CalendarRow): Promise<ExternalCalendar> {
+    const key = `${row.id}\0${row.url}`;
+    const running = syncing.get(key) ?? sync(row).finally(() => syncing.delete(key));
+    syncing.set(key, running);
+    return running;
   }
 
   return {
@@ -132,40 +225,24 @@ export function createExternalCalendarStore(db: Db, fetcher: ExternalFetcher, no
 
     async add(body) {
       if (!isRecord(body)) throw new Refusal(400, errors.bodyError);
-      const rawUrl = typeof body.url === "string" ? body.url : "";
-      const checked = normalizeExternalCalendarUrl(rawUrl);
+      const checked = normalizeExternalCalendarUrl(typeof body.url === "string" ? body.url : "");
       if (!checked.ok) throw new Refusal(400, checked.message, { url: checked.message });
       const customName = parseName(body.name);
 
       const existing = await db.select({ id: externalCalendars.id }).from(externalCalendars).where(eq(externalCalendars.url, checked.url)).limit(1);
       if (existing.length > 0) throw new Refusal(409, errors.duplicateError, { url: errors.duplicateError });
 
-      const result = await fetchAndParse(checked.url);
-      if (!result.ok) throw new Refusal(400, result.message, { url: result.message });
-      const parsed = result.notModified ? { name: null, events: [] } : result.parsed;
+      const { url, source, host } = checked;
+      const result = await readNew(checked, "url");
       const at = now();
-      const name = customName ?? parsed.name ?? checked.source;
-
       const created = await refusingViolations(urlConstraint, () =>
         db.transaction(async (tx) => {
           const [row] = await tx
             .insert(externalCalendars)
-            .values({
-              name,
-              url: checked.url,
-              source: checked.source,
-              host: checked.host,
-              etag: result.etag,
-              lastModified: result.lastModified,
-              lastFetchedAt: at,
-              lastSyncedAt: at,
-              lastError: null,
-              createdAt: at,
-              updatedAt: at,
-            })
+            .values({ name: customName || result.name || source, url, source, host, ...syncedValues(result, at), createdAt: at })
             .returning();
           if (!row) throw new Error("failed to insert external calendar");
-          await replaceEvents(tx, row.id, parsed.events, at);
+          await writeEvents(tx, row.id, result.events ?? [], at);
           return row;
         }),
       );
@@ -173,54 +250,24 @@ export function createExternalCalendarStore(db: Db, fetcher: ExternalFetcher, no
     },
 
     async update(id, body) {
-      assertId(id);
       if (!isRecord(body)) throw new Refusal(400, errors.bodyError);
-      const [existing] = await db.select().from(externalCalendars).where(eq(externalCalendars.id, id)).limit(1);
-      if (!existing) throw new Refusal(404, errors.notFoundError);
-
-      const hasUrl = typeof body.url === "string" && body.url.trim().length > 0;
+      const row = await rowOf(id);
       const customName = parseName(body.name);
+      const newUrl = typeof body.url === "string" && body.url.trim().length > 0 ? body.url : null;
 
-      if (!hasUrl) {
+      if (newUrl === null && customName !== "") {
         const at = now();
-        const nextName = customName ?? existing.name;
-        const [updated] = await db.update(externalCalendars).set({ name: nextName, updatedAt: at }).where(eq(externalCalendars.id, id)).returning();
-        if (!updated) throw new Refusal(404, errors.notFoundError);
-        return publicRow(updated);
+        return save(row, eq(externalCalendars.id, id), { name: customName ?? row.name, updatedAt: at }, null, at);
       }
 
-      const checked = normalizeExternalCalendarUrl(body.url as string);
+      const checked = normalizeExternalCalendarUrl(newUrl ?? row.url);
       if (!checked.ok) throw new Refusal(400, checked.message, { url: checked.message });
-      const result = await fetchAndParse(checked.url);
-      if (!result.ok) throw new Refusal(400, result.message, { url: result.message });
-      const parsed = result.notModified ? { name: null, events: [] } : result.parsed;
+      const { url, source, host } = checked;
+      const result = await readNew(checked, newUrl === null ? "name" : "url");
       const at = now();
-      const nextName = customName ?? (checked.url !== existing.url && parsed.name ? parsed.name : existing.name);
-
-      const updated = await refusingViolations(urlConstraint, () =>
-        db.transaction(async (tx) => {
-          const [row] = await tx
-            .update(externalCalendars)
-            .set({
-              name: nextName,
-              url: checked.url,
-              source: checked.source,
-              host: checked.host,
-              etag: result.etag,
-              lastModified: result.lastModified,
-              lastFetchedAt: at,
-              lastSyncedAt: at,
-              lastError: null,
-              updatedAt: at,
-            })
-            .where(eq(externalCalendars.id, id))
-            .returning();
-          if (!row) throw new Refusal(404, errors.notFoundError);
-          await replaceEvents(tx, row.id, parsed.events, at);
-          return row;
-        }),
-      );
-      return publicRow(updated);
+      const feedName = result.name || source;
+      const name = customName === undefined ? (url === row.url ? row.name : feedName) : customName || feedName;
+      return save(row, eq(externalCalendars.id, id), { name, url, source, host, ...syncedValues(result, at) }, result.events, at);
     },
 
     async remove(id) {
@@ -229,46 +276,14 @@ export function createExternalCalendarStore(db: Db, fetcher: ExternalFetcher, no
       if (removed.length === 0) throw new Refusal(404, errors.notFoundError);
     },
 
-    async syncOne(id) {
-      assertId(id);
-      const [existing] = await db.select().from(externalCalendars).where(eq(externalCalendars.id, id)).limit(1);
-      if (!existing) throw new Refusal(404, errors.notFoundError);
+    syncOne: async (id) => syncShared(await rowOf(id)),
 
-      const result = await fetchAndParse(existing.url, existing.etag, existing.lastModified);
-      const at = now();
-
-      if (!result.ok) {
-        const [failed] = await db.update(externalCalendars).set({ lastFetchedAt: at, lastError: result.message, updatedAt: at }).where(eq(externalCalendars.id, id)).returning();
-        if (!failed) throw new Refusal(404, errors.notFoundError);
-        return publicRow(failed);
-      }
-
-      if (result.notModified) {
-        const [unchanged] = await db
-          .update(externalCalendars)
-          .set({ etag: result.etag, lastModified: result.lastModified, lastFetchedAt: at, lastSyncedAt: at, lastError: null, updatedAt: at })
-          .where(eq(externalCalendars.id, id))
-          .returning();
-        if (!unchanged) throw new Refusal(404, errors.notFoundError);
-        return publicRow(unchanged);
-      }
-
-      const synced = await db.transaction(async (tx) => {
-        const [row] = await tx
-          .update(externalCalendars)
-          .set({ etag: result.etag, lastModified: result.lastModified, lastFetchedAt: at, lastSyncedAt: at, lastError: null, updatedAt: at })
-          .where(eq(externalCalendars.id, id))
-          .returning();
-        if (!row) throw new Refusal(404, errors.notFoundError);
-        await replaceEvents(tx, row.id, result.parsed.events, at);
-        return row;
-      });
-      return publicRow(synced);
-    },
-
-    async syncAll() {
-      const rows = await db.select({ id: externalCalendars.id }).from(externalCalendars);
-      await Promise.allSettled(rows.map(({ id }) => this.syncOne(id)));
+    async syncAll(onError) {
+      const rows = await db
+        .select()
+        .from(externalCalendars)
+        .where(or(isNull(externalCalendars.lastFetchedAt), lt(externalCalendars.lastFetchedAt, new Date(now().getTime() - freshMs))));
+      await Promise.all(rows.map((row) => syncShared(row).catch(onError)));
     },
 
     async busyInRange(range) {
@@ -295,7 +310,7 @@ export function createExternalCalendarStore(db: Db, fetcher: ExternalFetcher, no
         .innerJoin(externalCalendars, eq(externalCalendars.id, externalCalendarEvents.calendarId))
         .where(
           or(
-            and(eq(externalCalendarEvents.allDay, false), lt(externalCalendarEvents.startAt, end), gt(externalCalendarEvents.endAt, start)),
+            and(eq(externalCalendarEvents.allDay, false), lt(externalCalendarEvents.startAt, end), or(gt(externalCalendarEvents.endAt, start), gte(externalCalendarEvents.startAt, start))),
             and(eq(externalCalendarEvents.allDay, true), lt(externalCalendarEvents.startAt, toUtc), gt(externalCalendarEvents.endAt, fromUtc)),
           ),
         );

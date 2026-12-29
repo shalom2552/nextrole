@@ -16,7 +16,7 @@ import { DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog
 import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
 import { useToday } from "../hooks/use-today";
-import { useAddExternalCalendar, useExternalCalendars, useRemoveExternalCalendar, useSyncExternalCalendar, useUpdateExternalCalendar } from "./external-api";
+import { useAddExternalCalendar, useExternalCalendars, useRemoveExternalCalendar, useSyncExternalCalendars, useUpdateExternalCalendar } from "./external-api";
 
 const words = copy.app.settings.calendar.connected;
 
@@ -24,7 +24,6 @@ type EditingState = { mode: "add" } | { mode: "edit"; calendar: ExternalCalendar
 
 export function ExternalCalendarsGroup() {
   const calendars = useExternalCalendars();
-  const sync = useSyncExternalCalendar();
   const remove = useRemoveExternalCalendar();
   const [editing, setEditing] = useState<EditingState | null>(null);
   const [removing, setRemoving] = useState<ExternalCalendar | null>(null);
@@ -42,14 +41,7 @@ export function ExternalCalendarsGroup() {
           {(list) => (
             <>
               {list.map((calendar) => (
-                <ConnectedCalendarRow
-                  key={calendar.id}
-                  calendar={calendar}
-                  syncing={sync.isPending && sync.variables === calendar.id}
-                  onSync={() => sync.mutate(calendar.id)}
-                  onEdit={() => setEditing({ mode: "edit", calendar })}
-                  onRemove={() => openRemove(calendar)}
-                />
+                <ConnectedCalendarRow key={calendar.id} calendar={calendar} onEdit={() => setEditing({ mode: "edit", calendar })} onRemove={() => openRemove(calendar)} />
               ))}
               <CardFootRow label={words.add} onClick={() => setEditing({ mode: "add" })} />
             </>
@@ -84,30 +76,37 @@ export function ExternalCalendarsGroup() {
 
 interface ConnectedCalendarRowProps {
   calendar: ExternalCalendar;
-  syncing: boolean;
-  onSync: () => void;
   onEdit: () => void;
   onRemove: () => void;
 }
 
-function ConnectedCalendarRow({ calendar, syncing, onSync, onEdit, onRemove }: ConnectedCalendarRowProps) {
+function ConnectedCalendarRow({ calendar, onEdit, onRemove }: ConnectedCalendarRowProps) {
   const today = useToday();
-  const syncedText = calendar.lastSyncedAt ? copy.calendar.syncedAt(readDate(calendar.lastSyncedAt, today, { time: true })) : words.neverSynced;
-  const meta = calendar.source === calendar.host ? calendar.host : `${calendar.source} · ${calendar.host}`;
+  const sync = useSyncExternalCalendars();
+  const syncedText = calendar.lastSyncedAt ? copy.calendar.syncedAt(readDate(calendar.lastSyncedAt, today, { time: true })) : copy.calendar.notSynced;
+  const meta = [...new Set([calendar.source, calendar.host]), syncedText].join(copy.common.separator);
 
   return (
     <SettingRow
       label={calendar.name}
       description={
         <span className="flex flex-col gap-chips">
-          <span>{`${meta} · ${syncedText}`}</span>
+          <span>{meta}</span>
           {calendar.lastError && <span className="text-destructive">{calendar.lastError}</span>}
         </span>
       }
       layout="inline-fixed"
     >
       <div className="flex items-center gap-buttons">
-        <IconButton label={words.syncNow} tooltip={words.syncNow} icon={<SyncIcon syncing={syncing} />} variant="outline" size="icon" disabled={syncing} onClick={onSync} />
+        <IconButton
+          label={words.syncNow}
+          tooltip={words.syncNow}
+          icon={<SyncIcon syncing={sync.isPending} />}
+          variant="outline"
+          size="icon"
+          disabled={sync.isPending}
+          onClick={() => sync.mutate([calendar.id])}
+        />
         <MoreMenu
           actions={[
             { label: words.edit, icon: PencilIcon, onClick: onEdit },
@@ -166,7 +165,7 @@ function CalendarFormBody({ editing, onDone }: { editing: EditingState; onDone: 
       if (isEdit) {
         await update.mutateAsync({
           id: editing.calendar.id,
-          patch: { ...(trimmedName.length > 0 && { name: trimmedName }), ...(trimmedUrl.length > 0 && { url: trimmedUrl }) },
+          patch: { name: trimmedName, ...(trimmedUrl.length > 0 && { url: trimmedUrl }) },
         });
       } else {
         await add.mutateAsync({ url: trimmedUrl, ...(trimmedName.length > 0 && { name: trimmedName }) });

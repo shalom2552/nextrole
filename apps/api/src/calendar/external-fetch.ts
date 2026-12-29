@@ -1,6 +1,9 @@
-import { lookup as dnsLookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import type { IncomingMessage, OutgoingHttpHeaders } from "node:http";
+import { request as httpsRequest } from "node:https";
+import type { LookupFunction } from "node:net";
+import { addAbortSignal, type Readable } from "node:stream";
 import { copy, normalizeExternalCalendarUrl } from "@nextrole/shared";
+import { isPrivateHost, PrivateAddressError, publicLookup, type Resolve } from "../network.js";
 
 export interface ExternalFetchOptions {
   etag?: string | null;
@@ -14,9 +17,13 @@ export type ExternalFetchResult =
 
 export type ExternalFetcher = (url: string, options: ExternalFetchOptions) => Promise<ExternalFetchResult>;
 
+export type FeedResponse = Readable & Pick<IncomingMessage, "statusCode" | "headers">;
+
+export type FeedRequest = (url: string, options: { headers: OutgoingHttpHeaders; signal: AbortSignal; lookup: LookupFunction }) => Promise<FeedResponse>;
+
 export interface FetcherDependencies {
-  lookup?: (hostname: string) => Promise<{ address: string; family: number }[]>;
-  fetchImpl?: typeof fetch;
+  resolve?: Resolve;
+  request?: FeedRequest;
   timeoutMs?: number;
   maxBytes?: number;
   maxRedirects?: number;
@@ -28,144 +35,76 @@ const defaultMaxRedirects = 3;
 const redirectStatuses = new Set([301, 302, 303, 307, 308]);
 const errors = copy.server.externalCalendar;
 
-function isPrivateIpv4(ip: string): boolean {
-  const parts = ip.split(".").map(Number);
-  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return true;
-  const [a = 0, b = 0] = parts;
-  if (a === 0 || a === 10 || a === 127) return true;
-  if (a === 100 && b >= 64 && b <= 127) return true;
-  if (a === 169 && b === 254) return true;
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 198 && (b === 18 || b === 19)) return true;
-  if (a >= 224) return true;
-  return false;
-}
+const requestFeed: FeedRequest = (url, options) =>
+  new Promise((resolve, reject) => {
+    httpsRequest(url, { ...options, agent: false }, resolve)
+      .on("error", reject)
+      .end();
+  });
 
-export function isPublicIp(address: string): boolean {
-  const cleaned = address.toLowerCase().replace(/^\[|\]$/g, "");
-  const version = isIP(cleaned);
-  if (version === 4) return !isPrivateIpv4(cleaned);
-  if (version !== 6) return false;
-  if (cleaned === "::" || cleaned === "::1") return false;
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(cleaned);
-  if (mapped?.[1]) return !isPrivateIpv4(mapped[1]);
-  const first = cleaned.split(":")[0] ?? "";
-  if (first.startsWith("fc") || first.startsWith("fd") || first.startsWith("fe8") || first.startsWith("fe9") || first.startsWith("fea") || first.startsWith("feb") || first.startsWith("ff")) {
-    return false;
-  }
-  return true;
-}
-
-async function assertPublicHost(hostname: string, lookup: (host: string) => Promise<{ address: string; family: number }[]>): Promise<{ ok: true } | { ok: false; message: string }> {
-  const bare = hostname.replace(/^\[|\]$/g, "").toLowerCase();
-  if (bare === "localhost" || bare.endsWith(".localhost") || bare.endsWith(".local") || bare.endsWith(".internal")) {
-    return { ok: false, message: errors.urlPrivateError };
-  }
-  if (isIP(bare) !== 0) {
-    return isPublicIp(bare) ? { ok: true } : { ok: false, message: errors.urlPrivateError };
-  }
-  let records: { address: string; family: number }[];
-  try {
-    records = await lookup(bare);
-  } catch {
-    return { ok: false, message: errors.unreachableError };
-  }
-  if (records.length === 0) return { ok: false, message: errors.unreachableError };
-  if (!records.every((record) => isPublicIp(record.address))) return { ok: false, message: errors.urlPrivateError };
-  return { ok: true };
-}
-
-async function readBodyCapped(response: Response, maxBytes: number): Promise<{ ok: true; text: string } | { ok: false; message: string }> {
-  const contentLength = response.headers.get("content-length");
-  if (contentLength !== null && Number(contentLength) > maxBytes) return { ok: false, message: errors.tooLargeError };
-  if (!response.body) return { ok: true, text: "" };
-  const reader = response.body.getReader();
+async function readCapped(response: FeedResponse, maxBytes: number): Promise<string | null> {
+  if (Number(response.headers["content-length"]) > maxBytes) return null;
   const chunks: Uint8Array[] = [];
   let total = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel();
-        return { ok: false, message: errors.tooLargeError };
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
+  for await (const chunk of response as AsyncIterable<Uint8Array>) {
+    total += chunk.byteLength;
+    if (total > maxBytes) return null;
+    chunks.push(chunk);
   }
-  const merged = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return { ok: true, text: new TextDecoder("utf-8").decode(merged) };
+  return new TextDecoder("utf-8").decode(Buffer.concat(chunks));
 }
 
 export function createExternalFetcher({
-  lookup = (host) => dnsLookup(host, { all: true }),
-  fetchImpl = fetch,
+  resolve,
+  request = requestFeed,
   timeoutMs = defaultTimeoutMs,
   maxBytes = defaultMaxBytes,
   maxRedirects = defaultMaxRedirects,
 }: FetcherDependencies = {}): ExternalFetcher {
-  return async (rawUrl, { etag, lastModified }) => {
+  const lookup = publicLookup(resolve);
+
+  async function follow(rawUrl: string, { etag, lastModified }: ExternalFetchOptions, signal: AbortSignal): Promise<ExternalFetchResult> {
     let current = rawUrl;
     for (let hop = 0; hop <= maxRedirects; hop++) {
       const checked = normalizeExternalCalendarUrl(current);
       if (!checked.ok) return { ok: false, message: checked.message };
-      const parsed = new URL(checked.url);
-      const hostOk = await assertPublicHost(parsed.hostname, lookup);
-      if (!hostOk.ok) return hostOk;
+      if (isPrivateHost(checked.host)) return { ok: false, message: errors.urlPrivateError };
 
-      const headers = new Headers({ accept: ["text/calendar", "text/plain", "*/*"].join(", ") });
-      if (hop === 0) {
-        if (etag) headers.set("if-none-match", etag);
-        if (lastModified) headers.set("if-modified-since", lastModified);
-      }
+      const headers: OutgoingHttpHeaders = { accept: "text/calendar, text/plain, */*", "accept-encoding": "identity", "user-agent": copy.app.appName };
+      if (hop === 0 && etag) headers["if-none-match"] = etag;
+      if (hop === 0 && lastModified) headers["if-modified-since"] = lastModified;
 
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      let response: Response;
+      const response = addAbortSignal(signal, await request(checked.url, { headers, signal, lookup }));
       try {
-        response = await fetchImpl(checked.url, { method: "GET", headers, redirect: "manual", signal: controller.signal });
-      } catch (error) {
-        if (error instanceof Error && error.name === "AbortError") return { ok: false, message: errors.timeoutError };
-        return { ok: false, message: errors.unreachableError };
-      } finally {
-        clearTimeout(timer);
-      }
-
-      if (redirectStatuses.has(response.status)) {
-        const location = response.headers.get("location");
-        if (!location) return { ok: false, message: errors.httpError(response.status) };
-        if (hop === maxRedirects) return { ok: false, message: errors.redirectError };
-        try {
+        const status = response.statusCode ?? 0;
+        if (redirectStatuses.has(status)) {
+          const { location } = response.headers;
+          if (!location) return { ok: false, message: errors.httpError(status) };
+          if (!URL.canParse(location, checked.url)) return { ok: false, message: errors.redirectUrlError };
           current = new URL(location, checked.url).toString();
-        } catch {
-          return { ok: false, message: errors.redirectUrlError };
+          continue;
         }
-        continue;
-      }
 
-      const nextEtag = response.headers.get("etag") ?? etag ?? null;
-      const nextLastModified = response.headers.get("last-modified") ?? lastModified ?? null;
+        const next = { etag: response.headers.etag ?? null, lastModified: response.headers["last-modified"] ?? null };
+        if (status === 304) return { ok: true, notModified: true, etag: next.etag ?? etag ?? null, lastModified: next.lastModified ?? lastModified ?? null };
+        if (status < 200 || status >= 300) return { ok: false, message: errors.httpError(status) };
 
-      if (response.status === 304) {
-        return { ok: true, notModified: true, etag: nextEtag, lastModified: nextLastModified };
+        const body = await readCapped(response, maxBytes);
+        return body === null ? { ok: false, message: errors.tooLargeError } : { ok: true, notModified: false, body, ...next };
+      } finally {
+        response.destroy();
       }
-      if (!response.ok) {
-        return { ok: false, message: errors.httpError(response.status) };
-      }
-
-      const body = await readBodyCapped(response, maxBytes);
-      if (!body.ok) return body;
-      return { ok: true, notModified: false, body: body.text, etag: nextEtag, lastModified: nextLastModified };
     }
     return { ok: false, message: errors.redirectError };
+  }
+
+  return async (url, options) => {
+    const signal = AbortSignal.timeout(timeoutMs);
+    try {
+      return await follow(url, options, signal);
+    } catch (error) {
+      if (error instanceof PrivateAddressError) return { ok: false, message: errors.urlPrivateError };
+      return { ok: false, message: signal.aborted ? errors.timeoutError : errors.unreachableError };
+    }
   };
 }

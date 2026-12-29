@@ -32,7 +32,7 @@ Traps in Docker, compose, Vite, TypeScript config, the service worker, Tailscale
 
 ## Service worker and PWA
 
-- The service worker answers navigations with `index.html`: a new non-SPA path prefix goes in `navigateFallbackDenylist`, beside `/api/`.
+- The service worker answers navigations with `index.html`: a new non-SPA path prefix goes in the `denylist` in `apps/web/src/sw.ts`, beside `/api/`.
 - The dev service worker precaches `index.html` once per `web-dev` start: an `index.html` edit shows only after `docker compose restart web-dev` and one reload.
 - Icons are generated from `apps/web/public/icon.svg` at serve time (`pwaAssets`): commit no PNGs.
 - The CSP omits `upgrade-insecure-requests` (`apps/api/src/security.ts`): over plain http it would send the page's scripts to `https://api:3000`.

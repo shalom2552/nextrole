@@ -7,7 +7,7 @@ import { datedRoutes } from "./calendar/dated.js";
 import { createExternalFetcher, type ExternalFetcher } from "./calendar/external-fetch.js";
 import { externalCalendarRoutes } from "./calendar/external-routes.js";
 import { createExternalCalendarStore } from "./calendar/external-store.js";
-import { createExternalCalendarSyncer, setExternalCalendarSyncer } from "./calendar/external-sync.js";
+import { createExternalCalendarSyncer } from "./calendar/external-sync.js";
 import { occurrenceRoutes } from "./calendar/occurrences.js";
 import { routineRoutes } from "./calendar/routine.js";
 import { todayRoutes } from "./calendar/today.js";
@@ -56,7 +56,7 @@ import { mentionRoutes } from "./mentions/routes.js";
 import { noteChoiceRoutes } from "./notes/choices.js";
 import { reminderLoader, reminderRoutes } from "./notes/reminders.js";
 import { notificationFacts } from "./notifications/facts.js";
-import { createPushDispatcher, setPushDispatcher } from "./notifications/push-dispatcher.js";
+import { createPushDispatcher } from "./notifications/push-dispatcher.js";
 import { pushRoutes } from "./notifications/push-routes.js";
 import { createWebPushSender, type PushSender } from "./notifications/push-sender.js";
 import { createPushStore } from "./notifications/push-store.js";
@@ -183,9 +183,8 @@ export function buildApp(
   const reminders = reminderLoader(parts.entities);
   app.register(reminderRoutes(database.db, parts.entities));
   app.register(datedRoutes(database.db, { registrations: parts.entities, stores: entities, links: relations.links, now }));
-  const externalCalendarStore = createExternalCalendarStore(database.db, externalFetcher, now);
-  const externalCalendarSyncer = createExternalCalendarSyncer(externalCalendarStore, (error) => app.log.warn({ err: error }, "external calendar sync failed"));
-  setExternalCalendarSyncer(app, externalCalendarSyncer);
+  const externalCalendarStore = createExternalCalendarStore(database.db, externalFetcher, now, (host, events) => app.log.warn({ host, events }, "external calendar events skipped"));
+  const externalCalendarSyncer = createExternalCalendarSyncer(database.db, externalCalendarStore, (error) => app.log.warn({ err: error }, "external calendar sync failed"));
   app.register(externalCalendarRoutes(externalCalendarStore));
   app.register(todayRoutes(database.db, { registrations: parts.entities, stores: entities, links: relations.links }));
   app.register(occurrenceRoutes(database.db, parts.entities, entities, journal, now));
@@ -194,10 +193,15 @@ export function buildApp(
   app.register(notificationRoutes(database.db, createNotificationStore(facts, now)));
   const pushStore = createPushStore(facts, pushSender, now);
   const pushDispatcher = createPushDispatcher(database.db, pushStore, pushSender, now, (error) => app.log.warn({ err: error }, "push dispatch failed"));
-  setPushDispatcher(app, pushDispatcher);
+  app.decorate("pushDispatcher", pushDispatcher);
   app.register(pushRoutes(database.db, pushStore, pushDispatcher));
   app.addHook("onResponse", (request, reply, done) => {
     if (!readMethods.has(request.method) && reply.statusCode < 400) pushDispatcher.wake();
+    done();
+  });
+  app.addHook("onListen", (done) => {
+    pushDispatcher.start();
+    externalCalendarSyncer.start();
     done();
   });
   app.addHook("onClose", (_instance, done) => {

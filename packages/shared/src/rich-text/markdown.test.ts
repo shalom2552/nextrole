@@ -96,3 +96,72 @@ test("unsafe links in markdown are stripped to plain text so the document stays 
   expect(JSON.stringify(doc)).not.toContain("javascript:");
   expect(JSON.stringify(doc)).toContain("https://acme.example");
 });
+
+const paragraph = (...content: RichTextDoc[]): RichTextDoc => ({ type: "paragraph", content });
+const text = (value: string): RichTextDoc => ({ type: "text", text: value });
+const docOf = (...content: RichTextDoc[]): RichTextDoc => ({ type: "doc", content });
+const link = (value: string, href: string): RichTextDoc => ({ type: "text", text: value, marks: [{ type: "link", attrs: { href } }] });
+
+const stored = (doc: RichTextDoc | null) => {
+  const parsed = parseRichText("Notes", doc);
+  return parsed.ok ? parsed.value : undefined;
+};
+
+test("ordinary text is written as it reads", () => {
+  for (const line of ["AT&T, R&D and Q&A", "5 < 6 > 4", "snake_case_word", "a #1 role - paid", "Call at 9:30."]) expect(richTextToMarkdown(docOf(paragraph(text(line))))).toBe(line);
+});
+
+test("a link shown as its address is written as the address, and comes back a link", () => {
+  const doc = docOf(paragraph(text("See "), link("https://acme.example/a_b", "https://acme.example/a_b"), text(" today")));
+
+  expect(richTextToMarkdown(doc)).toBe("See https://acme.example/a_b today");
+  expect(stored(markdownToRichText(richTextToMarkdown(doc)))).toEqual(stored(doc));
+});
+
+test.each([
+  "# Not a heading",
+  "- not a list",
+  "+ not a list",
+  "1. not a list",
+  "2) not a list",
+  "> not a quote",
+  "---",
+  "===",
+  "-",
+  "a &amp; b",
+  "<b>x</b> <!-- y -->",
+  "*x* _y_ `z` [a](b) ~~c~~",
+  "C:\\new\\<b>",
+  "\\&amp;",
+])("text that looks like markdown stays text through export and import: %s", (line) => {
+  const doc = docOf(paragraph(text("Before")), paragraph(text(line)), { type: "bulletList", content: [{ type: "listItem", content: [paragraph(text(line))] }] });
+
+  expect(stored(markdownToRichText(richTextToMarkdown(doc)))).toEqual(stored(doc));
+});
+
+test("line breaks inside a paragraph survive export and import", () => {
+  const out = richTextToMarkdown(docOf(paragraph(text("one\n- two\n==="))));
+
+  expect(stored(markdownToRichText(out, { joinsLines: true }))).toEqual(stored(docOf(paragraph(text("one"), { type: "hardBreak" }, text("- two"), { type: "hardBreak" }, text("===")))));
+});
+
+test("a code block that holds a fence comes back whole", () => {
+  const doc = docOf({ type: "codeBlock", attrs: { language: "md" }, content: [text("```\nx & <y>\n```")] }, paragraph(text("after")));
+
+  expect(stored(markdownToRichText(richTextToMarkdown(doc)))).toEqual(stored(doc));
+});
+
+test("a table is still a table after import and export", () => {
+  const table = ["| Role | Pay |", "| --- | --- |", "| **Staff** | 200k |"];
+
+  const out = richTextToMarkdown(markdownToRichText(["Before", "", ...table, "", "After"].join("\n")));
+
+  expect(out.split("\n").map((line) => line.trimEnd())).toEqual(["Before", "", ...table, "", "After"]);
+});
+
+test("an import joins wrapped lines, and leaves code and hard breaks alone", () => {
+  const source = "wrapped at\na **short\nwidth**  \nnew line\n\n- item\n  goes on\n\n```\na\nb\n```";
+
+  expect(stored(markdownToRichText(source, { joinsLines: true }))?.text).toBe("wrapped at a short width\nnew line\nitem goes on\na\nb");
+  expect(stored(markdownToRichText("one\ntwo"))?.text).toBe("one\ntwo");
+});

@@ -293,7 +293,7 @@ test("on a phone the record side panel stays visible below the body with no divi
   expect(screen.queryByRole("button", { name: copy.common.components.record.showPanel })).toBeNull();
 });
 
-test("on wide screens toggling the record side panel animates out until animationend and animates back in, without sliding on initial load", async () => {
+test("on wide screens toggling the record side panel fades out until its transition ends and fades back in, without sliding on initial load", async () => {
   window.innerWidth = desktopWidth;
   panelBeside();
   Object.defineProperty(HTMLElement.prototype, "getAnimations", { configurable: true, value: () => [{} as Animation] });
@@ -308,7 +308,8 @@ test("on wide screens toggling the record side panel animates out until animatio
     expect(closing?.dataset.state).toBe("closed");
     expect(closing?.hasAttribute("inert")).toBe(true);
 
-    fireEvent(closing as HTMLElement, new Event("webkitAnimationEnd", { bubbles: true }));
+    Object.defineProperty(HTMLElement.prototype, "getAnimations", { configurable: true, value: () => [] });
+    fireEvent.transitionEnd(closing as HTMLElement);
     expect(document.querySelector('[data-slot="record-panel"]')).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: copy.common.components.record.showPanel }));
@@ -318,4 +319,30 @@ test("on wide screens toggling the record side panel animates out until animatio
   } finally {
     Reflect.deleteProperty(HTMLElement.prototype, "getAnimations");
   }
+});
+
+test("a record opened with its side panel closed never draws the panel, even where a leaving one would fade", async () => {
+  window.innerWidth = desktopWidth;
+  panelBeside();
+  localStorage.setItem("nextrole:record-panel", "closed");
+  Object.defineProperty(HTMLElement.prototype, "getAnimations", { configurable: true, value: () => [{} as Animation] });
+  try {
+    renderRecordWithPanel();
+    await screen.findByRole("button", { name: copy.common.components.record.showPanel });
+    expect(document.querySelector('[data-slot="record-panel"]')).toBeNull();
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, "getAnimations");
+  }
+});
+
+test("a mouse press on the side panel's toggle leaves focus on it", async () => {
+  window.innerWidth = desktopWidth;
+  panelBeside();
+  renderRecordWithPanel();
+  const toggle = await screen.findByRole("button", { name: copy.common.components.record.hidePanel });
+
+  act(() => toggle.focus());
+  fireEvent.click(toggle, { detail: 1 });
+
+  expect(document.activeElement).toBe(await screen.findByRole("button", { name: copy.common.components.record.showPanel }));
 });

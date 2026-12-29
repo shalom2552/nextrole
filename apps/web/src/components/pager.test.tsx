@@ -598,6 +598,10 @@ test("a finger that lands between a slide's end and the new page keeps its place
   vi.restoreAllMocks();
   shown.rerender(<Host at={2} goStep={goStep} />);
   expect(trackOf(shown).style.translate).toBe("20px");
+  expect(surface.hasAttribute("data-paging")).toBe(true);
+  pointer("pointerUp", window, 320, 3000);
+  finish(runs.at(-1));
+  expect(surface.hasAttribute("data-paging")).toBe(false);
 });
 
 test("the settled page trails the shown one, so neighbors can be drawn after it", () => {

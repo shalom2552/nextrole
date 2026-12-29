@@ -187,6 +187,42 @@ test("Organizations offers Calendar view only once a custom date field exists", 
   expect(within(screen.getByRole("group", { name: "Tuesday, December 15" })).getByRole("button", { name: /Beta/ })).toBeDefined();
 });
 
+test("a search with no match says so and offers to clear it", async () => {
+  serveType("interactions", [interaction(1, "2026-12-08T14:00:00.000Z")]);
+  await openAddress("/interactions?type=calendar&q=zzznothing");
+  await screen.findByText(copy.lists.empty.noMatches);
+  fireEvent.click(screen.getByText(copy.lists.empty.clear("search")));
+  expect(await screen.findByRole("region", { name: "December 2026" })).toBeDefined();
+});
+
+test("opening a day keeps the saved view clean and the keyboard's place, there and back", async () => {
+  const saved = testView(1, { name: "Talks", entityType: "interactions", state: { ...defaultListState(interactionType), viewType: "calendar", calendarMode: "month" } });
+  serveType("interactions", [interaction(1, "2026-12-08T14:00:00.000Z")], [saved]);
+  await openAddress(`/interactions?view=${saved.id}`);
+  expect(await screen.findByRole("region", { name: "December 2026" })).toBeDefined();
+
+  const date = within(screen.getByRole("group", { name: "Tuesday, December 8" })).getByRole("button", { name: "Tuesday, December 8" });
+  date.focus();
+  fireEvent.click(date);
+  expect(await screen.findByRole("region", { name: "Tuesday, December 8" })).toBeDefined();
+  await waitFor(() => expect(document.activeElement?.getAttribute("data-slot")).toBe("calendar-day-summary"));
+  expect(screen.getByRole("radio", { name: copy.calendar.dayView }).getAttribute("aria-checked")).toBe("true");
+  expect(screen.queryByRole("button", { name: copy.lists.views.saveAs })).toBeNull();
+  expect(views.views[0]?.state.calendarMode).toBe("month");
+
+  window.history.back();
+  expect(await screen.findByRole("region", { name: "December 2026" })).toBeDefined();
+  await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Tuesday, December 8"));
+});
+
+test("after opening a day, picking Month shows the month again", async () => {
+  serveType("interactions", [interaction(1, "2026-12-08T14:00:00.000Z")]);
+  await openAddress("/interactions?type=calendar&day=2026-12-08&drilled=true");
+  expect(await screen.findByRole("region", { name: "Tuesday, December 8" })).toBeDefined();
+  fireEvent.click(screen.getByRole("radio", { name: copy.calendar.monthView }));
+  expect(await screen.findByRole("region", { name: "December 2026" })).toBeDefined();
+});
+
 test("a saved Calendar view restores its date field and mode when opened", async () => {
   const saved = testView(1, {
     name: "Deadlines",

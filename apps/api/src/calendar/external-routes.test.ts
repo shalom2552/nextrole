@@ -1,7 +1,9 @@
 import { copy, deleteRecordsPath, exportPath, externalBusyQuery, externalCalendarPath, externalCalendarSyncPath, externalCalendarsPath, resetPath } from "@nextrole/shared";
 import { afterEach, describe, expect, test } from "vitest";
+import { runAlone } from "../db/run-alone.js";
 import { countStatements, createTestApp, type TestApp } from "../test-app.js";
 import type { ExternalFetcher } from "./external-fetch.js";
+import { createExternalCalendarStore } from "./external-store.js";
 
 const secretUrl = "https://calendar.google.com/calendar/ical/me%40example.com/private-supersecret123/basic.ics";
 const secondUrl = "webcal://p42-caldav.icloud.com/published/2/another-secret-token";
@@ -161,6 +163,108 @@ describe("connected calendar routes", () => {
     const reset = await app.inject({ method: "POST", url: resetPath, payload: {} });
     expect(reset.statusCode).toBe(200);
     expect((await app.inject({ method: "GET", url: externalCalendarsPath })).json().items).toHaveLength(0);
+  });
+
+  const range = { from: "2026-12-07", to: "2026-12-13", timeZone: "UTC", weekStart: "monday" as const };
+  const feedOf = (...events: string[][]) => ["BEGIN:VCALENDAR", "X-WR-CALNAME:Feed Name", ...events.flatMap((lines) => ["BEGIN:VEVENT", ...lines, "END:VEVENT"]), "END:VCALENDAR"].join("\r\n");
+  const eventsIn = async (app: TestApp["app"], days: { from: string; to: string } = range) =>
+    (await app.inject({ url: externalBusyQuery({ ...range, ...days }) })).json().items as { id: string; title: string; startAt: string }[];
+  const connect = async (app: TestApp["app"], url = secretUrl) => (await app.inject({ method: "POST", url: externalCalendarsPath, payload: { url } })).json().data.id as string;
+  const syncOne = (app: TestApp["app"], id: string) => app.inject({ method: "POST", url: externalCalendarSyncPath(id), payload: {} });
+
+  test("a feed that never changes is still read in full once a day, so its repeats do not run out", async () => {
+    let at = new Date("2026-12-10T12:00:00.000Z");
+    const body = feedOf(["UID:w", "SUMMARY:Weekly", "DTSTART:20261207T100000Z", "DURATION:PT1H", "RRULE:FREQ=WEEKLY"]);
+    const { app } = await start(
+      async (_url, { etag }) => (etag ? { ok: true, notModified: true, etag, lastModified: null } : { ok: true, notModified: false, body, etag: '"same"', lastModified: null }),
+      () => at,
+    );
+    const id = await connect(app);
+    at = new Date("2027-07-01T12:00:00.000Z");
+    await syncOne(app, id);
+    expect(await eventsIn(app, { from: "2027-06-28", to: "2027-07-04" })).toHaveLength(1);
+    await syncOne(app, id);
+    expect(await eventsIn(app, { from: "2027-06-28", to: "2027-07-04" })).toHaveLength(1);
+  });
+
+  test("a sync writes only what changed, so an event keeps its id through a rename or a new time", async () => {
+    const same = ["UID:same", "SUMMARY:Same", "DTSTART:20261208T100000Z", "DURATION:PT1H"];
+    let body = feedOf(same, ["UID:moves", "SUMMARY:Before", "DTSTART:20261209T100000Z", "DURATION:PT1H"], ["UID:gone", "SUMMARY:Gone", "DTSTART:20261210T100000Z"]);
+    const { app } = await start(async () => ({ ok: true, notModified: false, body, etag: null, lastModified: null }));
+    const id = await connect(app);
+    const before = await eventsIn(app);
+    expect(before.map(({ title }) => title)).toEqual(["Same", "Before", "Gone"]);
+
+    body = feedOf(same, ["UID:moves", "SUMMARY:After", "DTSTART:20261209T140000Z", "DURATION:PT1H"], ["UID:new", "SUMMARY:New", "DTSTART:20261211T100000Z"]);
+    await syncOne(app, id);
+    const after = await eventsIn(app);
+    expect(after.map(({ title }) => title)).toEqual(["Same", "After", "New"]);
+    expect(after.slice(0, 2).map((event) => event.id)).toEqual(before.slice(0, 2).map((event) => event.id));
+    expect(after[1]?.startAt).toBe("2026-12-09T14:00:00.000Z");
+  });
+
+  test("a sync that is still reading the old address does not write over a new one", async () => {
+    let release = () => {};
+    let reading = () => {};
+    const started = new Promise<void>((resolve) => {
+      reading = resolve;
+    });
+    let hold = false;
+    const { app } = await start(async (url) => {
+      const old = url === secretUrl;
+      if (old && hold) {
+        reading();
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      }
+      return { ok: true, notModified: false, body: feedOf(["UID:a", `SUMMARY:${old ? "Old" : "New"}`, "DTSTART:20261208T100000Z"]), etag: null, lastModified: null };
+    });
+    const id = await connect(app);
+    hold = true;
+    const syncing = syncOne(app, id).then((response) => response);
+    await started;
+    const replaced = await app.inject({ method: "PATCH", url: externalCalendarPath(id), payload: { url: "https://new.example/cal.ics" } });
+    expect(replaced.statusCode).toBe(200);
+    release();
+    expect((await syncing).json().data.host).toBe("new.example");
+    expect((await eventsIn(app)).map(({ title }) => title)).toEqual(["New"]);
+  });
+
+  test("an emptied name goes back to the feed's own", async () => {
+    const { app } = await start(async () => ({ ok: true, notModified: false, body: feedOf(), etag: null, lastModified: null }));
+    const id = await connect(app);
+    const rename = async (name: string) => (await app.inject({ method: "PATCH", url: externalCalendarPath(id), payload: { name } })).json().data.name;
+    expect(await rename("Home")).toBe("Home");
+    expect(await rename(" ")).toBe("Feed Name");
+  });
+
+  test("the background sync leaves out feeds just read, runs once at a time, and reports a feed that breaks", async () => {
+    let at = new Date("2026-12-10T12:00:00.000Z");
+    const reads: string[] = [];
+    let breaks = false;
+    const fetcher: ExternalFetcher = async (url) => {
+      reads.push(url);
+      if (breaks && url === secretUrl) throw new Error("broken");
+      return { ok: true, notModified: false, body: feedOf(), etag: null, lastModified: null };
+    };
+    const { app, database } = await start(fetcher, () => at);
+    await connect(app);
+    await connect(app, "https://second.example/cal.ics");
+    const store = createExternalCalendarStore(database.db, fetcher, () => at);
+    const errors: unknown[] = [];
+    reads.length = 0;
+    await store.syncAll((error) => errors.push(error));
+    expect(reads).toEqual([]);
+
+    at = new Date(at.getTime() + 15 * 60_000);
+    breaks = true;
+    await store.syncAll((error) => errors.push(error));
+    expect(reads).toHaveLength(2);
+    expect(errors).toHaveLength(1);
+
+    const inner = await runAlone(database.db, "job", () => runAlone(database.db, "job", async () => "ran twice"));
+    expect(inner).toBeUndefined();
   });
 
   test("refuses duplicate URLs and unreachable URLs at the field", async () => {

@@ -20,6 +20,7 @@ export interface GridDragOptions {
   canResize?: ((item: DatedItem) => boolean) | undefined;
   canDraft?: boolean | undefined;
   canLand?: ((item: DatedItem, day: string) => boolean) | undefined;
+  tightMinutes: number;
   onLift: () => () => void;
   onHeld: (id: string | null) => void;
 }
@@ -166,7 +167,7 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
   const ghost = parts.ghost.current;
   const scroller = parts.scroller.current;
   if (!ghost || !scroller) return null;
-  const { days, dayLabel, snap, timeZone, canLand } = options;
+  const { days, dayLabel, snap, timeZone, canLand, tightMinutes } = options;
   const columns = [...grid.querySelectorAll<HTMLElement>("fieldset[data-day]")].filter((column) => !column.closest("[inert]"));
   const index = days.indexOf(aim.day);
   if (columns.length !== days.length || index < 0) return null;
@@ -236,6 +237,7 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
     if (length !== shownMinutes) {
       shownMinutes = length;
       ghost.style.setProperty("--item-minutes", `${length}`);
+      ghost.toggleAttribute("data-tight", length < tightMinutes);
     }
     if (column !== width) {
       width = column;

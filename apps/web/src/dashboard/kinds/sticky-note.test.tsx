@@ -110,6 +110,16 @@ test("an edit saves nothing while typing, then one write to the Note's text on b
   expect(api.dashboard.writes).toEqual([]);
 });
 
+test("a checkbox ticked without entering the text saves at once", async () => {
+  const task: RichTextDoc = { type: "taskItem", attrs: { checked: false }, content: paragraphs("Send CV").content };
+  const api = await openDashboard([sticky(20, { note: salary.id })], [{ ...salary, values: { ...salary.values, body: { type: "doc", content: [{ type: "taskList", content: [task] }] } } }]);
+
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Send CV" }));
+
+  await waitFor(() => expect(noteWrites(api)).toHaveLength(1));
+  expect(sentBody(api, 0)?.content?.[0]?.content?.[0]?.attrs?.checked).toBe(true);
+});
+
 test("a Note pressed and left untouched saves nothing", async () => {
   const api = await openDashboard([sticky(1, { note: salary.id })]);
   const box = await editor("Salary research");

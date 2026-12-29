@@ -1,7 +1,8 @@
-import { isIP } from "node:net";
+import { Agent } from "node:https";
 import { copy, isRecord, type PushMessage } from "@nextrole/shared";
 import * as webPush from "web-push";
 import { Refusal } from "../errors.js";
+import { isPrivateHost, publicLookup } from "../network.js";
 
 export interface VapidKeys {
   publicKey: string;
@@ -15,7 +16,7 @@ export interface PushTarget {
   auth: string;
 }
 
-export type PushSendResult = { ok: true } | { ok: false; gone: boolean; error: unknown };
+export type PushSendResult = { ok: true } | { ok: false; gone: boolean; retryAfterMs?: number; error: unknown };
 
 export interface PushSender {
   generateKeys: () => VapidKeys;
@@ -27,12 +28,13 @@ const p256dhByteLength = 65;
 const authByteLength = 16;
 const base64UrlPattern = /^[A-Za-z0-9_-]+$/;
 const goneStatusCodes = new Set([404, 410]);
+const sendTimeoutMs = 10_000;
 const defaultSubject = "mailto:notifications@nextrole.local";
 
-function isPrivateHost(hostname: string): boolean {
-  const lower = hostname.toLowerCase();
-  if (lower === "localhost" || lower.endsWith(".localhost") || lower.endsWith(".local")) return true;
-  return isIP(lower.replace(/^\[|\]$/g, "")) !== 0;
+function retryAfterOf(value: string | string[] | undefined): number | undefined {
+  if (typeof value !== "string") return undefined;
+  const ms = /^\d+$/.test(value) ? Number(value) * 1_000 : Date.parse(value) - Date.now();
+  return ms > 0 ? ms : undefined;
 }
 
 export function parsePushEndpoint(value: unknown): string {
@@ -57,6 +59,7 @@ export function parsePushKeys(value: unknown): { p256dh: string; auth: string } 
 }
 
 export function createWebPushSender(subject = process.env.VAPID_SUBJECT || defaultSubject): PushSender {
+  const agent = new Agent({ lookup: publicLookup() });
   return {
     generateKeys() {
       const keys = webPush.generateVAPIDKeys();
@@ -67,11 +70,13 @@ export function createWebPushSender(subject = process.env.VAPID_SUBJECT || defau
         await webPush.sendNotification({ endpoint: target.endpoint, keys: { p256dh: target.p256dh, auth: target.auth } }, JSON.stringify(message), {
           vapidDetails: { subject: vapid.subject, publicKey: vapid.publicKey, privateKey: vapid.privateKey },
           TTL: 86_400,
+          timeout: sendTimeoutMs,
+          agent,
         });
         return { ok: true };
       } catch (error) {
-        const statusCode = error instanceof webPush.WebPushError ? error.statusCode : undefined;
-        return { ok: false, gone: statusCode !== undefined && goneStatusCodes.has(statusCode), error };
+        if (!(error instanceof webPush.WebPushError)) return { ok: false, gone: false, error };
+        return { ok: false, gone: goneStatusCodes.has(error.statusCode), retryAfterMs: retryAfterOf(error.headers["retry-after"]), error };
       }
     },
   };

@@ -1,5 +1,5 @@
 import { copy } from "@nextrole/shared";
-import { type FocusEvent, type KeyboardEvent, type ReactNode, useContext, useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { type FocusEvent, type KeyboardEvent, type ReactNode, useContext, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { matchesChord } from "@/lib/chord";
 import { leaveBox } from "@/lib/focus-lost";
 import { cn } from "@/lib/utils";
@@ -32,6 +32,16 @@ export interface InlineFieldControl<T> {
   commit: (...value: [T] | []) => Promise<boolean>;
 }
 
+export interface InlineDraft<T> {
+  value: T;
+  base: T;
+}
+
+export interface HeldDraft<T> {
+  draft: InlineDraft<T> | undefined;
+  hold: (draft: InlineDraft<T> | null) => void;
+}
+
 interface InlineFieldProps<T> {
   value: T;
   onSave: (value: T) => string | null | Promise<string | null>;
@@ -45,13 +55,11 @@ interface InlineFieldProps<T> {
   revertRefused?: boolean;
   keepsFocus?: boolean;
   onEnter?: () => void;
+  onLeave?: (to: "next" | "prev" | "none") => void;
+  held?: HeldDraft<T>;
+  showError?: (error: ReactNode) => ReactNode;
   className?: string;
   children: (control: InlineFieldControl<T>) => ReactNode;
-}
-
-interface Draft<T> {
-  value: T;
-  base: T;
 }
 
 export function InlineField<T>({
@@ -67,6 +75,9 @@ export function InlineField<T>({
   revertRefused = false,
   keepsFocus = false,
   onEnter,
+  onLeave,
+  held,
+  showError,
   className,
   children,
 }: InlineFieldProps<T>) {
@@ -76,7 +87,7 @@ export function InlineField<T>({
   const ownId = useId();
   const controlId = id ?? ownId;
   const errorId = `${controlId}-error`;
-  const [draft, setDraftState] = useState<Draft<T> | null>(null);
+  const [draft, setDraftState] = useState<InlineDraft<T> | null>(held?.draft ?? null);
   const [own, setOwn] = useState<{ error: string | null } | null>(null);
   const [seenOutside, setSeenOutside] = useState(outsideError);
   if (outsideError !== seenOutside) {
@@ -84,7 +95,7 @@ export function InlineField<T>({
     setOwn(null);
   }
   const setError = (next: string | null) => setOwn({ error: next });
-  const latest = useRef<Draft<T> | null>(null);
+  const latest = useRef<InlineDraft<T> | null>(draft);
   const saving = useRef<{ value: T } | null>(null);
   const queued = useRef<{ value: T } | null>(null);
   const sent = useRef<Promise<boolean>>(Promise.resolve(true));
@@ -97,12 +108,13 @@ export function InlineField<T>({
   const conflicted = draft !== null && saving.current === null && !equals(draft.base, value);
   const error = conflicted ? changedSince : own ? own.error : (outsideError ?? null);
 
-  function setDraft(next: Draft<T> | null) {
+  function setDraft(next: InlineDraft<T> | null) {
     latest.current = next;
     setDraftState(next);
     if (next) return;
     unanswered.current = false;
     if (copyKey) releaseDraftCopy(copyKey);
+    held?.hold(null);
   }
 
   function adopt(next: T) {
@@ -184,6 +196,11 @@ export function InlineField<T>({
   const unsaved = () => saveOn === "commit" && latest.current !== null && !equals(latest.current.value, savedValue.current);
   useUnsavedDraft({ unsaved, save: () => commit() });
 
+  const holdDraft = useEffectEvent(() => {
+    if (unsaved()) held?.hold(latest.current);
+  });
+  useLayoutEffect(() => () => holdDraft(), []);
+
   const keepCopy = useEffectEvent(() => {
     if (copyKey && latest.current && unsaved()) keepDraftCopy(copyKey, latest.current);
   });
@@ -218,6 +235,16 @@ export function InlineField<T>({
     if (reconnects > 0) resend();
   }, [reconnects]);
 
+  function commitThen(done: () => void) {
+    void commit().then((saved) => saved && latest.current === null && done());
+  }
+
+  function refused(): boolean {
+    const refusal = latest.current ? (check?.(latest.current.value) ?? null) : null;
+    if (refusal) setError(refusal);
+    return refusal !== null;
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (saveOn === "change" || isComposing(event)) return;
     if (matchesChord(event.nativeEvent, ownChords.cancelEdit) && latest.current) {
@@ -225,16 +252,18 @@ export function InlineField<T>({
       setOwn(null);
       return;
     }
+    if (event.key === "Tab" && onLeave) {
+      event.preventDefault();
+      if (!refused()) commitThen(() => onLeave(event.shiftKey ? "prev" : "next"));
+      return;
+    }
     if (event.key !== "Enter" || !(event.target instanceof HTMLElement) || event.target.closest(pressable)) return;
     const multiline = (event.target instanceof HTMLTextAreaElement && !event.defaultPrevented) || event.target.isContentEditable;
     if (multiline && !matchesChord(event.nativeEvent, ownChords.saveText)) return;
     event.preventDefault();
-    if (latest.current) {
-      adopt(latest.current.value);
-      const refusal = check?.(latest.current.value) ?? null;
-      if (refusal) return setError(refusal);
-    }
-    if (onEnter) return void commit().then((saved) => saved && onEnter());
+    if (latest.current) adopt(latest.current.value);
+    if (refused()) return;
+    if (onEnter) return commitThen(onEnter);
     if (keepsFocus || (event.target instanceof HTMLInputElement && keepsFocusOnEnter.test(event.target.type))) return void commit();
     leaveBox(event.target);
   }
@@ -242,9 +271,9 @@ export function InlineField<T>({
   function onBlur(event: FocusEvent<HTMLDivElement>) {
     const within = event.relatedTarget instanceof Element && event.currentTarget.contains(event.relatedTarget) && !event.relatedTarget.closest(fieldAction);
     if (saveOn === "change" || within) return;
-    const refusal = latest.current ? (check?.(latest.current.value) ?? null) : null;
-    if (refusal) return setError(refusal);
-    void commit();
+    if (refused()) return;
+    if (onLeave) commitThen(() => onLeave("none"));
+    else void commit();
   }
 
   return (
@@ -259,11 +288,14 @@ export function InlineField<T>({
         onChange,
         commit,
       })}
-      {error && (
-        <ErrorText id={errorId} className="mt-label">
-          {error}
-        </ErrorText>
-      )}
+      {error &&
+        (showError ? (
+          showError(<ErrorText id={errorId}>{error}</ErrorText>)
+        ) : (
+          <ErrorText id={errorId} className="mt-label">
+            {error}
+          </ErrorText>
+        ))}
     </div>
   );
 }

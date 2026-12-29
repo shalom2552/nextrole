@@ -1,7 +1,20 @@
-import { copy, doneOf, groupHidesColumn, isArchived, isEmptyValue, visibleFields, recordIdentity, type EntityRecord, type EntityType, type ListContext, type ListField } from "@nextrole/shared";
+import {
+  copy,
+  groupHidesColumn,
+  isArchived,
+  isEmptyValue,
+  listFieldsOf,
+  resolveEntityType,
+  visibleFields,
+  recordIdentity,
+  type EntityRecord,
+  type EntityType,
+  type ListContext,
+  type ListField,
+} from "@nextrole/shared";
 import { PlusIcon } from "lucide-react";
 import { type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { tickKey, usePendingTicks } from "../api/pending-ticks";
+import { useDoneRule } from "../api/pending-ticks";
 import { loadFailure } from "../api/query-client";
 import { DataTable } from "../components/DataTable";
 import { placeBeside, SlidePanel } from "../components/TabPages";
@@ -18,11 +31,12 @@ import { useOptionColors } from "../option-lists/colors";
 import { useSavedViews } from "../views/api";
 import { BulkBar } from "./bulk/BulkBar";
 import { bulkActionsOf } from "./bulk/registry";
-import { usePickedRecords, useRowSelection } from "./bulk/row-selection";
+import { useBulkWriting, usePickedRecords, useRowSelection } from "./bulk/row-selection";
 import { ListToolbar } from "./ListToolbar";
 import { useListData } from "./use-list-data";
 import { savedStateOf, useListState, useListUrl } from "./use-list-state";
 import { useViews } from "./use-views";
+import { availableViewTypes } from "./ViewTypeSwitch";
 import { tabsOf, useViewTabs } from "./ViewTabs";
 import { scrollColumnIntoView } from "./BoardColumnMenu";
 import { showAllColumns, toggleHidden } from "./board-columns";
@@ -84,7 +98,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
   const { result, groups } = useListResult(data, records, deferredState, today);
   const archivedShown = useMemo(() => result?.records.filter(isArchived).length ?? 0, [result]);
   const colorOf = useOptionColors();
-  const kept = useKeptPlaces(groups, rowId, `${list.current ?? ""}\n${JSON.stringify(deferredState)}`);
+  const kept = useKeptPlaces(groups, rowId, `${list.current ?? ""}\n${JSON.stringify(deferredState)}`, tableEdit.editingRow);
   const listContext = data?.context;
   const listOptions = listContext?.options;
   const optionSource = useMemo(() => listOptions && optionSourceOf(listOptions, definitionOf, colorOf), [listOptions, definitionOf, colorOf]);
@@ -109,6 +123,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
     : "";
   const columns = useMemo(() => (type && columnFields ? entityColumns(type, columnFields, shownKeys.split("\n"), today) : []), [type, columnFields, shownKeys, today]);
   const labels = builtIn.labels;
+  const viewTypes = useMemo(() => availableViewTypes(columnFields ?? listFieldsOf(resolveEntityType(builtIn, []))), [columnFields, builtIn]);
   const pageField = list.fixed && kanban ? (fields ?? query.shape?.fields)?.find((field) => field.key === state.group)?.field : undefined;
   const pageList = pageField?.kind === "singleOption" ? pageField.list : undefined;
   const pageDefinition = useMemo(() => (pageList ? definitionOf(pageList) : undefined), [pageList, definitionOf]);
@@ -126,13 +141,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
   const groupsQuery = { ...query, data: waiting ? undefined : kept.groups };
   const columnsQuery = { ...query, data: waiting ? undefined : board?.columns };
   const rowLink = useCallback((record: EntityRecord) => recordPath(builtIn, record.id), [builtIn]);
-  const pendingTicks = usePendingTicks();
-  const doneRule = builtIn.done;
-  const done = useMemo(() => {
-    const rule = doneOf(doneRule);
-    if (!rule) return undefined;
-    return (record: EntityRecord) => pendingTicks.get(tickKey(builtIn.slug, record.id)) ?? rule(record);
-  }, [doneRule, builtIn.slug, pendingTicks]);
+  const done = useDoneRule(builtIn);
   const shown = useMemo(() => kept.groups && [...new Set(kept.groups.flatMap((group) => group.rows.map(rowId)))], [kept.groups]);
   const panel = useRef<HTMLDivElement>(null);
   const swipes = phone && !list.fixed && !kanban && !calendar;
@@ -154,7 +163,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
       }
     : undefined;
   const viewTabs = useViewTabs(views, searchBox, loadFailure(kanban ? columnsQuery : groupsQuery) !== null, slide);
-  const selection = useRowSelection(waiting ? undefined : shown, `${list.current ?? ""}|${state.viewType}`, name);
+  const selection = useRowSelection(waiting ? undefined : shown, `${list.current ?? ""}|${state.viewType}`, name, useBulkWriting(builtIn));
   const picked = usePickedRecords(data?.records, selection.ids);
   const shownCount = shown?.length ?? 0;
   const actions = useMemo(() => (type ? bulkActionsOf(type) : []), [type]);
@@ -193,6 +202,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
       context={data?.context ?? noContext}
       matched={waiting ? undefined : result?.records.length}
       labels={labels}
+      viewTypes={viewTypes}
       loading={!data || waiting}
       searchRef={searchBox}
       views={viewTabs}
@@ -228,6 +238,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
               name={name}
               move={moves.move}
               errorTitle={errorTitle}
+              empty={empty}
             />
           ) : kanban ? (
             <EntityKanban

@@ -1,5 +1,6 @@
+import { doneOf, type EntityRecord, type EntityType } from "@nextrole/shared";
 import { notifyManager, type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { durationOf } from "../settings/motion";
 
 interface Hold {
@@ -77,4 +78,13 @@ export function usePendingTicks(): ReadonlyMap<string, boolean> {
     [store],
   );
   return useSyncExternalStore(subscribe, () => store.aims);
+}
+
+export function useDoneRule(type: EntityType): ((record: EntityRecord) => boolean) | undefined {
+  const aims = usePendingTicks();
+  const { done, slug } = type;
+  return useMemo(() => {
+    const rule = doneOf(done);
+    return rule && ((record) => aims.get(tickKey(slug, record.id)) ?? rule(record));
+  }, [done, slug, aims]);
 }

@@ -1,5 +1,6 @@
 import { copy } from "@nextrole/shared";
 import { describe, expect, test } from "vitest";
+import { eventNotes } from "./external-notes.js";
 import { parseIcalFeed } from "./external-parse.js";
 
 const window = {
@@ -12,7 +13,7 @@ function feed(events: string[], extra = ""): string {
 }
 
 describe("parseIcalFeed", () => {
-  test("parses calendar name, timed UTC events, fallback title and filters cancelled events", () => {
+  test("parses calendar name, timed UTC events, fallback title and filters cancelled events", async () => {
     const ics = feed(
       [
         "BEGIN:VEVENT",
@@ -44,7 +45,7 @@ describe("parseIcalFeed", () => {
       "X-WR-CALNAME:Personal",
     );
 
-    const parsed = parseIcalFeed(ics, window);
+    const parsed = await parseIcalFeed(ics, window);
     expect(parsed.name).toBe("Personal");
     expect(parsed.events).toEqual([
       {
@@ -80,7 +81,7 @@ describe("parseIcalFeed", () => {
     ]);
   });
 
-  test("expands recurring events with EXDATE and RECURRENCE-ID overrides", () => {
+  test("expands recurring events with EXDATE and RECURRENCE-ID overrides", async () => {
     const ics = feed([
       "BEGIN:VEVENT",
       "UID:standup-1",
@@ -106,14 +107,14 @@ describe("parseIcalFeed", () => {
       "END:VEVENT",
     ]);
 
-    const parsed = parseIcalFeed(ics, window);
+    const parsed = await parseIcalFeed(ics, window);
     expect(parsed.events.map((event) => ({ title: event.title, start: event.startAt.toISOString(), end: event.endAt.toISOString() }))).toEqual([
       { title: "Standup", start: "2026-12-07T09:00:00.000Z", end: "2026-12-07T09:30:00.000Z" },
       { title: "Standup (Late)", start: "2026-12-09T11:00:00.000Z", end: "2026-12-09T11:30:00.000Z" },
     ]);
   });
 
-  test("handles all-day events regardless of transparency", () => {
+  test("handles all-day events regardless of transparency", async () => {
     const ics = feed([
       "BEGIN:VEVENT",
       "UID:ooo-1",
@@ -130,7 +131,7 @@ describe("parseIcalFeed", () => {
       "END:VEVENT",
     ]);
 
-    const parsed = parseIcalFeed(ics, window);
+    const parsed = await parseIcalFeed(ics, window);
     expect(parsed.events).toEqual([
       {
         uid: "ooo-1",
@@ -155,7 +156,7 @@ describe("parseIcalFeed", () => {
     ]);
   });
 
-  test("resolves VTIMEZONE and skips events declined by the calendar owner without hiding others", () => {
+  test("resolves VTIMEZONE and skips events declined by the calendar owner without hiding others", async () => {
     const ics = feed(
       [
         "BEGIN:VTIMEZONE",
@@ -185,7 +186,7 @@ describe("parseIcalFeed", () => {
       "X-WR-CALNAME:me@example.com",
     );
 
-    const parsed = parseIcalFeed(ics, window);
+    const parsed = await parseIcalFeed(ics, window);
     expect(parsed.events).toEqual([
       {
         uid: "ny-1",
@@ -200,7 +201,7 @@ describe("parseIcalFeed", () => {
     ]);
   });
 
-  test("extracts location, cleaned notes, and safe URL or conference link", () => {
+  test("extracts location, cleaned notes, and safe URL or conference link", async () => {
     const ics = feed([
       "BEGIN:VEVENT",
       "UID:details-1",
@@ -221,7 +222,7 @@ describe("parseIcalFeed", () => {
       "END:VEVENT",
     ]);
 
-    const parsed = parseIcalFeed(ics, window);
+    const parsed = await parseIcalFeed(ics, window);
     expect(parsed.events[0]).toMatchObject({
       uid: "details-1",
       location: "Room 4B",
@@ -236,7 +237,97 @@ describe("parseIcalFeed", () => {
     });
   });
 
-  test("rejects non-iCal input", () => {
-    expect(() => parseIcalFeed("<html>not a calendar</html>", window)).toThrow();
+  test("rejects non-iCal input, a cut-off file and a feed with no readable event", async () => {
+    const unreadable = ["BEGIN:VEVENT", "UID:bad", "DTSTART:garbage", "END:VEVENT"];
+    for (const source of ["<html>not a calendar</html>", "BEGIN:VCALENDAR\r\nVERSION:2.0", feed(unreadable)]) {
+      await expect(parseIcalFeed(source, window)).rejects.toThrow(copy.server.externalCalendar.parseError);
+    }
+  });
+
+  const vevent = (...lines: string[]) => ["BEGIN:VEVENT", ...lines, "END:VEVENT"];
+  const vtimezone = (id: string, offset: string) => [
+    "BEGIN:VTIMEZONE",
+    `TZID:${id}`,
+    "BEGIN:STANDARD",
+    "DTSTART:19700101T000000",
+    `TZOFFSETFROM:${offset}`,
+    `TZOFFSETTO:${offset}`,
+    "END:STANDARD",
+    "END:VTIMEZONE",
+  ];
+  const timesOf = async (source: string) =>
+    (await parseIcalFeed(source, window)).events.map(({ title, startAt, endAt }) => [title, startAt.toISOString().slice(0, 16), endAt.toISOString().slice(0, 16)]);
+
+  test("shows a moved day once, however its original start is written", async () => {
+    const zoned = (time: string) => `TZID=America/New_York:202612${time}`;
+    for (const zones of [[], vtimezone("America/New_York", "-0500")]) {
+      for (const id of ["RECURRENCE-ID:20261208T150000Z", `RECURRENCE-ID;${zoned("08T100000")}`]) {
+        const source = feed([
+          ...zones,
+          ...vevent("UID:r", "SUMMARY:Weekly", `DTSTART;${zoned("01T100000")}`, `DTEND;${zoned("01T110000")}`, "RRULE:FREQ=WEEKLY;COUNT=2"),
+          ...vevent("UID:r", "SUMMARY:Moved", id, `DTSTART;${zoned("08T150000")}`, `DTEND;${zoned("08T160000")}`),
+        ]);
+        expect(await timesOf(source)).toEqual([
+          ["Weekly", "2026-12-01T15:00", "2026-12-01T16:00"],
+          ["Moved", "2026-12-08T20:00", "2026-12-08T21:00"],
+        ]);
+      }
+    }
+  });
+
+  test("keeps events with no length", async () => {
+    const source = feed([...vevent("UID:a", "SUMMARY:Deadline", "DTSTART:20261210T100000Z"), ...vevent("UID:b", "SUMMARY:Reminder", "DTSTART:20261211T100000Z", "DTEND:20261211T100000Z")]);
+    expect(await timesOf(source)).toEqual([
+      ["Deadline", "2026-12-10T10:00", "2026-12-10T10:00"],
+      ["Reminder", "2026-12-11T10:00", "2026-12-11T10:00"],
+    ]);
+  });
+
+  test("reads times in their own zone, then the feed's, and never in another feed's", async () => {
+    const newYork = feed(vevent("UID:a", "SUMMARY:Call", "DTSTART;TZID=America/New_York:20261210T100000", "DURATION:PT1H"));
+    const expected = [["Call", "2026-12-10T15:00", "2026-12-10T16:00"]];
+    expect(await timesOf(newYork)).toEqual(expected);
+    await timesOf(feed([...vtimezone("America/New_York", "+0900"), ...vevent("UID:b", "DTSTART;TZID=America/New_York:20261210T100000", "DURATION:PT1H")]));
+    expect(await timesOf(newYork)).toEqual(expected);
+
+    for (const zone of ["", ";TZID=Israel Standard Time"]) {
+      const source = feed(vevent("UID:c", "SUMMARY:Local", `DTSTART${zone}:20261210T100000`, `DTEND${zone}:20261210T110000`), "X-WR-TIMEZONE:Asia/Jerusalem");
+      expect(await timesOf(source)).toEqual([["Local", "2026-12-10T08:00", "2026-12-10T09:00"]]);
+    }
+  });
+
+  test("skips what it cannot read and keeps the rest", async () => {
+    const good = (uid: string) => vevent(`UID:${uid}`, `SUMMARY:${uid}`, "DTSTART:20261210T100000Z", "DTEND:20261210T110000Z", "this is a stray line");
+    const first = feed([...good("one"), ...vevent("UID:x", "DTSTART:garbage"), ...vevent("UID:y", "DTSTART:20261210T100000Z", "RRULE:FREQ=MONTHLY;BYDAY=XX")]);
+    const parsed = await parseIcalFeed(`${first}\r\n${feed(good("two"))}`, window);
+    expect(parsed.events.map(({ title }) => title)).toEqual(["one", "two"]);
+    expect(parsed.skipped).toBe(2);
+  });
+
+  test("keeps links in angle brackets and plain signs in notes", () => {
+    expect(eventNotes("Join here<https://teams.example.com/l/abc>\nPay 5 < 7 and 9 > 3")).toBe("Join here https://teams.example.com/l/abc\nPay 5 < 7 and 9 > 3");
+    expect(eventNotes("Use &amp;lt;b&amp;gt; <b>here</b>")).toBe("Use &lt;b&gt; here");
+  });
+
+  test("a long-running series gives the same days as one that starts near the window", async () => {
+    const days = async (start: string, rule: string) =>
+      (await timesOf(feed(vevent("UID:s", "SUMMARY:S", `DTSTART:${start}`, "DURATION:PT1H", `RRULE:${rule}`, "EXDATE:20261214T100000Z")))).map(([, day]) => day);
+    for (const [old, near, rule] of [
+      ["19900101T100000Z", "20261130T100000Z", "FREQ=DAILY"],
+      ["20200106T100000Z", "20261130T100000Z", "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;WKST=MO"],
+      ["20200101T100000Z", "20261130T100000Z", "FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR"],
+    ] as const) {
+      const found = await days(old, rule);
+      expect(found.length).toBeGreaterThan(0);
+      if (!rule.includes("INTERVAL")) expect(found).toEqual(await days(near, rule));
+    }
+    expect(await days("20200101T100000Z", "FREQ=DAILY;UNTIL=20261101T000000Z")).toEqual([]);
+  });
+
+  test("keeps the nearest events when a feed has too many", async () => {
+    const many = Array.from({ length: 5_001 }, (_, index) => vevent(`UID:m${index}`, "DTSTART:20261220T100000Z", "DURATION:PT1H")).flat();
+    const { events } = await parseIcalFeed(feed([...many, ...vevent("UID:near", "DTSTART:20261202T100000Z", "DURATION:PT1H")]), window);
+    expect(events).toHaveLength(5_000);
+    expect(events[0]?.uid).toBe("near");
   });
 });

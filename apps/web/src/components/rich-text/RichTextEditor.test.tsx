@@ -9,6 +9,7 @@ import { createQueryClient } from "../../api/query-client";
 import { fakeEntitiesApi, testRecord } from "../../entities/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../../option-lists/fake-api";
 import { RichTextEditor } from "./RichTextEditor";
+import { RichTextView } from "./RichTextView";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -19,7 +20,7 @@ function notes(...lines: string[]): RichTextDoc {
   return { type: "doc", content: lines.map((line) => ({ type: "paragraph", content: [{ type: "text", text: line }] })) };
 }
 
-function Harness({ initial, onChange, onCommit }: { initial: RichTextDoc | null; onChange: (doc: RichTextDoc | null) => void; onCommit?: (doc: RichTextDoc | null) => void }) {
+function Harness({ initial, onChange, onCommit }: { initial: RichTextDoc | null; onChange: (doc: RichTextDoc | null) => void; onCommit: (doc: RichTextDoc | null) => void }) {
   const [value, setValue] = useState(initial);
   return (
     <RichTextEditor
@@ -90,9 +91,9 @@ test("clearing every line reports no notes", () => {
 
 test("a new value from outside replaces the content without reporting a change", () => {
   const onChange = vi.fn();
-  const { rerender } = render(<RichTextEditor label="Notes" value={notes("Met Dana")} onChange={onChange} />);
+  const { rerender } = render(<RichTextEditor label="Notes" value={notes("Met Dana")} onChange={onChange} onCommit={() => {}} />);
 
-  rerender(<RichTextEditor label="Notes" value={notes("Offer in hand")} onChange={onChange} />);
+  rerender(<RichTextEditor label="Notes" value={notes("Offer in hand")} onChange={onChange} onCommit={() => {}} />);
 
   expect(screen.getByRole("textbox", { name: "Notes" }).textContent).toBe("Offer in hand");
   expect(onChange).not.toHaveBeenCalled();
@@ -104,7 +105,7 @@ const mentionDoc = (id: string, gone = false): RichTextDoc => ({
 });
 
 function renderMention(doc: RichTextDoc) {
-  const root = createRootRoute({ component: () => <RichTextEditor label="Notes" value={doc} onChange={() => {}} /> });
+  const root = createRootRoute({ component: () => <RichTextEditor label="Notes" value={doc} onChange={() => {}} onCommit={() => {}} /> });
   const record = createRoute({ getParentRoute: () => root, path: "/organizations/$id" });
   const router = createRouter({ routeTree: root.addChildren([record]), history: createMemoryHistory() });
   render(
@@ -153,7 +154,7 @@ function LoadableNotes({ recordId, onChange, outside }: { recordId?: string; onC
       <button type="button" onClick={() => setValue(typedDoc("Ask @a"))}>
         Load
       </button>
-      <RichTextEditor label="Notes" recordId={recordId} value={value} onChange={onChange} />
+      <RichTextEditor label="Notes" recordId={recordId} value={value} onChange={onChange} onCommit={() => {}} />
     </div>
   );
 }
@@ -365,11 +366,11 @@ test("deleting back from a query with no matches lists matches again", async () 
 });
 
 test("the text area is marked invalid, and points at its error, as soon as the field says so", () => {
-  const { rerender } = render(<RichTextEditor label="Notes" value={notes("Met Dana")} onChange={() => {}} />);
+  const { rerender } = render(<RichTextEditor label="Notes" value={notes("Met Dana")} onChange={() => {}} onCommit={() => {}} />);
   const textbox = screen.getByRole("textbox", { name: "Notes" });
   expect(textbox.getAttribute("aria-invalid")).toBeNull();
 
-  rerender(<RichTextEditor label="Notes" value={notes("Met Dana")} onChange={() => {}} invalid describedBy="notes-error" />);
+  rerender(<RichTextEditor label="Notes" value={notes("Met Dana")} onChange={() => {}} onCommit={() => {}} invalid describedBy="notes-error" />);
 
   expect(textbox.getAttribute("aria-invalid")).toBe("true");
   expect(textbox.getAttribute("aria-describedby")).toBe("notes-error");
@@ -576,8 +577,8 @@ test("copying gives markdown as plain text, HTML for rich apps, and keeps mentio
   const root = createRootRoute({
     component: () => (
       <div>
-        <RichTextEditor label="Source" value={sourceDoc} onChange={() => {}} />
-        <RichTextEditor label="Target" value={null} onChange={onTargetChange} />
+        <RichTextEditor label="Source" value={sourceDoc} onChange={() => {}} onCommit={() => {}} />
+        <RichTextEditor label="Target" value={null} onChange={onTargetChange} onCommit={() => {}} />
       </div>
     ),
   });
@@ -653,4 +654,77 @@ test("copying a partial selection across items in a numbered list keeps list mar
 
   expect(copied["text/plain"]).toContain("1. First");
   expect(copied["text/plain"]).toContain("2. Second");
+});
+
+test("one plain line copies as it reads, a formatted one as markdown", () => {
+  const link: RichTextDoc = { type: "text", text: "https://acme.example/a_b", marks: [{ type: "link", attrs: { href: "https://acme.example/a_b" } }] };
+  const copied = (doc: RichTextDoc) => {
+    const { textbox, view } = renderEditor(doc);
+    const editor = editorOf(textbox);
+    act(() => editor.chain().focus().selectAll().run());
+    const text = editor.view.serializeForClipboard(editor.state.selection.content()).text;
+    view.unmount();
+    return text;
+  };
+
+  expect(copied(notes("AT&T <hr@acme.example> snake_case 5*3"))).toBe("AT&T <hr@acme.example> snake_case 5*3");
+  expect(copied({ type: "doc", content: [{ type: "paragraph", content: [link] }] })).toBe("https://acme.example/a_b");
+  expect(copied({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Offer", marks: [{ type: "bold" }] }] }] })).toBe("**Offer**");
+});
+
+const codeDoc: RichTextDoc = { type: "doc", content: [{ type: "codeBlock", attrs: { language: null }, content: [{ type: "text", text: "let a = 1;" }] }] };
+
+test("markdown pasted into a code block stays code", () => {
+  const { textbox, onChange } = renderEditor(codeDoc);
+  act(() => editorOf(textbox).commands.focus(11));
+
+  fireEvent(textbox, pasteEvent({ "text/plain": "\n# comment\n- x" }));
+
+  expect(onChange.mock.lastCall?.[0].content[0].content).toEqual([{ type: "text", text: "let a = 1;\n# comment\n- x" }]);
+});
+
+test("pasting as plain text keeps the markdown as it was typed", () => {
+  const { textbox, onChange } = renderEditor(null);
+  act(() => editorOf(textbox).commands.focus());
+
+  fireEvent.keyDown(textbox, { key: "V", keyCode: 86, ctrlKey: true, shiftKey: true });
+  fireEvent(textbox, pasteEvent({ "text/plain": "# Plan\n- one" }));
+
+  expect(onChange.mock.lastCall?.[0]).toEqual(notes("# Plan", "- one"));
+});
+
+test("markdown of several blocks pasted mid sentence joins the text on both sides", () => {
+  const { textbox, onChange } = renderEditor(notes("Hello world"));
+  act(() => editorOf(textbox).commands.focus(7));
+
+  fireEvent(textbox, pasteEvent({ "text/plain": "one **bold**\n\ntwo " }));
+
+  const lines = onChange.mock.lastCall?.[0].content.map((block: RichTextDoc) => block.content?.map((part) => part.text).join(""));
+  expect(lines).toEqual(["Hello one bold", "two world"]);
+});
+
+test("text offered as markdown is read as markdown over its html", () => {
+  const { textbox, onChange } = renderEditor(notes("Hello world"));
+  act(() => editorOf(textbox).commands.focus(7));
+
+  fireEvent(textbox, pasteEvent({ "text/markdown": "**big** ", "text/plain": "big", "text/html": "<p>big</p>" }));
+
+  expect(onChange.mock.lastCall?.[0].content[0].content[1]).toEqual({ type: "text", text: "big", marks: [{ type: "bold" }] });
+});
+
+const openTask = (title: string, ...children: RichTextDoc[]): RichTextDoc => ({
+  type: "taskItem",
+  attrs: { checked: false },
+  content: [{ type: "paragraph", content: [{ type: "text", text: title }] }, ...children],
+});
+
+const nestedTasks: RichTextDoc = { type: "doc", content: [{ type: "taskList", content: [openTask("Prepare", { type: "taskList", content: [openTask("Read the ad")] })] }] };
+
+test.each([
+  ["editor", () => renderEditor(nestedTasks)],
+  ["read-only view", () => render(<RichTextView value={nestedTasks} />)],
+])("each checkbox in the %s is named by its own line", (_, show) => {
+  show();
+
+  expect(screen.getAllByRole("checkbox").map((box) => box.getAttribute("aria-label"))).toEqual(["Prepare", "Read the ad"]);
 });

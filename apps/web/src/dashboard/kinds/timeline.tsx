@@ -1,4 +1,4 @@
-import { clockMinutes, copy, type DatedItem, entityTypeOf, entityTypes, type ExternalCalendarEvent, isBlockItem, resolveEntityType, settingDefaults, zonedWall } from "@nextrole/shared";
+import { clockMinutes, copy, type DatedItem, entityTypeOf, entityTypes, isBlockItem, resolveEntityType, settingDefaults, zonedWall } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { CalendarClockIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
@@ -7,6 +7,7 @@ import { browserTimeZone } from "../../api/client";
 import { Calendar, type CalendarGlance, itemLabel, nounsOf } from "../../calendar/Calendar";
 import { useDated } from "../../calendar/api";
 import { useVisibleExternalBusy } from "../../calendar/external-api";
+import { useOpenEvent } from "../../calendar/use-open-event";
 import { ExternalEventPanel } from "../../calendar/ExternalEventPanel";
 import { blockInDay, calendarPath } from "../../calendar/paths";
 import { LoadError } from "../../components/LoadError";
@@ -37,12 +38,12 @@ function Timeline({ options: { size } }: WidgetBodyProps<{ size: Size }>) {
   const range = useMemo(() => ({ from: today, to: today, timeZone, weekStart }), [today, weekStart, timeZone]);
   const dated = useDated(range);
   const { events: external } = useVisibleExternalBusy(range);
-  const [openExternal, setOpenExternal] = useState<ExternalCalendarEvent | null>(null);
   const fits = size === "day";
   const [opens] = useState(() => Math.max(0, Math.floor(zonedWall(new Date().toISOString(), timeZone).minutes / 60) * 60 - 60));
   const hours = useMemo(() => ({ from: clockMinutes(settings.calendarFrom), to: clockMinutes(settings.calendarTo) }), [settings.calendarFrom, settings.calendarTo]);
   const items = dated.data?.items ?? noItems;
   const days = useMemo(() => [today], [today]);
+  const { event: openExternal, open: showExternal, close: closeExternal } = useOpenEvent(external, days, timeZone);
   const labelOf = useCallback((item: DatedItem) => itemLabel(item, nounOf(item), timeZone), [timeZone]);
   const onOpen = useCallback(
     (opened: DatedItem) => {
@@ -71,10 +72,10 @@ function Timeline({ options: { size } }: WidgetBodyProps<{ size: Size }>) {
         selectedExternal={openExternal?.id ?? null}
         labelOf={labelOf}
         onOpen={onOpen}
-        onOpenExternal={(event) => setOpenExternal(event)}
+        onOpenExternal={showExternal}
         glance={glance}
       />
-      <ExternalEventPanel event={openExternal} today={today} timeZone={timeZone} onClose={() => setOpenExternal(null)} />
+      <ExternalEventPanel event={openExternal} today={today} timeZone={timeZone} onClose={closeExternal} />
     </div>
   );
 }

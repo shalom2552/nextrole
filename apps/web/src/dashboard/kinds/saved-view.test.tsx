@@ -460,6 +460,23 @@ test("on a view that shows done Tasks a done row is ticked and struck, and a tic
   await waitFor(() => expect(within(widget).getByRole("link", { name: /Renew the domain/ }).className).toContain("line-through"));
 });
 
+test("a ticked row is struck with its tick, before the write answers", async () => {
+  await openDashboard([placed(1, { view: everyTask.id })], {
+    views: taskViews(),
+    tasks: [task(1, "Renew the domain")],
+    cuts: { [everyTask.id]: tasksCut(everyTask, false) },
+  });
+  const widget = await region(copy.lists.views.allOf(taskType.labels.title.many));
+  await within(widget).findByRole("link", { name: /Renew the domain/ });
+  const rest = globalThis.fetch;
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method === "PATCH" ? new Promise<Response>(() => {}) : rest(url, init)));
+
+  fireEvent.click(tickOf(widget, "Renew the domain"));
+
+  await waitFor(() => expect(tickOf(widget, "Renew the domain").getAttribute("aria-checked")).toBe("true"));
+  expect(within(widget).getByRole("link", { name: /Renew the domain/ }).className).toContain("line-through");
+});
+
 test("a tick stays ticked once its write is saved, while the view is still being read again", async () => {
   await openDashboard([placed(1, { view: everyTask.id })], {
     views: taskViews(),

@@ -105,7 +105,7 @@ test("a cell lists timed items first, by time, then untimed ones; Routine Blocks
   await waitFor(() => expect(datedReads()).toHaveLength(14));
 
   fireEvent.click(screen.getByRole("button", { name: copy.calendar.show }));
-  expect(await screen.findByText(copy.calendar.routineInMonth)).toBeDefined();
+  expect(await screen.findByText(copy.calendar.leftOut(true, false) as string)).toBeDefined();
   fireEvent.click(await screen.findByRole("checkbox", { name: copy.terms.block.title.many }));
   await waitFor(() => expect(within(cell("Tuesday, December 8")).queryByRole("button", { name: blockName("Late Call"), hidden: true })).toBeNull());
   expect(datedReads()).toHaveLength(14);

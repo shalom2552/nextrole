@@ -1,9 +1,10 @@
 import { copy, daysAfter, type ExternalCalendarEvent, formatClock, formatClockRange, formatDay, safeHttpUrl, zonedWall } from "@nextrole/shared";
 import { ArrowUpRightIcon, ExternalLinkIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { IconButton } from "../components/IconButton";
 import { RecordProperty } from "../components/RecordLayout";
 import { DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog";
+import { useLast } from "../hooks/use-last";
 import { settingsSections } from "../settings/layout";
 import { settingsSectionPath } from "../settings/paths";
 import { panelFieldsLook } from "./panel-parts";
@@ -92,9 +93,7 @@ function ExternalLink({ href }: { href: string }) {
 }
 
 export function ExternalEventPanel({ event, today, timeZone, onClose }: ExternalEventPanelProps) {
-  const [held, setHeld] = useState(event);
-  if (event && event !== held) setHeld(event);
-  const shown = event ?? held;
+  const shown = useLast(event);
   const locationHref = shown?.location ? safeHttpUrl(shown.location) : null;
 
   return (

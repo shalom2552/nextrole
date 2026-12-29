@@ -59,12 +59,12 @@ export function useEntityList(type: EntityType, hideArchived = true) {
   });
 }
 
-export function useArchivedList(type: EntityType, enabled = true) {
+export function useArchivedList(type: EntityType, enabled = true, hideRestored = true) {
   return useQuery({
     queryKey: listKey(type, true),
     queryFn: () => apiRequest<EntityRecord[]>(`${typePath(type)}?archived=true`),
     enabled,
-    select: useLeavingIds(type, true, true),
+    select: useLeavingIds(type, true, hideRestored),
   });
 }
 
@@ -129,7 +129,8 @@ export function useEntity(type: EntityType, id: string) {
   const queryClient = useQueryClient();
   return useQuery({
     ...recordQuery(type, id),
-    placeholderData: () => cachedRow(queryClient, type, id) ?? cutRow(queryClient, type, id),
+    initialData: () => listedRow(queryClient, type, id)?.row,
+    initialDataUpdatedAt: () => listedRow(queryClient, type, id)?.readAt,
     select: useSavingValues(type, id),
   });
 }
@@ -179,14 +180,28 @@ export function cacheRecord(queryClient: QueryClient, type: EntityType, record: 
 const cachedRow = (queryClient: QueryClient, type: EntityType, id: string): EntityRecord | undefined =>
   [false, true].flatMap((archived) => queryClient.getQueryData<EntityRecord[]>(listKey(type, archived)) ?? []).find((row) => row.id === id);
 
-const cutRow = (queryClient: QueryClient, type: EntityType, id: string): EntityRecord | undefined =>
-  queryClient
-    .getQueriesData<ViewCut>({ queryKey: viewCutRoot })
-    .flatMap(([, cut]) => (cut?.view.entityType === type.slug ? cut.groups.flatMap((group) => group.rows) : []))
-    .find((row) => row.id === id);
+interface ListedRow {
+  row: EntityRecord;
+  readAt: number;
+}
+
+function listedRow(queryClient: QueryClient, type: EntityType, id: string): ListedRow | undefined {
+  const cache = queryClient.getQueryCache();
+  for (const archived of [false, true]) {
+    const state = cache.find<EntityRecord[]>({ queryKey: listKey(type, archived) })?.state;
+    const row = state?.data?.find((one) => one.id === id);
+    if (state && row) return { row, readAt: state.dataUpdatedAt };
+  }
+  for (const { state } of cache.findAll({ queryKey: viewCutRoot })) {
+    const cut = state.data as ViewCut | undefined;
+    const row = cut?.view.entityType === type.slug ? cut.groups.flatMap((group) => group.rows).find((one) => one.id === id) : undefined;
+    if (row) return { row, readAt: state.dataUpdatedAt };
+  }
+  return undefined;
+}
 
 const cachedRecord = (queryClient: QueryClient, type: EntityType, id: string): EntityRecord | undefined =>
-  queryClient.getQueryData<EntityRecord>(recordKey(type, id)) ?? cachedRow(queryClient, type, id) ?? cutRow(queryClient, type, id);
+  queryClient.getQueryData<EntityRecord>(recordKey(type, id)) ?? listedRow(queryClient, type, id)?.row;
 
 export type Created = Written<EntityRecord> & { clearedFollowUps?: readonly ClearedFollowUp[] };
 

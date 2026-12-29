@@ -87,6 +87,7 @@ export interface DataTableCellEdit<Row> {
   label: (row: Row, columnId: string) => string;
   checked?: (row: Row, columnId: string) => boolean;
   canSwitch?: () => boolean;
+  onActive?: (rowId: string | null) => void;
   onToggle: (row: Row, columnId: string) => void;
   renderInline: (cell: ActiveTableCell<Row>, onDone: (focus: CellCloseFocus) => void) => ReactNode;
   renderPopover: (cell: ActiveTableCell<Row>, onDone: (focus: CellCloseFocus) => void) => ReactNode;
@@ -300,7 +301,7 @@ export function DataTable<Row extends RowData>({
         data-quiet-boxes={selection !== undefined || undefined}
         data-picking={selection?.active || undefined}
         onScrollCapture={scrolled}
-        className="relative md:flex md:min-h-0 md:flex-1 md:flex-col *:data-[slot=table-container]:scroll-pt-table-head"
+        className="relative md:flex md:min-h-0 md:flex-1 md:flex-col *:data-[slot=table-container]:scroll-pt-table-head *:data-[slot=table-container]:scroll-pe-scroll-fade"
       >
         {hasAddRow && !inTable && <MovingPlace node={add.node} className="border-b" />}
         <Loaded
@@ -370,26 +371,26 @@ function RowLink({ to, ...props }: { to: string; title?: string; className: stri
   return <Link ref={focusIfReturned} to={to} {...props} />;
 }
 
+const opensAside = (event: MouseEvent<HTMLElement>) => event.ctrlKey || event.metaKey || event.shiftKey;
+
 function useOpenRow<Row>(rowLink: (row: Row) => string) {
   const navigate = useNavigate();
   return useCallback(
     (row: Row): RowOpeners => {
       const opens = (event: MouseEvent<HTMLElement>) => {
         const target = event.target as Element;
-        const own = target.closest("a, button, input, select, textarea, label, [role=button], [data-slot=table-cell-input]");
+        const own = target.closest("a, button:not([data-slot=cell-edit]), input, select, textarea, label, [role=button], [data-slot=table-cell-input]");
         if (event.defaultPrevented || (own && event.currentTarget.contains(own)) || window.getSelection()?.toString()) return false;
         const editButton = target.closest("td")?.querySelector<HTMLButtonElement>("[data-slot=cell-edit]");
-        if (editButton) {
-          editButton.click();
-          return false;
-        }
-        return true;
+        if (!editButton || event.button === 1 || opensAside(event)) return true;
+        if (event.target !== editButton) editButton.click();
+        return false;
       };
       return {
         onClick: (event: MouseEvent<HTMLElement>) => {
           if (!opens(event)) return;
           const to = rowLink(row);
-          if (event.ctrlKey || event.metaKey || event.shiftKey) window.open(to, "_blank", "noopener");
+          if (opensAside(event)) window.open(to, "_blank", "noopener");
           else void navigate({ to });
         },
         onAuxClick: (event: MouseEvent<HTMLElement>) => {
@@ -519,20 +520,9 @@ function TableRows<Row extends RowData>({
       columns.map((column) => ({
         id: column.id,
         header: column.header,
-        cell: ({ row }) =>
-          column === primary ? (
-            <RowLink
-              to={rowLink(row.original)}
-              title={titleOf(column.cell(row.original))}
-              className={cn("block min-w-0 truncate text-row-title leading-(--spacing-line) transition-colors", done?.(row.original) && doneTitle)}
-            >
-              {column.cell(row.original)}
-            </RowLink>
-          ) : (
-            column.cell(row.original)
-          ),
+        cell: ({ row }) => column.cell(row.original),
       })),
-    [columns, primary, rowLink, done],
+    [columns],
   );
   const blank = useMemo(() => new Set(columns.filter((column) => column.none === "").map((column) => column.id)), [columns]);
   const numeric = useMemo(() => new Set(columns.filter((column) => column.numeric).map((column) => column.id)), [columns]);
@@ -549,13 +539,25 @@ function TableRows<Row extends RowData>({
   const activeValid =
     active !== null && cellEdit !== undefined && activeRow !== undefined && cellEdit.mode(activeRow, active.columnId) === active.mode && (active.mode === "inline" || active.anchor.isConnected);
   const shownActive = activeValid ? active : null;
+  const activeId = shownActive?.rowId;
+  const onActive = cellEdit?.onActive;
   useEffect(() => {
-    if (active !== null && !activeValid) setActive(null);
-  }, [active, activeValid]);
+    if (activeId === undefined || !onActive) return;
+    onActive(activeId);
+    return () => onActive(null);
+  }, [activeId, onActive]);
   useLayoutEffect(() => {
-    const target = refocus.current;
-    if (shownActive !== null || !target) return;
+    if (active === null || activeValid) return;
+    if (document.activeElement === document.body) refocus.current = { rowId: active.rowId, columnId: active.columnId, step: 0 };
+    setActive(null);
+  }, [active, activeValid]);
+  const focused = useRef<RefocusRequest | null>(null);
+  useLayoutEffect(() => {
+    if (shownActive !== null) return;
+    const target = refocus.current ?? (document.activeElement === document.body ? focused.current : null);
+    if (!target) return;
     refocus.current = null;
+    focused.current = null;
     const buttons = tableRef.current?.querySelectorAll<HTMLButtonElement>("[data-slot=cell-edit]") ?? [];
     let found: HTMLButtonElement | null = null;
     for (const button of buttons) {
@@ -575,7 +577,7 @@ function TableRows<Row extends RowData>({
     const stops = tabStops(document.body);
     const next = target.step > 0 ? stops.find((stop) => follows(found, stop)) : stops.findLast((stop) => follows(stop, found));
     (next ?? found).focus({ preventScroll: true });
-  }, [shownActive]);
+  });
   const closeCell = useCallback((id: string, columnId: string, focus: CellCloseFocus) => {
     setActive((was) => {
       if (!was || was.rowId !== id || was.columnId !== columnId) return was;
@@ -643,7 +645,14 @@ function TableRows<Row extends RowData>({
         className={cn(fit ? "table-auto" : "table-fixed", "[overflow-anchor:none]")}
         style={{ minWidth: fit || fits ? undefined : widths }}
         aria-rowcount={addIndex + items.length}
-        onFocus={onFocus}
+        onFocus={(event) => {
+          onFocus(event);
+          const { rowId, colId } = event.target.dataset;
+          focused.current = rowId !== undefined && colId !== undefined ? { rowId, columnId: colId, step: 0 } : null;
+        }}
+        onBlur={() => {
+          focused.current = null;
+        }}
       >
         {!fit && (
           <colgroup>
@@ -783,7 +792,8 @@ function TableRows<Row extends RowData>({
                         original={item.row}
                         done={done?.(item.row) ?? false}
                         selected={selection?.has(row.id) ?? false}
-                        titleId={primary?.id}
+                        primary={primary}
+                        rowLink={rowLink}
                         blank={blank}
                         numeric={numeric}
                         picking={picking}
@@ -823,7 +833,8 @@ interface BodyRowProps<Row extends RowData> {
   original: Row;
   done: boolean;
   selected: boolean;
-  titleId: string | undefined;
+  primary: DataTableColumn<Row> | undefined;
+  rowLink: (row: Row) => string;
   blank: ReadonlySet<string>;
   numeric: ReadonlySet<string>;
   picking: RowPicking<Row> | undefined;
@@ -847,8 +858,10 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({
   firstIndex,
   measure,
   original,
+  done,
   selected,
-  titleId,
+  primary,
+  rowLink,
   blank,
   numeric,
   picking,
@@ -874,7 +887,7 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({
       {...picking?.press(row.id)}
     >
       {row.getAllCells().map((cell) => {
-        const title = cell.column.id === titleId;
+        const title = cell.column.id === primary?.id;
         const cap = maxWidths?.get(cell.column.id);
         const led = title && lead && (
           <span data-row-lead className={leadSlot}>
@@ -908,6 +921,7 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({
                     aria-expanded={editMode === "popover" ? isPopoverOpen : undefined}
                     onPointerEnter={nameIfCutButton}
                     onClick={(event) => {
+                      if (opensAside(event)) return;
                       event.stopPropagation();
                       onActivate(original, row.id, cell.column.id, editMode, event.currentTarget);
                     }}
@@ -925,7 +939,17 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({
                   onPointerEnter={title || editMode ? undefined : nameIfCut}
                 >
                   <LeadLine lead={led}>
-                    <FlexRender cell={cell} />
+                    {title && primary ? (
+                      <RowLink
+                        to={rowLink(original)}
+                        title={titleOf(primary.cell(original))}
+                        className={cn("block min-w-0 truncate text-row-title leading-(--spacing-line) transition-colors", done && doneTitle)}
+                      >
+                        {primary.cell(original)}
+                      </RowLink>
+                    ) : (
+                      <FlexRender cell={cell} />
+                    )}
                   </LeadLine>
                 </div>
               </>

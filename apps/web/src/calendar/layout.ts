@@ -47,8 +47,6 @@ const chipLeastRems = 3.5;
 
 export const chipCap = (column: number, rem: number) => (rem > 0 ? Math.floor((column * chipShare) / (chipLeastRems * rem)) : Number.POSITIVE_INFINITY);
 
-export const chipsFit = (column: number, rem: number, lanes = 1) => lanes <= chipCap(column, rem);
-
 export const chipLanes = (timed: ReadonlyMap<string, readonly Placed[]>) => Math.max(1, ...[...timed.values()].flatMap((placed) => placed.filter(({ pin }) => pin !== null).map(({ lanes }) => lanes)));
 
 export const pieceKey = (item: Pick<DatedItem, "id" | "series" | "occurrence">) => (item.occurrence === undefined ? item.id : `${item.series ?? item.id}:${item.occurrence}`);
@@ -73,16 +71,14 @@ interface RawPiece {
   ends: boolean;
 }
 
-function sliceSpan(startIso: string, endIso: string | null, days: readonly string[], timeZone: string, shortest: number, requireEnd = false): RawPiece[] {
+function sliceSpan(startIso: string, endIso: string | null, days: readonly string[], timeZone: string, shortest: number): RawPiece[] {
   const at = timeOf(startIso);
   if (Number.isNaN(at)) return [];
   const end = timeOf(endIso);
-  if (requireEnd && (Number.isNaN(end) || end <= at)) return [];
   const start = zonedWall(startIso, timeZone);
   const last = endIso !== null && end > at ? zonedWall(endIso, timeZone) : null;
   if (last === null || last.day <= start.day) {
     const bottom = last === null ? cut(start.minutes, shortest) : last.day === start.day && last.minutes > start.minutes ? last.minutes : cut(start.minutes, (end - at) / minuteMs);
-    if (requireEnd && bottom <= start.minutes) return [];
     return [{ span: { day: start.day, top: start.minutes, bottom }, continues: false, ends: true }];
   }
   const endDay = last.minutes === 0 ? daysAfter(last.day, -1) : last.day;
@@ -367,8 +363,11 @@ const byBusyPlace = (a: BusyPiece, b: BusyPiece) => a.span.top - b.span.top || b
 
 function busyPiecesOf(event: ExternalCalendarEvent, days: readonly string[], timeZone: string): BusyPiece[] {
   if (event.allDay) return [];
-  return sliceSpan(event.startAt, event.endAt, days, timeZone, 0, true).map((piece) => ({ event, ...piece }));
+  return sliceSpan(event.startAt, event.endAt, days, timeZone, 0).map((piece) => ({ event, ...piece }));
 }
+
+export const eventOn = (event: ExternalCalendarEvent, days: readonly string[], timeZone: string) =>
+  event.allDay ? days.includes(event.day) : busyPiecesOf(event, days, timeZone).some(({ span }) => days.includes(span.day));
 
 export function headBusy(events: readonly ExternalCalendarEvent[], days: readonly string[]): ReadonlyMap<string, ExternalCalendarEvent[]> {
   const byDay = new Map(days.map((day) => [day, [] as ExternalCalendarEvent[]]));

@@ -1,9 +1,11 @@
 import { copy, pushBundleTag } from "@nextrole/shared";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Toaster } from "@/components/ui/sonner";
+import { createQueryClient } from "../api/query-client";
 import { DevicePushGroup } from "./DevicePushGroup";
-import { closeDeviceNotifications, reconcileDeviceNotifications } from "./push";
+import { closeDeviceNotifications, reconcileDeviceNotifications, restoreDevicePush } from "./push";
 
 const words = copy.app.settings.notifications.push;
 const publicKey = "BA".padEnd(87, "A");
@@ -22,6 +24,7 @@ interface FakeEnv {
 
 interface FakeSubscription {
   endpoint: string;
+  options: { applicationServerKey: ArrayBuffer };
   toJSON: () => { endpoint: string; keys: { p256dh: string; auth: string } };
   unsubscribe: ReturnType<typeof vi.fn>;
 }
@@ -32,9 +35,12 @@ const originalPushManager = Object.getOwnPropertyDescriptor(window, "PushManager
 const originalNotification = Object.getOwnPropertyDescriptor(window, "Notification");
 const originalServiceWorker = Object.getOwnPropertyDescriptor(navigator, "serviceWorker");
 
-function makeSubscription(subEndpoint = endpoint): FakeSubscription {
+const keyBytes = (key: string) => Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/").padEnd(88, "=")), (char) => char.charCodeAt(0)).buffer;
+
+function makeSubscription(subEndpoint = endpoint, key = publicKey): FakeSubscription {
   return {
     endpoint: subEndpoint,
+    options: { applicationServerKey: keyBytes(key) },
     toJSON: () => ({ endpoint: subEndpoint, keys: { p256dh: "p256dh-key", auth: "auth-key" } }),
     unsubscribe: vi.fn(async () => true),
   };
@@ -72,11 +78,10 @@ function setupBrowser(env: FakeEnv = {}) {
     Object.defineProperty(window, "PushManager", { configurable: true, value: function PushManager() {} });
   }
 
-  const requestPermission = vi.fn(env.requestPermission ?? (async () => "granted" as NotificationPermission));
-  Object.defineProperty(window, "Notification", {
-    configurable: true,
-    value: { permission: env.permission ?? "default", requestPermission },
-  });
+  const ask = env.requestPermission ?? (async () => "granted" as NotificationPermission);
+  const notification = { permission: env.permission ?? "default", requestPermission: vi.fn(async () => (notification.permission = await ask())) };
+  const { requestPermission } = notification;
+  Object.defineProperty(window, "Notification", { configurable: true, value: notification });
 
   Object.defineProperty(navigator, "serviceWorker", {
     configurable: true,
@@ -90,6 +95,32 @@ function setupBrowser(env: FakeEnv = {}) {
 
   return { subscribe, getSubscription, requestPermission, shown };
 }
+
+function servePush(known: string[] = []) {
+  const calls: { method: string; url: string }[] = [];
+  const devices = new Set(known);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      calls.push({ method, url });
+      const asked = init?.body ? (JSON.parse(String(init.body)) as { endpoint: string }).endpoint : "";
+      if (url === "/api/push/key") return Response.json({ publicKey });
+      if (method === "PUT") devices.add(asked);
+      if (method === "DELETE") devices.delete(asked);
+      return Response.json({ subscribed: devices.has(asked) });
+    }),
+  );
+  return { calls, devices };
+}
+
+const renderGroup = () =>
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <Toaster />
+      <DevicePushGroup />
+    </QueryClientProvider>,
+  );
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -117,7 +148,7 @@ test("explains why push is unavailable over HTTP, on uninstalled iOS, in unsuppo
 
   for (const [env, tag, description] of cases) {
     setupBrowser(env);
-    const { unmount } = render(<DevicePushGroup />);
+    const { unmount } = renderGroup();
     expect(await screen.findByText(tag)).toBeDefined();
     expect(screen.getByText(description)).toBeDefined();
     expect(screen.queryByRole("switch", { name: words.label })).toBeNull();
@@ -127,20 +158,9 @@ test("explains why push is unavailable over HTTP, on uninstalled iOS, in unsuppo
 
 test("enables push on toggle and disables only this device on toggle off", async () => {
   const browser = setupBrowser({ permission: "default" });
-  const calls: { method: string; url: string; body?: unknown }[] = [];
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: string, init?: RequestInit) => {
-      const method = init?.method ?? "GET";
-      calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-      if (method === "GET" && url === "/api/push/key") return Response.json({ publicKey });
-      if (method === "PUT" && url === "/api/push/subscriptions") return Response.json({ subscribed: true });
-      if (method === "DELETE" && url === "/api/push/subscriptions") return Response.json({ subscribed: false });
-      return Response.json({ message: "not found" }, { status: 404 });
-    }),
-  );
+  const { calls } = servePush();
 
-  render(<DevicePushGroup />);
+  renderGroup();
   const toggle = (await screen.findByRole("switch", { name: words.label })) as HTMLButtonElement;
   await waitFor(() => expect(toggle.disabled).toBe(false));
   expect(toggle.getAttribute("aria-checked")).toBe("false");
@@ -158,12 +178,7 @@ test("enables push on toggle and disables only this device on toggle off", async
 
 test("shows denied state and toast when the user blocks permission", async () => {
   setupBrowser({ permission: "default", requestPermission: async () => "denied" });
-  render(
-    <>
-      <Toaster />
-      <DevicePushGroup />
-    </>,
-  );
+  renderGroup();
   const toggle = (await screen.findByRole("switch", { name: words.label })) as HTMLButtonElement;
   await waitFor(() => expect(toggle.disabled).toBe(false));
 
@@ -172,6 +187,41 @@ test("shows denied state and toast when the user blocks permission", async () =>
   expect(screen.getByText(words.denied)).toBeDefined();
   expect(screen.queryByRole("switch", { name: words.label })).toBeNull();
   expect(await screen.findByText(words.allowError)).toBeDefined();
+});
+
+test("shows no switch until it knows, then the state the server has", async () => {
+  setupBrowser({ permission: "granted", subscription: makeSubscription() });
+  servePush([endpoint]);
+  renderGroup();
+  expect(screen.getByText(words.label)).toBeDefined();
+  expect(screen.queryByRole("switch")).toBeNull();
+  expect((await screen.findByRole("switch", { name: words.label })).getAttribute("aria-checked")).toBe("true");
+});
+
+test("offers a retry when the state cannot be read", async () => {
+  setupBrowser({ permission: "granted", subscription: makeSubscription() });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ message: "no" }, { status: 400 })),
+  );
+  renderGroup();
+  expect(await screen.findByRole("button", { name: copy.common.retry })).toBeDefined();
+  expect(screen.queryByRole("switch")).toBeNull();
+});
+
+test("a device the server forgot comes back on the next start, with the server's current key", async () => {
+  const old = makeSubscription("https://push.example.test/devices/old", "BB".padEnd(87, "A"));
+  const browser = setupBrowser({ permission: "granted", subscription: old });
+  const { devices } = servePush();
+
+  await restoreDevicePush();
+  expect([...devices]).toEqual([]);
+
+  window.localStorage.setItem("nextrole:push-tz", "UTC");
+  await restoreDevicePush();
+  expect(old.unsubscribe).toHaveBeenCalledTimes(1);
+  expect(browser.subscribe).toHaveBeenCalledTimes(1);
+  expect([...devices]).toEqual([endpoint]);
 });
 
 test("clears matching tray notifications and reconciles stale ones on refresh", async () => {

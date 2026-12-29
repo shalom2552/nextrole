@@ -15,7 +15,7 @@ import { GroupPicker, groupChanged, groupLabel } from "./GroupPicker";
 import type { ListControls, PanelPickerProps } from "./list-controls";
 import { SortDirection, SortPicker, sortChanged, sortLabel } from "./SortPicker";
 import { SubViewHeader, SubViews, subViewRow } from "./SubViews";
-import { ViewTypeSwitch } from "./ViewTypeSwitch";
+import { availableViewTypes, ViewTypeSwitch } from "./ViewTypeSwitch";
 
 interface DisplayProps extends ListControls {
   touch: boolean;
@@ -153,7 +153,7 @@ function DisplayPanel({ touch, fixed, switchable, board, select, ...controls }: 
                       {select.label}
                     </Button>
                   )}
-                  {switchable && <ViewTypeSwitch fields={fields} state={state} onChange={controls.onChange} disabled={false} text />}
+                  {switchable && <ViewTypeSwitch types={availableViewTypes(fields)} state={state} onChange={controls.onChange} disabled={false} text />}
                   {switchable && timedDate && <CalendarModeSwitch mode={state.calendarMode} onChange={(calendarMode) => controls.onChange({ calendarMode })} fill />}
                 </div>
                 <MenuRule />

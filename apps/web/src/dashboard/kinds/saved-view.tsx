@@ -3,7 +3,6 @@ import {
   cardSetup,
   copy,
   dayGroupLabel,
-  doneOf,
   type EntityRecord,
   type EntitySlug,
   type EntityType,
@@ -34,6 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { allLoaded, isGone, type LoadingQuery, settledQuery } from "../../api/query-client";
+import { useDoneRule } from "../../api/pending-ticks";
 import { DataTable } from "../../components/DataTable";
 import { GroupBand } from "../../components/GroupBand";
 import { SkeletonLines } from "../../components/SkeletonLines";
@@ -256,15 +256,13 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
     [resolved, fields, shownFields, today],
   );
   const context = useMemo(() => ({ options, linked: noLinked }), [options]);
-  const dayFields = state.viewType === "calendar" ? [state.calendarField ?? undefined] : [state.sort.field, state.group];
-  const days = useMemo(() => rowDays(fields, dayFields, context, today), [fields, dayFields, context, today]);
+  const days = useMemo(() => rowDays(fields, state.viewType === "calendar" ? [state.calendarField] : [state.sort.field, state.group], context, today), [fields, state, context, today]);
   const groupedBy = useMemo(() => (state.viewType === "calendar" ? null : groupHidesColumn(fields, state.group)), [fields, state.viewType, state.group]);
   const rowLink = useCallback((record: EntityRecord) => recordPath(type, record.id), [type]);
   const shown = useMemo(() => new Set(cut.groups.flatMap((group) => group.rows.map(rowId))).size, [cut.groups]);
   const plural = type.labels.title.many;
   const part = webEntityParts[type.slug as EntitySlug];
-  const doneRule = type.done;
-  const done = useMemo(() => doneOf(doneRule), [doneRule]);
+  const done = useDoneRule(type);
   const narrowed = state.filters.length > 0 || state.search.trim() !== "";
   const addRow = part?.addRow ? <AddedRows onAdded={kept.onAdded}>{part.addRow()}</AddedRows> : undefined;
   const empty =

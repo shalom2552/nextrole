@@ -1,12 +1,15 @@
 import { copy, type DatedGroup, type WeekAsked } from "@nextrole/shared";
-import { ChevronRightIcon, EyeIcon, TargetIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ChevronRightIcon, CircleAlertIcon, EyeIcon, TargetIcon } from "lucide-react";
 import { useState } from "react";
+import { cn } from "@/lib/utils";
 import { Cue, IconButton } from "../components/IconButton";
-import { MenuRowIcon, MenuRule, menuRow } from "../components/picker/PickerMenu";
+import { MenuRowIcon, MenuRule, menuRow, PickerAction } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { DialogViewBody, useDialogStack } from "../components/ResponsiveDialog";
 import { GoalsThisWeek } from "../goals/WeekGoals";
 import { CheckSection, CheckSections } from "../lists/ColumnsSection";
+import { calendarSettingsPath } from "../settings/paths";
 import { type ViewChoice, ViewSwitch } from "./ViewSwitch";
 
 export interface CalendarFilter {
@@ -14,6 +17,8 @@ export interface CalendarFilter {
   hidden: ReadonlySet<string>;
   onToggle: (id: string) => void;
   onShowAll: () => void;
+  failed: boolean;
+  onRetry?: (() => void) | undefined;
 }
 
 interface ShowMenuProps {
@@ -74,6 +79,20 @@ export function ShowMenu({ groups, hidden, onToggle, onShowAll, calendars, view,
               />
             )}
           </CheckSections>
+          {calendars?.failed && (
+            <>
+              <MenuRule />
+              {calendars.onRetry ? (
+                <PickerAction label={copy.calendar.syncFailed} icon={CircleAlertIcon} touch={touch} destructive onSelect={calendars.onRetry} />
+              ) : (
+                <Link to={calendarSettingsPath} onClick={() => setOpen(false)} className={cn(menuRow(touch), "text-destructive")}>
+                  <MenuRowIcon icon={CircleAlertIcon} />
+                  <span className="min-w-0 flex-1 truncate">{copy.calendar.syncFailed}</span>
+                  <ChevronRightIcon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />
+                </Link>
+              )}
+            </>
+          )}
           {note && <p className="shrink-0 px-picker-item-x py-menu-pad text-field-label text-faint">{note}</p>}
         </>
       )}

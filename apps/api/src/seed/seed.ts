@@ -211,7 +211,11 @@ const mention = (type: EntitySlug, id: string, label: string) => ({
   type: "mention",
   attrs: { type, id, label },
 });
-const note = (...paragraphs: Json[]) => ({ type: "doc", content: paragraphs });
+const checklist = (...items: [task: string, checked: boolean][]) => ({
+  type: "taskList",
+  content: items.map(([task, checked]) => ({ type: "taskItem", attrs: { checked }, content: [paragraph(text(task))] })),
+});
+const note = (...blocks: Json[]) => ({ type: "doc", content: blocks });
 
 async function main() {
   for (const slug of ["organizations", "contacts", "applications"]) {
@@ -565,7 +569,10 @@ async function main() {
     {
       title: "Update CV with the payments project",
       reminder: reminder(new Date(Date.now() - 60 * 60_000).toISOString(), true),
-      body: note(paragraph(text("Lead with the ledger rewrite and the 40% latency cut."))),
+      body: note(
+        paragraph(text("Lead with the ledger rewrite and the 40% latency cut.")),
+        checklist(["Rewrite the summary", true], ["Add the latency numbers", false], ["Cut it to two pages", false]),
+      ),
     },
     { title: "Send thank-you notes", reminder: reminder(dayStart(0), false), body: note(paragraph(text("Thank "), c(16), text(" for the intro call."))) },
     { title: "Renew the portfolio domain", reminder: reminder(dayStart(-3), false) },

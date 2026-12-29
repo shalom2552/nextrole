@@ -1,3 +1,4 @@
+import { externalFutureDays, externalPastDays } from "../calendar/external-window.js";
 import { calendar as calendarCopy } from "./calendar.js";
 import { common } from "./common.js";
 import { article, capitalized, count, formatDays, formatOverdue, list, plural, quote } from "./format.js";
@@ -258,7 +259,7 @@ export const app = {
       endsAfterStarts: `${dayEnds} must be after ${dayStarts}.`,
       connected: {
         title: calendarCopy.connectedCalendars,
-        description: `Read-only events from other calendars.`,
+        description: `Read-only, ${externalPastDays} days back and ${externalFutureDays} ahead.`,
         add: "Add Calendar",
         editTitle: "Edit Calendar",
         dialogDescription: "Paste the private iCal address from your calendar provider.",
@@ -269,7 +270,6 @@ export const app = {
         urlPlaceholder: "https://example.com/calendar.ics",
         urlKeepPlaceholder: "Leave blank to keep current",
         syncNow: "Sync Now",
-        neverSynced: "Not synced",
         edit: "Edit",
         remove: "Remove",
         removeTitle: (name: string) => `Remove ${quote(name)}?`,
@@ -304,6 +304,7 @@ export const app = {
         unsupportedTag: "Unavailable",
         denied: "Blocked in browser settings.",
         deniedTag: "Blocked",
+        loadError: common.loadError("Push Notifications"),
         allowError: "Allow notifications in your browser to turn them on.",
         enableError: "Couldn’t turn on push notifications.",
         disableError: "Couldn’t turn off push notifications.",

@@ -1,7 +1,9 @@
-import { bulkLimit, copy } from "@nextrole/shared";
+import { bulkLimit, copy, type EntityType } from "@nextrole/shared";
+import { useIsMutating } from "@tanstack/react-query";
 import { SquareCheckIcon, SquareMinusIcon } from "lucide-react";
 import { type HTMLAttributes, type MouseEvent, type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { entitiesKey } from "../../api/keys";
 import { useConfirmPulse } from "../../components/confirm-pulse";
 import { dragStart } from "../../components/drag-start";
 import { IconButton } from "../../components/IconButton";
@@ -37,13 +39,19 @@ const noRecords: readonly never[] = [];
 
 export const holdToPick = 500;
 
+const ownButton = "button:not([data-slot=cell-edit])";
+
+export function useBulkWriting(type: EntityType): boolean {
+  return useIsMutating({ mutationKey: [...entitiesKey, type.slug], predicate: ({ state }) => Array.isArray(state.variables) }) > 0;
+}
+
 function useTouchRows(): boolean {
   const phone = useBelow("md");
   const hover = useMatches("(any-hover: hover)");
   return phone || !hover;
 }
 
-export function useRowSelection<Row>(shown: readonly string[] | undefined, view: string | null, name: (row: Row) => string): RowSelection<Row> {
+export function useRowSelection<Row>(shown: readonly string[] | undefined, view: string | null, name: (row: Row) => string, writing = false): RowSelection<Row> {
   const [picked, setPicked] = useState(none);
   const [started, setStarted] = useState(false);
   const [pickedIn, setPickedIn] = useState(view);
@@ -55,8 +63,8 @@ export function useRowSelection<Row>(shown: readonly string[] | undefined, view:
   const order = shown ?? noRows;
   const ids = useMemo(() => order.filter((id) => picked.has(id)), [order, picked]);
   useEffect(() => {
-    if (ids.length !== picked.size) setPicked(new Set(ids));
-  }, [ids, picked]);
+    if (!writing && ids.length !== picked.size) setPicked(new Set(ids));
+  }, [ids, picked, writing]);
 
   const toggle = useCallback((id: string) => {
     setPicked((before) => {
@@ -110,7 +118,7 @@ export function useRowSelection<Row>(shown: readonly string[] | undefined, view:
         onPointerDown: (event: PointerEvent<HTMLElement>) => {
           stop();
           swallow.current = false;
-          if (event.pointerType !== "touch" || !event.isPrimary || (event.target as Element).closest("button")) return;
+          if (event.pointerType !== "touch" || !event.isPrimary || (event.target as Element).closest(ownButton)) return;
           held.current = { id, x: event.clientX, y: event.clientY, timer: window.setTimeout(pick, holdToPick) };
         },
         onPointerMove: (event: PointerEvent<HTMLElement>) => {
@@ -131,8 +139,9 @@ export function useRowSelection<Row>(shown: readonly string[] | undefined, view:
             event.stopPropagation();
             return;
           }
-          if (!touch || !latestActive.current || (event.target as Element).closest("button")) return;
+          if (!touch || !latestActive.current || (event.target as Element).closest(ownButton)) return;
           event.preventDefault();
+          event.stopPropagation();
           toggle(id);
         },
       }),

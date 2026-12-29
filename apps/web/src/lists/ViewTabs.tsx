@@ -271,13 +271,13 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
                       segmentedChoice,
                       segmentedHit,
                       segmentedScrollChoice,
-                      "group/tab gap-inline text-view-tab [-webkit-touch-callout:none] focus-visible:-outline-offset-(--spacing-focus-outline)!",
+                      "gap-inline text-view-tab [-webkit-touch-callout:none] focus-visible:-outline-offset-(--spacing-focus-outline)!",
                       on ? cn(segmentedCurrent, "max-w-full") : "max-w-view-tab",
                       sortable.dragging && "z-10",
                     )}
                   >
                     {thumbAt(index, segmentedThumb)}
-                    <span className="grid min-w-0">
+                    <span data-slot="tab-name" className="grid min-w-0 transition-transform">
                       <span aria-hidden className="invisible col-start-1 row-start-1 truncate text-view-tab-current">
                         {tab.name}
                       </span>
@@ -285,12 +285,9 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
                         {tab.name}
                       </span>
                     </span>
-                    {on && marked && <span aria-hidden data-slot="unsaved-cue" className="size-cue shrink-0 rounded-chip bg-primary-ink" />}
+                    {on && marked && <span aria-hidden data-slot="unsaved-cue" className="size-cue shrink-0 rounded-chip bg-primary-ink transition-opacity" />}
                     {menu && (
-                      <span
-                        aria-hidden
-                        className="absolute inset-y-0 right-0 hidden items-center rounded-r-item bg-linear-to-r from-transparent to-segment-thumb to-25% pr-segment-x pl-segment-x opacity-0 transition-opacity group-hover/tab:opacity-100 pointer-fine:flex"
-                      >
+                      <span aria-hidden data-slot="tab-chevron" className="pointer-events-none absolute inset-y-0 hidden items-center opacity-0 transition-opacity pointer-fine:flex">
                         <ChevronDownIcon className="size-icon text-faint" />
                       </span>
                     )}

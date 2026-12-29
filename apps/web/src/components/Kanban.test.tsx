@@ -615,9 +615,9 @@ test("on a board wider than the screen a wheel over a column's head scrolls the 
   const scroller = (await screen.findAllByRole("list"))[0]?.closest("[data-slot=kanban]") as HTMLElement;
   Object.defineProperties(scroller, { clientWidth: { value: 600 }, scrollWidth: { value: 1200 } });
 
+  await waitFor(() => expect(fireEvent.wheel(columnHead("Doing"), { deltaY: 80 })).toBe(false));
+  expect(scroller.scrollLeft).toBe(80);
   expect(fireEvent.wheel(screen.getByRole("link", { name: "Paint the fence" }), { deltaY: 80 })).toBe(true);
-  expect(scroller.scrollLeft).toBe(0);
-  expect(fireEvent.wheel(columnHead("Doing"), { deltaY: 80 })).toBe(false);
   expect(scroller.scrollLeft).toBe(80);
 });
 

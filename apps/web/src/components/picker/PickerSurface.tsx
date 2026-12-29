@@ -201,7 +201,7 @@ export function PickerSurface({
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           if (touch || !(event.currentTarget instanceof HTMLElement)) return;
-          if (canHover()) focusList(event.currentTarget);
+          if (canHover()) focusList(event.currentTarget, form);
           else event.currentTarget.focus();
         }}
         onInteractOutside={(event) => {
@@ -335,7 +335,7 @@ export const pickerStart = "[cmdk-input], input:not([tabindex='-1']), [cmdk-list
 
 const chosenRadio = "[role=radio][aria-checked=true]";
 
-function focusList(content: HTMLElement) {
+function focusList(content: HTMLElement, form: boolean) {
   const start = content.querySelector("[data-picker-start]");
   (
     start?.querySelector<HTMLElement>(chosenRadio) ??
@@ -344,6 +344,7 @@ function focusList(content: HTMLElement) {
     content.querySelector<HTMLElement>(pickerStart) ??
     content.querySelector<HTMLElement>(chosenRadio) ??
     content.querySelector<HTMLElement>("[role=menu] [role^=menuitem]") ??
+    (form ? tabStops(content)[0] : undefined) ??
     content
   ).focus();
 }

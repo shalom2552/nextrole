@@ -71,7 +71,9 @@ export function NotesPage() {
   const panel = useRef<HTMLDivElement>(null);
   const shown = useShownNotes(data, state, today, segment);
   const coloring = useNoteColoring();
-  const markdownImport = useImportMarkdown();
+  const markdownImport = useImportMarkdown(() => {
+    if (segment === "reminders") choose("all");
+  });
   const [foldOpen, setFoldOpen] = useState(false);
   const actions = useCardActions(shown ?? noNotes, region, coloring.choose);
   const newNote = { to: newPath(noteType), search: newSearchOf(segment, today) };

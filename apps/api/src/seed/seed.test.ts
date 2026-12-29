@@ -205,6 +205,8 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   const dated = ownNotes.flatMap((values) => (values.reminder ? [{ ...values, ...values.reminder, at: Date.parse(values.reminder.at) }] : []));
   const open = dated.filter((values) => values.state === "open");
   expect(ownNotes.some((values) => values.reminder === null && JSON.stringify(values.body).includes('"mention"'))).toBe(true);
+  const ticks = ownNotes.flatMap((values) => [...JSON.stringify(values.body).matchAll(/"checked":(true|false)/g)].map((match) => match[1]));
+  expect(new Set(ticks)).toEqual(new Set(["true", "false"]));
   expect(open.some((values) => values.timed && values.at <= Date.now())).toBe(true);
   expect(open.some((values) => !values.timed && new Date(values.at).toISOString().slice(0, 10) === today)).toBe(true);
   expect(open.some((values) => values.at < Date.now() - 2 * dayMs)).toBe(true);

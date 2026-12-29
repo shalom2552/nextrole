@@ -1,8 +1,8 @@
 import { type DatedItem, daysAfter, wallInstant, zonedWall } from "@nextrole/shared";
 import { expect, test } from "vitest";
 import {
+  chipCap,
   chipLanes,
-  chipsFit,
   clickSpan,
   dayAt,
   dayTasks,
@@ -314,8 +314,8 @@ test("chips on Blocks side by side need room in their lane, not the whole column
   const days = daysFrom("2026-12-07");
   const alone = placeTimed([block("Left", at("10:00"), at("12:00")), chip("Call", at("11:00"))], days, "UTC", shortest);
   const sideBySide = placeTimed([block("Left", at("10:00"), at("12:00")), block("Right", at("10:30"), at("11:30")), chip("Call", at("11:00"))], days, "UTC", shortest);
-  expect(chipsFit(200, 16, chipLanes(alone))).toBe(true);
-  expect(chipsFit(200, 16, chipLanes(sideBySide))).toBe(false);
+  expect(chipLanes(alone)).toBeLessThanOrEqual(chipCap(200, 16));
+  expect(chipLanes(sideBySide)).toBeGreaterThan(chipCap(200, 16));
 });
 
 test("day-only items are left to the all-day row", () => {

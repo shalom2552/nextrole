@@ -84,7 +84,7 @@ export function RecordLayout({ icon: Icon, initials, document = false, tint, nam
         className="flex min-h-note-sheet-min min-w-0 flex-col gap-fields rounded-panel border border-border/80 bg-card px-note-sheet-x py-note-sheet-y shadow-xs md:px-note-sheet-x-wide md:py-note-sheet-y-wide"
       >
         <div ref={header} data-slot="record-header" data-document="" className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-tile-gap gap-y-buttons">
-          <div ref={nameRef} data-slot="record-name" className="col-start-1 row-start-1 min-w-0">
+          <div ref={nameRef} data-slot="record-name" className="col-start-1 row-start-1 min-w-0 pt-(--record-name-top)">
             {name}
           </div>
           {actions}

@@ -823,3 +823,36 @@ test("Ctrl+Z after Done undoes it", async () => {
   fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
   await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/changes/undo-latest", expect.objectContaining({ method: "POST" })));
 });
+
+const markdownFile = (name: string, text: () => Promise<string>) => Object.defineProperty(new File([], name, { type: "text/markdown" }), "text", { value: text });
+
+function importFiles(...files: File[]) {
+  fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files } });
+}
+
+test("an import where one file fails keeps the others and names the one that failed", async () => {
+  setup([note(1, "Existing", { body: text("Old") }, 5)]);
+  await openAddress("/notes");
+  await screen.findByText("Existing");
+
+  importFiles(
+    markdownFile("Good.md", async () => "Fine"),
+    markdownFile("Bad.md", async () => {
+      throw new Error("unreadable");
+    }),
+  );
+
+  expect(await screen.findByText("Good")).toBeDefined();
+  const said = await screen.findByText((shown) => shown.includes(words.importError(["Bad.md"])));
+  expect(said.textContent).toContain(words.importedSome(1));
+});
+
+test("an import from Reminders shows the new Notes", async () => {
+  setup([note(1, "Existing", { body: text("Old") }, 5)]);
+  await openAddress("/notes?show=reminders");
+  await screen.findByRole("button", { name: words.importMarkdown });
+
+  importFiles(markdownFile("Plan.md", async () => "Fine"));
+
+  expect(await screen.findByText("Plan")).toBeDefined();
+});
