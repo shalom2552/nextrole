@@ -37,6 +37,7 @@ Traps in CSS, Tailwind and generated shadcn pieces, and why rules that look need
 - On the phone New page the tab bar stays hidden after a field blurs, or it jumps under the finger on Save.
 - Masonry sets each card's row span from a `ResizeObserver` (`use-masonry.ts`): native masonry is not in Chromium (as of 2026-12-04).
 - Pipeline tiles get their columns from `tileGrid` and a `ResizeObserver`, not `auto-fit`: `auto-fit` leaves a framed empty cell or a lone tile.
+- `DataTable` measures each column's content and keeps a fixed layout: with `table-layout: auto` the columns shift as a long list scrolls, since only the rows on screen exist. Widths only grow until the columns change (`useContentWidths`).
 - `SlidePanel`'s inner `<div data-pager>` needs `bounded` (`md:min-h-0`) around desktop scroll containers (`DataTable`, `Kanban`), or `@tanstack/react-virtual` mounts every row (`TabPages.tsx`, `EntityList.tsx`).
 - `LinkedRecordRow` with `twoLines` puts the min height on the link too: the li's min height includes its border, so a one-line row came out 1px short.
 

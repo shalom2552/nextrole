@@ -10,6 +10,7 @@ import {
   dayGroupLabel,
   dayOf,
   noneGroupKey,
+  type Option,
   updatedKey,
   type SavedView,
   type Dashboard,
@@ -18,7 +19,7 @@ import {
   defaultDashboard,
   taskType,
 } from "@nextrole/shared";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { App } from "../../App";
 import { dragByKeys } from "../../components/kanban-fixtures";
@@ -71,6 +72,7 @@ interface Served {
   views?: SavedView[];
   records?: EntityRecord[];
   tasks?: EntityRecord[];
+  lists?: Record<string, Option[]>;
   later?: "hang" | "never";
 }
 
@@ -97,11 +99,12 @@ afterEach(() => {
   asked = [];
 });
 
-async function openDashboard(widgets: Widget[], { cuts = {}, views = allViews(), records = [], tasks = [], later }: Served = {}) {
+async function openDashboard(widgets: Widget[], { cuts = {}, views = allViews(), records = [], tasks = [], lists = {}, later }: Served = {}) {
   const dashboard: Dashboard = { ...defaultDashboard, widgets };
   const api = fakeEntitiesApi({
     records: { contacts: structuredClone(records), tasks: structuredClone(tasks) },
     dashboard,
+    lists,
     fallback: async (url) => {
       const cut = url.match(/^\/api\/views\/([^/]+)\/cut\?(.+)$/);
       if (cut) {
@@ -111,6 +114,8 @@ async function openDashboard(widgets: Widget[], { cuts = {}, views = allViews(),
         const found = cuts[cut[1] as string];
         return found ? Response.json(typeof found === "function" ? found() : found) : Response.json({ message: copy.lists.views.gone }, { status: 404 });
       }
+      const options = lists[url.match(/^\/api\/option-lists\/([^/]+)$/)?.[1] ?? ""];
+      if (options) return Response.json(options);
       const typed = url.match(/^\/api\/views\?entityType=(.+)$/);
       if (typed) return Response.json(views.filter((view) => view.entityType === typed[1]));
       return answerEmpty(url);
@@ -634,4 +639,64 @@ test("adding the first Task in an empty Tasks widget keeps focus and typed text 
   expect(document.activeElement).toBe(input);
   expect(input.isConnected).toBe(true);
   expect(input.value).toBe("Second draft");
+});
+
+const cellEdit = (box: HTMLElement, label: string, name: string) => within(box).findByRole("button", { name: copy.lists.tableEdit.editCell(label, name) });
+const phoneLabel = copy.records.fields.phone;
+
+test("a cell edited in a table Widget is one write, and its new value shows before the view is read again", async () => {
+  const api = await openDashboard([placed(1, { view: recruiters.id })], { cuts: { [recruiters.id]: cutOf(recruiters) }, records: [ada, ben], later: "hang" });
+  const widget = await region(recruiters.name);
+
+  fireEvent.click(await cellEdit(widget, phoneLabel, "Ada Park"));
+  const box = within(widget).getByRole("textbox", { name: phoneLabel });
+  fireEvent.change(box, { target: { value: "+972501234567" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/contacts/${ada.id}`, body: { phone: "+972501234567" } }]));
+  await waitFor(() => expect(asked.length).toBeGreaterThan(1));
+  const row = within(widget).getByRole("link", { name: "Ada Park" }).closest("tr") as HTMLElement;
+  await waitFor(() => expect(row.querySelector("a[href^='tel:']")).not.toBeNull());
+  expect(within(widget).queryByRole("textbox")).toBeNull();
+});
+
+test("an edit that takes a row out of the Widget's view drops the row and offers Undo", async () => {
+  const kindsList: Option[] = ["Recruiter", "Friend"].map((name, at) => ({ id: testId(40 + at), name, position: at, color: testId(1), extras: {} }));
+  const ofKind = (record: EntityRecord): EntityRecord => ({ ...record, values: { ...record.values, kind: recruiterKind } });
+  const view = testView(12, { name: "Only Recruiters", state: { ...defaultListState(contactType), filters: [{ field: "kind", type: "options", ids: [recruiterKind] }] } });
+  await openDashboard([placed(1, { view: view.id })], {
+    views: [view],
+    records: [ofKind(ada), ofKind(ben)],
+    lists: { "contact-kinds": kindsList },
+    cuts: {
+      [view.id]: () => {
+        const rows = (served?.records.contacts ?? []).filter((one) => one.values.kind === recruiterKind);
+        return cutOf(view, { groups: [{ key: null, label: null, rows, count: rows.length }], matched: rows.length, total: 2 });
+      },
+    },
+  });
+  const widget = await region(view.name);
+
+  fireEvent.click(await cellEdit(widget, copy.terms.kind.title.one, "Ada Park"));
+  fireEvent.click(await screen.findByRole("option", { name: "Friend" }));
+
+  await waitFor(() => expect(within(widget).queryByRole("link", { name: "Ada Park" })).toBeNull());
+  expect(within(widget).getByRole("link", { name: "Ben Ito" })).toBeDefined();
+  expect(await screen.findByRole("button", { name: copy.common.undo })).toBeDefined();
+});
+
+test("a narrow Widget's stacked rows have no cells to edit, and in Edit mode the table takes no press", async () => {
+  await openDashboard([placed(1, { view: recruiters.id })], { cuts: { [recruiters.id]: cutOf(recruiters) } });
+  const cell = await cellEdit(await region(recruiters.name), phoneLabel, "Ada Park");
+  expect(cell.closest("[inert]")).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: kinds.edit.editDashboard }));
+  await screen.findByRole("button", { name: kinds.edit.done });
+  expect((await cellEdit(await region(recruiters.name), phoneLabel, "Ada Park")).closest("[inert]")).not.toBeNull();
+
+  cleanup();
+  widgetWidth(400);
+  await openDashboard([placed(1, { view: recruiters.id })], { cuts: { [recruiters.id]: cutOf(recruiters) } });
+  const narrow = await region(recruiters.name);
+  await within(narrow).findByRole("link", { name: /Ada Park/ });
+  expect(narrow.querySelector("[data-slot=cell-edit]")).toBeNull();
 });

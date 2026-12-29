@@ -108,7 +108,6 @@ export interface DataTableProps<Row> {
   bar?: ReactNode;
   stacked?: boolean;
   windowed?: boolean;
-  fitContent?: boolean;
   lead?: ((row: Row) => ReactNode) | undefined;
   done?: ((row: Row) => boolean) | undefined;
   addRow?: ReactNode;
@@ -247,7 +246,6 @@ export function DataTable<Row extends RowData>({
   bar,
   stacked: narrow = false,
   windowed = true,
-  fitContent = false,
   lead,
   done,
   addRow,
@@ -345,10 +343,9 @@ export function DataTable<Row extends RowData>({
             };
             const none = drawn.length === 0;
             if (stacked) return none ? empty : <StackedRows {...rowsProps} days={days} />;
-            const bare = none && fitContent && !hasAddRow;
             return (
               <>
-                {!bare && <TableRows {...rowsProps} fitContent={fitContent} addRow={addInTable} sort={sort} onSort={onSort} measure={measure} cellEdit={cellEdit} />}
+                <TableRows {...rowsProps} addRow={addInTable} sort={sort} onSort={onSort} measure={measure} cellEdit={cellEdit} />
                 {none && empty}
               </>
             );
@@ -424,7 +421,6 @@ const cellPadding = (boxed = false) => cn("px-cell-x last:pr-edge", boxed ? "fir
 const pinned = "sticky left-0 z-1";
 
 interface TableRowsProps<Row> extends RowsProps<Row> {
-  fitContent?: boolean;
   addRow?: ReactNode;
   sort: ListSort | undefined;
   onSort: ((column: string) => void) | undefined;
@@ -445,7 +441,7 @@ export const doneTitle = "text-faint line-through";
 
 const leadSlot = "flex w-row-lead shrink-0 items-center justify-center";
 
-const gutterBox = "absolute inset-y-0 start-0 flex w-table-select items-center pl-edge";
+const gutterBox = "absolute inset-y-0 start-0 flex w-table-select items-center justify-center";
 
 function LeadLine({ lead, children }: { lead: ReactNode; children: ReactNode }) {
   if (!lead) return children;
@@ -470,6 +466,41 @@ function useLeadShare(table: RefObject<HTMLTableElement | null>, on: boolean) {
     setShare(head ? shareOf(head.querySelector<HTMLElement>("[data-row-lead]")) : 0);
   }, [table, on]);
   return share;
+}
+
+function contentWidths(table: HTMLTableElement): Map<string, number> {
+  const scroller = table.parentElement;
+  const scrolled = scroller?.scrollLeft ?? 0;
+  const { tableLayout, width, minWidth } = table.style;
+  const shares = table.querySelector("colgroup");
+  Object.assign(table.style, { tableLayout: "auto", width: "max-content", minWidth: "0" });
+  if (shares) shares.style.display = "none";
+  const heads = [...table.querySelectorAll<HTMLElement>("thead [data-column]")];
+  const found = new Map(heads.map((head) => [head.dataset.column ?? "", Math.ceil(head.getBoundingClientRect().width)]));
+  Object.assign(table.style, { tableLayout, width, minWidth });
+  if (shares) shares.style.display = "";
+  if (scroller) scroller.scrollLeft = scrolled;
+  return found;
+}
+
+interface ContentWidths {
+  shape: string;
+  found: ReadonlyMap<string, number>;
+}
+
+function useContentWidths(table: RefObject<HTMLTableElement | null>, shape: string, rows: unknown, still: boolean): ReadonlyMap<string, number> | undefined {
+  const [widths, setWidths] = useState<ContentWidths>();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rows are measured again when they change.
+  useLayoutEffect(() => {
+    if (still || !table.current) return;
+    const found = contentWidths(table.current);
+    setWidths((was) => {
+      const before = was?.shape === shape ? was.found : undefined;
+      if (before && [...found].every(([column, width]) => width <= (before.get(column) ?? 0))) return was;
+      return { shape, found: new Map([...found].map(([column, width]) => [column, Math.max(width, before?.get(column) ?? 0)])) };
+    });
+  }, [table, shape, rows, still]);
+  return widths?.shape === shape ? widths.found : undefined;
 }
 
 function nameIfCut({ currentTarget: box }: PointerEvent<HTMLElement>) {
@@ -506,7 +537,6 @@ function TableRows<Row extends RowData>({
   selection,
   bar,
   windowed = true,
-  fitContent = false,
   lead,
   done,
   addRow,
@@ -600,9 +630,11 @@ function TableRows<Row extends RowData>({
     [cellEdit],
   );
   const leadShare = useLeadShare(tableRef, lead !== undefined);
-  const fit = fitContent && !loading;
-  const widthOf = useCallback((column: DataTableColumn<Row>) => column.minWidth + (column === primary ? leadShare : 0), [primary, leadShare]);
-  const maxWidths = useMemo(() => (fit ? new Map(columns.map((column) => [column.id, widthOf(column)])) : undefined), [fit, columns, widthOf]);
+  const contents = useContentWidths(tableRef, columns.map((column) => column.id).join("\n"), data, loading || data.length === 0 || shownActive !== null);
+  const widthOf = (column: DataTableColumn<Row>) => {
+    const most = column.minWidth + (column === primary ? leadShare : 0);
+    return Math.min(contents?.get(column.id) || most, most);
+  };
   const widths = columns.reduce((sum, column) => sum + widthOf(column), 0);
   const fits = useMeasuredBox(tableRef, widths, measure);
   const id = useId();
@@ -642,8 +674,8 @@ function TableRows<Row extends RowData>({
       <Table
         ref={tableRef}
         container={scrollsPage}
-        className={cn(fit ? "table-auto" : "table-fixed", "[overflow-anchor:none]")}
-        style={{ minWidth: fit || fits ? undefined : widths }}
+        className="table-fixed [overflow-anchor:none]"
+        style={{ minWidth: fits ? undefined : widths }}
         aria-rowcount={addIndex + items.length}
         onFocus={(event) => {
           onFocus(event);
@@ -654,13 +686,11 @@ function TableRows<Row extends RowData>({
           focused.current = null;
         }}
       >
-        {!fit && (
-          <colgroup>
-            {columns.map((column) => (
-              <col key={column.id} style={{ width: `${(widthOf(column) / widths) * 100}%` }} />
-            ))}
-          </colgroup>
-        )}
+        <colgroup>
+          {columns.map((column) => (
+            <col key={column.id} style={{ width: `${(widthOf(column) / widths) * 100}%` }} />
+          ))}
+        </colgroup>
         <TableHeader ref={head} className="sticky top-0 z-10 bg-background [&_tr]:border-b-0">
           {table.getHeaderGroups().map((group) => (
             <TableRow key={group.id} aria-rowindex={headIndex} className="hover:bg-transparent has-aria-expanded:bg-transparent">
@@ -672,17 +702,11 @@ function TableRows<Row extends RowData>({
                 return (
                   <TableHead
                     key={header.id}
+                    data-column={header.column.id}
                     aria-sort={sorted?.word}
                     aria-labelledby={boxed(header.column.id) ? `${id}-title` : undefined}
                     data-pinned={title || undefined}
-                    className={cn(
-                      "h-table-head text-field-label text-faint shadow-rule-under",
-                      !sortable && "truncate",
-                      column?.numeric && "text-end",
-                      fit && !title && "w-px",
-                      cellPadding(boxes),
-                      title && pinned,
-                    )}
+                    className={cn("h-table-head text-field-label text-faint shadow-rule-under", !sortable && "truncate", column?.numeric && "text-end", cellPadding(boxes), title && pinned)}
                   >
                     {boxed(header.column.id) && (
                       <>
@@ -800,7 +824,6 @@ function TableRows<Row extends RowData>({
                         openRow={openRow}
                         lead={lead}
                         boxed={boxes}
-                        maxWidths={maxWidths}
                         cellEdit={cellEdit}
                         editing={shownActive?.rowId === row.id ? shownActive : undefined}
                         onActivate={activateCell}
@@ -841,7 +864,6 @@ interface BodyRowProps<Row extends RowData> {
   openRow: (row: Row) => RowOpeners;
   lead: ((row: Row) => ReactNode) | undefined;
   boxed: boolean;
-  maxWidths: ReadonlyMap<string, number> | undefined;
   cellEdit: DataTableCellEdit<Row> | undefined;
   editing: ActiveCellState | undefined;
   onActivate: (row: Row, id: string, columnId: string, mode: CellEditMode, button: HTMLButtonElement) => void;
@@ -868,7 +890,6 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({
   openRow,
   lead,
   boxed,
-  maxWidths,
   cellEdit,
   editing,
   onActivate,
@@ -888,7 +909,6 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({
     >
       {row.getAllCells().map((cell) => {
         const title = cell.column.id === primary?.id;
-        const cap = maxWidths?.get(cell.column.id);
         const led = title && lead && (
           <span data-row-lead className={leadSlot}>
             {lead(original)}
@@ -899,7 +919,7 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({
         const isInline = isEditing && editing.mode === "inline";
         const isPopoverOpen = isEditing && editing.mode === "popover";
         return (
-          <TableCell key={cell.id} data-pinned={title || undefined} className={cn("py-0 text-body", maxWidths && !title && "w-px", cellPadding(boxed), title ? pinned : editMode && "relative")}>
+          <TableCell key={cell.id} data-pinned={title || undefined} className={cn("py-0 text-body", cellPadding(boxed), title ? pinned : editMode && "relative")}>
             {title && picking && boxed && (
               <span data-select-gutter className={gutterBox}>
                 <RowBox picking={picking} row={original} id={row.id} checked={selected} />
@@ -929,11 +949,10 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({
                 )}
                 <div
                   data-blank={blank.has(cell.column.id) || undefined}
-                  style={cap !== undefined ? (title ? { width: 0, minWidth: `max(100%,${cap}px)` } : { maxWidth: cap }) : undefined}
                   className={cn(
                     title ? oneLine : oneLineClipped,
                     led && boxedLine,
-                    numeric.has(cell.column.id) && cn("text-end", maxWidths && "ms-auto"),
+                    numeric.has(cell.column.id) && "text-end",
                     editMode && "pointer-events-none relative [&_a]:pointer-events-auto [&_[data-more-count]]:pointer-events-auto",
                   )}
                   onPointerEnter={title || editMode ? undefined : nameIfCut}

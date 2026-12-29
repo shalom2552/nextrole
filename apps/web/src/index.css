@@ -301,7 +301,8 @@
   --shadow-scrolled-under: var(--scrolled-under-shadow);
   --spacing-table-row: 2.5rem;
   --spacing-cell-x: 0.75rem;
-  --spacing-table-select: calc(var(--spacing-edge) + var(--spacing-control-icon) + var(--spacing-lead-title));
+  --spacing-table-select-x: 0.5rem;
+  --spacing-table-select: calc(var(--spacing-control-icon) + 2 * var(--spacing-table-select-x));
   --spacing-cell-edit-y: 0.1875rem;
   --spacing-cell-edit-x: calc(var(--spacing-cell-x) - var(--spacing-choice-x));
   --spacing-table-popover: 18rem;

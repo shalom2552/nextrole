@@ -120,10 +120,10 @@ export function useTableCellEdit({ type, builtIn, fields, state, context, today,
           values: { ...record.values, [field.key]: value },
           ...(related && { related: { ...record.related, ...related } }),
         };
+        const before = applyListState([record], state, fields, context, today);
         const after = applyListState([nextRecord], state, fields, context, today);
-        if (after.records.length === 0) return { kind: "changed", thing: builtIn.labels };
+        if (before.records.length > 0 && after.records.length === 0) return { kind: "changed", thing: builtIn.labels };
         if (state.group !== null) {
-          const before = applyListState([record], state, fields, context, today);
           const groupKeys = (groups: typeof before.groups) =>
             groups
               .filter((group) => group.rows.length > 0)

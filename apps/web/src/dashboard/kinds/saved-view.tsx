@@ -13,6 +13,7 @@ import {
   type ListContext,
   type ListField,
   type ListState,
+  linkedRecordsOf,
   listDefinitionOf,
   listFieldsOf,
   type OptionListDefinition,
@@ -51,6 +52,7 @@ import { boardColumns, movedCut } from "../../lists/board-columns";
 import { EntityKanban } from "../../lists/EntityKanban";
 import { AddedRows, useKeptPlaces } from "../../lists/kept-places";
 import { entityColumns, optionSourceOf, rowDays, tableGroups } from "../../lists/entity-columns";
+import { useTableCellEdit } from "../../lists/table-cell-edit";
 import { useCardMoves } from "../../lists/use-card-moves";
 import { useListOptions } from "../../lists/use-list-data";
 import { viewTypeIcons } from "../../lists/ViewTypeSwitch";
@@ -185,8 +187,6 @@ function ViewRows({ id, show, narrow, looks, openMenu }: ViewRowsProps) {
 
 const rowId = (record: EntityRecord) => record.id;
 
-const noLinked: ListContext["linked"] = () => [];
-
 interface Looks {
   definitionOf: (list: OptionListRef) => OptionListDefinition;
   colorOf: (list: OptionListRef, color: string) => string | undefined;
@@ -242,8 +242,16 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
   const loaded = allLoaded<unknown>([definitions, ...lists]);
   const optionSource = useMemo(() => optionSourceOf(options, definitionOf, colorOf), [options, definitionOf, colorOf]);
   const groupField = useMemo(() => fields.find((field) => field.key === state.group), [fields, state.group]);
-  const banded = useMemo(() => tableGroups(bandWords(cut.groups, groupField, today), colorOf), [cut.groups, groupField, today, colorOf]);
-  const kept = useKeptPlaces(banded, rowId, JSON.stringify(state));
+  const sent = useMemo(() => cut.groups.flatMap((group) => group.rows), [cut.groups]);
+  const context = useMemo(() => ({ options, linked: linkedRecordsOf(sent) }), [options, sent]);
+  const name = useCallback((record: EntityRecord) => entityTitle(resolved, record), [resolved]);
+  const tableEdit = useTableCellEdit({ type: resolved, builtIn: type, fields, state, context, today, name, definitionOf, records: sent, enabled: !narrow && !board });
+  const edited = useMemo(() => new Map(tableEdit.records?.map((record) => [record.id, record])), [tableEdit.records]);
+  const banded = useMemo(
+    () => tableGroups(bandWords(cut.groups, groupField, today), colorOf).map((group) => ({ ...group, rows: group.rows.map((row) => edited.get(row.id) ?? row) })),
+    [cut.groups, groupField, today, colorOf, edited],
+  );
+  const kept = useKeptPlaces(banded, rowId, JSON.stringify(state), tableEdit.editingRow);
   const groups = kept.groups ?? banded;
   const columns = useMemo(
     () =>
@@ -255,11 +263,10 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
       ),
     [resolved, fields, shownFields, today],
   );
-  const context = useMemo(() => ({ options, linked: noLinked }), [options]);
   const days = useMemo(() => rowDays(fields, state.viewType === "calendar" ? [state.calendarField] : [state.sort.field, state.group], context, today), [fields, state, context, today]);
   const groupedBy = useMemo(() => (state.viewType === "calendar" ? null : groupHidesColumn(fields, state.group)), [fields, state.viewType, state.group]);
   const rowLink = useCallback((record: EntityRecord) => recordPath(type, record.id), [type]);
-  const shown = useMemo(() => new Set(cut.groups.flatMap((group) => group.rows.map(rowId))).size, [cut.groups]);
+  const shown = useMemo(() => new Set(sent.map(rowId)).size, [sent]);
   const plural = type.labels.title.many;
   const part = webEntityParts[type.slug as EntitySlug];
   const done = useDoneRule(type);
@@ -277,7 +284,7 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
       {() => (
         <div ref={keep} className="flex min-w-0 flex-col">
           {board && addRow}
-          {board && empty ? (
+          {empty && (board || !addRow) ? (
             empty
           ) : board ? (
             <OptionSources value={optionSource}>
@@ -309,11 +316,12 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
                 days={days}
                 stacked={narrow}
                 windowed={false}
-                fitContent
                 lead={part?.rowLead}
                 done={done}
                 addRow={addRow}
+                cellEdit={tableEdit.cellEdit}
               />
+              {tableEdit.dialog}
               <WidgetMore shown={shown} total={cut.matched} />
             </OptionSources>
           )}
