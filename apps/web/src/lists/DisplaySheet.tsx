@@ -1,4 +1,5 @@
 import { calendarFields, copy, isTimedCalendarField } from "@nextrole/shared";
+import { ChevronRightIcon } from "lucide-react";
 import { useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -41,11 +42,20 @@ export function DisplaySheet({ lists, switchable, ...controls }: ListControls & 
                   <span aria-hidden className="text-field-label text-faint">
                     {list.label}
                   </span>
-                  <PickerTrigger {...subViewRow(list.id)} onClick={() => open(list.id)} aria-label={list.name} text={list.text} placeholder="" className={flips ? undefined : "col-span-2"} />
+                  <PickerTrigger
+                    {...subViewRow(list.id)}
+                    onClick={() => open(list.id)}
+                    aria-label={list.name}
+                    text={list.text}
+                    placeholder=""
+                    chevron={ChevronRightIcon}
+                    className={flips ? undefined : "col-span-2"}
+                  />
                   {flips && <IconButton label={direction.label} icon={direction.icon} variant="outline" size="icon" tone="default" onClick={() => onChange(flipSort)} />}
                 </div>
               );
             })}
+            {state.viewType === "kanban" && <SwitchRow label={copy.lists.board.hideEmpty} checked={state.hideEmpty} onChange={(hideEmpty) => onChange({ hideEmpty })} />}
             <SwitchRow label={copy.lists.display.showArchived} checked={state.showArchived} onChange={(showArchived) => onChange({ showArchived })} />
           </div>
         </>
@@ -86,7 +96,7 @@ function SwitchRow({ label, checked, onChange }: SwitchSetting) {
   );
 }
 
-function CheckedView({ list: { title, rows, onToggle, action, toggle }, onBack }: { list: CheckedList; onBack: () => void }) {
+function CheckedView({ list: { title, rows, onToggle, action }, onBack }: { list: CheckedList; onBack: () => void }) {
   const group = useRef<HTMLFieldSetElement>(null);
 
   function act() {
@@ -108,14 +118,6 @@ function CheckedView({ list: { title, rows, onToggle, action, toggle }, onBack }
           )
         }
       />
-      {toggle && (
-        <>
-          <div className="shrink-0 px-picker-item-x">
-            <SwitchRow {...toggle} />
-          </div>
-          <MenuRule />
-        </>
-      )}
       <MenuScroller>
         <CheckRows ref={group} aria-label={title} rows={rows} onToggle={onToggle} touch />
       </MenuScroller>

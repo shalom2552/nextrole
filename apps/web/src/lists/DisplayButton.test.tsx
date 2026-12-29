@@ -192,13 +192,13 @@ const boardOf =
 
 const kinds = boardOf(kindColumns);
 const openBoardColumns = () => openList(copy.lists.board.columns, copy.lists.columns.title);
-const rowsOf = (list: ReturnType<typeof within>) => list.getAllByRole("menuitemcheckbox").map((row: HTMLElement): (string | null)[] => [row.textContent, row.getAttribute("aria-checked")]);
-const columnRows = (list: ReturnType<typeof within>): (string | null)[][] => rowsOf(list).slice(1);
+const rowsOf = (list: ReturnType<typeof within>): (string | null)[][] =>
+  list.getAllByRole("menuitemcheckbox").map((row: HTMLElement): (string | null)[] => [row.textContent, row.getAttribute("aria-checked")]);
 
 test("in a kanban Columns lists the board's columns in order; unchecking hides one and checking shows it", async () => {
   const { state } = renderDisplay({ initial: { viewType: "kanban", group: "kind", columns: ["kind"] }, board: kinds });
   const list = await openBoardColumns();
-  expect(columnRows(list)).toEqual([
+  expect(rowsOf(list)).toEqual([
     ["Agency", "true"],
     ["Employer", "true"],
     ["No Kind", "true"],
@@ -207,7 +207,7 @@ test("in a kanban Columns lists the board's columns in order; unchecking hides o
   fireEvent.click(list.getByRole("menuitemcheckbox", { name: "No Kind" }));
   fireEvent.click(list.getByRole("menuitemcheckbox", { name: "Agency" }));
   expect(state().hiddenColumns).toEqual(["k1", "~none"]);
-  expect(columnRows(list).map(([, checked]) => checked)).toEqual(["false", "true", "false"]);
+  expect(rowsOf(list).map(([, checked]) => checked)).toEqual(["false", "true", "false"]);
   expect(screen.getByRole("menuitem", { name: columnsBox(1, 3) })).toBeDefined();
   expect(screen.getByRole("button", { name: `${displayTitle}, ${copy.lists.board.hidden(2)}` }).querySelector("[data-slot=display-cue]")).not.toBeNull();
 
@@ -219,7 +219,7 @@ test("a hidden column the board does not show, as a filter left it out, sets no 
   renderDisplay({ initial: { viewType: "kanban", group: "kind", hiddenColumns: ["k2"] }, board: boardOf(kindColumns.filter((column) => column.key !== "k2")) });
   expect((await screen.findByRole("button", { name: displayTitle })).querySelector("[data-slot=display-cue]")).toBeNull();
   const list = await openBoardColumns();
-  expect(columnRows(list).map(([, checked]) => checked)).toEqual(["true", "true"]);
+  expect(rowsOf(list).map(([, checked]) => checked)).toEqual(["true", "true"]);
   expect(list.queryByRole("menuitem", { name: copy.lists.board.showAll })).toBeNull();
 });
 
@@ -236,7 +236,7 @@ test("Show All brings every hidden column back and keeps focus in the list", asy
 test("with Hide Empty on, an empty column's row is still checked and says Empty, and Show All shows it too by turning Hide Empty off", async () => {
   const { state } = renderDisplay({ initial: { viewType: "kanban", group: "kind", hideEmpty: true }, board: boardOf(kindColumns, ["k2"]) });
   const list = await openBoardColumns();
-  expect(columnRows(list)).toEqual([
+  expect(rowsOf(list)).toEqual([
     ["Agency", "true"],
     [`Employer${copy.lists.board.emptyNote}`, "true"],
     ["No Kind", "true"],
@@ -246,12 +246,12 @@ test("with Hide Empty on, an empty column's row is still checked and says Empty,
   await waitFor(() => expect(state()).toMatchObject({ hiddenColumns: [], hideEmpty: false }));
 });
 
-test("the Hide Empty switch leads the board's columns, turns hiding empty columns on and off, and the Display button says so", async () => {
+test("the Hide Empty switch sits in the menu above Show Archived, turns hiding empty columns on and off, and the Display button says so", async () => {
   const { state } = renderDisplay({ initial: { viewType: "kanban", group: "kind" }, board: kinds });
-  const list = await openBoardColumns();
-  const toggle = list.getByRole("menuitemcheckbox", { name: copy.lists.board.hideEmpty });
-  expect(list.getAllByRole("menuitemcheckbox")[0]).toBe(toggle);
+  const menu = await openMenu();
+  expect(menuControls().slice(-2)).toEqual([copy.lists.board.hideEmpty, copy.lists.display.showArchived]);
 
+  const toggle = menu.getByRole("menuitemcheckbox", { name: copy.lists.board.hideEmpty });
   fireEvent.click(toggle);
   expect(state().hideEmpty).toBe(true);
   expect(screen.getByRole("button", { name: `${displayTitle}, ${copy.lists.board.hideEmptyChanged}` })).toBeDefined();
@@ -282,13 +282,13 @@ test("on a fixed board the menu has Sort and the board's columns, with no Group 
   expect(menu.getByRole("menuitem", { name: columnsBox(3, 3) })).toBeDefined();
 });
 
-test("on a phone a board's Columns opens in the sheet, with Hide Empty and Show All, and Back returns to its box", async () => {
+test("on a phone a board's Columns opens in the sheet with Show All, and Back returns to its box", async () => {
   const { state } = renderDisplay({ width: 400, switchable: true, initial: { viewType: "kanban", group: "kind", hiddenColumns: ["k1"] }, board: kinds });
   fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${displayTitle}`) }));
   const sheet = within(await screen.findByRole("dialog", { name: displayTitle }));
+  expect(sheet.getByRole("switch", { name: copy.lists.board.hideEmpty })).toBeDefined();
   fireEvent.click(sheet.getByRole("button", { name: columnsBox(2, 3) }));
 
-  expect(sheet.getByRole("switch", { name: copy.lists.board.hideEmpty })).toBeDefined();
   fireEvent.click(sheet.getByRole("button", { name: copy.lists.board.showAll }));
   await waitFor(() => expect(state().hiddenColumns).toEqual([]));
   expect(document.activeElement).toBe(sheet.getByRole("checkbox", { name: "Agency" }));
@@ -302,7 +302,7 @@ test("on a fixed view the menu has no Group box, and its group raises no cue", a
   expect((await screen.findByRole("button", { name: displayTitle })).querySelector("[data-slot=display-cue]")).toBeNull();
 
   await openMenu();
-  expect(menuControls()).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending, copy.lists.display.showArchived]);
+  expect(menuControls()).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending, copy.lists.board.hideEmpty, copy.lists.display.showArchived]);
 });
 
 test("Card Fields lists what a card can show, the title fixed and the type's own lines checked; a change says so and Reset goes back", async () => {

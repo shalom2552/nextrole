@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, type LucideIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -10,12 +10,13 @@ type PickerTriggerProps = Omit<ComponentProps<"button">, "children" | "type"> & 
   loading?: boolean;
   leading?: ReactNode;
   display?: ReactNode;
+  chevron?: LucideIcon;
 };
 
 export const fieldButton =
   "flex h-control w-full min-w-0 items-center gap-icon-label rounded-item border border-input bg-background text-start text-body outline-none transition-colors hover:border-rule-strong focus-visible:border-ring";
 
-export function PickerTrigger({ text, placeholder, loading = false, leading, display, className, ...props }: PickerTriggerProps) {
+export function PickerTrigger({ text, placeholder, loading = false, leading, display, chevron: Chevron = ChevronDownIcon, className, ...props }: PickerTriggerProps) {
   return (
     <button type="button" aria-busy={loading || undefined} className={cn(fieldButton, "justify-between px-picker-x", className)} {...props} data-slot="option-picker-trigger">
       {loading ? (
@@ -29,7 +30,7 @@ export function PickerTrigger({ text, placeholder, loading = false, leading, dis
           </span>
         </span>
       )}
-      <ChevronDownIcon data-slot="picker-chevron" className="size-picker-chevron shrink-0" />
+      <Chevron data-slot="picker-chevron" className="size-picker-chevron shrink-0" />
     </button>
   );
 }

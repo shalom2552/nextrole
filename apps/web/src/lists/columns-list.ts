@@ -42,7 +42,6 @@ export function boardColumnsList({ state, onChange }: ListControls, board: Board
     }),
     onToggle: (key) => onChange((current) => ({ hiddenColumns: toggleHidden(current.hiddenColumns, board, key) })),
     action: board.hidden > 0 ? { label: copy.lists.board.showAll, text: copy.lists.board.showAll, icon: EyeIcon, onSelect: () => onChange(showAllColumns) } : undefined,
-    toggle: { label: copy.lists.board.hideEmpty, checked: state.hideEmpty, onChange: (hideEmpty) => onChange({ hideEmpty }) },
   };
 }
 

@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { cutTitle } from "../components/cut-title";
 import { sortDirectionFaces } from "../components/DataTable";
 import { HoverTip } from "../components/HoverTip";
-import { MenuRule } from "../components/picker/PickerMenu";
 import { MenuButton, MenuCheck, MenuChoices, MenuSwitch, SideList } from "../components/SideMenu";
 import { ColorDot } from "../option-lists/OptionBadge";
 import type { CheckedList, DisplayList, ListControls } from "./list-controls";
@@ -28,6 +27,7 @@ export function DisplayMenu({ lists, ...controls }: ListControls & { lists: read
         </SideList>
       ))}
       <div className="col-span-3">
+        {state.viewType === "kanban" && <MenuSwitch label={copy.lists.board.hideEmpty} checked={state.hideEmpty} onChange={(hideEmpty) => onChange({ hideEmpty })} />}
         <MenuSwitch label={copy.lists.display.showArchived} checked={state.showArchived} onChange={(showArchived) => onChange({ showArchived })} />
       </div>
     </div>
@@ -47,15 +47,9 @@ function FlipSort({ state, onChange }: Pick<ListControls, "state" | "onChange">)
   );
 }
 
-function CheckedRows({ rows, onToggle, toggle }: CheckedList) {
+function CheckedRows({ rows, onToggle }: CheckedList) {
   return (
     <>
-      {toggle && (
-        <>
-          <MenuSwitch {...toggle} />
-          <MenuRule />
-        </>
-      )}
       {rows.map((row) => (
         <MenuCheck key={row.key} checked={row.checked} disabled={row.fixed} onToggle={() => onToggle(row.key)}>
           {row.color !== undefined && <ColorDot hex={row.color} />}

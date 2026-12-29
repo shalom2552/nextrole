@@ -45,7 +45,6 @@ export interface CheckedList extends DisplayBox {
   rows: readonly CheckRow[];
   onToggle: (key: string) => void;
   action?: { label: string; text: string; icon: LucideIcon; onSelect: () => void } | undefined;
-  toggle?: SwitchSetting;
 }
 
 export type DisplayList = ChoiceList | CheckedList;
