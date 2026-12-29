@@ -136,16 +136,11 @@ test("columns share the table's width in proportion to their minimums; it scroll
   expect([...table.querySelectorAll("col")].map((col) => col.style.width)).toEqual(["40%", "20%", "20%", "20%"]);
 });
 
-test("a table a little wider than its box fits by narrowing every column a little, not by scrolling a few pixels", async () => {
-  const room = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(480);
+test("a table a little wider than its box scrolls and never narrows its columns", async () => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(480);
   renderTable();
 
-  const table = await screen.findByRole("table");
-  expect(table.style.minWidth).toBe("");
-  room.mockReturnValue(400);
-  renderTable();
-  await waitFor(() => expect(screen.getAllByRole("table")).toHaveLength(2));
-  expect((screen.getAllByRole("table")[1] as HTMLElement).style.minWidth).toBe("500px");
+  expect((await screen.findByRole("table")).style.minWidth).toBe("500px");
 });
 
 test("a cut value shows in full on hover; one that fits gets no tooltip", async () => {

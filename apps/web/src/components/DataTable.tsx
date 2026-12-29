@@ -118,18 +118,12 @@ const oneLine = "h-line leading-(--spacing-line)";
 
 const oneLineClipped = cn(oneLine, "truncate");
 
-const shrinkBeforeScroll = 0.95;
-
-function useMeasuredBox(table: RefObject<HTMLTableElement | null>, widths: number, measure: (box: HTMLElement | null) => void) {
-  const [fits, setFits] = useState(false);
+function useMeasuredBox(table: RefObject<HTMLTableElement | null>, measure: (box: HTMLElement | null) => void) {
   useLayoutEffect(() => {
     const content = table.current;
     const box = content?.parentElement;
     if (!content || !box) return;
-    const update = () => {
-      setFits(box.clientWidth >= widths * shrinkBeforeScroll);
-      measure(box);
-    };
+    const update = () => measure(box);
     update();
     const observer = new ResizeObserver(update);
     observer.observe(box);
@@ -138,8 +132,7 @@ function useMeasuredBox(table: RefObject<HTMLTableElement | null>, widths: numbe
       observer.disconnect();
       measure(null);
     };
-  }, [table, widths, measure]);
-  return fits;
+  }, [table, measure]);
 }
 
 const stackedSecondary = 3;
@@ -636,7 +629,7 @@ function TableRows<Row extends RowData>({
     return Math.min(contents?.get(column.id) || most, most);
   };
   const widths = columns.reduce((sum, column) => sum + widthOf(column), 0);
-  const fits = useMeasuredBox(tableRef, widths, measure);
+  useMeasuredBox(tableRef, measure);
   const id = useId();
   const isTitle = (columnId: string) => columnId === primary?.id;
   const boxes = selection !== undefined && (!selection.touch || selection.active);
@@ -675,7 +668,7 @@ function TableRows<Row extends RowData>({
         ref={tableRef}
         container={scrollsPage}
         className="table-fixed [overflow-anchor:none]"
-        style={{ minWidth: fits ? undefined : widths }}
+        style={{ minWidth: widths }}
         aria-rowcount={addIndex + items.length}
         onFocus={(event) => {
           onFocus(event);
