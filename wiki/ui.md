@@ -23,6 +23,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 
 - Fit the container to the content: in place, then a menu or popover, then a sheet, then a page.
 - Every dialog but a confirmation is a `ResponsiveDialog`; views push. (user)
+- An inner list in a menu can open beside it (`SideMenu`) or replace it (`SubViews`).
 - No dead ends: a picker can add to its set or leads where you can, and every view has a way back. (user)
 - On a phone Back closes the top sheet, question, view, picker or menu first (`useBackCloses`).
 - The phone keyboard opens only when typing is the task.
