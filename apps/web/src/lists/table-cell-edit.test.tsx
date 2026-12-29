@@ -494,7 +494,7 @@ test("a cell left for another shows its new text before the server answers; a fa
   expect(await within(rowOf("Acme")).findByRole("link", { name: "typed.io" })).toBeDefined();
   await answer(true);
 
-  await screen.findAllByText(/The server is down/);
+  await screen.findAllByText(`${copy.lists.tableEdit.saveError("Website", "Acme")} The server is down.`);
   expect(within(rowOf("Acme")).getByRole("link", { name: "acme.com" })).toBeDefined();
   expect(within(rowOf("Bootcamp")).getByRole("textbox", { name: "Website" })).toBeDefined();
   fireEvent.keyDown(cellBox(), { key: "Escape" });

@@ -1569,8 +1569,14 @@
   border-color: var(--ring);
   box-shadow: var(--focus-field);
 }
+[data-slot="inline-field"] [data-slot="salary-input"]:where(:not([data-field-look] *)) {
+  gap: 0;
+}
 [data-slot="inline-field"] [data-slot="salary-input"] [data-slot="option-picker-trigger"] {
   margin-left: 0;
+}
+[data-slot="inline-field"] [data-slot="salary-input"] [data-slot="option-picker-trigger"]:where(:not([data-field-look] *)) {
+  margin-right: calc(-1 * var(--spacing-choice-x));
 }
 [data-slot="inline-field"] [data-slot="salary-input"]:where([data-empty]) [data-slot="option-picker-trigger"] {
   color: var(--faint);

@@ -175,10 +175,10 @@ export function useTableCellEdit({ type, builtIn, fields, state, context, today,
   const commitImmediate = useCallback<CommitImmediate>(
     (record, field, value, related) => {
       if (sameFieldValue(field, record.values[field.key], value)) return;
-      const failed = (error: unknown) => showErrorToast(error, copy.lists.tableEdit.saveError(field.label));
+      const failed = (error: unknown) => showErrorToast(error, copy.lists.tableEdit.saveError(field.label, name(record)));
       void saveCell(record, field, value, related).then((refusal) => refusal && failed(new Error(refusal)), failed);
     },
-    [saveCell],
+    [saveCell, name],
   );
 
   const shownRecords = useMemo(() => {
@@ -199,18 +199,21 @@ export function useTableCellEdit({ type, builtIn, fields, state, context, today,
   savedRecords.current = records;
   const drafts = useRef(new Map<string, InlineDraft<unknown>>());
 
-  const editorOf = useCallback(({ row, rowId, columnId }: ActiveTableCell<EntityRecord>) => {
-    const key = `${rowId}:${columnId}`;
-    const held: HeldDraft<unknown> = {
-      draft: drafts.current.get(key),
-      hold: (draft) => {
-        if (draft) drafts.current.set(key, draft);
-        else drafts.current.delete(key);
-      },
-    };
-    const saved = savedRecords.current?.find((record) => record.id === rowId) ?? row;
-    return { key, held, value: saved.values[columnId] };
-  }, []);
+  const editorOf = useCallback(
+    ({ row, rowId, columnId }: ActiveTableCell<EntityRecord>) => {
+      const key = `${rowId}:${columnId}`;
+      const held: HeldDraft<unknown> = {
+        draft: drafts.current.get(key),
+        hold: (draft) => {
+          if (draft) drafts.current.set(key, draft);
+          else drafts.current.delete(key);
+        },
+      };
+      const saved = savedRecords.current?.find((record) => record.id === rowId) ?? row;
+      return { key, held, name: name(row), value: saved.values[columnId] };
+    },
+    [name],
+  );
 
   const cellEdit = useMemo<DataTableCellEdit<EntityRecord> | undefined>(() => {
     if (!enabled || !type) return undefined;
@@ -274,13 +277,14 @@ export function useTableCellEdit({ type, builtIn, fields, state, context, today,
 interface CellEditorProps {
   type: ResolvedEntityType;
   cell: ActiveTableCell<EntityRecord>;
+  name: string;
   value: unknown;
   held: HeldDraft<unknown>;
   onSave: SaveCell;
   onDone: (focus: CellCloseFocus) => void;
 }
 
-function useCellSave(record: EntityRecord, field: FieldDefinition, onSave: SaveCell) {
+function useCellSave(record: EntityRecord, name: string, field: FieldDefinition, onSave: SaveCell) {
   const open = useRef(true);
   useLayoutEffect(() => {
     open.current = true;
@@ -290,7 +294,7 @@ function useCellSave(record: EntityRecord, field: FieldDefinition, onSave: SaveC
   }, []);
   return async (value: unknown) => {
     const failed = (error: unknown) => {
-      if (!open.current) showErrorToast(error, copy.lists.tableEdit.saveError(field.label));
+      if (!open.current) showErrorToast(error, copy.lists.tableEdit.saveError(field.label, name));
     };
     try {
       const refusal = await onSave(record, field, value);
@@ -303,11 +307,11 @@ function useCellSave(record: EntityRecord, field: FieldDefinition, onSave: SaveC
   };
 }
 
-function InlineCellEditor({ type, cell, field, value, held, onSave, onDone }: CellEditorProps & { field: FieldOfKind<InlineFieldKind> }) {
+function InlineCellEditor({ type, cell, name, field, value, held, onSave, onDone }: CellEditorProps & { field: FieldOfKind<InlineFieldKind> }) {
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const control = useRef<InlineFieldControl<unknown> | null>(null);
-  const save = useCellSave(cell.row, field, onSave);
+  const save = useCellSave(cell.row, name, field, onSave);
 
   useLayoutEffect(() => {
     input.current?.focus();
@@ -388,7 +392,7 @@ interface PopoverCellEditorProps extends CellEditorProps {
   onEditList: (definition: OptionListDefinition) => void;
 }
 
-function PopoverCellEditor({ type, cell, field, value, held, definitionOf, toRelated, onSave, onCommit, onEditList, onDone }: PopoverCellEditorProps) {
+function PopoverCellEditor({ type, cell, name, field, value, held, definitionOf, toRelated, onSave, onCommit, onEditList, onDone }: PopoverCellEditorProps) {
   if (field.kind === "singleOption" || field.kind === "multiOption") {
     return <OptionCellPopover type={type} cell={cell} field={field} definitionOf={definitionOf} onCommit={onCommit} onEditList={onEditList} onDone={onDone} />;
   }
@@ -401,7 +405,7 @@ function PopoverCellEditor({ type, cell, field, value, held, definitionOf, toRel
   if (field.kind === "recordLinks") {
     return <RecordLinksCellPopover cell={cell} field={field} toRelated={toRelated} onCommit={onCommit} onDone={onDone} />;
   }
-  return <FormCellPopover type={type} cell={cell} field={field} value={value} held={held} onSave={onSave} onDone={onDone} />;
+  return <FormCellPopover type={type} cell={cell} name={name} field={field} value={value} held={held} onSave={onSave} onDone={onDone} />;
 }
 
 const skipFocus = () => true;
@@ -708,11 +712,11 @@ function RecordLinksCellPopover({
   );
 }
 
-function FormCellPopover({ type, cell, field, value, held, onSave, onDone }: CellEditorProps & { field: FieldDefinition }) {
+function FormCellPopover({ type, cell, name, field, value, held, onSave, onDone }: CellEditorProps & { field: FieldDefinition }) {
   const form = useRef<HTMLDivElement>(null);
   const cancelled = useRef(false);
   const controlId = useId();
-  const save = useCellSave(cell.row, field, onSave);
+  const save = useCellSave(cell.row, name, field, onSave);
 
   function onBeforeClose(escaped: boolean) {
     cancelled.current = escaped;

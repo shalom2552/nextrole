@@ -2,7 +2,6 @@ import { copy, list as listOf, type Option, type OptionListDefinition, optionGro
 import { SlidersHorizontalIcon } from "lucide-react";
 import { type ReactElement, type RefObject, useRef, useState } from "react";
 import { CommandGroup } from "@/components/ui/command";
-import { showErrorToast } from "../undo/undo";
 import { inputName } from "../components/native-input";
 import { PickerSearch } from "../components/picker/PickerSearch";
 import {
@@ -198,13 +197,14 @@ function PickerMenu(props: PickerMenuProps) {
   }
 
   async function create() {
-    try {
-      const { data } = await addOption.mutateAsync({ name: typed });
-      setSearch("");
-      choose(data.id);
-    } catch (failure) {
-      showErrorToast(failure, text.addError(typed));
-    }
+    const { data } = await addOption.mutateAsync({ name: typed });
+    setSearch("");
+    choose(data.id);
+  }
+
+  function type(next: string) {
+    if (addOption.isError) addOption.reset();
+    setSearch(next);
   }
 
   function edit() {
@@ -214,8 +214,9 @@ function PickerMenu(props: PickerMenuProps) {
 
   return (
     <PickerCommand filter={matchesName} defaultValue={props.multiple ? undefined : (props.value ?? undefined)}>
-      <PickerSearch value={search} onValueChange={setSearch} name={inputName(definition.slug, "search")} label={text.searchLabel(label)} placeholder={pickOnly ? text.search : text.searchOrCreate} />
+      <PickerSearch value={search} onValueChange={type} name={inputName(definition.slug, "search")} label={text.searchLabel(label)} placeholder={pickOnly ? text.search : text.searchOrCreate} />
       {failure && <PickerError error={failure} title={text.loadError(definition.labels)} />}
+      {addOption.isError && <PickerError error={addOption.error} title={text.addError(addOption.variables.name)} />}
       <PickerList label={label} touch={touch}>
         {known && <PickerEmpty />}
         {!known && !failure && <PickerLoading label={text.loading} />}
@@ -230,7 +231,7 @@ function PickerMenu(props: PickerMenuProps) {
                 </CommandGroup>
               ))
           : options.map((option) => optionItem(option))}
-        {canCreate && <PickerCreateItem label={text.create(typed)} touch={touch} disabled={addOption.isPending} onSelect={create} />}
+        {canCreate && <PickerCreateItem label={text.create(typed)} touch={touch} disabled={addOption.isPending} onSelect={() => void create().catch(() => {})} />}
       </PickerList>
       {!pickOnly && <PickerFooterAction label={text.editList} icon={SlidersHorizontalIcon} touch={touch} onSelect={edit} />}
     </PickerCommand>

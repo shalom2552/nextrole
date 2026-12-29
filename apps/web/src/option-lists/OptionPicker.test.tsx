@@ -123,6 +123,22 @@ test("a name not in a long list can be created on the spot and is selected", asy
   expect((await screen.findByRole("combobox", { name: "City" })).textContent).toContain("Hybrid");
 });
 
+test("a refused new name says why inside the menu, until the name is changed", async () => {
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (init?.method === "POST" ? Response.json({ message: copy.common.unexpectedError }, { status: 400 }) : api.fetch(url, init)));
+  renderInApp(LongPicker);
+  await open("City");
+  const search = screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate);
+  fireEvent.change(search, { target: { value: "Hybrid" } });
+  fireEvent.click(await screen.findByRole("option", { name: copy.optionLists.picker.create("Hybrid") }));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain(copy.optionLists.picker.addError("Hybrid"));
+  expect(alert.closest("[data-slot=option-picker]")).not.toBeNull();
+
+  fireEvent.change(search, { target: { value: "Hybri" } });
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+});
+
 test("an existing name, in any case, is not offered for creation", async () => {
   renderInApp(LongPicker);
 

@@ -160,6 +160,8 @@ function CalendarDays({ settings }: { settings: Settings }) {
     calendars: externalCalendars,
     enabled: hasExternal,
     failed: busyFailed,
+    retrying: busyRetrying,
+    retry: retryBusy,
     events: external,
     filter: externalOf,
     hidden: hiddenCalendars,
@@ -315,7 +317,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
     <IconButton label={copy.app.nav.planner} icon={CalendarRangeIcon} to={plannerPath} variant="outline" size="icon" />
   );
   const syncAll = useSyncExternalCalendars();
-  const syncing = syncAll.isPending;
+  const syncing = syncAll.isPending || busyRetrying;
   const syncStatus = useMemo(() => {
     if (externalCalendars.length === 0) return null;
     const calendarFailed = externalCalendars.some((calendar) => calendar.lastError !== null);
@@ -328,7 +330,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
     const text = failed ? copy.calendar.syncFailed : latestLabel ? copy.calendar.syncedAt(latestLabel) : copy.calendar.notSynced;
     return { failed, calendarFailed, text };
   }, [externalCalendars, busyFailed, timeZone, today]);
-  const syncAllNow = () => syncAll.mutate(externalCalendars.map((calendar) => calendar.id));
+  const syncNow = () => (busyFailed ? void retryBusy() : syncAll.mutate(externalCalendars.map((calendar) => calendar.id)));
   const syncVariant = syncStatus?.failed ? "destructive" : "outline";
   const syncIcon = syncStatus?.failed && !syncing ? <CircleAlertIcon /> : <SyncIcon syncing={syncing} />;
   const syncButton =
@@ -346,20 +348,12 @@ function CalendarDays({ settings }: { settings: Settings }) {
         <IconButton label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`} tooltip={syncStatus.text} icon={CircleAlertIcon} to={calendarSettingsPath} variant="destructive" size="icon" />
       )
     ) : labeled ? (
-      <Button type="button" variant={syncVariant} disabled={syncing} aria-label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`} onClick={syncAllNow}>
+      <Button type="button" variant={syncVariant} disabled={syncing} aria-label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`} onClick={syncNow}>
         {syncIcon}
         {syncStatus.text}
       </Button>
     ) : (
-      <IconButton
-        label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`}
-        tooltip={syncStatus.text}
-        icon={syncIcon}
-        variant={syncVariant}
-        size="icon"
-        disabled={syncing}
-        onClick={syncAllNow}
-      />
+      <IconButton label={`${copy.calendar.connectedCalendars}, ${syncStatus.text}`} tooltip={syncStatus.text} icon={syncIcon} variant={syncVariant} size="icon" disabled={syncing} onClick={syncNow} />
     ));
   const showProps = {
     groups: kinds.groups,
@@ -373,7 +367,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
           onToggle: toggleCalendar,
           onShowAll: showAllCalendars,
           failed: phone && syncStatus?.failed === true,
-          onRetry: syncStatus?.calendarFailed ? undefined : syncAllNow,
+          onRetry: syncStatus?.calendarFailed ? undefined : syncNow,
         }
       : undefined,
   };

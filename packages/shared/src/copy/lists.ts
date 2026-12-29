@@ -197,7 +197,7 @@ export const lists = {
   tableEdit: {
     editCell: (label: string, name: string) => `Edit ${label} for ${name}`,
     toggleCell: (label: string, name: string) => `Toggle ${label} for ${name}`,
-    saveError: (label: string) => `Couldn’t save ${quote(label)}.`,
+    saveError: (label: string, name: string) => `Couldn’t save ${label} for ${quote(name)}.`,
   },
 
   bulk: {

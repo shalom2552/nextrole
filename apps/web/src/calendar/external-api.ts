@@ -52,7 +52,7 @@ export function useVisibleExternalBusy(range: DatedRange, active = true) {
   const failed = enabled && loadFailure(busy) !== null;
   const filter = useCallback((all: readonly ExternalCalendarEvent[]) => (all.length === 0 ? noEvents : all.filter((event) => !hidden.has(event.calendarId))), [hidden]);
   const events = useMemo(() => filter(raw), [filter, raw]);
-  return { calendars, enabled, failed, events, filter, hidden, toggle, showAll };
+  return { calendars, enabled, failed, retrying: failed && busy.isFetching, retry: busy.refetch, events, filter, hidden, toggle, showAll };
 }
 
 export function useBesideExternalBusy(ranges: readonly DatedRange[], drawn: boolean, enabled: boolean): readonly ExternalCalendarEvent[] {

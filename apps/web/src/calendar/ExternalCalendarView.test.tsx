@@ -1,6 +1,6 @@
 import { blockType, copy, type DatedItem, type ExternalCalendar, type ExternalCalendarEvent, externalBusyPath, externalCalendarSyncPath, externalCalendarsPath, wallInstant } from "@nextrole/shared";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { api } from "../entities/entity-pages-fixtures";
 import { at, calendarPageHooks, onPhone, openCalendar, zone } from "./calendar-page-fixtures";
 import { headBusy, placeSchedule, shortestMinutes } from "./layout";
@@ -245,5 +245,19 @@ describe("Calendar with connected calendars", () => {
     expect(await screen.findByRole("button", { name: /^Outreach, / })).toBeTruthy();
     expect(await screen.findByRole("button", { name: `${copy.calendar.connectedCalendars}, ${copy.calendar.syncFailed}` })).toBeTruthy();
     expect(screen.queryByText(copy.calendar.loadError)).toBeNull();
+  });
+
+  test("Sync Failed over busy times that did not load reads them again, and claims no sync", async () => {
+    const onSync = vi.fn(() => personalCal);
+    serveExternal([personalCal], "fail", onSync);
+    await openCalendar();
+    const failed = await screen.findByRole("button", { name: `${copy.calendar.connectedCalendars}, ${copy.calendar.syncFailed}` });
+    serveExternal([personalCal], [dentist], onSync);
+    fireEvent.click(failed);
+
+    expect(await screen.findByText("Dentist")).toBeTruthy();
+    expect(onSync).not.toHaveBeenCalled();
+    expect(screen.queryByText(copy.app.settings.calendar.connected.syncedToast)).toBeNull();
+    expect(screen.queryByRole("button", { name: `${copy.calendar.connectedCalendars}, ${copy.calendar.syncFailed}` })).toBeNull();
   });
 });
