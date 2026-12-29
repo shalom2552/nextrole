@@ -529,7 +529,10 @@ test("a note and Remind set in the panel save to the Routine Block, and the Cale
   fireEvent.blur(box);
   const notes = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Warm intros first" }] }] };
   await waitFor(() => expect(routineWrites().map((write) => write.body)).toEqual([{ values: { notes }, timeZone: zone }]));
-  fireEvent.click(within(panel()).getByRole("switch", { name: copy.records.blocks.remind }));
+  const remind = within(panel()).getByRole("button", { name: new RegExp(`^${copy.records.blocks.remind}, `) });
+  fireEvent.click(remind);
+  fireEvent.click(await screen.findByRole("radio", { name: copy.common.lead.atStart }));
+  fireEvent.click(remind);
   await waitFor(() => expect(routineWrites()[1]?.body).toEqual({ values: { remind: 0 }, timeZone: zone }));
 
   cleanup();

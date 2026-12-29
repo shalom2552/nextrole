@@ -7,38 +7,30 @@ export const InSettingRow = createContext(false);
 
 export type SettingRowLayout = "inline" | "inline-fixed" | "wrap" | "under-on-phone" | "fill" | "under";
 
-const layouts: Record<SettingRowLayout, { row: string; label: string; phoneLabel: string; control: string; hint: string }> = {
-  inline: { row: "", label: "min-w-setting-label max-md:contents", phoneLabel: "max-md:grow max-md:min-w-setting-label", control: "", hint: "max-md:order-last" },
-  "inline-fixed": { row: "", label: "min-w-setting-label max-md:contents", phoneLabel: "max-md:grow max-md:min-w-setting-label", control: "shrink-0", hint: "max-md:order-last" },
-  wrap: {
-    row: "flex-wrap",
-    label: "basis-setting-label max-md:contents",
-    phoneLabel: "max-md:grow max-md:basis-auto max-md:min-w-setting-label",
-    control: "max-w-full shrink-0 grow",
-    hint: "max-md:order-last max-md:mb-label",
-  },
+const layouts: Record<SettingRowLayout, { row: string; text: string; control: string }> = {
+  inline: { row: "", text: "min-w-setting-label", control: "" },
+  "inline-fixed": { row: "", text: "min-w-setting-label", control: "max-w-full shrink-0" },
+  wrap: { row: "flex-wrap", text: "basis-setting-label max-md:grow-9999", control: "max-w-full shrink-0 grow" },
   "under-on-phone": {
     row: "flex-wrap md:gap-y-label",
-    label: "basis-setting-text max-md:contents",
-    phoneLabel: "max-md:basis-full max-md:mt-label",
-    control: "max-w-full shrink-0 max-md:my-label max-md:grid max-md:basis-full",
-    hint: "",
+    text: "grow-9999 basis-setting-text max-md:basis-full",
+    control: "max-w-full shrink-0 grow max-md:mb-setting-text-y max-md:grid max-md:basis-full",
   },
   fill: {
     row: "max-md:flex-wrap",
-    label: "flex-none min-w-setting-label max-md:contents",
-    phoneLabel: "max-md:basis-full max-md:mt-label",
-    control: "flex-1 items-stretch max-md:my-label max-md:basis-full **:data-[slot=option-picker-trigger]:px-input-x",
-    hint: "",
+    text: "flex-none min-w-setting-label max-md:basis-full",
+    control: "flex-1 items-stretch max-md:mb-setting-text-y max-md:basis-full **:data-[slot=option-picker-trigger]:px-input-x",
   },
   under: {
     row: "flex-wrap md:gap-y-label",
-    label: "basis-full max-md:contents",
-    phoneLabel: "max-md:mt-label",
-    control: "basis-full items-stretch max-md:my-label **:data-[slot=option-picker-trigger]:px-input-x",
-    hint: "",
+    text: "basis-full",
+    control: "basis-full items-stretch max-md:mb-setting-text-y **:data-[slot=option-picker-trigger]:px-input-x",
   },
 };
+
+const stacked: ReadonlySet<SettingRowLayout> = new Set(["under-on-phone", "fill", "under"]);
+
+const besideOrUnder = { text: "max-md:grow-9999 max-md:basis-setting-text-min", control: "max-md:grow" };
 
 export const fillsRow: ReadonlySet<SettingRowLayout> = new Set(["fill", "under"]);
 
@@ -61,6 +53,7 @@ interface SettingRowProps {
 export function SettingRow({ label, name, htmlFor, description, descriptionId, layout = "inline", grow, below, className, inert, children }: SettingRowProps) {
   const inCard = useContext(InRowsCard);
   const classes = layouts[layout];
+  const falls = description && !stacked.has(layout) ? besideOrUnder : undefined;
   const labelId = useId();
   return (
     <Field
@@ -80,17 +73,23 @@ export function SettingRow({ label, name, htmlFor, description, descriptionId, l
       )}
     >
       <FieldContent
-        className={cn("min-w-0 @max-setting-row-narrow/setting-row:[--spacing-setting-label:var(--spacing-setting-label-narrow)]", grow && "flex-none", classes.label, below && "grow basis-0")}
+        className={cn(
+          "min-w-0 max-md:gap-0 max-md:py-setting-text-y @max-setting-row-narrow/setting-row:[--spacing-setting-label:var(--spacing-setting-label-narrow)]",
+          grow && "flex-none",
+          classes.text,
+          falls?.text,
+          below && "grow basis-0",
+        )}
       >
         {name ? (
-          <div className={cn("flex min-w-0 max-w-full", classes.phoneLabel)}>{name}</div>
+          <div className="flex min-w-0 max-w-full">{name}</div>
         ) : (
-          <FieldLabel id={labelId} htmlFor={htmlFor} className={cn("max-w-full text-setting-title max-md:min-w-0", grow ? "max-md:flex-none" : classes.phoneLabel, below && "max-md:basis-0")}>
+          <FieldLabel id={labelId} htmlFor={htmlFor} className="max-w-full text-setting-title">
             <span className="min-w-0 wrap-break-word">{label}</span>
           </FieldLabel>
         )}
         {description && (
-          <FieldDescription id={descriptionId} className={cn("text-help text-balance max-md:mt-0 max-md:basis-full max-md:text-pretty", classes.hint)}>
+          <FieldDescription id={descriptionId} className="text-help text-balance max-md:mt-0 max-md:text-pretty">
             {description}
           </FieldDescription>
         )}
@@ -101,7 +100,7 @@ export function SettingRow({ label, name, htmlFor, description, descriptionId, l
           data-grow={grow || fillsRow.has(layout) ? "" : undefined}
           data-fill-row={layout === "under-on-phone" ? "" : undefined}
           data-layout={layout}
-          className={cn("flex min-w-0 flex-col items-end *:max-w-full", grow ? "flex-1" : classes.control)}
+          className={cn("flex min-w-0 flex-col items-end *:max-w-full", grow ? "flex-1" : classes.control, falls?.control)}
         >
           <InSettingRow value={true}>{children}</InSettingRow>
         </div>

@@ -74,6 +74,15 @@ describe("the daily digest", () => {
     expect(digestOf(derive("2026-11-23T12:00:00.000Z", "UTC", facts([due("a")]), { notifyFollowUpDue: false }))).toBeUndefined();
   });
 
+  test("is left out on a day that is not a Digest Day, and comes back on the next one", () => {
+    const digestDays = [0, 1, 2, 3, 4];
+    const friday = derive("2026-11-27T12:00:00.000Z", "UTC", something, { digestDays });
+    expect(digestOf(friday)).toBeUndefined();
+    expect(friday.derived).toHaveLength(3);
+    expect(friday.next).toBe("2026-11-28T00:00:00.000Z");
+    expect(digestOf(derive("2026-11-29T12:00:00.000Z", "UTC", something, { digestDays }))).toMatchObject({ cause: "2026-11-29" });
+  });
+
   test("is left out while its switch is off", () => {
     expect(digestOf(derive("2026-11-23T12:00:00.000Z", "UTC", something, { notifyDigest: false }))).toBeUndefined();
   });

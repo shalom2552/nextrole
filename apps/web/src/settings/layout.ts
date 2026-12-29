@@ -1,4 +1,4 @@
-import { copy, notificationToggleKeys, notificationTimeKeys, type SettingKey } from "@nextrole/shared";
+import { copy, type SettingKey } from "@nextrole/shared";
 import { BellIcon, CalendarDaysIcon, CircleHelpIcon, DatabaseIcon, KeyboardIcon, type LucideIcon, SettingsIcon, UserIcon } from "lucide-react";
 import type { PagePart } from "../components/PageNav";
 import { themeIcons } from "../theme";
@@ -7,6 +7,7 @@ import type { OptionIcons } from "./controls/types";
 export interface SettingsGroupLayout {
   title?: string;
   keys: readonly [SettingKey, ...SettingKey[]];
+  beside?: Partial<Record<SettingKey, SettingKey>>;
 }
 
 interface SectionBase<Id extends string> {
@@ -48,8 +49,12 @@ export const settingsLayout = [
     title: copy.app.settings.notifications.title,
     icon: BellIcon,
     groups: [
-      { title: copy.app.settings.notifications.alerts, keys: notificationToggleKeys },
-      { title: copy.app.settings.notifications.timing, keys: notificationTimeKeys },
+      { title: copy.app.settings.notifications.daily, keys: ["notifyDigest", "digestTime", "digestDays"] },
+      {
+        title: copy.app.settings.notifications.alerts,
+        keys: ["notifyPlanned", "notifyBlockStart", "notifyFollowUpDue", "notifyReminderDue", "notifyQuiet"],
+        beside: { notifyPlanned: "reminderLead" },
+      },
     ],
   }),
   section({ id: "data", title: copy.app.settings.data.title, icon: DatabaseIcon }),

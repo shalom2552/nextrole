@@ -71,6 +71,20 @@ test("Digest Time saves a 24-hour time and refuses anything else at its key", as
   expect((await testApp.app.inject({ method: "GET", url: "/api/settings" })).json().digestTime).toBe("07:45");
 });
 
+test("Digest Days saves its weekdays as one change named for it, and refuses none at its key", async () => {
+  const patch = (digestDays: unknown) => testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { digestDays } });
+
+  const saved = await patch([0, 1, 2, 3, 4]);
+  expect(saved.json()).toMatchObject({ data: { digestDays: [0, 1, 2, 3, 4] }, change: { label: changeLabel.changedFields([copy.app.settings.notifications.digestDays.fullLabel]) } });
+  expect((await patch([0, 1, 2, 3, 4])).json().change).toBeNull();
+
+  const refused = await patch([]);
+  expect(refused.statusCode).toBe(400);
+  expect(Object.keys(refused.json().errors)).toEqual(["digestDays"]);
+  await testApp.app.inject({ method: "POST", url: `/api/changes/${saved.json().change.id}/undo` });
+  expect((await testApp.app.inject({ method: "GET", url: "/api/settings" })).json().digestDays).toEqual(defaults.digestDays);
+});
+
 test("each Notification toggle and the reminder lead save, one change each", async () => {
   for (const kind of notificationKinds) {
     const response = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { [kind.setting.key]: false } });

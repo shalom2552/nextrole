@@ -1,5 +1,5 @@
 {
-  "id": "10454c88-1a13-4c51-8699-8bc9819d4f77",
+  "id": "16e35bee-ffb2-4f51-9284-a14f1b60dfa2",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4489,6 +4489,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'08:30'"
+        },
+        "digest_days": {
+          "name": "digest_days",
+          "type": "smallint[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{0,1,2,3,4,5,6}'"
         },
         "reminder_lead": {
           "name": "reminder_lead",

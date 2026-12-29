@@ -56,6 +56,8 @@ export const common = {
   listSeparator: ", ",
   days: dayForms,
   lead: {
+    off: "Off",
+    offHint: "Sends no notification.",
     atStart: "At Start",
     units: { minutes: "Minutes", hours: "Hours", days: "Days" },
     atStartHint: "Notifies you when it starts.",

@@ -1,4 +1,5 @@
 import { copy } from "../copy/index.js";
+import { daysAfter, weekDays, weekdayOf } from "../days.js";
 import { zonedDay, zonedInstant } from "../zone.js";
 import { type DerivedNotification, isDayOnlyNotification, notificationOpens, notificationWords } from "./derive.js";
 import type { DeriveContext, NotificationTarget, WordsContext } from "./kind.js";
@@ -25,11 +26,13 @@ export function notificationTargetUrl(target: NotificationTarget | null): string
   return entries.length > 0 ? `${target.to}?${new URLSearchParams(entries).toString()}` : target.to;
 }
 
+const digestDayFrom = (day: string, days: readonly number[]) => Array.from({ length: weekDays }, (_, ahead) => daysAfter(day, ahead)).find((next) => days.includes(weekdayOf(next))) ?? day;
+
 export function pushReadyAt(notification: DerivedNotification, context: Pick<DeriveContext, "zone" | "settings">): number {
   const at = Date.parse(notification.at);
   if (!isDayOnlyNotification(notification)) return at;
   const day = zonedDay(new Date(at), context.zone);
-  return Date.parse(zonedInstant(day, context.settings.digestTime, context.zone));
+  return Date.parse(zonedInstant(digestDayFrom(day, context.settings.digestDays), context.settings.digestTime, context.zone));
 }
 
 export function isPushReady(notification: DerivedNotification, context: DeriveContext): boolean {

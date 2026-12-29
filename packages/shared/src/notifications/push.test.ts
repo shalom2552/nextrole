@@ -53,6 +53,23 @@ describe("isPushReady and nextPushAt", () => {
     expect(nextPushAt([notification], zonedInstant("2026-11-24", "07:00", zone), contextAt(midnight))).toBe(zonedInstant("2026-11-24", "07:00", zone));
   });
 
+  test("day-only notifications wait for the next Digest Day while timed ones still ring", () => {
+    const digestDays = [0, 1, 2, 3, 4];
+    const on = (iso: string) => {
+      const context = contextAt(iso);
+      return { ...context, settings: { ...context.settings, digestDays } };
+    };
+    const friday = zonedInstant("2026-11-27", "00:00", zone);
+    const sunday = zonedInstant("2026-11-29", "08:30", zone);
+    const untimed = followUp(1, false, friday);
+    expect(isPushReady(untimed, on(zonedInstant("2026-11-28", "12:00", zone)))).toBe(false);
+    expect(nextPushAt([untimed], null, on(friday))).toBe(sunday);
+    expect(isPushReady(untimed, on(sunday))).toBe(true);
+
+    const due = zonedInstant("2026-11-27", "10:00", zone);
+    expect(isPushReady(followUp(2, true, due), on(due))).toBe(true);
+  });
+
   test("overdue day-only notifications from an earlier day are ready immediately", () => {
     const yesterday = zonedInstant("2026-11-23", "00:00", zone);
     const notification = followUp(1, false, yesterday);

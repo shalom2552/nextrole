@@ -5,7 +5,7 @@ import type { NotificationFacts } from "./facts.js";
 interface NotificationToggle<Key extends string = string> {
   key: Key;
   label: string;
-  description: string;
+  description?: string;
   default: boolean;
 }
 

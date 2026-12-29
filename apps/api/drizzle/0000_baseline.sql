@@ -476,6 +476,7 @@ CREATE TABLE "settings" (
 	"notify_planned" boolean DEFAULT true NOT NULL,
 	"notify_block_start" boolean DEFAULT true NOT NULL,
 	"digest_time" text DEFAULT '08:30' NOT NULL,
+	"digest_days" smallint[] DEFAULT '{0,1,2,3,4,5,6}' NOT NULL,
 	"reminder_lead" integer DEFAULT 60 NOT NULL,
 	"calendar_view" text DEFAULT 'week' NOT NULL,
 	"week_start" text DEFAULT 'monday' NOT NULL,

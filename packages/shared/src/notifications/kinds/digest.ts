@@ -1,5 +1,6 @@
 import { copy } from "../../copy/index.js";
 import { resolveFilterDay } from "../../lists/filters.js";
+import { weekdayOf } from "../../days.js";
 import { zonedDay, zonedInstant } from "../../zone.js";
 import { defineNotificationKind, type Tallied } from "../kind.js";
 
@@ -22,10 +23,11 @@ export const digestKind = defineNotificationKind({
   derive: (_facts, { now, zone, settings }, others) => {
     const today = zonedDay(now, zone);
     const from = zonedInstant(today, settings.digestTime, zone);
-    const showing = Date.parse(from) <= now.getTime();
+    const off = !settings.digestDays.includes(weekdayOf(today));
+    const passed = off || Date.parse(from) <= now.getTime();
     return {
-      drafts: showing && others.length > 0 ? [{ key: "digest", cause: today, at: from, record: null, facts: { counts: countsOf(others) } }] : [],
-      next: showing ? zonedInstant(resolveFilterDay({ days: 1 }, today), "00:00", zone) : from,
+      drafts: !off && passed && others.length > 0 ? [{ key: "digest", cause: today, at: from, record: null, facts: { counts: countsOf(others) } }] : [],
+      next: passed ? zonedInstant(resolveFilterDay({ days: 1 }, today), "00:00", zone) : from,
     };
   },
   words: ({ facts }: { facts: DigestFacts }) => ({

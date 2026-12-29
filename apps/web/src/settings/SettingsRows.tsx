@@ -1,9 +1,8 @@
 import { parseSettingsPatch, type SettingDefinition, type SettingDefinitions, type SettingsOf, type SettingsPatchOf } from "@nextrole/shared";
-import type { ReactNode } from "react";
 import { InlineField, type InlineFieldControl } from "../components/InlineField";
 import { inputName } from "../components/native-input";
 import { fieldSaver, SettingField } from "../components/SettingField";
-import { layoutOf, saveOnByKind } from "./controls/controls";
+import { equalsByKind, layoutOf, saveOnByKind } from "./controls/controls";
 import { DefinedControl } from "./controls/DefinedControl";
 import type { OptionIcons } from "./controls/types";
 
@@ -30,8 +29,8 @@ export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, 
 
   return keys.map((key) => {
     const besideKey = beside?.[key];
-    const shown = besideKey !== undefined && values[key] === true;
-    return <DefinedRow key={key} {...setting(key)} beside={shown ? <BesideControl {...setting(besideKey)} /> : undefined} bare={bare} />;
+    const paired = besideKey === undefined ? undefined : setting(besideKey);
+    return <DefinedRow key={key} {...setting(key)} beside={paired} on={values[key] === true} bare={bare} />;
   });
 }
 
@@ -60,19 +59,20 @@ function control({ settingKey, definition, icons }: DefinedSetting, field: Inlin
   );
 }
 
-function DefinedRow({ beside, bare, ...setting }: DefinedSetting & { beside?: ReactNode; bare?: boolean }) {
+function DefinedRow({ beside, on, bare, ...setting }: DefinedSetting & { beside?: DefinedSetting; on: boolean; bare?: boolean }) {
   const { settingKey, definition, value, check, onSave } = setting;
   return (
     <SettingField
       id={`setting-${settingKey}`}
       label={definition.label}
       description={bare ? undefined : definition.description}
-      layout={beside ? "inline-fixed" : layoutOf(definition)}
+      layout={beside && on ? "inline-fixed" : layoutOf(definition)}
       value={value}
       saveOn={saveOnByKind[definition.kind]}
+      equals={equalsByKind[definition.kind]}
       check={check}
       onSave={onSave}
-      beside={beside}
+      beside={beside && (on ? <BesideControl {...beside} /> : null)}
     >
       {(field) => control(setting, field)}
     </SettingField>

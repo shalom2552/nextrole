@@ -2,7 +2,6 @@ import { type BlockTimes, blockType, clockMinutes, copy, type EntityRecord, type
 import { CalendarIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, type Ref, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { leaveBox } from "@/lib/focus-lost";
 import { DateBox } from "../components/DateBox";
 import { ErrorText } from "../components/ErrorText";
@@ -158,23 +157,7 @@ export function useShownSave<Value>(shown: boolean, onSave: (value: Value) => Pr
 
 export function RemindProperty({ value, instant, onSave }: { value: number | null; instant: boolean; onSave: (value: number | null) => Promise<void> }) {
   const id = useId();
-  const switchId = `${id}-switch`;
-  const offSwitch = useRef<HTMLButtonElement>(null);
-  return (
-    <LeadField
-      id={id}
-      name={inputName(blockType.slug, "remind")}
-      label={words.remind}
-      value={value ?? 0}
-      layout="property"
-      labels={switchId}
-      off={value === null}
-      instant={instant}
-      offSwitch={offSwitch}
-      beside={<Switch ref={offSwitch} id={switchId} checked={value !== null} className="ms-auto" onCheckedChange={(on) => void onSave(on ? 0 : null)} />}
-      onSave={onSave}
-    />
-  );
+  return <LeadField id={id} name={inputName(blockType.slug, "remind")} label={words.remind} value={value} canBeOff layout="property" instant={instant} onSave={onSave} />;
 }
 
 export function NotesSection({ instant, ...props }: Omit<PanelPropertyProps, "field"> & { instant: boolean }) {

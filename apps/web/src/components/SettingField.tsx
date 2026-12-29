@@ -45,18 +45,27 @@ interface SettingFieldProps<T> {
   children: (control: InlineFieldControl<T>) => ReactNode;
 }
 
-const columns = ["", "", "grid-cols-[auto_auto]", "grid-cols-[auto_auto_auto]"];
+const columns = ["", "", "grid-cols-[auto_auto] max-md:grid-cols-[1fr_auto]", "grid-cols-[auto_auto_auto]"];
 
 export function SettingField<T>({ id, label, name, description, layout, value, saveOn, equals, check, onSave, before, beside, inert, children }: SettingFieldProps<T>) {
   const descriptionId = description ? `${id}-description` : undefined;
   const field = (
-    <InlineField id={id} value={value} saveOn={saveOn} equals={equals} check={check} onSave={onSave} boxed className={layout && fillsRow.has(layout) ? "w-full" : undefined}>
+    <InlineField
+      id={id}
+      value={value}
+      saveOn={saveOn}
+      equals={equals}
+      check={check}
+      onSave={onSave}
+      boxed
+      className={layout && (layout === "under-on-phone" || fillsRow.has(layout)) ? "w-full" : undefined}
+    >
       {(control) => children({ ...control, describedBy: [descriptionId, control.describedBy].filter(Boolean).join(" ") || undefined })}
     </InlineField>
   );
   return (
     <SettingRow label={label} name={name} htmlFor={id} description={description} descriptionId={descriptionId} layout={layout} inert={inert}>
-      {before || beside ? (
+      {before || beside !== undefined ? (
         <div data-setting-parts="" className={cn("grid items-center gap-x-setting-columns *:contents", columns[[before, beside, true].filter(Boolean).length])}>
           {before && <div>{before}</div>}
           {beside}

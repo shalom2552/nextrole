@@ -1181,7 +1181,10 @@ test("Undo of a Routine day's first note with its panel open goes back to the Ro
 
 test("Remind in a repeating Block's panel saves to the whole series with no scope question", async () => {
   await openOn("2026-12-10");
-  fireEvent.click(within(panel()).getByRole("switch", { name: copy.records.blocks.remind }));
+  const remind = within(panel()).getByRole("button", { name: new RegExp(`^${copy.records.blocks.remind}, `) });
+  fireEvent.click(remind);
+  fireEvent.click(await screen.findByRole("radio", { name: copy.common.lead.atStart }));
+  fireEvent.click(remind);
   await waitFor(() => expect(barClean()).toBe(false));
   expect(blockWrites()).toEqual([]);
   fireEvent.click(inPanel(copy.common.save));
@@ -1194,7 +1197,7 @@ test("a Routine day shows the Planner's note and no Remind; emptied, it stays em
   await openAddress(`/calendar?block=${routine.id}&on=2026-12-10`);
   await screen.findByRole("dialog", { name: "Deep Work" });
   await waitFor(() => expect(notesBox().textContent).toBe("Every week"));
-  expect(within(panel()).queryByRole("switch", { name: copy.records.blocks.remind })).toBeNull();
+  expect(within(panel()).queryByRole("button", { name: new RegExp(`^${copy.records.blocks.remind}, `) })).toBeNull();
   const box = notesBox();
   act(() => {
     box.focus();

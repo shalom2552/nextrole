@@ -1,9 +1,8 @@
-import { type BlockTimes, copy, type RichTextDoc, type WeekStart } from "@nextrole/shared";
-import { type Ref, useId, useMemo } from "react";
+import { type BlockTimes, copy, type RichTextDoc } from "@nextrole/shared";
+import { type Ref, useId } from "react";
 import type { DialogDraft, DialogHandle } from "../components/ResponsiveDialog";
-import { SegmentedToggles } from "../components/SegmentedControl";
+import { WeekdayToggles } from "../components/WeekdayToggles";
 import type { SaveField } from "../entities/EntityInlineField";
-import { weekdayOptions } from "../entities/fields/RepeatFields";
 import { colorField } from "../calendar/block-fields";
 import { type FramedBlock, NameField, NotesSection, PanelFrame, PanelProperty, panelFieldsLook, RemindProperty, useShownSave, WhenFields } from "../calendar/panel-parts";
 
@@ -23,7 +22,6 @@ interface RoutinePanelProps {
   fieldsKey: string | undefined;
   draft: DialogDraft;
   timeZone: string;
-  weekStart: WeekStart;
   nameError: string | null;
   onName: (name: string) => void;
   onCommitName: () => void;
@@ -52,14 +50,14 @@ type FieldsProps = Omit<RoutinePanelProps, "ref" | "block" | "fieldsKey" | "draf
   onRemind: (remind: number | null, name: string) => Promise<void>;
 };
 
-function RoutineFields({ block, timeZone, weekStart, nameError, onName, onCommitName, onValue, onTimes, onDays, onRemind }: FieldsProps) {
+function RoutineFields({ block, timeZone, nameError, onName, onCommitName, onValue, onTimes, onDays, onRemind }: FieldsProps) {
   const drafting = block.id === null;
   const save: SaveField = (field, value) => onValue(field.key as RoutineKey, value);
   return (
     <div className={panelFieldsLook}>
       <NameField block={block} error={nameError} onChange={onName} onCommit={onCommitName} onSave={save} />
       <WhenFields times={block.times} timeZone={timeZone} day={false} onSave={onTimes} />
-      <RoutineDays days={block.days} weekStart={weekStart} onDays={onDays} />
+      <RoutineDays days={block.days} onDays={onDays} />
       <div data-slot="record-properties" className="flex flex-col">
         <RemindProperty value={block.remind} instant={drafting} onSave={(remind) => onRemind(remind, block.name)} />
         <PanelProperty field={colorField} value={block.color} recordId={block.id ?? undefined} onSave={save} />
@@ -69,22 +67,14 @@ function RoutineFields({ block, timeZone, weekStart, nameError, onName, onCommit
   );
 }
 
-function RoutineDays({ days, weekStart, onDays }: { days: readonly number[]; weekStart: WeekStart; onDays: (days: number[]) => void }) {
+function RoutineDays({ days, onDays }: { days: readonly number[]; onDays: (days: number[]) => void }) {
   const headingId = useId();
-  const options = useMemo(() => weekdayOptions(weekStart), [weekStart]);
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-label">
       <h3 id={headingId} className="text-field-label text-faint">
         {copy.planner.onTheseDays}
       </h3>
-      <SegmentedToggles
-        label={copy.planner.onTheseDays}
-        options={options}
-        value={days.map(String)}
-        onChange={(picked) => {
-          if (picked.length > 0) onDays(picked.map(Number));
-        }}
-      />
+      <WeekdayToggles label={copy.planner.onTheseDays} value={days} onChange={onDays} />
     </section>
   );
 }

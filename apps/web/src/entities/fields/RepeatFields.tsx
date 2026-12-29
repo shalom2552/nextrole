@@ -3,7 +3,6 @@ import {
   dayOfTimes,
   everyMax,
   formatDay,
-  formatWeekdayOf,
   monthAfter,
   onItsDays,
   plural,
@@ -14,15 +13,15 @@ import {
   repeats,
   sameRule,
   type WeekStart,
-  weekDays,
   weekdayOf,
   whenDay,
 } from "@nextrole/shared";
 import type { RefObject } from "react";
 import { browserTimeZone } from "../../api/client";
 import { CardField } from "../../components/CardField";
-import { SegmentedControl, SegmentedToggles, segmentedFill } from "../../components/SegmentedControl";
+import { SegmentedControl, segmentedFill } from "../../components/SegmentedControl";
 import { Stepper } from "../../components/Stepper";
+import { WeekdayToggles } from "../../components/WeekdayToggles";
 import { useWeekStart } from "../../settings/api";
 import { DateControl } from "./controls";
 
@@ -73,13 +72,6 @@ const plainDays = (rule: Reminder) => (rule.repeat === "weekly" && rule.days.len
 const sameAsSaved = (a: Reminder, b: Reminder) => sameRule(plainDays(a), plainDays(b));
 
 const chosenDays = (draft: Draft, day: string) => (draft.days.length > 0 ? draft.days : [weekdayOf(day)]);
-
-export const weekdayOptions = (weekStart: WeekStart) =>
-  Array.from({ length: weekDays }, (_, at) => (at + (weekStart === "monday" ? 1 : 0)) % weekDays).map((weekday) => ({
-    value: String(weekday),
-    label: formatWeekdayOf(weekday, "long"),
-    short: formatWeekdayOf(weekday, "short"),
-  }));
 
 interface RepeatFieldsProps {
   id: string;
@@ -144,14 +136,7 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
                 </div>
                 {draft.repeat === "weekly" ? (
                   <div className="col-span-full min-w-0">
-                    <SegmentedToggles
-                      label={words.days}
-                      options={weekdayOptions(weekStart)}
-                      value={chosenDays(draft, day).map(String)}
-                      onChange={(days) => {
-                        if (days.length > 0) edit({ days: days.map(Number) });
-                      }}
-                    />
+                    <WeekdayToggles label={words.days} value={chosenDays(draft, day)} onChange={(days) => edit({ days })} />
                   </div>
                 ) : (
                   <>

@@ -1,17 +1,4 @@
-import {
-  type BlockTimes,
-  copy,
-  type DatedItem,
-  type RichTextDoc,
-  type RoutineBlock,
-  type RoutineEdits,
-  type RoutineValues,
-  routineEdits,
-  routineTimes,
-  type WeekStart,
-  weekdayOf,
-  zonedWall,
-} from "@nextrole/shared";
+import { type BlockTimes, copy, type DatedItem, type RichTextDoc, type RoutineBlock, type RoutineEdits, type RoutineValues, routineEdits, routineTimes, weekdayOf, zonedWall } from "@nextrole/shared";
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { blockButton, useBlockRoute, useGoneClose, useRevealed, withoutBlock } from "../calendar/block-route";
 import { type CalendarEdits, inSight } from "../calendar/Calendar";
@@ -37,7 +24,6 @@ interface RoutineEditingOptions {
   days: readonly string[];
   today: string;
   timeZone: string;
-  weekStart: WeekStart;
   hours: { from: number; to: number };
   snap: number;
 }
@@ -61,7 +47,7 @@ const words = copy.records.blocks;
 const noBlocks: readonly RoutineBlock[] = [];
 const noDays: readonly string[] = [];
 
-export function useRoutineEditing({ routine, days, today, timeZone, weekStart, hours, snap }: RoutineEditingOptions): RoutineEditing {
+export function useRoutineEditing({ routine, days, today, timeZone, hours, snap }: RoutineEditingOptions): RoutineEditing {
   const writes = useRoutineWrites();
   const valuesOf = useCallback(
     ({ name, color, start, end, days: weekdays, remind, notes }: RoutineDraft): RoutineValues => ({ name, color, ...clocksOf({ start, end }, timeZone), days: weekdays, remind, notes }),
@@ -184,7 +170,6 @@ export function useRoutineEditing({ routine, days, today, timeZone, weekStart, h
         fieldsKey={shown ? (route.draftKeyOf(shown.id) ?? shown.key) : undefined}
         draft={route.panelDraft((held) => held.name.trim() !== "" || held.remind !== null || held.notes !== null)}
         timeZone={timeZone}
-        weekStart={weekStart}
         nameError={draft?.error ?? null}
         onName={(name) => route.editNew({ name })}
         onCommitName={route.commitNew}

@@ -237,7 +237,9 @@
   --spacing-setting-label: 8rem;
   --spacing-setting-label-narrow: 6rem;
   --container-setting-row-narrow: 24rem;
-  --spacing-setting-text: 20rem;
+  --spacing-setting-text: 10rem;
+  --spacing-setting-text-min: 8rem;
+  --spacing-setting-text-y: 0.25rem;
   --spacing-option-row: 2.625rem;
   --spacing-option-row-y: 0.25rem;
   --spacing-option-row-x: calc(var(--spacing-card) - (var(--spacing-option-handle) - var(--spacing-icon)) / 2);
@@ -561,6 +563,7 @@
   --spacing-input-unit: 4rem;
   --spacing-input-date: 12rem;
   --spacing-input-choice: 12rem;
+  --spacing-input-days: 18rem;
   --radius-input: 0.375rem;
   --spacing-textarea: 5.625rem;
   --spacing-input-x: 0.4375rem;
@@ -755,17 +758,10 @@
 [data-setting-row]:has([data-setting-control]:not([data-grow]) [role="alert"]) {
   flex-wrap: wrap;
 }
-[data-setting-row]:has(> [data-setting-control][data-layout="inline-fixed"] [role="alert"]) {
-  & > [data-slot="field-content"],
-  & > [data-slot="field-content"] > * {
-    flex: 1 1 0;
-  }
+[data-setting-row]:has(> [data-setting-control]:is([data-layout="inline"], [data-layout="inline-fixed"]):not([data-grow]) [role="alert"]) > [data-slot="field-content"] {
+  flex: 1 1 0;
 }
 [data-setting-row]:has(> [data-setting-control][data-layout="inline"]:not([data-grow]) [role="alert"]) {
-  & > [data-slot="field-content"],
-  & > [data-slot="field-content"] > * {
-    flex: 0 1 auto;
-  }
   & > [data-setting-control] > * > :not([role="alert"]) {
     flex: 1 1 0;
     min-width: 0;

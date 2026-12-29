@@ -1,12 +1,11 @@
 import { copy, leadLabel, leadMax, type LeadUnit, leadUnitOf, leadUnits } from "@nextrole/shared";
-import type { ReactNode, RefObject } from "react";
 import { CardField } from "./CardField";
 import { SegmentedControl, segmentedFill } from "./SegmentedControl";
 import { Stepper } from "./Stepper";
 
 const words = copy.common.lead;
 
-type Choice = "atStart" | LeadUnit;
+type Choice = "off" | "atStart" | LeadUnit;
 
 interface Draft {
   choice: Choice;
@@ -22,25 +21,32 @@ const choices: { value: Choice; label: string }[] = [
   { value: "days", label: words.units.days },
 ];
 
+const choicesWithOff: typeof choices = [{ value: "off", label: words.off }, ...choices];
+
 const maxOf = (unit: LeadUnit) => leadMax / leadUnits[unit];
 
-function draftOf(lead: number): Draft {
+function draftOf(lead: number | null): Draft {
+  if (lead === null) return { choice: "off", count: firstCount };
   if (lead === 0) return { choice: "atStart", count: firstCount };
   const unit = leadUnitOf(lead);
   return { choice: unit, count: lead / leadUnits[unit] };
 }
 
-const leadOf = ({ choice, count }: Draft) => (choice === "atStart" ? 0 : count * leadUnits[choice]);
+function leadOf({ choice, count }: Draft): number | null {
+  if (choice === "off") return null;
+  return choice === "atStart" ? 0 : count * leadUnits[choice];
+}
 
 interface LeadControlsProps {
   id: string;
   name: string;
   label: string;
   draft: Draft;
+  canBeOff: boolean;
   onEdit: (patch: Partial<Draft>) => void;
 }
 
-function LeadControls({ id, name, label, draft, onEdit }: LeadControlsProps) {
+function LeadControls({ id, name, label, draft, canBeOff, onEdit }: LeadControlsProps) {
   const { choice, count } = draft;
   const unitId = `${id}-unit`;
   const countId = `${id}-count`;
@@ -50,14 +56,14 @@ function LeadControls({ id, name, label, draft, onEdit }: LeadControlsProps) {
         <SegmentedControl
           label={label}
           className={segmentedFill}
-          options={choices}
+          options={canBeOff ? choicesWithOff : choices}
           value={choice}
-          onChange={(next: Choice) => onEdit({ choice: next, ...(next !== "atStart" && { count: Math.min(count, maxOf(next)) }) })}
+          onChange={(next: Choice) => onEdit({ choice: next, ...(next !== "off" && next !== "atStart" && { count: Math.min(count, maxOf(next)) }) })}
         />
       </div>
       <div className="@container flex min-h-control min-w-0 items-center justify-center gap-icon-label">
-        {choice === "atStart" ? (
-          <p className="text-field-label text-faint">{words.atStartHint}</p>
+        {choice === "off" || choice === "atStart" ? (
+          <p className="text-field-label text-faint">{choice === "off" ? words.offHint : words.atStartHint}</p>
         ) : (
           <>
             <label htmlFor={countId} className="sr-only">
@@ -87,31 +93,35 @@ interface LeadFieldProps {
   id: string;
   name: string;
   label: string;
-  value: number;
+  value: number | null;
+  canBeOff?: boolean;
   layout?: "property" | "bare";
-  labels?: string;
-  beside?: ReactNode;
-  off?: boolean;
   instant?: boolean;
   foldsOnPhone?: boolean;
-  offSwitch?: RefObject<HTMLElement | null>;
   invalid?: boolean;
   describedBy?: string;
   className?: string;
-  onSave: (lead: number) => unknown;
+  onSave: (lead: number | null) => unknown;
 }
 
-export function LeadField({ name, invalid, describedBy, className, ...field }: LeadFieldProps) {
+export function LeadField({ name, canBeOff = false, invalid, describedBy, className, ...field }: LeadFieldProps) {
   return (
-    <CardField<number, Draft>
+    <CardField<number | null, Draft>
       {...field}
       slot="lead"
       draftOf={draftOf}
       valueFrom={leadOf}
       same={Object.is}
-      trigger={(lead) => ({ text: leadLabel(lead), placeholder: field.label, name: words.named(field.label, leadLabel(lead)), invalid, describedBy, className })}
+      trigger={(lead) => ({
+        text: lead === null ? undefined : leadLabel(lead),
+        placeholder: words.off,
+        name: words.named(field.label, lead === null ? words.off : leadLabel(lead)),
+        invalid,
+        describedBy,
+        className,
+      })}
     >
-      {(draft, edit) => <LeadControls id={field.id} name={name} label={field.label} draft={draft} onEdit={edit} />}
+      {(draft, edit) => <LeadControls id={field.id} name={name} label={field.label} draft={draft} canBeOff={canBeOff} onEdit={edit} />}
     </CardField>
   );
 }

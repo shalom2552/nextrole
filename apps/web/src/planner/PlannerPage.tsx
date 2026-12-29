@@ -66,7 +66,7 @@ function PlannerWeek({ settings }: { settings: Settings }) {
   const failure = loadFailure(read);
   const hours = useMemo(() => ({ from: clockMinutes(settings.calendarFrom), to: clockMinutes(settings.calendarTo) }), [settings.calendarFrom, settings.calendarTo]);
   const snap = Number(settings.calendarSnap);
-  const editing = useRoutineEditing({ routine: read.data, days: week, today, timeZone, weekStart, hours, snap });
+  const editing = useRoutineEditing({ routine: read.data, days: week, today, timeZone, hours, snap });
   const loaded = read.data !== undefined;
   const counts = useMemo(() => (loaded ? countByDay(editing.items) : null), [loaded, editing.items]);
   const plan = useMemo(() => ({ counts, onAdd: editing.addOn }), [counts, editing.addOn]);

@@ -141,7 +141,7 @@ test("each Notification kind brings its own on/off setting, on by default", () =
   expect(notificationKinds.map((kind) => kind.slug).sort()).toEqual(["blockStart", "digest", "followUpDue", "planned", "quiet", "reminderDue"]);
   for (const kind of notificationKinds) {
     const definition = settingDefinitions[kind.setting.key];
-    expect(definition).toMatchObject({ kind: "boolean", label: kind.setting.label, description: kind.setting.description, default: true });
+    expect(definition).toMatchObject({ kind: "boolean", label: kind.setting.label, default: true });
   }
 });
 
@@ -154,6 +154,13 @@ test("the digest goes at 08:30 and a planned interaction reminds 1 hour before u
   });
   for (const reminderLead of [0, 45]) expect(parseSettingsPatch(settingDefinitions, { reminderLead })).toMatchObject({ ok: true });
   for (const reminderLead of [-1, 2.5, "45"]) expect(parseSettingsPatch(settingDefinitions, { reminderLead })).toMatchObject({ ok: false, errors: { reminderLead: expect.any(String) } });
+});
+
+test("Digest Days takes one or more different weekdays, all of them unless changed", () => {
+  expect(settingDefinitions.digestDays.default).toHaveLength(7);
+  expect(parseSettingsPatch(settingDefinitions, { digestDays: [0, 1, 4] })).toEqual({ ok: true, value: { digestDays: [0, 1, 4] } });
+  for (const digestDays of [[], [7], [-1], [1, 1], ["1"], "1", null])
+    expect(parseSettingsPatch(settingDefinitions, { digestDays })).toMatchObject({ ok: false, errors: { digestDays: expect.any(String) } });
 });
 
 test("each palette list outside its own section has a Color setting, off by default; Colors and Stages have none", () => {

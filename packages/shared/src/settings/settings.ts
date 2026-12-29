@@ -1,4 +1,5 @@
 import { copy } from "../copy/index.js";
+import { weekDays } from "../days.js";
 import { notificationToggleKeys, notificationToggles } from "../notifications/registry.js";
 import { goalSettings } from "../goals/goals.js";
 import { colorSwitchLists, type OptionListColorKey, optionListColorKey } from "../option-lists/registry.js";
@@ -77,12 +78,14 @@ const generalSettings = defineSettings({
   },
 });
 
+const everyWeekday: readonly number[] = Array.from({ length: weekDays }, (_, day) => day);
+
 const notificationTimes = defineSettings({
-  digestTime: { kind: "time", label: notifications.digestTime.label, default: "08:30" },
+  digestTime: { kind: "time", ...notifications.digestTime, default: "08:30" },
+  digestDays: { kind: "weekdays", ...notifications.digestDays, default: everyWeekday },
   reminderLead: {
     kind: "lead",
     label: notifications.reminderLead.label,
-    description: notifications.reminderLead.description,
     default: 60,
   },
 });
@@ -136,9 +139,7 @@ export type KindSettings = SettingsOf<typeof generalSettings & typeof notificati
 
 export const settingDefinitions = defineSettings({ ...generalSettings, ...optionListColorSettings, ...notificationToggles, ...notificationTimes, ...calendarSettings, ...goalSettings });
 
-export const notificationTimeKeys = Object.keys(notificationTimes) as [keyof typeof notificationTimes, ...(keyof typeof notificationTimes)[]];
-
-export const notificationSettingKeys = [...notificationToggleKeys, ...notificationTimeKeys];
+export const notificationSettingKeys = [...notificationToggleKeys, ...(Object.keys(notificationTimes) as (keyof typeof notificationTimes)[])];
 
 export type Settings = SettingsOf<typeof settingDefinitions>;
 export type SettingsPatch = SettingsPatchOf<typeof settingDefinitions>;

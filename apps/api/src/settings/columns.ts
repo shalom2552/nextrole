@@ -1,5 +1,17 @@
-import type { BooleanSetting, IntegerSetting, LeadSetting, SelectSetting, SettingDefinition, SettingDefinitions, SettingKind, SettingOfKind, SwatchSetting, TimeSetting } from "@nextrole/shared";
-import { boolean, integer, text } from "drizzle-orm/pg-core";
+import type {
+  BooleanSetting,
+  IntegerSetting,
+  LeadSetting,
+  SelectSetting,
+  SettingDefinition,
+  SettingDefinitions,
+  SettingKind,
+  SettingOfKind,
+  SwatchSetting,
+  TimeSetting,
+  WeekdaysSetting,
+} from "@nextrole/shared";
+import { boolean, integer, smallint, text } from "drizzle-orm/pg-core";
 import { snakeCase } from "../db/columns.js";
 
 const columnByKind = {
@@ -9,6 +21,7 @@ const columnByKind = {
   select: (name: string, definition: SelectSetting) => text(name).notNull().default(definition.default),
   swatch: (name: string, definition: SwatchSetting) => text(name).notNull().default(definition.default),
   time: (name: string, definition: TimeSetting) => text(name).notNull().default(definition.default),
+  weekdays: (name: string, definition: WeekdaysSetting) => smallint(name).array().$type<readonly number[]>().notNull().default(definition.default),
 } satisfies { [K in SettingKind]: (name: string, definition: SettingOfKind<K>) => unknown };
 
 type SettingColumns<D extends SettingDefinitions> = {

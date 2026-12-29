@@ -52,7 +52,7 @@ function SettingGroups({ groups, before, after }: { groups: readonly SettingsGro
           {before}
           {groups.map((group, index) => (
             <RowGroup key={group.title ?? index} title={group.title}>
-              <SettingsRows definitions={settingDefinitions} keys={group.keys} values={values} icons={settingIcons} onSave={(patch) => update.mutateAsync(patch)} />
+              <SettingsRows definitions={settingDefinitions} keys={group.keys} values={values} beside={group.beside} icons={settingIcons} onSave={(patch) => update.mutateAsync(patch)} />
             </RowGroup>
           ))}
           {after}

@@ -30,9 +30,6 @@ interface CardFieldProps<Value, Draft> {
   same: (a: Value, b: Value) => boolean;
   trigger: (shown: Value) => CardTrigger;
   layout?: "labelled" | "property" | "bare";
-  labels?: string;
-  beside?: ReactNode;
-  off?: boolean;
   instant?: boolean;
   foldsOnPhone?: boolean;
   offSwitch?: RefObject<HTMLElement | null>;
@@ -50,9 +47,6 @@ export function CardField<Value, Draft extends object>({
   same,
   trigger: triggerOf,
   layout = "labelled",
-  labels = id,
-  beside,
-  off = false,
   instant = false,
   foldsOnPhone = true,
   offSwitch,
@@ -64,17 +58,13 @@ export function CardField<Value, Draft extends object>({
   const below = useBelow("md");
   const nested = useNestedLayer();
   const folds = (below || nested) && foldsOnPhone;
-  if (off && (open || draft)) {
-    setOpen(false);
-    setDraft(null);
-  }
   const shownDraft = draft ?? draftOf(value);
   const shown = draft ? valueFrom(draft) : value;
   const wellId = `${id}-well`;
 
   const pending = useRef<{ value: Value } | null>(null);
   const sent = useRef<Draft | null>(null);
-  pending.current = draft && !off && draft !== sent.current && !instant && !same(shown, value) ? { value: shown } : null;
+  pending.current = draft && draft !== sent.current && !instant && !same(shown, value) ? { value: shown } : null;
   const opened = useRef<{ value: Value } | null>(null);
   const save = useRef(onSave);
   save.current = onSave;
@@ -203,7 +193,7 @@ export function CardField<Value, Draft extends object>({
   );
   const controls = children(shownDraft, edit);
 
-  const control = off ? null : folds ? (
+  const control = folds ? (
     trigger
   ) : (
     <PickerSurface
@@ -238,20 +228,15 @@ export function CardField<Value, Draft extends object>({
       }}
     >
       {layout === "property" && (
-        <RecordProperty label={label} htmlFor={labels}>
-          <div className="flex min-w-0 items-center gap-buttons">
-            {control && (
-              <div data-slot="inline-field" className="min-w-0 flex-1">
-                {control}
-              </div>
-            )}
-            {beside}
+        <RecordProperty label={label} htmlFor={id}>
+          <div data-slot="inline-field" className="min-w-0">
+            {control}
           </div>
         </RecordProperty>
       )}
       {layout === "labelled" && (
         <>
-          <label htmlFor={labels} className="mb-label text-field-label text-faint">
+          <label htmlFor={id} className="mb-label text-field-label text-faint">
             {label}
           </label>
           {control}

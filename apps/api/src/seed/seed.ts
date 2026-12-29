@@ -265,7 +265,7 @@ async function main() {
   const industries = await listOptions(orgFields.industry.list);
   const sizes = await listOptions(orgFields.size.list);
   const priorities = await optionIds(orgFields.interest.list, []);
-  await call("PATCH", "/api/settings", { organizationKindsColor: true, [goalOnKey("callsHeld")]: true, [goalNumberKey("callsHeld")]: 4 });
+  await call("PATCH", "/api/settings", { organizationKindsColor: true, digestDays: [0, 1, 2, 3, 4], [goalOnKey("callsHeld")]: true, [goalNumberKey("callsHeld")]: 4 });
   const gym = await written<HandGoal>("POST", handGoalsPath, { name: "Gym" });
   await call("PATCH", handGoalPath(gym.id), { number: 3 });
   await call("POST", goalTicksPath(gym.id), {});

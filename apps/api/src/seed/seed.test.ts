@@ -29,6 +29,7 @@ import {
   remindersQuery,
   type RoutineBlock,
   routineQuery,
+  settingDefaults,
   showChoices,
   starterFields,
   type UserOptionList,
@@ -85,6 +86,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   const builtInColors = Object.keys(optionListColorSettings).map((key) => settings[key]);
   expect(builtInColors).toContain(true);
   expect(builtInColors).toContain(false);
+  expect(settings.digestDays).not.toEqual(settingDefaults.digestDays);
   expect(goalActivities.filter(({ key, on }) => settings[goalOnKey(key)] !== on)).not.toEqual([]);
   const handGoals = (await testApp.app.inject({ url: handGoalsPath })).json<HandGoal[]>();
   expect(handGoals.some((goal) => goal.on && goal.number > 1)).toBe(true);

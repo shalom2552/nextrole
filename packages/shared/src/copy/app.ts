@@ -12,8 +12,6 @@ const appName = "NextRole";
 
 const quietAfter = `${quiet.title} After`;
 
-const digestTime = "Digest Time";
-
 const dueToday = "Due today";
 
 const currency = "Currency";
@@ -159,6 +157,7 @@ export const app = {
     mustBeOneOfChoices: (label: string) => `${label} must be one of its choices.`,
     mustBeOneOfColors: (label: string) => `${label} must be one of its ${color.sentence.many}.`,
     mustBeTime: (label: string) => `${label} must be a time like 08:30.`,
+    mustBeWeekdays: (label: string) => `${label} must be one or more days of the week.`,
     minutes: { one: "minute", many: "minutes" },
     listColor: (list: string) => `${list} ${color.title.one}`,
     accentColor: {
@@ -296,7 +295,7 @@ export const app = {
       thisDevice: "This Device",
       push: {
         label: "Push Notifications",
-        description: "Alert this device when due, even when closed.",
+        description: "Works even when the app is closed.",
         insecure: "Open over HTTPS to enable.",
         insecureTag: "Needs HTTPS",
         installRequired: "Add to Home Screen first.",
@@ -310,21 +309,16 @@ export const app = {
         disableError: "Couldn’t turn off push notifications.",
       },
       alerts: "Alerts",
-      timing: "Timing",
-      digest: { label: "Daily Digest", description: `Daily summary at ${digestTime}.` },
-      followUpDue: { label: `${followUp.title.many} Due`, description: `When a ${followUp.sentence.one} date arrives.` },
-      reminderDue: {
-        label: `${note.title.one} ${reminder.title.many} and ${task.title.many}`,
-        description: `When a ${reminder.sentence.one} or ${task.sentence.one} is due.`,
-      },
-      quiet: { label: `Went ${quiet.title}`, description: `When an ${terms.application.sentence.one} goes ${quiet.sentence}.` },
-      planned: { label: `Planned ${interaction.title.many}`, description: `Before a planned ${interaction.sentence.one} starts.` },
-      blockStart: { label: block.title.many, description: `At a ${block.sentence.one}’s Remind time.` },
-      digestTime: { label: digestTime },
-      reminderLead: {
-        label: "Remind Me Before",
-        description: `Lead time for planned ${interaction.sentence.many}.`,
-      },
+      daily: "Daily",
+      digest: { label: "Daily Digest", description: "One summary of what needs you." },
+      followUpDue: { label: `${followUp.title.many} Due`, description: "When the date arrives." },
+      reminderDue: { label: `${note.title.one} ${reminder.title.many} and ${task.title.many}`, description: "When one is due." },
+      quiet: { label: `Went ${quiet.title}`, description: "After days with nothing new." },
+      planned: { label: `Planned ${interaction.title.many}`, description: "Before one starts." },
+      blockStart: { label: block.title.many, description: `Remind is set on each ${block.sentence.one}.` },
+      digestTime: { label: "Time", fullLabel: "Digest Time", description: "Also for untimed items." },
+      digestDays: { label: "Days", fullLabel: "Digest Days", description: "Untimed items wait too." },
+      reminderLead: { label: "Remind Me Before" },
     },
   },
 

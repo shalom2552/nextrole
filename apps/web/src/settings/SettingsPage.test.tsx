@@ -145,6 +145,10 @@ test("each section holds its settings in groups, a titled group a region named b
     const region = await screen.findByRole("region", { name: section.title });
     for (const group of section.groups ?? []) {
       const holder = group.title ? await within(region).findByRole("region", { name: group.title }) : region;
+      for (const key of Object.values(group.beside ?? {})) {
+        expect(within(holder).getAllByRole("button", { name: new RegExp(`^${settingDefinitions[key].label}`) })).toHaveLength(1);
+        shown.push(key);
+      }
       for (const key of group.keys) {
         expect(await within(holder).findAllByLabelText(settingDefinitions[key].label)).toHaveLength(1);
         expect(screen.getAllByLabelText(settingDefinitions[key].label)).toHaveLength(1);
@@ -333,11 +337,11 @@ async function openNotifications() {
   return screen.findByRole("region", { name: copy.app.settings.notifications.title });
 }
 
-test("Notifications comes after General and Calendar and holds This Device, a switch per Notification kind under Alerts, then Digest Time and Remind Me Before under Timing", async () => {
+test("Notifications comes after General and Calendar and holds This Device, Daily and Alerts, with a switch per Notification kind", async () => {
   const region = await openNotifications();
   expect(within(region).getByRole("heading", { name: copy.app.settings.notifications.thisDevice })).toBeDefined();
   expect(within(region).getByRole("heading", { name: copy.app.settings.notifications.alerts })).toBeDefined();
-  expect(within(region).getByRole("heading", { name: copy.app.settings.notifications.timing })).toBeDefined();
+  expect(within(region).getByRole("heading", { name: copy.app.settings.notifications.daily })).toBeDefined();
 
   const sections = within(screen.getByRole("navigation", { name: copy.app.settings.sectionsLabel })).getAllByRole("link");
   expect(sections.map((link) => link.textContent)).toEqual([
@@ -363,6 +367,44 @@ test("each Notification switch saves its own setting at once", async () => {
     fireEvent.click(await within(region).findByRole("switch", { name: kind.setting.label }));
     await waitFor(() => expect(api.patches).toContainEqual({ [kind.setting.key]: false }));
   }
+});
+
+test("Remind Me Before shows only while Planned Interactions is on", async () => {
+  const region = await openNotifications();
+  const { planned, reminderLead } = copy.app.settings.notifications;
+  const lead = () => within(region).queryByRole("button", { name: new RegExp(`^${reminderLead.label}`) });
+  const toggle = await within(region).findByRole("switch", { name: planned.label });
+  expect(lead()).not.toBeNull();
+
+  toggle.focus();
+  fireEvent.click(toggle);
+  await waitFor(() => expect(lead()).toBeNull());
+  expect(document.activeElement).toBe(toggle);
+  fireEvent.click(toggle);
+  await waitFor(() => expect(lead()).not.toBeNull());
+});
+
+test("Digest Days starts on the first day of the week, saves a day turned off, and keeps the last one on", async () => {
+  const region = await openNotifications();
+  const days = within(await within(region).findByRole("group", { name: copy.app.settings.notifications.digestDays.label }));
+  expect(days.getAllByRole("button").map((day) => day.getAttribute("aria-label"))).toEqual(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]);
+
+  let left = [0, 1, 2, 3, 4, 5, 6];
+  for (const [name, day] of [
+    ["Friday", 5],
+    ["Saturday", 6],
+    ["Sunday", 0],
+    ["Tuesday", 2],
+    ["Wednesday", 3],
+    ["Thursday", 4],
+  ] as const) {
+    left = left.filter((each) => each !== day);
+    fireEvent.click(days.getByRole("button", { name }));
+    await waitFor(() => expect(api.patches.at(-1)).toEqual({ digestDays: left }));
+  }
+  fireEvent.click(days.getByRole("button", { name: "Monday" }));
+  expect(days.getByRole("button", { name: "Monday" }).getAttribute("aria-pressed")).toBe("true");
+  expect(api.patches).toHaveLength(6);
 });
 
 test("Digest Time saves when the box is left, and Remind Me Before takes any number of minutes, hours or days", async () => {
