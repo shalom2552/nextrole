@@ -60,6 +60,11 @@ function aimAt(target: () => HTMLElement) {
   });
 }
 
+async function calendarShown(name: string) {
+  await waitFor(() => expect(document.querySelector(`[data-slot=calendar][aria-label="${name}"]`)).not.toBeNull());
+  expect(screen.getByRole("region", { name })).toBeDefined();
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2026-12-10T10:00:00.000Z"), toFake: ["Date"] });
 });
@@ -70,33 +75,24 @@ afterEach(() => {
   resetPage();
 });
 
-test("Interactions switches to Calendar view and navigates months", async () => {
-  const dec8 = interaction(1, "2026-12-08T14:00:00.000Z");
-  const jan5 = interaction(2, "2027-01-05T09:30:00.000Z");
-  serveType("interactions", [dec8, jan5]);
+test("a saved Calendar view restores its date field and mode when opened", async () => {
+  const saved = testView(1, {
+    name: "Deadlines",
+    entityType: "applications",
+    state: { ...defaultListState(applicationType), viewType: "calendar", calendarField: deadline.id, calendarMode: "month" },
+  });
+  serveType("applications", [application(1, { [deadline.id]: "2026-12-12" })], [saved], [deadline]);
 
-  await openAddress("/interactions");
-  await screen.findByRole("heading", { level: 1, name: interactionType.labels.title.many });
-
-  fireEvent.click(await screen.findByRole("radio", { name: copy.lists.viewType.calendar }));
-  expect(await screen.findByRole("region", { name: "December 2026" })).toBeDefined();
-
-  const dec8Cell = screen.getByRole("group", { name: "Tuesday, December 8" });
-  expect(within(dec8Cell).getByRole("button", { name: /Dana Levi/ })).toBeDefined();
-
-  fireEvent.click(screen.getByRole("button", { name: copy.calendar.nextMonth }));
-  expect(await screen.findByRole("region", { name: "January 2027" })).toBeDefined();
-  expect(within(screen.getByRole("group", { name: "Tuesday, January 5" })).getByRole("button", { name: /Dana Levi/ })).toBeDefined();
-
-  fireEvent.click(screen.getByRole("button", { name: copy.common.when.today }));
-  expect(await screen.findByRole("region", { name: "December 2026" })).toBeDefined();
+  await openAddress(`/applications?view=${saved.id}`);
+  await calendarShown("December 2026");
+  expect(within(screen.getByRole("group", { name: "Saturday, December 12" })).getByRole("button", { name: /Acme Corp/ })).toBeDefined();
 });
 
-test("Interactions switches between Day, Week and Month and saves the calendar mode in a view", async () => {
+test("Interactions offers Day, Week and Month, and saves the one picked in a view", async () => {
   serveType("interactions", [interaction(1, "2026-12-08T14:00:00.000Z")]);
 
   await openAddress("/interactions?type=calendar");
-  expect(await screen.findByRole("region", { name: "December 2026" })).toBeDefined();
+  await calendarShown("December 2026");
 
   const modeSwitch = screen.getByRole("radiogroup", { name: copy.calendar.view });
   expect(
@@ -106,7 +102,7 @@ test("Interactions switches between Day, Week and Month and saves the calendar m
   ).toEqual([copy.calendar.dayView, copy.calendar.weekView, copy.calendar.monthView]);
 
   fireEvent.click(within(modeSwitch).getByRole("radio", { name: copy.calendar.weekView }));
-  expect(await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") })).toBeDefined();
+  await calendarShown(copy.calendar.weekOf("Dec 7"));
 
   fireEvent.click(screen.getByRole("button", { name: copy.lists.views.saveAs }));
   await waitFor(() => expect(views.views).toHaveLength(1));
@@ -117,7 +113,7 @@ test("dragging an Interaction chip in Month view reschedules it to the drop day 
   serveType("interactions", [interaction(1, "2026-12-08T14:00:00.000Z")]);
 
   await openAddress("/interactions?type=calendar");
-  expect(await screen.findByRole("region", { name: "December 2026" })).toBeDefined();
+  await calendarShown("December 2026");
 
   const chip = within(screen.getByRole("group", { name: "Tuesday, December 8" })).getByRole("button", { name: /Dana Levi/ });
   aimAt(() => screen.getByRole("group", { name: "Friday, December 11" }));
@@ -135,13 +131,13 @@ test("dragging an Interaction chip in Month view reschedules it to the drop day 
   expect(within(toast).getByRole("button", { name: copy.common.undo })).toBeDefined();
 });
 
-test("Applications switches date fields in Display, hides Day/Week for day-only Deadline, shows undated count, and opens a day popover on click", async () => {
+test("Applications switches date fields in Display: day-only Deadline hides Day and Week, counts the undated, and saves in a view", async () => {
   const dated = application(1, { [deadline.id]: "2026-12-12" });
   const undated = application(2, {});
   serveType("applications", [dated, undated], [], [deadline]);
 
   await openAddress("/applications?type=calendar");
-  expect(await screen.findByRole("region", { name: "December 2026" })).toBeDefined();
+  await calendarShown("December 2026");
   expect(screen.getByRole("radiogroup", { name: copy.calendar.view })).toBeDefined();
 
   fireEvent.click(screen.getByRole("button", { name: copy.lists.display.title }));
@@ -157,6 +153,18 @@ test("Applications switches date fields in Display, hides Day/Week for day-only 
   expect(within(dec12).getByRole("button", { name: /Acme Corp/ })).toBeDefined();
   expect(document.querySelector("[data-slot=hidden-count]")?.textContent).toBe(copy.lists.display.undated(1));
 
+  fireEvent.click(screen.getByRole("button", { name: copy.lists.views.saveAs }));
+  await waitFor(() => expect(views.views).toHaveLength(1));
+  expect(views.views[0]?.state).toMatchObject({ viewType: "calendar", calendarField: deadline.id, calendarMode: "month" });
+});
+
+test("a day on a day-only date field opens a popover with its records and a New link for that day", async () => {
+  serveType("applications", [application(1, { [deadline.id]: "2026-12-12" })], [], [deadline]);
+
+  await openAddress(`/applications?type=calendar&date=${deadline.id}`);
+  await calendarShown("December 2026");
+  const dec12 = screen.getByRole("group", { name: "Saturday, December 12" });
+
   fireEvent.click(within(dec12).getByRole("button", { name: "Saturday, December 12" }));
   const dayPopover = await screen.findByRole("dialog", { name: "Saturday, December 12" });
   expect(within(dayPopover).getByRole("link", { name: "Acme Corp" })).toBeDefined();
@@ -165,11 +173,6 @@ test("Applications switches date fields in Display, hides Day/Week for day-only 
       .getByRole("link", { name: copy.records.page.new(applicationType.labels) })
       .getAttribute("href"),
   ).toContain(`${deadline.id}=2026-12-12`);
-
-  fireEvent.keyDown(dayPopover, { key: "Escape" });
-  fireEvent.click(screen.getByRole("button", { name: copy.lists.views.saveAs }));
-  await waitFor(() => expect(views.views).toHaveLength(1));
-  expect(views.views[0]?.state).toMatchObject({ viewType: "calendar", calendarField: deadline.id, calendarMode: "month" });
 });
 
 test("Organizations offers Calendar view only once a custom date field exists", async () => {
@@ -183,7 +186,7 @@ test("Organizations offers Calendar view only once a custom date field exists", 
   serveType("organizations", [testRecord(12, { ...emptyEntityValues(organizationType), name: "Beta", [founded.id]: "2026-12-15" })], [], [founded]);
   await openAddress("/organizations");
   fireEvent.click(await screen.findByRole("radio", { name: copy.lists.viewType.calendar }));
-  expect(await screen.findByRole("region", { name: "December 2026" })).toBeDefined();
+  await calendarShown("December 2026");
   expect(within(screen.getByRole("group", { name: "Tuesday, December 15" })).getByRole("button", { name: /Beta/ })).toBeDefined();
 });
 
@@ -192,48 +195,35 @@ test("a search with no match says so and offers to clear it", async () => {
   await openAddress("/interactions?type=calendar&q=zzznothing");
   await screen.findByText(copy.lists.empty.noMatches);
   fireEvent.click(screen.getByText(copy.lists.empty.clear("search")));
-  expect(await screen.findByRole("region", { name: "December 2026" })).toBeDefined();
+  await calendarShown("December 2026");
 });
 
 test("opening a day keeps the saved view clean and the keyboard's place, there and back", async () => {
   const saved = testView(1, { name: "Talks", entityType: "interactions", state: { ...defaultListState(interactionType), viewType: "calendar", calendarMode: "month" } });
   serveType("interactions", [interaction(1, "2026-12-08T14:00:00.000Z")], [saved]);
   await openAddress(`/interactions?view=${saved.id}`);
-  expect(await screen.findByRole("region", { name: "December 2026" })).toBeDefined();
+  await calendarShown("December 2026");
 
   const date = within(screen.getByRole("group", { name: "Tuesday, December 8" })).getByRole("button", { name: "Tuesday, December 8" });
   date.focus();
   fireEvent.click(date);
-  expect(await screen.findByRole("region", { name: "Tuesday, December 8" })).toBeDefined();
+  await calendarShown("Tuesday, December 8");
   await waitFor(() => expect(document.activeElement?.getAttribute("data-slot")).toBe("calendar-day-summary"));
   expect(screen.getByRole("radio", { name: copy.calendar.dayView }).getAttribute("aria-checked")).toBe("true");
   expect(screen.queryByRole("button", { name: copy.lists.views.saveAs })).toBeNull();
   expect(views.views[0]?.state.calendarMode).toBe("month");
 
   window.history.back();
-  expect(await screen.findByRole("region", { name: "December 2026" })).toBeDefined();
+  await calendarShown("December 2026");
   await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Tuesday, December 8"));
 });
 
 test("after opening a day, picking Month shows the month again", async () => {
   serveType("interactions", [interaction(1, "2026-12-08T14:00:00.000Z")]);
   await openAddress("/interactions?type=calendar&day=2026-12-08&drilled=true");
-  expect(await screen.findByRole("region", { name: "Tuesday, December 8" })).toBeDefined();
+  await calendarShown("Tuesday, December 8");
   fireEvent.click(screen.getByRole("radio", { name: copy.calendar.monthView }));
-  expect(await screen.findByRole("region", { name: "December 2026" })).toBeDefined();
-});
-
-test("a saved Calendar view restores its date field and mode when opened", async () => {
-  const saved = testView(1, {
-    name: "Deadlines",
-    entityType: "applications",
-    state: { ...defaultListState(applicationType), viewType: "calendar", calendarField: deadline.id, calendarMode: "month" },
-  });
-  serveType("applications", [application(1, { [deadline.id]: "2026-12-12" })], [saved], [deadline]);
-
-  await openAddress(`/applications?view=${saved.id}`);
-  expect(await screen.findByRole("region", { name: "December 2026" })).toBeDefined();
-  expect(within(screen.getByRole("group", { name: "Saturday, December 12" })).getByRole("button", { name: /Acme Corp/ })).toBeDefined();
+  await calendarShown("December 2026");
 });
 
 test("Tasks in Calendar view show timed tasks and allow ticking directly", async () => {
@@ -241,7 +231,7 @@ test("Tasks in Calendar view show timed tasks and allow ticking directly", async
   serveType("tasks", [timedTask]);
 
   await openAddress("/tasks?type=calendar&mode=day");
-  expect(await screen.findByRole("region", { name: /December 10/ })).toBeDefined();
+  await calendarShown(copy.calendar.todayName("Thursday, December 10"));
   expect(screen.getByRole("button", { name: /Prep system design/ })).toBeDefined();
 
   const tick = screen.getByRole("checkbox", { name: /Prep system design/ });

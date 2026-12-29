@@ -38,6 +38,7 @@ Traps in Vitest, jsdom, Testing Library and the test fakes. When a test is worth
 ## Testing Library and TanStack
 
 - While a modal dialog is open, `getByRole` skips everything behind it: pass `hidden: true` to find the page's own controls.
+- `findByRole` searches the whole page again and again while React is still drawing it, which slows a big page about 3x: wait on a selector, then assert the role once (`calendarShown`, `EntityCalendar.test.tsx`).
 - Query observers hear of a fetch on a zero timeout: wait for what the screen shows, and `await act(async () => {})` before swapping a `fetch` stub.
 - `useListState` writes return the router's promise though typed `void`: use `await act(() => ...)`, or every later test in the file renders nothing.
 
