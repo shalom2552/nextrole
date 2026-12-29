@@ -1,4 +1,4 @@
-import { copy, entityTypeOf, entityTypes, viewOrderPath, viewTitle } from "@nextrole/shared";
+import { copy, entityTypeOf, entityTypes, viewOrderPath, viewWidgetTitle } from "@nextrole/shared";
 import type { EntityRecord, EntityType, SavedView, SavedViewDraft, SavedViewPatch, SourceNames, ViewCut, Written } from "@nextrole/shared";
 import { type QueryClient, type QueryKey, type UseQueryResult, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
@@ -46,7 +46,7 @@ export function useViewNames(asks: boolean): SourceNames | undefined {
   const { data, error } = useEverySavedView(asks);
   return useMemo(() => {
     if (!asks) return noViewNames;
-    if (data) return new Map(data.flatMap(({ views }) => views.map((view) => [view.id, viewTitle(view)] as const)));
+    if (data) return new Map(data.flatMap(({ views }) => views.map((view) => [view.id, viewWidgetTitle(view)] as const)));
     return error ? noViewNames : undefined;
   }, [asks, data, error]);
 }

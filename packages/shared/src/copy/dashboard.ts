@@ -94,7 +94,7 @@ export const dashboard = {
     },
     pipeline: {
       title: terms.pipeline.title,
-      description: `${capitalized(application.sentence.many)} in each ${terms.stage.sentence.one}, with how many need you.`,
+      description: `${capitalized(application.sentence.many)} in each ${terms.stage.sentence.one}.`,
       needYou: (n: number) => count(n, needYou),
       tile: (stage: string, applications: number, needing: number) => [stage, count(applications, application.sentence), ...(needing > 0 ? [count(needing, needYou)] : [])].join(", "),
       empty: { title: lists.empty.none(application.title.many), description: lists.empty.noneBody(application.title.many) },
@@ -103,7 +103,7 @@ export const dashboard = {
     },
     recentInteractions: {
       title: `Recent ${interaction.title.many}`,
-      description: `The latest ${interaction.sentence.many} that happened, newest first.`,
+      description: `Past ${interaction.sentence.many}, newest first.`,
       empty: { title: lists.empty.none(interaction.title.many), description: `${capitalized(interaction.sentence.many)} you log show here.` },
       loadError: common.loadError(interaction.title.many),
       ...opens,
@@ -143,7 +143,7 @@ export const dashboard = {
     },
     stickyNote: {
       title: stickyNote,
-      description: `One of your ${note.sentence.many}, to read and edit here.`,
+      description: `A ${note.sentence.one} to read and edit here.`,
       titleLabel: (title: string) => `${title} Title`,
       height,
       heights,

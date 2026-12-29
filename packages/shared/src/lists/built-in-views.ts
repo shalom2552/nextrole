@@ -1,3 +1,4 @@
+import { common } from "../copy/common.js";
 import { lists } from "../copy/lists.js";
 import { terms } from "../copy/terms.js";
 import { applicationType } from "../entities/applications.js";
@@ -47,9 +48,20 @@ export const builtInViews: readonly BuiltInView[] = [
     })),
 ];
 
-export function viewTitle(view: { entityType: string; key: string | null; name: string }): string {
+interface TitledView {
+  entityType: string;
+  key: string | null;
+  name: string;
+}
+
+export function viewTitle(view: TitledView): string {
   const type = view.key === allViewKey ? entityTypeOf(view.entityType) : undefined;
   return type ? lists.views.allOf(type.labels.title.many) : view.name;
+}
+
+export function viewWidgetTitle(view: TitledView): string {
+  const type = view.key === allViewKey ? undefined : entityTypeOf(view.entityType);
+  return type ? `${type.labels.title.many}${common.separator}${viewTitle(view)}` : viewTitle(view);
 }
 
 export function builtInWith(builtIn: BuiltInView, stored: ListState): ListState {

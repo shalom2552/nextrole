@@ -7,7 +7,7 @@ import {
   type SourceNames,
   sameDashboard,
   setWidgetOptions,
-  viewTitle,
+  viewWidgetTitle,
   widgetOptionsLabel,
   widgetsNamed,
 } from "@nextrole/shared";
@@ -40,7 +40,7 @@ async function sourceNames(tx: JournalTx, named: Record<NameSource, string[]>): 
       ? []
       : await tx.select({ id: savedViews.id, entityType: savedViews.entityType, key: savedViews.key, name: savedViews.name }).from(savedViews).where(inArray(savedViews.id, named.views));
   const noteRows = named.notes.length === 0 ? [] : await tx.select(noteNames).from(notes.table).where(inArray(notes.table.id, named.notes));
-  return new Map([...viewRows.map((row) => [row.id, viewTitle(row)] as const), ...(noteRows as { id: string; name: string }[]).map((row) => [row.id, row.name] as const)]);
+  return new Map([...viewRows.map((row) => [row.id, viewWidgetTitle(row)] as const), ...(noteRows as { id: string; name: string }[]).map((row) => [row.id, row.name] as const)]);
 }
 
 async function change(tx: JournalTx, next: (stored: Dashboard) => Dashboard): Promise<{ before: Dashboard; after: Dashboard }> {

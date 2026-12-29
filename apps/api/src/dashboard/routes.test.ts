@@ -1,4 +1,4 @@
-import { changeLabel, copy, dashboardWidgetLimit, defaultDashboard, type Dashboard, type Widget, sideChoices, widthChoices } from "@nextrole/shared";
+import { changeLabel, copy, dashboardWidgetLimit, defaultDashboard, type Dashboard, type Widget, sideChoices, viewWidgetTitle, widthChoices } from "@nextrole/shared";
 import { count } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { withoutJournal } from "../journal/journal.js";
@@ -237,7 +237,9 @@ test("a Saved View's options change is named by its view, numbered as its header
   const two = widget("savedView", { view, show: 5 });
   await save(withWidgets(one, two));
 
-  expect((await setOptions(two.id, { show: 10 })).json().change.label).toBe(said.optionsChanged(said.named(kinds.savedView.title, copy.dashboard.nth("Recruiters 70", 2))));
+  expect((await setOptions(two.id, { show: 10 })).json().change.label).toBe(
+    said.optionsChanged(said.named(kinds.savedView.title, copy.dashboard.nth(viewWidgetTitle({ entityType: "contacts", key: null, name: "Recruiters 70" }), 2))),
+  );
 });
 
 test("a Sticky Note option the reader refuses is a 400 at the field and writes nothing", async () => {
