@@ -2,6 +2,7 @@ import { ChevronDownIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { cutTitle } from "../cut-title";
 
 type PickerTriggerProps = Omit<ComponentProps<"button">, "children" | "type"> & {
   text: string | undefined;
@@ -16,13 +17,13 @@ export const fieldButton =
 
 export function PickerTrigger({ text, placeholder, loading = false, leading, display, className, ...props }: PickerTriggerProps) {
   return (
-    <button type="button" title={text || undefined} aria-busy={loading || undefined} className={cn(fieldButton, "justify-between px-picker-x", className)} {...props} data-slot="option-picker-trigger">
+    <button type="button" aria-busy={loading || undefined} className={cn(fieldButton, "justify-between px-picker-x", className)} {...props} data-slot="option-picker-trigger">
       {loading ? (
         <Skeleton className="h-line flex-1" />
       ) : (
         <span className="flex min-w-0 items-center gap-option-dot-gap">
           {leading}
-          <span data-placeholder={!text || undefined} className={cn("min-w-0 truncate", !text && "text-faint")}>
+          <span {...cutTitle(text)} data-placeholder={!text || undefined} className={cn("min-w-0 truncate", !text && "text-faint")}>
             {text ? (display ?? text) : placeholder}
             {text && <span data-slot="picker-text-end" aria-hidden />}
           </span>

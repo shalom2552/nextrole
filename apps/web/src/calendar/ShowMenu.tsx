@@ -8,7 +8,7 @@ import { MenuRowIcon, MenuRule, menuRow, PickerAction } from "../components/pick
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { DialogViewBody, useDialogStack } from "../components/ResponsiveDialog";
 import { GoalsThisWeek } from "../goals/WeekGoals";
-import { CheckSection, CheckSections } from "../lists/ColumnsSection";
+import { CheckSection, CheckSections } from "../lists/CheckSection";
 import { calendarSettingsPath } from "../settings/paths";
 import { type ViewChoice, ViewSwitch } from "./ViewSwitch";
 

@@ -266,9 +266,9 @@ describe("Organizations list settings", () => {
     expect(param("sort")).toBeNull();
 
     openDisplay();
-    fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${copy.lists.display.sortedBy("").trim()}`) }));
-    fireEvent.click(await screen.findByRole("option", { name: "Score" }));
-    fireEvent.click(await screen.findByRole("button", { name: copy.common.components.sortDirection.ascending }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: new RegExp(`^${copy.lists.display.sortedBy("").trim()}`) }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Score" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: copy.common.components.sortDirection.ascending }));
 
     await waitFor(() => expect(titles()).toEqual(["Beta Labs", "Alpha Works", "Gamma Labs"]));
     expect(param("sort")).toEqual({ field: score.id, direction: "desc" });
@@ -355,8 +355,8 @@ describe("Organizations list settings", () => {
     await openTypeList();
 
     openDisplay();
-    fireEvent.click(screen.getByRole("button", { name: copy.lists.display.noGrouping }));
-    fireEvent.click(screen.getByRole("option", { name: "Funding" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: copy.lists.display.noGrouping }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Funding" }));
     fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
 
     await waitFor(() => expect(bands()).toEqual(["Seed1", "Series A1", `${copy.lists.state.noValue("Funding")}1`]));
@@ -418,17 +418,18 @@ describe("Organizations list settings", () => {
     expect(headers()).toEqual(defaultHeaders);
 
     openDisplay();
-    const columns = within(await screen.findByRole("group", { name: copy.lists.columns.title }));
-    fireEvent.click(columns.getByRole("checkbox", { name: "Funding" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: new RegExp(`^${copy.lists.columns.title}, `) }));
+    const columns = within(await screen.findByRole("menu", { name: copy.lists.columns.title }));
+    fireEvent.click(columns.getByRole("menuitemcheckbox", { name: "Funding" }));
     await waitFor(() => expect(headers()).toEqual([...defaultHeaders, "Funding"]));
-    fireEvent.click(columns.getByRole("checkbox", { name: "Score" }));
+    fireEvent.click(columns.getByRole("menuitemcheckbox", { name: "Score" }));
 
     await waitFor(() => expect(headers()).toEqual([...builtIns.map((field) => field.label), "Funding"]));
     expect(param("cols")).toEqual([...builtInKeys, stage.id]);
     const shown = copy.lists.columns.shown(builtIns.length + 1, builtIns.length + customFields.length);
     expect(screen.getByRole("button", { name: `${copy.lists.display.title}, ${shown}` })).toBeDefined();
 
-    fireEvent.click(screen.getByRole("button", { name: copy.lists.columns.reset }));
+    fireEvent.click(screen.getByRole("menuitem", { name: copy.lists.columns.reset }));
     await waitFor(() => expect(headers()).toEqual(defaultHeaders));
     expect(param("cols")).toBeNull();
   });

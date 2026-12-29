@@ -2322,6 +2322,9 @@ html {
 :is([data-slot="sidebar-inset"], [data-record-main-scroller], [data-config-scroller], [role="dialog"], [role="alertdialog"]):focus-visible {
   outline: none;
 }
+:is([data-slot="side-menu"], [data-slot="side-list"], :is([data-slot="side-menu"], [data-slot="side-list"]) [role^="menuitem"]):focus-visible {
+  outline: none;
+}
 
 @property --button-tint {
   syntax: "<color>";

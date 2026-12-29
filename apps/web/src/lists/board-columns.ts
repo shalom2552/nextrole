@@ -19,7 +19,6 @@ export interface Board {
 }
 
 export interface BoardDisplay extends Pick<Board, "order" | "hidden" | "picked"> {
-  title: string;
   columns: readonly Pick<KanbanColumn<EntityRecord>, "key" | "label" | "color" | "hidden">[];
   cards: CardSetup;
 }

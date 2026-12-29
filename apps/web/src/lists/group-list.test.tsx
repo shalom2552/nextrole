@@ -1,7 +1,13 @@
 import { applicationType, boardFields, copy, listFieldsOf, resolveEntityType } from "@nextrole/shared";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { builtInFields as fields, renderDisplay } from "./filter-fixtures";
+
+const desktopWidth = window.innerWidth;
+
+afterEach(() => {
+  window.innerWidth = desktopWidth;
+});
 
 async function openPanel() {
   fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${copy.lists.display.title}`) }));
@@ -9,7 +15,7 @@ async function openPanel() {
 }
 
 test("the Group box opens a list of no grouping and the groupable fields, no grouping checked", async () => {
-  renderDisplay();
+  renderDisplay({ width: 400 });
   const panel = await openPanel();
   expect(panel.getByRole("button", { name: copy.lists.display.noGrouping }).textContent).toBe(copy.lists.display.noGrouping);
   fireEvent.click(panel.getByRole("button", { name: copy.lists.display.noGrouping }));
@@ -22,7 +28,7 @@ test("the Group box opens a list of no grouping and the groupable fields, no gro
 });
 
 test("a choice sets the group, goes back to the panel and shows in the Group box, and no grouping clears it", async () => {
-  const { state } = renderDisplay();
+  const { state } = renderDisplay({ width: 400 });
   const field = fields.find((candidate) => candidate.grouping !== null);
   if (!field) throw new Error("no groupable field");
   const panel = await openPanel();
@@ -32,7 +38,7 @@ test("a choice sets the group, goes back to the panel and shows in the Group box
   expect(state().group).toBe(field.key);
   const box = panel.getByRole("button", { name: copy.lists.display.groupedBy(field.label) });
   expect(box.textContent).toBe(field.label);
-  expect(screen.getByRole("button", { name: `${copy.lists.display.title}, ${copy.lists.display.groupChanged(field.label)}` })).toBeDefined();
+  expect(screen.getByRole("button", { name: `${copy.lists.display.title}, ${copy.lists.display.groupChanged(field.label)}`, hidden: true })).toBeDefined();
 
   fireEvent.click(box);
   expect(panel.getByRole("option", { name: field.label }).getAttribute("aria-checked")).toBe("true");
@@ -42,7 +48,7 @@ test("a choice sets the group, goes back to the panel and shows in the Group box
 });
 
 test("with no groupable field the list offers only no grouping", async () => {
-  renderDisplay({ listFields: fields.map((field) => ({ ...field, grouping: null })) });
+  renderDisplay({ width: 400, listFields: fields.map((field) => ({ ...field, grouping: null })) });
   const panel = await openPanel();
   fireEvent.click(panel.getByRole("button", { name: copy.lists.display.noGrouping }));
 
@@ -59,7 +65,7 @@ const stage = copy.terms.stage.title.one;
 const role = copy.terms.role.title.one;
 
 test("in a kanban the Group list offers only the fields a board can group by, with no No Grouping, and a choice shows every column", async () => {
-  const { state } = renderDisplay({ listFields: applicationFields, initial: { viewType: "kanban", group: "stage", hiddenColumns: ["~none"] } });
+  const { state } = renderDisplay({ width: 400, listFields: applicationFields, initial: { viewType: "kanban", group: "stage", hiddenColumns: ["~none"] } });
   const panel = await openPanel();
   fireEvent.click(panel.getByRole("button", { name: copy.lists.display.groupedBy(stage) }));
 
@@ -75,7 +81,7 @@ test("in a kanban the Group list offers only the fields a board can group by, wi
 });
 
 test("in a table the Group list offers every date, built-in and computed", async () => {
-  renderDisplay({ listFields: applicationFields });
+  renderDisplay({ width: 400, listFields: applicationFields });
   const panel = await openPanel();
   fireEvent.click(panel.getByRole("button", { name: copy.lists.display.noGrouping }));
 
@@ -87,30 +93,30 @@ test("in a table the Group list offers every date, built-in and computed", async
 
 test("a relation groups a table, and is never a board's column field", async () => {
   const organization = copy.terms.organization.title.one;
-  renderDisplay({ listFields: applicationFields });
+  renderDisplay({ width: 400, listFields: applicationFields });
   let panel = await openPanel();
   fireEvent.click(panel.getByRole("button", { name: copy.lists.display.noGrouping }));
   expect(within(panel.getByRole("listbox", { name: copy.lists.display.groupBy })).getByRole("option", { name: organization })).toBeDefined();
   cleanup();
 
-  renderDisplay({ listFields: applicationFields, initial: { viewType: "kanban", group: "stage" } });
+  renderDisplay({ width: 400, listFields: applicationFields, initial: { viewType: "kanban", group: "stage" } });
   panel = await openPanel();
   fireEvent.click(panel.getByRole("button", { name: copy.lists.display.groupedBy(stage) }));
   expect(within(panel.getByRole("listbox", { name: copy.lists.display.groupBy })).queryByRole("option", { name: organization })).toBeNull();
 });
 
 test("in a kanban the board's default group raises no cue, and another group does", async () => {
-  renderDisplay({ listFields: applicationFields, initial: { viewType: "kanban", group: "stage" } });
+  renderDisplay({ width: 400, listFields: applicationFields, initial: { viewType: "kanban", group: "stage" } });
   const button = await screen.findByRole("button", { name: copy.lists.display.title });
   expect(button.querySelector("[data-slot=display-cue]")).toBeNull();
   cleanup();
 
-  renderDisplay({ listFields: applicationFields, initial: { viewType: "kanban", group: "role" } });
+  renderDisplay({ width: 400, listFields: applicationFields, initial: { viewType: "kanban", group: "role" } });
   expect(await screen.findByRole("button", { name: `${copy.lists.display.title}, ${copy.lists.display.groupChanged(role)}` })).toBeDefined();
 });
 
 test("in a table the board's default group still raises the cue", async () => {
-  renderDisplay({ listFields: applicationFields, initial: { group: "stage" } });
+  renderDisplay({ width: 400, listFields: applicationFields, initial: { group: "stage" } });
   expect(await screen.findByRole("button", { name: `${copy.lists.display.title}, ${copy.lists.display.groupChanged(stage)}` })).toBeDefined();
 });
 
@@ -121,17 +127,17 @@ test("grouping by a date sorts the list by it, newest first, unless the list is 
     fireEvent.click(panel.getByRole("button", { name: copy.lists.display.noGrouping }));
     fireEvent.click(panel.getByRole("option", { name }));
   };
-  const { state } = renderDisplay({ listFields: applicationFields, initial: { sort: { field: "role", direction: "asc" } } });
+  const { state } = renderDisplay({ width: 400, listFields: applicationFields, initial: { sort: { field: "role", direction: "asc" } } });
   await pickGroup(applied);
   expect(state()).toMatchObject({ group: "applied", sort: { field: "applied", direction: "desc" } });
   cleanup();
 
-  const again = renderDisplay({ listFields: applicationFields, initial: { sort: { field: "applied", direction: "asc" } } });
+  const again = renderDisplay({ width: 400, listFields: applicationFields, initial: { sort: { field: "applied", direction: "asc" } } });
   await pickGroup(applied);
   expect(again.state()).toMatchObject({ group: "applied", sort: { field: "applied", direction: "asc" } });
   cleanup();
 
-  const other = renderDisplay({ listFields: applicationFields, initial: { sort: { field: "applied", direction: "asc" } } });
+  const other = renderDisplay({ width: 400, listFields: applicationFields, initial: { sort: { field: "applied", direction: "asc" } } });
   await pickGroup(role);
   expect(other.state()).toMatchObject({ group: "role", sort: { field: "applied", direction: "asc" } });
 });

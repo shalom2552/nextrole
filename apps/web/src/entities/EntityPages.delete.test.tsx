@@ -249,7 +249,7 @@ test("when the type's custom fields fail to load, its pages say so instead of sh
 });
 
 describe("bulk actions", () => {
-  test("on a phone no Organization rests with a box; a hold on one picks it and opens the bar, and Display offers Select Organizations", async () => {
+  test("on a phone no Organization rests with a box; a hold on one picks it and opens the bar", async () => {
     const width = window.innerWidth;
     onTestFinished(() => {
       window.innerWidth = width;
@@ -272,9 +272,6 @@ describe("bulk actions", () => {
     expect(window.location.pathname).toBe("/organizations");
     fireEvent.click(screen.getByRole("button", { name: copy.lists.bulk.clearSelection }));
     await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
-
-    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${copy.lists.display.title}`) }));
-    expect(await screen.findByRole("button", { name: copy.lists.bulk.select(organizationsTitle) })).toBeDefined();
   });
 
   async function pick(...names: string[]) {

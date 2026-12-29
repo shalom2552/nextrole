@@ -739,8 +739,11 @@ async function comparePointers(page) {
   }
 }
 
+const sideMenu = "[data-slot=side-menu]";
+const sideList = "[data-slot=side-list]";
+
 function measureMenu() {
-  const panel = [...document.querySelectorAll("[role=dialog][data-state=open]")].at(-1);
+  const panel = [...document.querySelectorAll("[role=dialog][data-state=open], [data-slot=side-menu][data-state=open], [data-slot=side-list][data-state=open]")].at(-1);
   if (!panel) return null;
   const box = panel.getBoundingClientRect();
   const shown = (e) => e.checkVisibility() && e.getBoundingClientRect().height > 0 && !e.closest(".sr-only");
@@ -811,7 +814,7 @@ async function walkMenu(page, { menu, select }, contrast) {
     await page.locator("[role=dialog]").getByText(menu, { exact: true }).click();
     await page.locator("[role=dialog]").getByText("More Actions").waitFor({ state: "detached" });
   } else await trigger.first().click();
-  await page.locator("[role=dialog]").first().waitFor();
+  await page.locator(`[role=dialog], ${sideMenu}`).first().waitFor();
   await check("main page");
   if (contrast) issues.push(...(await page.evaluate(measureContrast)));
   const rows = await page.locator("[role=dialog] [data-sub-view-row]:visible, [role=dialog] [cmdk-item]:visible").count();
@@ -822,6 +825,20 @@ async function walkMenu(page, { menu, select }, contrast) {
     await check(`page "${what}"`);
     await page.keyboard.press("Escape");
     await check(`back from "${what}"`, false);
+  }
+  const boxes = page.locator(`${sideMenu} [aria-haspopup=menu]`);
+  for (let at = 0; at < (await boxes.count()); at++) {
+    const box = boxes.nth(at);
+    const what = await box.getAttribute("aria-label");
+    await box.click();
+    await page.locator(`${sideList}[data-state=open]`).waitFor();
+    await check(`list "${what}"`);
+    const [main, side] = [await page.locator(sideMenu).boundingBox(), await page.locator(`${sideList}[data-state=open]`).boundingBox()];
+    if (side.x < main.x + main.width && side.x + side.width > main.x) add("menu-page", `${menu} list "${what}" covers the menu it opened from`);
+    if (side.x < 0 || side.x + side.width > page.viewportSize().width) add("menu-page", `${menu} list "${what}" runs out of the window's side`);
+    await box.press("ArrowRight");
+    await page.keyboard.press("ArrowLeft");
+    await page.locator(sideList).waitFor({ state: "detached" });
   }
   await page.keyboard.press("Escape");
   return issues;

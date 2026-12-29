@@ -1,6 +1,7 @@
 import { changeToast, contactType, copy, doneFieldOf, emptyEntityValues, type EntityRecord, fieldTextLimits, type Option, optionLists, reminderStates, starterViews } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import { holdToPick } from "../lists/bulk/row-selection";
 import { dragByKeys, mouseDrag, stubColumnHeight } from "../components/kanban-fixtures";
 import { testCustomField } from "../custom-fields/fake-api";
 import { fakeOptionListsApi, testId } from "../option-lists/fake-api";
@@ -330,7 +331,7 @@ test("the bulk bar leaves repeating Tasks out of Mark as Done, and its toast cou
   expect(within(toast).getByText(copy.lists.bulk.repeatingLeftOpen(1))).toBeDefined();
 });
 
-test("on a phone Display offers Select Tasks: the bar opens with nothing picked, each tick turns to a box, a tap picks a row, and the bar's close ends it", async () => {
+test("on a phone a hold picks a Task: the bar opens, each tick turns to a box, and the bar's close ends it", async () => {
   const width = window.innerWidth;
   onTestFinished(() => {
     window.innerWidth = width;
@@ -340,14 +341,19 @@ test("on a phone Display offers Select Tasks: the bar opens with nothing picked,
   await screen.findByRole("link", { name: "Send the portfolio" });
   expect(screen.getAllByRole("checkbox", { name: "Send the portfolio" })).toHaveLength(1);
 
-  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${copy.lists.display.title}`) }));
-  fireEvent.click(await screen.findByRole("button", { name: copy.lists.bulk.select(copy.terms.task.title.many) }));
-  const bar = await screen.findByRole("toolbar", { name: copy.lists.bulk.selected("0"), hidden: true });
+  const held = screen.getByRole("link", { name: "Send the portfolio" });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    fireEvent.pointerDown(held, { pointerType: "touch", isPrimary: true, button: 0, clientX: 10, clientY: 10 });
+    act(() => vi.advanceTimersByTime(holdToPick));
+    fireEvent.pointerUp(held, { pointerType: "touch", isPrimary: true, button: 0 });
+    fireEvent.click(held);
+  } finally {
+    vi.useRealTimers();
+  }
   const hidden = { hidden: true };
   const listed = (role: string, name: string) => screen.queryAllByRole(role, { name, ...hidden }).filter((node) => !node.closest("[data-beside]"));
-  expect(within(bar).queryByRole("button", { name: copy.lists.bulk.markDone, ...hidden })).toBeNull();
   await waitFor(() => expect(listed("checkbox", "Send the portfolio")).toEqual([]));
-  fireEvent.click(listed("link", "Send the portfolio")[0] as HTMLElement);
   expect(listed("checkbox", copy.common.components.selectRow("Send the portfolio"))[0]?.getAttribute("aria-checked")).toBe("true");
   expect(window.location.pathname).toBe("/tasks");
   const one = await screen.findByRole("toolbar", { name: copy.lists.bulk.selected("1"), ...hidden });

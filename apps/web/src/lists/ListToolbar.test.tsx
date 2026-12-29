@@ -204,7 +204,7 @@ test.each([
 ])("%s the view type switch is absent when no field can be a board", async (_case, width) => {
   renderToolbar({ width, fields: fields.map((field) => ({ ...field, grouping: null })) });
   fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
-  await screen.findByRole("dialog", { name: displayTitle });
+  await screen.findByRole(width === desktopWidth ? "menu" : "dialog", { name: displayTitle });
 
   expect(screen.queryByRole("radiogroup", { name: viewType.label })).toBeNull();
 });
@@ -213,7 +213,7 @@ test("on a desktop the view type switch stays in the search row and is not in Di
   renderToolbar({ views });
   fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
 
-  const panel = await screen.findByRole("dialog", { name: displayTitle });
+  const panel = await screen.findByRole("menu", { name: displayTitle });
   expect(within(panel).queryByRole("radiogroup", { name: viewType.label })).toBeNull();
   expect(rowsOf([parts.search(), parts.kanban()])).toEqual([1, 1]);
 });
@@ -276,7 +276,7 @@ test("on a phone the Display sheet holds the Sort and Group boxes and the column
 
   const sheet = await screen.findByRole("dialog", { name: displayTitle });
   expect(within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }).textContent).toBe(label.name);
-  expect(within(sheet).getByRole("group", { name: copy.lists.columns.title })).toBeDefined();
+  expect(within(sheet).getByRole("button", { name: new RegExp(`^${copy.lists.columns.title}, `) })).toBeDefined();
   fireEvent.click(within(sheet).getByRole("button", { name: copy.lists.display.noGrouping }));
   fireEvent.click(within(within(sheet).getByRole("listbox", { name: copy.lists.display.groupBy })).getByRole("option", { name: label.kind }));
 

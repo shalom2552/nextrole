@@ -464,8 +464,9 @@ test("a Pipeline card shows its fields with Show on Cards on joined on one line 
   expect(cardsIn("Applied")).toEqual([`AcmeBackend EngineerReferral${copy.lists.board.cardJoin}Bootcamp`]);
 
   fireEvent.click(screen.getByRole("button", { name: copy.lists.display.title }));
-  const panel = await screen.findByRole("dialog", { name: copy.lists.display.title });
-  fireEvent.click(within(within(panel).getByRole("group", { name: copy.lists.board.cardFields })).getByRole("checkbox", { name: copy.starter.fields.source }));
+  const panel = await screen.findByRole("menu", { name: copy.lists.display.title });
+  fireEvent.click(within(panel).getByRole("menuitem", { name: new RegExp(`^${copy.lists.board.cardFields}, `) }));
+  fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: copy.starter.fields.source }));
   await waitFor(() => expect(lines()).toEqual(["Bootcamp"]));
 });
 
@@ -767,8 +768,9 @@ test("a Delete that fails leaves focus alone when the column is hidden later", a
   await chooseInColumn("Saved", copy.common.delete);
   await waitFor(() => expect(error).toHaveBeenCalled());
   fireEvent.click(screen.getByRole("button", { name: copy.lists.display.title }));
-  const panel = await screen.findByRole("dialog", { name: copy.lists.display.title });
-  const box = within(within(panel).getByRole("group", { name: copy.optionLists.stages.title })).getByRole("checkbox", { name: "Saved" });
+  const panel = await screen.findByRole("menu", { name: copy.lists.display.title });
+  fireEvent.click(within(panel).getByRole("menuitem", { name: new RegExp(`^${copy.lists.columns.title}, `) }));
+  const box = await screen.findByRole("menuitemcheckbox", { name: "Saved" });
   box.focus();
   fireEvent.click(box);
 

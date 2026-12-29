@@ -61,10 +61,7 @@ export function useBoard(builtIn: EntityType, data: ListData | undefined, groups
   const cards = useMemo(() => (data && field ? cardSetup(data.type, data.fields, field.key, cardAge) : undefined), [data, field, cardAge]);
   const cardKeys = cards && state ? shownCardFields(state.cardFields, cards).join("\n") : "";
   const shownCards = useMemo(() => (cardKeys ? cardKeys.split("\n") : []), [cardKeys]);
-  const display = useMemo(
-    () => (board && cards && title !== undefined ? { title, columns: board.columns, order: board.order, hidden: board.hidden, picked: board.picked, cards } : undefined),
-    [board, cards, title],
-  );
+  const display = useMemo(() => (board && cards ? { columns: board.columns, order: board.order, hidden: board.hidden, picked: board.picked, cards } : undefined), [board, cards]);
   return { field, board, definition, title, cards, shownCards, display };
 }
 

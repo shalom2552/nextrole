@@ -37,11 +37,11 @@ test("the Contacts list opens on Relevance, newest activity first, with no Waiti
   await waitFor(() => expect(titles()).toEqual(["Amit Levi", "Lena Hartmann", "Aaron Abel"]));
   expect(headers()).not.toContain(waitingField.label);
   fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${copy.lists.display.title}`) }));
-  const panel = within(await screen.findByRole("dialog", { name: copy.lists.display.title }));
-  expect(panel.getByRole("button", { name: copy.lists.display.sortedBy(copy.lists.state.relevance) })).toBeDefined();
+  const panel = within(await screen.findByRole("menu", { name: new RegExp(`^${copy.lists.display.title}`) }));
+  expect(panel.getByRole("menuitem", { name: copy.lists.display.sortedBy(copy.lists.state.relevance) })).toBeDefined();
   const directions = copy.common.components.sortDirection;
-  expect(panel.queryByRole("button", { name: directions.ascending })).toBeNull();
-  expect(panel.queryByRole("button", { name: directions.descending })).toBeNull();
+  expect(panel.queryByRole("menuitem", { name: directions.ascending })).toBeNull();
+  expect(panel.queryByRole("menuitem", { name: directions.descending })).toBeNull();
 });
 
 test("an empty Follow-Up cell is left blank, not drawn as a dash", async () => {

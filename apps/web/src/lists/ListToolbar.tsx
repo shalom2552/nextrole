@@ -24,7 +24,6 @@ export interface ListToolbarProps extends ListControls, Pick<ToolbarShellProps, 
   board?: BoardDisplay | undefined;
   menu?: readonly MenuEntry[] | undefined;
   archived?: number;
-  onSelect?: (() => void) | undefined;
 }
 
 export function ListToolbar({
@@ -42,7 +41,6 @@ export function ListToolbar({
   menu,
   archived = 0,
   searching,
-  onSelect,
   ...controls
 }: ListToolbarProps) {
   const phone = useBelow("md");
@@ -53,13 +51,7 @@ export function ListToolbar({
   const menus = (
     <>
       <FilterButton {...button} />
-      <DisplayButton
-        {...button}
-        fixed={fixed}
-        switchable={phone && !fixed && canSwitch}
-        board={board}
-        select={onSelect && controls.state.viewType === "table" ? { label: copy.lists.bulk.select(labels.title.many), onSelect } : undefined}
-      />
+      <DisplayButton {...button} fixed={fixed} switchable={phone && !fixed && canSwitch} board={board} />
     </>
   );
   const viewType = !fixed && canSwitch && <ViewTypeSwitch types={viewTypes} state={controls.state} onChange={controls.onChange} disabled={loading} />;

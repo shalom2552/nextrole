@@ -66,6 +66,8 @@ export const lists = {
     title: column.title.many,
     reset: `Reset ${column.title.many}`,
     shown: (shown: number, all: number) => `${shown} of ${all} ${column.sentence.many} shown`,
+    boxText: (shown: number, all: number) => (shown === all ? "All shown" : `${shown} of ${all} shown`),
+    box: (label: string, text: string) => `${label}, ${text}`,
   },
 
   filter: {
@@ -155,9 +157,9 @@ export const lists = {
 
   viewType: {
     label: `${view.title.one} Type`,
-    table: `Table ${view.title.one}`,
-    kanban: `Board ${view.title.one}`,
-    calendar: `Calendar ${view.title.one}`,
+    table: "Table",
+    kanban: "Board",
+    calendar: "Calendar",
   },
 
   board: {
@@ -165,6 +167,7 @@ export const lists = {
     afterCount: (n: number) => `, ${hidden(n)}`,
     allHidden: (title: string) => `All ${title} Hidden`,
     allHiddenBody: "The cards are in hidden columns.",
+    columns: `Board ${column.title.many}`,
     showAll: "Show All",
     hideEmpty: "Hide Empty",
     emptyNote: "Empty",

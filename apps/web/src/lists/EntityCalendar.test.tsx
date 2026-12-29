@@ -145,12 +145,12 @@ test("Applications switches date fields in Display, hides Day/Week for day-only 
   expect(screen.getByRole("radiogroup", { name: copy.calendar.view })).toBeDefined();
 
   fireEvent.click(screen.getByRole("button", { name: copy.lists.display.title }));
-  const panel = await screen.findByRole("dialog", { name: copy.lists.display.title });
+  const panel = await screen.findByRole("menu", { name: copy.lists.display.title });
   expect(within(panel).queryByText(copy.lists.display.sort)).toBeNull();
   expect(within(panel).queryByText(copy.lists.display.group)).toBeNull();
 
-  fireEvent.click(within(panel).getByRole("button", { name: copy.lists.display.dateFieldBy(copy.terms.followUp.title.one) }));
-  fireEvent.click(within(panel).getByRole("option", { name: "Deadline" }));
+  fireEvent.click(within(panel).getByRole("menuitem", { name: copy.lists.display.dateFieldBy(copy.terms.followUp.title.one) }));
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "Deadline" }));
 
   await waitFor(() => expect(screen.queryByRole("radiogroup", { name: copy.calendar.view })).toBeNull());
   const dec12 = screen.getByRole("group", { name: "Saturday, December 12" });

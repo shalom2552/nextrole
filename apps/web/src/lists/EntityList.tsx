@@ -214,7 +214,6 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
       archived={archivedShown}
       searching={list}
       create={result?.total === 0 && !hiding ? undefined : { label: newLabel(builtIn), to: newPath(builtIn) }}
-      onSelect={selectable?.touch ? selectable.start : undefined}
     />
   );
   const empty = <ListEmpty type={builtIn} hiding={hiding} onClear={clearFilters} />;
