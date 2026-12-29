@@ -5,7 +5,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Cue, IconButton } from "../components/IconButton";
 import { MenuRowIcon, MenuRule, menuRow, PickerAction } from "../components/picker/PickerMenu";
-import { PickerSurface } from "../components/picker/PickerSurface";
+import { fitMenu, PickerSurface } from "../components/picker/PickerSurface";
 import { DialogViewBody, useDialogStack } from "../components/ResponsiveDialog";
 import { GoalsThisWeek } from "../goals/WeekGoals";
 import { CheckSection, CheckSections } from "../lists/CheckSection";
@@ -49,7 +49,7 @@ export function ShowMenu({ groups, hidden, onToggle, onShowAll, calendars, view,
     />
   );
   return (
-    <PickerSurface open={open} onOpenChange={setOpen} title={copy.calendar.show} slot="toolbar-menu" align="end" className="w-filter-menu" trigger={trigger}>
+    <PickerSurface open={open} onOpenChange={setOpen} title={copy.calendar.show} slot="toolbar-menu" align="end" className={fitMenu} trigger={trigger}>
       {(touch) => (
         <>
           {view && (

@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { Command as CommandPrimitive } from "cmdk";
 import { CheckIcon, ChevronsDownIcon, type LucideIcon, PlusIcon, RotateCwIcon } from "lucide-react";
-import { type ComponentProps, createContext, type KeyboardEvent, type ReactNode, type RefObject, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, type FormEvent, createContext, type KeyboardEvent, type ReactNode, type RefObject, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { errorReason } from "../../api/client";
@@ -121,6 +121,11 @@ function useHighlightedRow(root: RefObject<HTMLDivElement | null>, value: string
 
 const noRow = " ";
 
+function holdWidth({ currentTarget: root, target }: FormEvent<HTMLElement>) {
+  if (!(target as Element).matches("[cmdk-input]") || root.closest("[data-vaul-drawer]")) return;
+  root.style.minWidth = (target as HTMLTextAreaElement).value === "" ? "" : `${root.offsetWidth}px`;
+}
+
 export function PickerCommand({ className, onValueChange, unlit = false, ...props }: ComponentProps<typeof Command> & { unlit?: boolean }) {
   const [shown, setShown] = useState(false);
   const searchBox = useMemo(() => ({ shown, setShown }), [shown]);
@@ -136,6 +141,7 @@ export function PickerCommand({ className, onValueChange, unlit = false, ...prop
           picked.current = value;
           onValueChange?.(value);
         }}
+        onInput={holdWidth}
         {...(unlit && { defaultValue: noRow })}
         {...props}
       />
@@ -394,8 +400,8 @@ export function PickerAction({ label, icon, touch, disabled = false, destructive
   );
 }
 
-export function MenuRule() {
-  return <hr data-slot="menu-rule" className="-mx-menu-pad my-menu-pad shrink-0 border-0 border-t" />;
+export function MenuRule({ className }: { className?: string }) {
+  return <hr data-slot="menu-rule" className={cn("-mx-menu-pad my-menu-pad shrink-0 border-0 border-t", className)} />;
 }
 
 export function PickerFooterAction(props: PickerActionProps) {

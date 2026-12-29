@@ -66,8 +66,8 @@ export const lists = {
     title: column.title.many,
     reset: `Reset ${column.title.many}`,
     shown: (shown: number, all: number) => `${shown} of ${all} ${column.sentence.many} shown`,
-    boxText: (shown: number, all: number) => (shown === all ? "All shown" : `${shown} of ${all} shown`),
-    box: (label: string, text: string) => `${label}, ${text}`,
+    boxText: (shown: number, all: number) => (shown === all ? "All" : `${shown} of ${all}`),
+    box: (label: string, shown: number, all: number) => `${label}, ${shown === all ? "all" : `${shown} of ${all}`} shown`,
   },
 
   filter: {

@@ -9,8 +9,7 @@ export function columnsChanged({ columns }: ListState, fields: readonly ListFiel
 }
 
 function boxOf(label: string, shown: number, all: number) {
-  const text = copy.lists.columns.boxText(shown, all);
-  return { label, text, name: copy.lists.columns.box(label, text) };
+  return { label, text: copy.lists.columns.boxText(shown, all), name: copy.lists.columns.box(label, shown, all) };
 }
 
 const checkedCount = (rows: readonly CheckRow[]) => rows.filter((row) => row.checked).length;

@@ -7,7 +7,7 @@ import { CommandItem } from "@/components/ui/command";
 import { IconButton } from "../components/IconButton";
 import { inputName } from "../components/native-input";
 import { PickerSearch } from "../components/picker/PickerSearch";
-import { PickerSurface, pickerStart } from "../components/picker/PickerSurface";
+import { fitMenu, PickerSurface, pickerStart } from "../components/picker/PickerSurface";
 import { matchesName, PickerCommand, PickerEmpty, PickerList, pickerItem } from "../components/picker/PickerMenu";
 import { dropFilter, type FilterEditorProps as FilterEditorPropsOf, filterFor, searchPast } from "./filter-editors/filter-change";
 import { filterCondition, filterUiOf } from "./filter-editors/filter-ui";
@@ -40,7 +40,7 @@ export function FilterButton({ touch, disabled, ...controls }: FilterButtonProps
     </Button>
   );
   return (
-    <PickerSurface open={open && !disabled} onOpenChange={setOpen} title={title} trigger={trigger} slot="toolbar-menu" className="w-filter-menu">
+    <PickerSurface open={open && !disabled} onOpenChange={setOpen} title={title} trigger={trigger} slot="toolbar-menu" className={fitMenu}>
       {(inSheet) => <FilterBody {...controls} touch={inSheet} />}
     </PickerSurface>
   );

@@ -35,7 +35,7 @@ async function openList(title: string, box = title) {
 
 const menuControls = () => [...screen.getByRole("menu").querySelectorAll("[role^=menuitem]")].map((item) => item.getAttribute("aria-label") ?? item.textContent);
 
-const columnsBox = (shown: number, all: number) => copy.lists.columns.box(copy.lists.columns.title, copy.lists.columns.boxText(shown, all));
+const columnsBox = (shown: number, all: number) => copy.lists.columns.box(copy.lists.columns.title, shown, all);
 
 test("on a desktop Display is a labeled button whose menu holds Sort, its direction, Group, Columns and Show Archived, in that order", async () => {
   renderDisplay();

@@ -31,7 +31,7 @@ export function DisplaySheet({ lists, switchable, ...controls }: ListControls & 
                 <ViewTypeSwitch types={availableViewTypes(fields)} state={state} onChange={onChange} disabled={false} text />
                 {timed && <CalendarModeSwitch mode={state.calendarMode} onChange={(calendarMode) => onChange({ calendarMode })} fill />}
               </div>
-              <MenuRule />
+              <MenuRule className="mx-picker-item-x! my-picker-x" />
             </>
           )}
           <div className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-picker-x gap-y-buttons px-picker-item-x">
@@ -55,6 +55,9 @@ export function DisplaySheet({ lists, switchable, ...controls }: ListControls & 
                 </div>
               );
             })}
+          </div>
+          <MenuRule className="mx-picker-item-x! mt-picker-x" />
+          <div className="flex shrink-0 flex-col px-picker-item-x">
             {state.viewType === "kanban" && <SwitchRow label={copy.lists.board.hideEmpty} checked={state.hideEmpty} onChange={(hideEmpty) => onChange({ hideEmpty })} />}
             <SwitchRow label={copy.lists.display.showArchived} checked={state.showArchived} onChange={(showArchived) => onChange({ showArchived })} />
           </div>
@@ -89,7 +92,7 @@ export function DisplaySheet({ lists, switchable, ...controls }: ListControls & 
 function SwitchRow({ label, checked, onChange }: SwitchSetting) {
   const id = useId();
   return (
-    <label htmlFor={id} data-setting-control className="col-span-3 flex min-h-control cursor-pointer items-center justify-between gap-picker-x">
+    <label htmlFor={id} data-setting-control className="flex min-h-control cursor-pointer items-center justify-between gap-picker-x">
       <span className="min-w-0 truncate text-field-label text-faint">{label}</span>
       <Switch id={id} checked={checked} onCheckedChange={onChange} />
     </label>

@@ -45,6 +45,8 @@ export type PickerClose = (then?: () => void) => void;
 
 type PickerSurfaceProps = PickerSurfaceBase & PickerOpener;
 
+export const fitMenu = "w-max min-w-picker-menu max-w-[min(var(--radix-popover-content-available-width),var(--spacing-filter-menu))]";
+
 interface SheetPage {
   title: string;
   back: (() => void) | undefined;

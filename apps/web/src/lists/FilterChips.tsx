@@ -4,7 +4,7 @@ import { ArchiveIcon, XIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "../components/IconButton";
-import { follows, PickerSurface, tabStops } from "../components/picker/PickerSurface";
+import { fitMenu, follows, PickerSurface, tabStops } from "../components/picker/PickerSurface";
 import { useScrollEdges, useSidewaysWheel } from "../components/scroll-edges";
 import { focusFirst } from "../components/return-focus";
 import { colorStyle } from "../option-lists/OptionBadge";
@@ -96,7 +96,7 @@ export function FilterChips({ archived = 0, ...controls }: ListControls & { arch
               }}
               title={copy.lists.filter.title}
               slot="toolbar-menu"
-              className="w-filter-menu"
+              className={fitMenu}
               trigger={
                 <Button variant="ghost" size="sm" data-chip-edit="" title={text} className="h-full min-w-0 shrink rounded-s-chip! rounded-e-none! pe-inline ps-chip-x text-button text-foreground!">
                   <span className="truncate leading-(--spacing-stacked-line)">

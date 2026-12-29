@@ -19,11 +19,10 @@ interface SideMenuProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   trigger: ReactElement;
-  className?: string;
   children: ReactNode;
 }
 
-export function SideMenu({ open, onOpenChange, trigger, className, children }: SideMenuProps) {
+export function SideMenu({ open, onOpenChange, trigger, children }: SideMenuProps) {
   const button = useRef<HTMLButtonElement>(null);
   return (
     <MenuPrimitive.Root open={open} onOpenChange={onOpenChange} modal={false}>
@@ -40,13 +39,20 @@ export function SideMenu({ open, onOpenChange, trigger, className, children }: S
             keepForToast(event);
             if (pressedOn(event, button.current)) event.preventDefault();
           }}
-          className={cn(surface, className)}
+          className={cn(surface, "w-max min-w-picker-menu max-w-[min(var(--radix-dropdown-menu-content-available-width),var(--spacing-filter-menu))]")}
         >
           {children}
         </MenuPrimitive.Content>
       </MenuPrimitive.Portal>
     </MenuPrimitive.Root>
   );
+}
+
+function holdWidth(box: HTMLElement | null, open: boolean) {
+  const menu = box?.closest<HTMLElement>("[data-slot=side-menu]");
+  if (!menu) return;
+  if (open) menu.style.width = `${menu.getBoundingClientRect().width}px`;
+  else if ([...menu.querySelectorAll("[aria-haspopup=menu][data-state=open]")].every((other) => other === box)) menu.style.width = "";
 }
 
 interface SideListProps {
@@ -60,11 +66,13 @@ interface SideListProps {
 }
 
 export function SideList({ label, name, text, title, end, action, children }: SideListProps) {
+  const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   return (
-    <MenuPrimitive.Sub>
+    <MenuPrimitive.Sub onOpenChange={(open) => holdWidth(box.current, open)}>
       <div className="col-span-3 grid grid-cols-subgrid items-center">
         <MenuPrimitive.SubTrigger
+          ref={box}
           aria-label={name}
           className="group/side col-span-3 col-start-1 row-start-1 grid cursor-default grid-cols-subgrid items-center px-picker-item-x outline-none select-none"
         >
