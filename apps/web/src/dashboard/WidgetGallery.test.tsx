@@ -87,6 +87,8 @@ function renderGallery(widgets: readonly Widget[], kinds: readonly WidgetKind[] 
         }}
         widgets={widgets}
         onAdd={onAdd}
+        onFill={vi.fn()}
+        onTakeBack={vi.fn()}
         kinds={kinds}
       />
     );
@@ -158,7 +160,7 @@ test("a pick closes the gallery, then sends one add at the kind's own width", as
   fireEvent.click(await tile(many.words.title));
 
   await waitFor(() => expect(onAdd).toHaveBeenCalledTimes(1));
-  expect(onAdd).toHaveBeenCalledWith({ kind: many.slug, width: many.width, options: {} }, undefined);
+  expect(onAdd).toHaveBeenCalledWith({ kind: many.slug, width: many.width, options: {} });
   expect(onOpenChange).toHaveBeenCalledWith(false);
 });
 
@@ -207,7 +209,7 @@ test("a kind that asks pushes its question, adds the answer once the gallery has
   fireEvent.click(within(await screen.findByRole("dialog", { name: item.title })).getByRole("option", { name: "Jam Jar" }));
 
   await waitFor(() => expect(onAdd).toHaveBeenCalledTimes(1));
-  expect(onAdd).toHaveBeenCalledWith({ kind: asking.slug, width: asking.width, options: { item: "jam" } }, undefined);
+  expect(onAdd).toHaveBeenCalledWith({ kind: asking.slug, width: asking.width, options: { item: "jam" } });
 });
 
 test("closing the gallery on a kind's question adds nothing", async () => {

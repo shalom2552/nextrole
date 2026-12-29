@@ -9,6 +9,7 @@ import { failedBecause } from "../api/client";
 import { testId } from "../option-lists/fake-api";
 import { waitingPath } from "../interactions/api";
 import { dashboardPath } from "./api";
+import { testView } from "../views/fake-api";
 import { widgetKinds } from "./kinds";
 
 const words = copy.dashboard;
@@ -497,6 +498,44 @@ test("a Widget dragged out of Add Widget closes the window and lands where it is
   expect(document.querySelectorAll("[data-drop-slot], [data-slot=widget-overlay]")).toHaveLength(0);
   expect(screen.getByRole("button", { name: edit.done, hidden: true })).toBeDefined();
   expect(api.dashboard.writes).toEqual([]);
+});
+
+test("a Saved View dropped on the board waits there for its view: closing the picker takes it out and leaves the draft as it was, and a pick fills it in place", async () => {
+  let over: Element | null = null;
+  stubPointer(() => over);
+  const view = testView(1, { name: "Recruiters" });
+  const api = await editing(three, (url) => (url === "/api/views?entityType=contacts" ? Response.json([view]) : undefined));
+  const before = titles();
+  const { savedView } = words.kinds;
+  const dropView = async () => {
+    fireEvent.click(button(edit.addWidget));
+    const tile = within(await screen.findByRole("dialog", { name: edit.addWidget })).getByRole("button", { name: savedView.title });
+    fireEvent.pointerDown(tile, { pointerId: 1, isPrimary: true, button: 0, pointerType: "mouse", clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(window, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: 40 });
+    await waitFor(() => expect(document.querySelector("[data-drop-slot]")).not.toBeNull());
+    fireEvent.pointerUp(window, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: 40 });
+    return screen.findByRole("dialog", { name: savedView.choose });
+  };
+
+  over = cellNamed(quiet.title);
+  fireEvent.keyDown(await dropView(), { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(titles()).toEqual(before);
+  expect(button(edit.save).hasAttribute("disabled")).toBe(true);
+
+  const picker = await dropView();
+  expect(cells()).toHaveLength(before.length + 1);
+  const id = cells()[2]?.dataset.widgetId;
+  expect(within(cells()[2] as HTMLElement).getByText(savedView.noView.title)).toBeDefined();
+  fireEvent.click(await within(picker).findByRole("option", { name: "Recruiters" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(screen.queryByText(savedView.noView.title)).toBeNull());
+
+  fireEvent.click(button(edit.save));
+  await waitFor(() => expect(api.dashboard.writes).toHaveLength(1));
+  const sent = api.dashboard.writes[0]?.body as Dashboard;
+  expect(sent.widgets).toHaveLength(before.length + 1);
+  expect(sent.widgets.find((each) => each.id === id)?.options).toEqual({ view: view.id });
 });
 
 test("a card dragged above the board aims at the nearest place and lands there, and one dragged beside the board goes back", async () => {

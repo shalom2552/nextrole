@@ -20,63 +20,69 @@ interface WidgetGalleryProps {
   onOpenChange: (open: boolean) => void;
   widgets: readonly Widget[];
   onAdd: (draft: WidgetDraft, at?: Landing) => void;
+  onFill: (id: string, options: Readonly<Record<string, unknown>>) => void;
+  onTakeBack: () => void;
   carry?: RefObject<Carry | null>;
   kinds?: readonly WidgetKind[];
 }
 
-interface Picked {
-  draft: WidgetDraft;
-  at?: Landing;
-}
-
 interface Ask {
-  kind: WidgetKind;
   asked: AskedOption;
-  at: Landing;
+  id: string;
 }
 
 const draftOf = (kind: WidgetKind, options: Readonly<Record<string, unknown>> = {}): WidgetDraft => ({ kind: kind.slug, width: kind.width, options: { ...options } });
 
-export function WidgetGallery({ open, onOpenChange, widgets, onAdd, carry, kinds = widgetKinds }: WidgetGalleryProps) {
+export function WidgetGallery({ open, onOpenChange, widgets, onAdd, onFill, onTakeBack, carry, kinds = widgetKinds }: WidgetGalleryProps) {
   const full = widgets.length >= dashboardWidgetLimit;
   const placed = new Set(widgets.map((widget) => widget.kind));
   const taken = (kind: WidgetKind) => !kind.several && placed.has(kind.slug);
   const shown = [...kinds].sort((a, b) => Number(taken(a)) - Number(taken(b)) || a.rank - b.rank || a.slug.localeCompare(b.slug));
-  const picked = useRef<Picked | null>(null);
+  const picked = useRef<(() => void) | null>(null);
   const leaving = useRef<string | null>(null);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [asking, setAsking] = useState(false);
   const navigate = useNavigate();
 
-  function add(kind: WidgetKind, options?: Readonly<Record<string, unknown>>, at?: Landing) {
-    picked.current = { draft: draftOf(kind, options), at };
+  function add(kind: WidgetKind, options?: Readonly<Record<string, unknown>>) {
+    picked.current = () => onAdd(draftOf(kind, options));
     onOpenChange(false);
+  }
+
+  function fill({ asked: [key], id }: Ask, value: unknown) {
+    picked.current = () => onFill(id, { [key]: value });
     setAsking(false);
+  }
+
+  function takeBack() {
+    setAsking(false);
+    onTakeBack();
   }
 
   function leave(to: string) {
     leaving.current = to;
     onOpenChange(false);
-    setAsking(false);
   }
 
   function afterClose() {
-    const held = picked.current;
+    const send = picked.current;
     const to = leaving.current;
     picked.current = null;
     leaving.current = null;
-    if (held) onAdd(held.draft, held.at);
+    send?.();
     if (to !== null) void navigate({ to });
   }
 
   function landed(kind: WidgetKind, at: Landing | null) {
-    const asked = askedOption(kind);
-    if (!at) onOpenChange(true);
-    else if (!asked) onAdd(draftOf(kind), at);
-    else {
-      setAsk({ kind, asked, at });
-      setAsking(true);
+    if (!at) {
+      onOpenChange(true);
+      return;
     }
+    onAdd(draftOf(kind), at);
+    const asked = askedOption(kind);
+    if (!asked) return;
+    setAsk({ asked, id: at.id });
+    setAsking(true);
   }
 
   function lift(kind: WidgetKind, down: PointerEvent, tile: HTMLElement) {
@@ -94,7 +100,13 @@ export function WidgetGallery({ open, onOpenChange, widgets, onAdd, carry, kinds
   }
 
   const askPick: WindowPick = {
-    picker: () => ({ onPick: (value) => ask && add(ask.kind, { [ask.asked[0]]: value }, ask.at), onLeave: leave }),
+    picker: () => ({
+      onPick: (value) => ask && fill(ask, value),
+      onLeave: (to) => {
+        takeBack();
+        leave(to);
+      },
+    }),
     afterClose,
   };
 
@@ -117,7 +129,7 @@ export function WidgetGallery({ open, onOpenChange, widgets, onAdd, carry, kinds
           </div>
         </DialogViewBody>
       </ResponsiveDialog>
-      {ask && <PickerDialog name={ask.asked[0]} option={ask.asked[1]} value={undefined} pick={askPick} open={asking} onOpenChange={setAsking} />}
+      {ask && <PickerDialog name={ask.asked[0]} option={ask.asked[1]} value={undefined} pick={askPick} open={asking} onOpenChange={(next) => (next ? setAsking(true) : takeBack())} />}
     </>
   );
 }

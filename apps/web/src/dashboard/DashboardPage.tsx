@@ -169,11 +169,21 @@ export function DashboardPage() {
 
   const onLayout = (layout: LayoutChange) => change((current) => setLayout(current, layout));
 
+  const beforeAdd = useRef<Dashboard | null>(null);
+
   function add(picked: WidgetDraft, at?: Landing) {
+    beforeAdd.current = drawn.current.dashboard;
     const id = at?.id ?? newId();
     focus.focusCard({ id });
     change((current) => addCard(current, { ...picked, id, home: "main", stack: 0 }, at && { place: at.place, fit: drawn.current.fit }));
   }
+
+  function fill(id: string, options: Readonly<Record<string, unknown>>) {
+    focus.focusCard({ id });
+    cardEdit.setOptions(id, options);
+  }
+
+  const takeBack = () => change((current) => beforeAdd.current ?? current);
 
   const actions: BarAction[] =
     query.data === undefined
@@ -214,7 +224,7 @@ export function DashboardPage() {
                     setAdding(true);
                   }}
                 />
-                <WidgetGallery open={adding} onOpenChange={setAdding} widgets={shown.widgets} onAdd={add} carry={carry} />
+                <WidgetGallery open={adding} onOpenChange={setAdding} widgets={shown.widgets} onAdd={add} onFill={fill} onTakeBack={takeBack} carry={carry} />
               </>
             );
           }}
