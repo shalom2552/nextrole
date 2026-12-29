@@ -561,8 +561,8 @@
   --spacing-input-number: 9rem;
   --spacing-input-digits-min: 2.5rem;
   --spacing-input-unit: 4rem;
-  --spacing-input-date: 12rem;
-  --spacing-input-choice: 12rem;
+  --spacing-input-unit-choice: 6.5rem;
+  --spacing-input-time: 7rem;
   --spacing-input-days: 18rem;
   --radius-input: 0.375rem;
   --spacing-textarea: 5.625rem;
@@ -2336,7 +2336,7 @@ html {
   }
 }
 @layer components {
-  :is(:is(button, a)[data-variant]:not([data-slot="input-group"] *), [data-slot="page-nav-link"], [data-slot="relation-chip"] > a) {
+  :is(:is(button, a)[data-variant]:not([data-slot="input-group"] *), [data-slot="page-nav-link"], [data-field-look] [data-slot="option-picker-trigger"], [data-slot="relation-chip"] > a) {
     @media (pointer: coarse) {
       position: relative;
     }

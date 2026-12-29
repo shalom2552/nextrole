@@ -13,7 +13,7 @@ export function LeadControl({ id, name, definition, value, invalid, describedBy,
       foldsOnPhone={false}
       invalid={invalid}
       describedBy={describedBy}
-      className="w-input-choice max-md:w-full"
+      className="w-max max-md:w-full"
       onSave={(lead) => lead !== null && onChange(lead)}
     />
   );

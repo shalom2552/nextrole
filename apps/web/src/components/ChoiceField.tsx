@@ -122,12 +122,24 @@ interface ChoicePickerProps<V extends string> extends ChoiceViewProps<V> {
   align?: "start" | "end";
 }
 
+const fittedMenu = "w-max min-w-(--radix-popover-trigger-width) max-w-[min(var(--radix-popover-content-available-width),var(--spacing-picker-menu-max))]";
+
 export function ChoicePicker<V extends string>({ trigger, load, align, ...view }: ChoicePickerProps<V>) {
   const [open, setOpen] = useState(false);
   const { touch } = usePickerSheet();
   const settled = !load?.pending && !load?.failure;
+  const fitsChoices = settled && !view.search && !view.footer;
   return (
-    <PickerSurface open={open} onOpenChange={setOpen} title={view.label} slot="option-picker" align={align} dialogView={settled ? "list" : undefined} trigger={trigger(open)}>
+    <PickerSurface
+      open={open}
+      onOpenChange={setOpen}
+      title={view.label}
+      slot="option-picker"
+      align={align}
+      dialogView={settled ? "list" : undefined}
+      className={fitsChoices ? fittedMenu : undefined}
+      trigger={trigger(open)}
+    >
       {(_, close) => <ChoiceMenu {...view} touch={touch} load={load} close={close} />}
     </PickerSurface>
   );

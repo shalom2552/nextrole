@@ -1,40 +1,43 @@
 import { copy, leadLabel, leadMax, type LeadUnit, leadUnitOf, leadUnits } from "@nextrole/shared";
 import { CardField } from "./CardField";
+import { ChoicePicker } from "./ChoiceField";
+import { PickerTrigger } from "./picker/PickerTrigger";
 import { SegmentedControl, segmentedFill } from "./SegmentedControl";
 import { Stepper } from "./Stepper";
 
 const words = copy.common.lead;
 
-type Choice = "off" | "atStart" | LeadUnit;
+type Mode = "off" | "atStart" | "before";
 
 interface Draft {
-  choice: Choice;
+  mode: Mode;
   count: number;
+  unit: LeadUnit;
 }
 
-const firstCount = 15;
+const firstBefore = { count: 15, unit: "minutes" } as const;
 
-const choices: { value: Choice; label: string }[] = [
+const modes: { value: Mode; label: string }[] = [
   { value: "atStart", label: words.atStart },
-  { value: "minutes", label: words.units.minutes },
-  { value: "hours", label: words.units.hours },
-  { value: "days", label: words.units.days },
+  { value: "before", label: words.beforeStart },
 ];
 
-const choicesWithOff: typeof choices = [{ value: "off", label: words.off }, ...choices];
+const modesWithOff: typeof modes = [{ value: "off", label: words.off }, ...modes];
+
+const unitChoices = (Object.keys(leadUnits) as LeadUnit[]).map((value) => ({ value, label: words.units[value] }));
 
 const maxOf = (unit: LeadUnit) => leadMax / leadUnits[unit];
 
 function draftOf(lead: number | null): Draft {
-  if (lead === null) return { choice: "off", count: firstCount };
-  if (lead === 0) return { choice: "atStart", count: firstCount };
+  if (lead === null) return { mode: "off", ...firstBefore };
+  if (lead === 0) return { mode: "atStart", ...firstBefore };
   const unit = leadUnitOf(lead);
-  return { choice: unit, count: lead / leadUnits[unit] };
+  return { mode: "before", count: lead / leadUnits[unit], unit };
 }
 
-function leadOf({ choice, count }: Draft): number | null {
-  if (choice === "off") return null;
-  return choice === "atStart" ? 0 : count * leadUnits[choice];
+function leadOf({ mode, count, unit }: Draft): number | null {
+  if (mode === "off") return null;
+  return mode === "atStart" ? 0 : count * leadUnits[unit];
 }
 
 interface LeadControlsProps {
@@ -47,24 +50,16 @@ interface LeadControlsProps {
 }
 
 function LeadControls({ id, name, label, draft, canBeOff, onEdit }: LeadControlsProps) {
-  const { choice, count } = draft;
-  const unitId = `${id}-unit`;
+  const { mode, count, unit } = draft;
   const countId = `${id}-count`;
+  const beforeId = `${id}-before`;
   return (
     <>
       <div data-picker-start="">
-        <SegmentedControl
-          label={label}
-          className={segmentedFill}
-          options={canBeOff ? choicesWithOff : choices}
-          value={choice}
-          onChange={(next: Choice) => onEdit({ choice: next, ...(next !== "off" && next !== "atStart" && { count: Math.min(count, maxOf(next)) }) })}
-        />
+        <SegmentedControl label={label} className={segmentedFill} options={canBeOff ? modesWithOff : modes} value={mode} onChange={(next: Mode) => onEdit({ mode: next })} />
       </div>
       <div className="@container flex min-h-control min-w-0 items-center justify-center gap-icon-label">
-        {choice === "off" || choice === "atStart" ? (
-          <p className="text-field-label text-faint">{choice === "off" ? words.offHint : words.atStartHint}</p>
-        ) : (
+        {mode === "before" ? (
           <>
             <label htmlFor={countId} className="sr-only">
               {words.count}
@@ -73,16 +68,35 @@ function LeadControls({ id, name, label, draft, canBeOff, onEdit }: LeadControls
               id={countId}
               name={`${name}-count`}
               value={count}
-              max={maxOf(choice)}
-              fewer={words.fewer(choice)}
-              more={words.more(choice)}
-              describedBy={unitId}
+              max={maxOf(unit)}
+              fewer={words.fewer(unit)}
+              more={words.more(unit)}
+              describedBy={beforeId}
               onChange={(next) => onEdit({ count: next })}
             />
-            <span id={unitId} className="truncate text-body">
-              {words.unitBefore(count, choice)}
+            <span id={beforeId} className="sr-only">
+              {words.unitBefore(count, unit)}
             </span>
+            <ChoicePicker
+              label={words.unit}
+              value={unit}
+              choices={unitChoices}
+              onPick={(next) => next && onEdit({ unit: next, count: Math.min(count, maxOf(next)) })}
+              trigger={(open) => (
+                <PickerTrigger
+                  role="combobox"
+                  id={`${id}-unit`}
+                  aria-label={words.unit}
+                  aria-expanded={open}
+                  text={words.unitOf(count, unit)}
+                  placeholder={words.unit}
+                  className="w-input-unit-choice"
+                />
+              )}
+            />
           </>
+        ) : (
+          <p className="text-field-label text-faint">{mode === "off" ? words.offHint : words.atStartHint}</p>
         )}
       </div>
     </>

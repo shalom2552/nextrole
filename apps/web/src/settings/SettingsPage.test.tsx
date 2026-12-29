@@ -422,7 +422,9 @@ test("Digest Time saves when the box is left, and Remind Me Before takes any num
   const lead = within(region).getByRole("button", { name: words.named(copy.app.settings.notifications.reminderLead.label, "1 hour before") });
   fireEvent.click(lead);
   const card = within(screen.getByRole("group", { name: copy.app.settings.notifications.reminderLead.label }));
-  fireEvent.click(card.getByRole("radio", { name: words.units.days }));
+  expect(card.queryByRole("radio", { name: words.off })).toBeNull();
+  fireEvent.click(card.getByRole("combobox", { name: words.unit }));
+  fireEvent.click(await screen.findByRole("option", { name: words.units.days }));
   fireEvent.change(card.getByRole("textbox", { name: words.count }), { target: { value: "3" } });
   expect(api.patches).toHaveLength(1);
   fireEvent.click(lead);

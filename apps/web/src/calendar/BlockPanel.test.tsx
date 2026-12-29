@@ -716,7 +716,9 @@ test("Remind reads Off until a time is picked; its card saves once on closing, a
   expect(remindButton().getAttribute("aria-label")).toBe(leadWords.named(words.remind, leadWords.off));
 
   openLead();
-  fireEvent.click(leadCard().getByRole("radio", { name: leadWords.units.hours }));
+  fireEvent.click(leadCard().getByRole("radio", { name: leadWords.beforeStart }));
+  fireEvent.click(leadCard().getByRole("combobox", { name: leadWords.unit }));
+  fireEvent.click(await screen.findByRole("option", { name: leadWords.units.hours }));
   fireEvent.change(leadCard().getByRole("textbox", { name: leadWords.count }), { target: { value: "2" } });
   fireEvent.click(leadCard().getByRole("button", { name: leadWords.more("hours") }));
   expect(remindsSent()).toEqual([]);
@@ -734,7 +736,7 @@ test("a new Block takes its Remind along", async () => {
   fireEvent.click(await screen.findByRole("button", { name: newBlock }));
   const named = await screen.findByRole("dialog", { name: newBlock });
   openLead();
-  fireEvent.click(leadCard().getByRole("radio", { name: leadWords.units.minutes }));
+  fireEvent.click(leadCard().getByRole("radio", { name: leadWords.beforeStart }));
   const name = within(named).getByRole("textbox", { name: words.name });
   fireEvent.change(name, { target: { value: "Deep Work" } });
   fireEvent.blur(name);
