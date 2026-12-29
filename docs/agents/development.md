@@ -111,7 +111,7 @@ docker compose run --rm browser node scripts/demo.mjs
 
 - It needs `./start dev` and the dev database reset and seeded the same day (see "Dev data"): it opens seeded records by name, and the Tasks of today come from the day of the seed.
 - It runs on weekdays only, with the page's clock held at 10:47 of the real day.
-- Each run writes a new `.browser/demo-<date>.webm`. A step that cannot be done stops the run: no video, exit 1, the scene's name and a screenshot in `.browser/demo-<date>-failed.png`. An error in the browser console keeps the video and exits 1.
+- Each run writes `.browser/demo.webm` over the last one. A step that cannot be done stops the run: no video, exit 1, the scene's name and a screenshot in `.browser/demo-failed.png`. An error in the browser console keeps the video and exits 1.
 - A run killed midway undoes nothing: reset and seed before the next one.
 - Pace is set once, in the constants at the top. `scripts/dev-changes.mjs`, shared with `ui-flows`, finds and undoes the changes.
 - The Dashboard it opens on is the layout in the seed, arranged by the user for the demo: change it only when they ask. (user)

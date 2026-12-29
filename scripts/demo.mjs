@@ -4,7 +4,7 @@ import { devApi, trackChanges } from "./dev-changes.mjs";
 
 const BASE = "http://web-dev:5173";
 const SIZE = { width: 1920, height: 1080 };
-const OUT = `.browser/demo-${new Date().toISOString().slice(0, 19).replaceAll(":", "-")}`;
+const OUT = ".browser/demo";
 const FRAME_MS = 16;
 const LONGEST_FRAME_MS = 40;
 const KEY_MS = 25;
@@ -12,7 +12,7 @@ const FAST_KEY_MS = 8;
 const PRESS_MS = 60;
 const SETTLE_MS = 200;
 const READ_MS = 1100;
-const SCROLL_MS = 320;
+const SCROLL_MS = 480;
 const MOVE_MS = 150;
 const MOVE_MS_PER_PX = 0.12;
 const DRAG_SLOWER = 1.8;
@@ -215,7 +215,7 @@ const scenes = {
     await click(bell);
     const dashboard = page.locator("[data-dashboard-scroller]");
     await moveTo(await spot(dashboard));
-    for (const fraction of [0.3, 0.6, 0.75]) {
+    for (const fraction of [0.5, 0.97]) {
       await scroll(shown(dashboard), fraction);
       await pause(SETTLE_MS);
     }
