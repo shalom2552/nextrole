@@ -89,7 +89,7 @@ export function PageNav({ label, items, className }: PageNavProps) {
 
   return (
     <nav aria-label={label} className={cn("flex h-bar items-center @rail-beside/config:block @rail-beside/config:h-auto", className)}>
-      <div className="flex w-full min-w-0 rounded-control border bg-panel-tint p-segment @rail-beside/config:border-0 @rail-beside/config:bg-transparent @rail-beside/config:p-0">
+      <div className="flex w-full min-w-0 rounded-control border bg-segment-track p-segment @rail-beside/config:border-0 @rail-beside/config:bg-transparent @rail-beside/config:p-0">
         <ul
           ref={row}
           data-more={more}

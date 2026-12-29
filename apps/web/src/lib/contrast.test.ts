@@ -188,7 +188,7 @@ describe.each(Object.keys(themes) as ThemeName[])("%s theme", (theme) => {
   test("a segmented control's labels read on its track and on the chosen thumb", () => {
     const card = solid(theme, "card");
     expect(contrast(solid(theme, "foreground"), solid(theme, "segment-thumb"))).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(solid(theme, "muted-foreground"), over(color(theme, "panel-tint"), card))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(solid(theme, "muted-foreground"), over(color(theme, "segment-track"), card))).toBeGreaterThanOrEqual(4.5);
   });
 
   test("a field's text and placeholder read on its fill", () => {
