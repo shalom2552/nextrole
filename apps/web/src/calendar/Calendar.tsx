@@ -17,7 +17,7 @@ import {
   weekdayOf,
   zonedWall,
 } from "@nextrole/shared";
-import { type CSSProperties, memo, type MouseEvent, type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, memo, type MouseEvent, type RefObject, useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CalendarRangeIcon, ChevronRightIcon, PlusIcon, RepeatIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -491,14 +491,16 @@ const WeekCalendar = memo(function WeekCalendar({
   const current = useMemo(() => ({ days, items, external, busy }), [days, items, external, busy]);
   const calendar = useRef<HTMLElement>(null);
   const { scale, fit: itemFit } = useGridScale(calendar, days.length);
+  const besideScale = useDeferredValue(scale);
+  const besideFit = useDeferredValue(itemFit);
   const shownTimed = useTimed(current, timeZone, scale);
-  const beforeTimed = useTimed(previous, timeZone, scale);
-  const afterTimed = useTimed(next, timeZone, scale);
-  const fitsWith = (placed: ReadonlyMap<string, Placed[]>) => glance !== undefined || chipLanes(placed) <= scale.chipCap;
-  const fits = fitsWith(shownTimed.timed);
+  const beforeTimed = useTimed(previous, timeZone, besideScale);
+  const afterTimed = useTimed(next, timeZone, besideScale);
+  const fitsWith = (placed: ReadonlyMap<string, Placed[]>, { chipCap }: GridScale) => glance !== undefined || chipLanes(placed) <= chipCap;
+  const fits = fitsWith(shownTimed.timed, scale);
   const shown = usePlaced(0, current, shownTimed, timeZone, fits) as PlacedWeek;
-  const before = usePlaced(-1, previous, beforeTimed, timeZone, fitsWith(beforeTimed.timed));
-  const after = usePlaced(1, next, afterTimed, timeZone, fitsWith(afterTimed.timed));
+  const before = usePlaced(-1, previous, beforeTimed, timeZone, fitsWith(beforeTimed.timed, besideScale));
+  const after = usePlaced(1, next, afterTimed, timeZone, fitsWith(afterTimed.timed, besideScale));
   const dayHead = useMemo<DayHead | undefined>(
     () => head && { ...head, openMore: (day, opener) => head.openMore(day, opener, !fits), openTasks: (day, opener) => head.openTasks(day, opener, !fits) },
     [head, fits],
@@ -599,6 +601,7 @@ const WeekCalendar = memo(function WeekCalendar({
         selectedExternal={selectedExternal}
         held={held}
         itemFit={itemFit}
+        besideFit={besideFit}
         parts={parts}
         onOpenExternal={onOpenExternal}
         edits={edits}
@@ -847,6 +850,7 @@ interface WeekGridProps {
   selectedExternal: string | null;
   held: string | null;
   itemFit: FitThresholds | null;
+  besideFit: FitThresholds | null;
   parts: ItemParts;
   onOpenExternal: ((event: ExternalCalendarEvent, opener: HTMLElement) => void) | undefined;
   edits: GridEdits | null;
@@ -873,6 +877,7 @@ const WeekGrid = memo(function WeekGrid({
   selectedExternal,
   held,
   itemFit,
+  besideFit,
   parts,
   onOpenExternal,
   edits,
@@ -1012,7 +1017,7 @@ const WeekGrid = memo(function WeekGrid({
                 selectedExternal={week.step === 0 ? selectedExternal : null}
                 held={week.step === 0 ? held : null}
                 canResize={edits?.canResize ?? isBlockItem}
-                itemFit={itemFit}
+                itemFit={week.step === 0 ? itemFit : besideFit}
                 parts={parts}
                 onOpenExternal={onOpenExternal}
               />

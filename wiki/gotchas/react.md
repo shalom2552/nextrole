@@ -13,6 +13,7 @@ Traps in React, TanStack Query, Router, Table and Virtual, and the Calendar's we
 - `onWheel` is passive, so `preventDefault` there does nothing: add the listener by hand (`useSidewaysWheel`).
 - `DashboardPage` derives `fit` inside its `onContentWidth` callback: storing pixel width in state re-rendered every Widget per resize pixel (`DashboardPage.tsx`).
 - `useMasonry` skips `settle` when card block sizes are unchanged: clearing `minHeight` on horizontal resizes thrashed layout (`use-masonry.ts`).
+- `WeekCalendar` defers the scale and fit of the weeks beside the shown one: redrawing all three at once stuttered window resizes (`besideFit`, `Calendar.tsx`).
 - Log buttons use `aria-disabled` and a ref guard: `disabled` drops focus, and state is too late for a double tap.
 - `isPlanned` also needs `occurredAt` a minute past `createdAt` (`loggedNowSlack`), so a log stamped now never reads planned on a slow clock.
 - Sidebar open state stays inside `SidebarProvider`: state held in `AppShell` re-renders the routed page on every change and stalls the animation.
