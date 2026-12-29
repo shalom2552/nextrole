@@ -1,4 +1,4 @@
-import { copy, dayOf, emptyEntityValues, type EntityRecord, formatTime, noteType, reminderOrder, repeatWords } from "@nextrole/shared";
+import { copy, dayOf, emptyEntityValues, type EntityRecord, formatTime, isDoneReminder, noteType, reminderOrder, repeatWords } from "@nextrole/shared";
 import { expect, test } from "vitest";
 import { testRecord } from "../entities/fake-api";
 import { groupNotes, reminderState, segmentNotes, whenLine } from "./note-cards";
@@ -16,7 +16,10 @@ const values = (reminder: { at: string; timed: boolean } | null, { repeat = "nev
 });
 
 test("a Reminder's state: whether it is due, overdue or done, nothing for one ahead or none", () => {
-  const state = (reminder: { at: string; timed: boolean } | null, more?: Record<string, unknown>) => reminderState(values(reminder, more), today, now);
+  const state = (reminder: { at: string; timed: boolean } | null, more?: Record<string, unknown>) => {
+    const shown = values(reminder, more);
+    return reminderState(shown.reminder, isDoneReminder(shown), today, now);
+  };
 
   expect(state(null)).toBeNull();
   expect(state({ at: at(30), timed: false })).toBeNull();
@@ -39,19 +42,18 @@ test("only an overdue Reminder takes the overdue tone; ahead and done keep their
   expect(whenLine(values({ at: at(30), timed: false }), today, now)?.tone).toBe("ahead");
   expect(whenLine(values({ at: at(26), timed: false }, { state: "done" }), today, now)).toEqual({ tone: "done", text: copy.records.notes.doneMark });
   expect(whenLine(values({ at: at(29), timed: false }, { repeat: "weekly" }), today, now)?.text).toBe(
-    [due.dueToday, copy.records.notes.repeats("weekly")].join(copy.common.separator),
+    [due.dueToday, repeatWords({ repeat: "weekly", days: [], anchor: null }, "2026-11-29")].join(copy.common.separator),
   );
   expect(whenLine(values(null), today, now)).toBeNull();
 });
 
 test("a weekly Reminder on chosen days names them, through the shared repeat words", () => {
   expect(whenLine(values({ at: at(29), timed: false }, { repeat: "weekly", days: [0, 3] }), today, now)?.text).toBe(
-    [due.dueToday, repeatWords("weekly", [0, 3])].join(copy.common.separator),
+    [due.dueToday, repeatWords({ repeat: "weekly", days: [0, 3], anchor: null })].join(copy.common.separator),
   );
 });
 
-const note = (n: number, reminder: { at: string; timed: boolean } | null, more: Record<string, unknown> = {}): EntityRecord =>
-  testRecord(n, { ...values(reminder, more), title: `Note ${n}` });
+const note = (n: number, reminder: { at: string; timed: boolean } | null, more: Record<string, unknown> = {}): EntityRecord => testRecord(n, { ...values(reminder, more), title: `Note ${n}` });
 
 const plain = note(1, null);
 const done = note(2, { at: at(20), timed: false }, { state: "done" });
@@ -117,12 +119,12 @@ test("Notes lists only the undated, pinned first under Pinned, each part newest 
   expect(groupNotes([newer], "notes", today)).toBeNull();
 });
 
-test("Reminders due at the same time sort by title, then id, with the shared sorter the Reminders Widget's route uses", () => {
+test("Reminders due at the same time sort by the one made first, then id, with the shared sorter the Reminders Widget's route uses", () => {
   const same = { at: at(27), timed: false };
-  const weekly = testRecord(7, { ...values(same), title: "Weekly review" });
-  const thanks = testRecord(8, { ...values(same), title: "Send thank-you" });
-  const twin = testRecord(6, { ...values(same), title: "Send thank-you" });
-  expect(segmentNotes([weekly, thanks, twin], "reminders").map((record) => record.id)).toEqual([twin.id, thanks.id, weekly.id]);
-  const open = [weekly, thanks, twin].map((record) => ({ id: record.id, title: String(record.values.title), at: same.at }));
-  expect(open.toSorted(reminderOrder).map((one) => one.id)).toEqual([twin.id, thanks.id, weekly.id]);
+  const weekly = { ...testRecord(7, { ...values(same), title: "Weekly review" }), createdAt: at(1) };
+  const thanks = { ...testRecord(8, { ...values(same), title: "Send thank-you" }), createdAt: at(3) };
+  const twin = { ...testRecord(6, { ...values(same), title: "Another thank-you" }), createdAt: at(3) };
+  expect(segmentNotes([thanks, twin, weekly], "reminders").map((record) => record.id)).toEqual([weekly.id, twin.id, thanks.id]);
+  const open = [thanks, twin, weekly].map((record) => ({ id: record.id, made: record.createdAt, ...same }));
+  expect(open.toSorted(reminderOrder()).map((one) => one.id)).toEqual([weekly.id, twin.id, thanks.id]);
 });

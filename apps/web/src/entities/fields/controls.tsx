@@ -1,7 +1,7 @@
 import {
   copy,
   type DayTime,
-  dayOf,
+  dayOnlyAt,
   localInstant,
   type DeclaredFieldKind,
   type EntityValues,
@@ -19,6 +19,7 @@ import {
   type RichTextDoc,
   type SalaryPeriod,
   salaryPeriods,
+  whenDay,
 } from "@nextrole/shared";
 import { ExternalLinkIcon, MailIcon, PhoneIcon, XIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -56,16 +57,19 @@ interface FieldControlProps<K extends DeclaredFieldKind> {
   inPlace?: boolean;
   recordId?: string;
   related?: Record<string, RelatedRecord>;
+  onRelated?: (record: RelatedRecord) => void;
   values?: EntityValues;
   tint?: string;
+  document?: boolean;
+  draft?: boolean;
   onChange: (value: unknown) => void;
   onCommit?: (value: unknown) => Promise<boolean>;
 }
 
 export type FieldControl<K extends DeclaredFieldKind> = (props: FieldControlProps<K>) => ReactElement;
 
-const fromText = (text: string) => (text === "" ? null : text);
-const asText = (value: unknown) => (typeof value === "string" ? value : "");
+export const fromText = (text: string) => (text === "" ? null : text);
+export const asText = (value: unknown) => (typeof value === "string" ? value : "");
 
 export function TextControl({ id, name, value, invalid, placeholder, describedBy, onChange }: FieldControlProps<"text">) {
   return (
@@ -98,11 +102,12 @@ export function LongTextControl({ id, name, value, invalid, placeholder, describ
   );
 }
 
-export function RichTextControl({ field, value, invalid, describedBy, placeholder, inPlace, recordId, tint, onChange }: FieldControlProps<"richText">) {
+export function RichTextControl({ field, value, invalid, describedBy, placeholder, inPlace, recordId, tint, document, onChange, onCommit }: FieldControlProps<"richText">) {
   return (
     <RichTextEditor
       label={field.label}
       tint={tint}
+      document={document}
       invalid={invalid}
       describedBy={describedBy}
       value={(value as RichTextDoc | null) ?? null}
@@ -110,11 +115,12 @@ export function RichTextControl({ field, value, invalid, describedBy, placeholde
       recordId={recordId}
       className={inPlace ? undefined : "bg-field-fill"}
       onChange={onChange}
+      onCommit={(next) => void (onCommit ?? onChange)(next)}
     />
   );
 }
 
-const numberOf = (value: unknown) => (typeof value === "number" ? value : null);
+export const numberOf = (value: unknown) => (typeof value === "number" ? value : null);
 
 const localNumber = (value: number) => value.toLocaleString();
 
@@ -157,7 +163,7 @@ export function SalaryControl({ id, name, field, value, invalid, placeholder, de
   }
 
   return (
-    <div data-slot="salary-input" data-empty={amount === null || undefined} className="flex min-w-0 items-center gap-inline">
+    <div data-slot="salary-input" data-empty={amount === null || undefined} className="flex min-w-0 flex-wrap items-center gap-inline">
       <NumberBox
         id={id}
         name={name}
@@ -179,7 +185,16 @@ export function SalaryControl({ id, name, field, value, invalid, placeholder, de
         onPick={(next) => {
           if (next !== null && next !== period) pickPeriod(next);
         }}
-        trigger={(open) => <PickerTrigger role="combobox" aria-label={periodLabel} aria-expanded={open} text={salaryPeriods.values.find((entry) => entry.value === period)?.label} placeholder={periodLabel} className="w-auto shrink-0" />}
+        trigger={(open) => (
+          <PickerTrigger
+            role="combobox"
+            aria-label={periodLabel}
+            aria-expanded={open}
+            text={salaryPeriods.values.find((entry) => entry.value === period)?.label}
+            placeholder={periodLabel}
+            className="w-auto shrink-0"
+          />
+        )}
       />
     </div>
   );
@@ -217,7 +232,6 @@ export function DateTimeInput({ ref, id, name, value, max, invalid, describedBy,
       id={id}
       name={name}
       type="datetime-local"
-      className="w-input-datetime"
       max={max && localDateTime(max)}
       value={localDateTime(value)}
       data-empty={localDateTime(value) === "" || undefined}
@@ -230,26 +244,23 @@ export function DateTimeInput({ ref, id, name, value, max, invalid, describedBy,
 
 const filled = (box: HTMLInputElement) => box.value !== "" && (box.type !== "date" || Number(box.value.slice(0, 4)) >= 1000);
 
-function usePicks(onPick: ((text: string) => void) | undefined) {
+export function usePicks(onPick: ((text: string) => void) | undefined) {
   const box = useRef<HTMLInputElement>(null);
   const keyed = useRef(false);
   const pick = useRef(onPick);
   pick.current = onPick;
-  const ref = useCallback(
-    (input: HTMLInputElement | null) => {
-      box.current = input;
-      if (!input) return;
-      const changed = () => {
-        if (pick.current && !keyed.current && filled(input)) pick.current(input.value);
-      };
-      input.addEventListener("change", changed);
-      return () => {
-        box.current = null;
-        input.removeEventListener("change", changed);
-      };
-    },
-    [],
-  );
+  const ref = useCallback((input: HTMLInputElement | null) => {
+    box.current = input;
+    if (!input) return;
+    const changed = () => {
+      if (pick.current && !keyed.current && filled(input)) pick.current(input.value);
+    };
+    input.addEventListener("change", changed);
+    return () => {
+      box.current = null;
+      input.removeEventListener("change", changed);
+    };
+  }, []);
   return {
     box,
     ref,
@@ -263,12 +274,13 @@ function usePicks(onPick: ((text: string) => void) | undefined) {
 }
 
 interface DateControlProps extends FieldControlProps<"date"> {
+  min?: string;
   max?: string;
   picksSave?: boolean;
   onLeave?: () => void;
 }
 
-export function DateControl({ id, name, field, value, invalid, placeholder, describedBy, required, inPlace, max, picksSave, onChange, onCommit, onLeave }: DateControlProps) {
+export function DateControl({ id, name, field, value, invalid, placeholder, describedBy, required, inPlace, min, max, picksSave, onChange, onCommit, onLeave }: DateControlProps) {
   const [focused, setFocused] = useState(false);
   const today = useToday();
   const shown = field.time ? localDateTime(value) : asText(value);
@@ -286,14 +298,20 @@ export function DateControl({ id, name, field, value, invalid, placeholder, desc
   const read = inPlace && shown !== "" && !invalid ? readDate(field.time ? String(value) : shown, today, { time: field.time }) : null;
   const text = read ?? (inPlace && shown === "" ? (placeholder ?? "") : null);
   const words = focused ? null : text;
+  const clearable = shown !== "" && !required;
   function clear() {
     void (onCommit ?? onChange)(null);
     picks.box.current?.focus();
   }
   return (
-    <DateBox clearable={!required} worded={words !== null}>
+    <DateBox clearable={clearable} worded={words !== null}>
       {text !== null && (
-        <span data-slot="date-words" data-date-words="" aria-hidden className={cn("pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate", read === null && "text-faint", focused && "invisible")}>
+        <span
+          data-slot="date-words"
+          data-date-words=""
+          aria-hidden
+          className={cn("pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate", read === null && "text-faint", focused && "invisible")}
+        >
           {text}
         </span>
       )}
@@ -306,7 +324,7 @@ export function DateControl({ id, name, field, value, invalid, placeholder, desc
           name={name}
           type="date"
           {...focus}
-          className="w-input-date"
+          min={min}
           max={max}
           value={shown}
           data-empty={shown === "" || undefined}
@@ -315,9 +333,7 @@ export function DateControl({ id, name, field, value, invalid, placeholder, desc
           onChange={(event) => onChange(fromText(event.target.value))}
         />
       )}
-      {shown !== "" && !required && (
-        <IconButton label={copy.records.fields.clear(field.label)} tooltip={copy.common.clear} icon={XIcon} className="absolute" onClick={clear} />
-      )}
+      {clearable && <IconButton label={copy.records.fields.clear(field.label)} tooltip={copy.common.clear} icon={XIcon} className="absolute" onClick={clear} />}
     </DateBox>
   );
 }
@@ -328,7 +344,8 @@ export function clockOf(at: string): string {
 }
 
 export function placed(day: string, time: string | null): string {
-  const [hours, minutes] = (time ?? "00:00").split(":").map(Number) as [number, number];
+  if (time === null) return dayOnlyAt(day);
+  const [hours, minutes] = time.split(":").map(Number) as [number, number];
   return localInstant(day, hours, minutes).toISOString();
 }
 
@@ -344,7 +361,7 @@ export function DayTimeBoxes({ id, name, field, value, invalid, placeholder, des
   const [timeFocused, setTimeFocused] = useState(false);
   const [dayTyped, setDayTyped] = useState(false);
   const [cleared, setCleared] = useState(false);
-  const day = value && dayOf(new Date(value.at));
+  const day = value && whenDay(value);
   const time = value?.timed ? clockOf(value.at) : null;
   const timeLabel = copy.fields.dayTime.timeLabel(field.label);
   const onDay = (next: unknown): DayTime | null => (typeof next === "string" ? { at: placed(next, time), timed: time !== null } : null);
@@ -401,7 +418,6 @@ export function DayTimeBoxes({ id, name, field, value, invalid, placeholder, des
             ref={timePicks.ref}
             name={inputName(name, "time")}
             type="time"
-            className="w-input-date"
             value={time ?? ""}
             aria-label={timeLabel}
             aria-describedby={describedBy}
@@ -464,29 +480,11 @@ export function FollowUpControl({ id, name, field, value, invalid, placeholder, 
 }
 
 export function FixedOptionControl({ id, field, value, invalid, describedBy, onChange }: FieldControlProps<"fixedOption">) {
-  return (
-    <SegmentedControl
-      id={id}
-      label={field.label}
-      options={fixedValuesOf(field)}
-      value={asText(value)}
-      invalid={invalid}
-      describedBy={describedBy}
-      onChange={onChange}
-    />
-  );
+  return <SegmentedControl id={id} label={field.label} options={fixedValuesOf(field)} value={asText(value)} invalid={invalid} describedBy={describedBy} onChange={onChange} />;
 }
 
 export function CheckboxControl({ id, value, invalid, describedBy, onChange }: FieldControlProps<"checkbox">) {
-  return (
-    <Checkbox
-      id={id}
-      checked={value === true}
-      aria-invalid={invalid || undefined}
-      aria-describedby={describedBy}
-      onCheckedChange={(checked) => onChange(checked === true)}
-    />
-  );
+  return <Checkbox id={id} checked={value === true} aria-invalid={invalid || undefined} aria-describedby={describedBy} onCheckedChange={(checked) => onChange(checked === true)} />;
 }
 
 interface ContactInputProps extends FieldControlProps<"url" | "email" | "phone"> {
@@ -526,28 +524,49 @@ function ContactInput({ id, name, field, value, saved, invalid, placeholder, des
       data-slot="contact-input"
       className="flex min-w-0 items-center gap-inline max-md:gap-0 max-md:rounded-input max-md:border max-md:border-input max-md:transition-colors max-md:focus-within:border-ring max-md:focus-within:ring-3 max-md:focus-within:ring-ring/50 max-md:has-[[aria-invalid=true]]:border-destructive max-md:has-[[aria-invalid=true]]:ring-3 max-md:has-[[aria-invalid=true]]:ring-destructive/20 max-md:bg-field-fill"
     >
-      <LineInput
-        {...inputProps}
-        className={cn(
-          "min-w-0 flex-1 max-md:border-0 max-md:bg-transparent max-md:ring-0 max-md:focus-visible:ring-0 max-md:aria-invalid:ring-0",
-          short && linkText,
-        )}
-      />
+      <LineInput {...inputProps} className={cn("min-w-0 flex-1 max-md:border-0 max-md:bg-transparent max-md:ring-0 max-md:focus-visible:ring-0 max-md:aria-invalid:ring-0", short && linkText)} />
       {link?.href && <IconButton href={link.href} label={linkName(field.label, link.text)} tooltip={linkTooltip} icon={Icon} newTab={field.kind === "url"} data-field-action="" />}
     </div>
   );
 }
 
 export function UrlControl(props: FieldControlProps<"url">) {
-  return <ContactInput {...props} native={nativeInput.url} hint={copy.records.fields.urlPlaceholder} icon={ExternalLinkIcon} linkName={(label) => copy.records.fields.openLink(label)} linkTooltip={copy.records.fields.openLinkTooltip} />;
+  return (
+    <ContactInput
+      {...props}
+      native={nativeInput.url}
+      hint={copy.records.fields.urlPlaceholder}
+      icon={ExternalLinkIcon}
+      linkName={(label) => copy.records.fields.openLink(label)}
+      linkTooltip={copy.records.fields.openLinkTooltip}
+    />
+  );
 }
 
 export function EmailControl(props: FieldControlProps<"email">) {
-  return <ContactInput {...props} native={nativeInput.email} hint={copy.records.fields.emailPlaceholder} icon={MailIcon} linkName={(_, address) => copy.records.fields.emailLink(address)} linkTooltip={copy.records.fields.emailLinkTooltip} />;
+  return (
+    <ContactInput
+      {...props}
+      native={nativeInput.email}
+      hint={copy.records.fields.emailPlaceholder}
+      icon={MailIcon}
+      linkName={(_, address) => copy.records.fields.emailLink(address)}
+      linkTooltip={copy.records.fields.emailLinkTooltip}
+    />
+  );
 }
 
 export function PhoneControl(props: FieldControlProps<"phone">) {
-  return <ContactInput {...props} native={nativeInput.phone} hint={copy.records.fields.phonePlaceholder} icon={PhoneIcon} linkName={(_, number) => copy.records.fields.callLink(number)} linkTooltip={copy.records.fields.callLinkTooltip} />;
+  return (
+    <ContactInput
+      {...props}
+      native={nativeInput.phone}
+      hint={copy.records.fields.phonePlaceholder}
+      icon={PhoneIcon}
+      linkName={(_, number) => copy.records.fields.callLink(number)}
+      linkTooltip={copy.records.fields.callLinkTooltip}
+    />
+  );
 }
 
 export function SingleOptionControl(props: FieldControlProps<"singleOption">) {
@@ -576,15 +595,6 @@ function OptionControl({ id, field, value, placeholder, describedBy, required, o
 export function MultiOptionControl({ id, field, value, placeholder, describedBy, onChange }: FieldControlProps<"multiOption">) {
   const definition = useListDefinition(field.list);
   return (
-    <OptionPicker
-      definition={definition}
-      id={id}
-      label={field.label}
-      placeholder={placeholder}
-      describedBy={describedBy}
-      multiple
-      value={Array.isArray(value) ? value : []}
-      onChange={onChange}
-    />
+    <OptionPicker definition={definition} id={id} label={field.label} placeholder={placeholder} describedBy={describedBy} multiple value={Array.isArray(value) ? value : []} onChange={onChange} />
   );
 }

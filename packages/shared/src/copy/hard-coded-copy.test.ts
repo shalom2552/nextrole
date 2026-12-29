@@ -7,6 +7,7 @@ const allowed: { file: string; text: string; why: string }[] = [
   { file: "packages/shared/src/lists/filters.ts", text: "Date", why: "a field definition that only parses a filter day; its label is never shown" },
   { file: "apps/web/src/option-lists/PalettePicker.test.tsx", text: "Red", why: "a stored color name from the fake api's palette, not the accent color setting" },
   { file: "apps/web/src/applications/AppliedField.test.tsx", text: "Notifications", why: "Sonner's own label for its toast region, not the inbox title" },
+  { file: "apps/web/src/components/rich-text/links.ts", text: "noopener,noreferrer", why: "window.open feature names, never shown" },
   ...["Meta", "Control", "Shift"].map((text) => ({ file: "apps/web/src/lib/chord.ts", text, why: "aria-keyshortcuts key names from the ARIA spec, read by assistive tech, never shown" })),
 ];
 const isAllowed = (hit: Hit) => allowed.some((entry) => entry.file === hit.file && entry.text === hit.text);
@@ -189,13 +190,11 @@ const passThrough = new Set(["ConditionalExpression", "BinaryExpression", "Logic
 const comparisons = new Set(["===", "!==", "==", "!=", "in"]);
 const builtIns = /^(Error|TypeError|RangeError|RegExp|URL|URLSearchParams|Date)$/;
 
+const cssUnits = /\b(?:px|r?em|ms|deg|v[hw]|fr)\b/g;
 const looksLikeClasses = (s: string) => {
   if (/[.?!…:]$/.test(s.trim()) || /^[A-Z]/.test(s.trim())) return false;
   const tokens = s.trim().split(/\s+/);
-  return (
-    tokens.some((t) => /[-:[\]/]/.test(t) && /^[!a-z0-9\-:[\]/.@%()&>_*=#,~'"]+$/i.test(t) && !/[A-Z]/.test(t[0] ?? "")) &&
-    tokens.every((t) => /^[!a-z0-9\-:[\]/.@%()&>_*=#,~'"+]+$/.test(t))
-  );
+  return tokens.some((t) => /[-:[\]/]/.test(t) && /^[!a-z0-9\-:[\]/.@%()&>_*=#,~'"]+$/i.test(t) && !/[A-Z]/.test(t[0] ?? "")) && tokens.every((t) => /^[!a-z0-9\-:[\]/.@%()&>_*=#,~'"+]+$/.test(t));
 };
 const looksLikeCode = (s: string) =>
   !/[A-Za-z]/.test(s) ||
@@ -240,8 +239,7 @@ function scan(file: string, source: string): Hit[] {
     if (callee.type === "Import") return "import";
     if ((callee.type === "MemberExpression" || callee.type === "OptionalMemberExpression") && !callee.computed) {
       const object = sub(callee, "object");
-      const left =
-        object?.type === "Identifier" ? String(object.name) : object?.type === "MemberExpression" ? nameOf(sub(object, "property")) : "";
+      const left = object?.type === "Identifier" ? String(object.name) : object?.type === "MemberExpression" ? nameOf(sub(object, "property")) : "";
       const right = nameOf(sub(callee, "property"));
       return ["toast", "console", "changeLabel", "moveLabel"].includes(left) ? `${left}.${right}` : right;
     }
@@ -320,7 +318,14 @@ function scan(file: string, source: string): Hit[] {
     if (node.type === "JSXText") {
       const value = clean(String(node.value));
       if (/[A-Za-z]/.test(value)) {
-        add(node, stack.filter((p) => p.type === "JSXElement").map(tagKind).findLast(Boolean) ?? "label", value);
+        add(
+          node,
+          stack
+            .filter((p) => p.type === "JSXElement")
+            .map(tagKind)
+            .findLast(Boolean) ?? "label",
+          value,
+        );
       }
       return false;
     }
@@ -332,10 +337,8 @@ function scan(file: string, source: string): Hit[] {
       const value = node.type === "StringLiteral" ? String(node.value) : hasExpressions ? text(node).slice(1, -1) : (quasis[0] ?? "");
       const literal = hasExpressions ? (quasis[0] ?? "") + quasis.slice(1).join(" ") : value;
       const kind = classify(node, stack);
-      const code = hasExpressions
-        ? !/\s/.test(quasis.join("")) || looksLikeClasses(clean(literal)) || /^[/?&#=]|[=&]\$|\/\$/.test(value)
-        : looksLikeCode(clean(literal));
-      if (kind && !code && /[A-Za-z]{2}/.test(literal)) add(node, kind, value);
+      const code = hasExpressions ? !/\s/.test(quasis.join("")) || looksLikeClasses(clean(literal)) || /^[/?&#=]|[=&]\$|\/\$/.test(value) : looksLikeCode(clean(literal));
+      if (kind && !code && /[A-Za-z]{2}/.test(literal.replace(cssUnits, ""))) add(node, kind, value);
       stack.push(node);
       for (const expression of expressions) walkAll(expression, visit, stack);
       stack.pop();
@@ -396,8 +399,7 @@ function testLiterals(file: string, source: string, catalog: Set<string>): Hit[]
     let value: string | undefined;
     if (node.type === "StringLiteral") value = String(node.value);
     else if (node.type === "JSXText") value = clean(String(node.value));
-    else if (node.type === "TemplateLiteral" && (node.expressions as Node[]).length === 0)
-      value = (node.quasis as { value: { cooked?: string | null } }[])[0]?.value.cooked ?? undefined;
+    else if (node.type === "TemplateLiteral" && (node.expressions as Node[]).length === 0) value = (node.quasis as { value: { cooked?: string | null } }[])[0]?.value.cooked ?? undefined;
     else if (node.type === "RegExpLiteral") {
       const pattern = String(node.pattern)
         .replace(/^\^|\$$/g, "")
@@ -423,8 +425,7 @@ function catalogStyle(file: string, source: string): Hit[] {
   walkAll(parseFile(file, source), (node, stack) => {
     const parent = stack.at(-1);
     if (parent && (parent.source === node || (parent.type === "ObjectProperty" && parent.key === node))) return false;
-    const value =
-      node.type === "StringLiteral" ? String(node.value) : node.type === "TemplateElement" ? ((node.value as { cooked?: string | null }).cooked ?? "") : null;
+    const value = node.type === "StringLiteral" ? String(node.value) : node.type === "TemplateElement" ? ((node.value as { cooked?: string | null }).cooked ?? "") : null;
     if (value === null) return true;
     for (const [rule, pattern] of rules) if (pattern.test(value)) hits.push({ file, line: node.loc?.start.line ?? 0, kind: rule, text: value });
     return false;
@@ -476,9 +477,7 @@ describe("the scan finds", () => {
     expect(scan("apps/web/src/x/move.ts", `toast.error("Couldn't move the record.");`)).toMatchObject([{ kind: "toast", text: "Couldn't move the record." }]);
   });
   test("an api message", () => {
-    expect(scan("apps/api/src/x/routes.ts", `throw new Refusal(409, "That name is taken.");`)).toMatchObject([
-      { kind: "server message", text: "That name is taken." },
-    ]);
+    expect(scan("apps/api/src/x/routes.ts", `throw new Refusal(409, "That name is taken.");`)).toMatchObject([{ kind: "server message", text: "That name is taken." }]);
   });
   test("a template with values", () => {
     expect(texts("apps/web/src/x/count.ts", `const label = \`\${n} records selected\`;`)).toEqual([`\${n} records selected`]);
@@ -491,7 +490,8 @@ describe("the scan finds", () => {
     const source = `import { copy } from "@nextrole/shared";
       export const A = ({ kind }: { kind: "Ready" | "Done" }) =>
         kind === "Done" ? <div className="flex gap-2" data-state="open" role="status">{copy.common.save}</div> : null;
-      const routes = { "Big Name": 1, path: "/lists/$id" };`;
+      const routes = { "Big Name": 1, path: "/lists/$id" };
+      const pose = { translate: \`\${x}px \${y}px\` };`;
     expect(texts("apps/web/src/x/A.tsx", source)).toEqual([]);
   });
   test("a test that types out catalog text", () => {
@@ -518,22 +518,25 @@ describe("the scan finds", () => {
 describe("text lives in the catalog", () => {
   test("no user-facing text in source outside it", { timeout: 60_000 }, () => {
     const files = [...allFiles.filter((file) => !notSource.test(file) && !skipDir.test(file)), ...extraFiles];
-    const hits = files
-      .flatMap((file) => scan(file, read(file)))
-      .filter((hit) => !isAllowed(hit));
+    const hits = files.flatMap((file) => scan(file, read(file))).filter((hit) => !isAllowed(hit));
     judge("Text outside the catalog", hits);
   });
 
   test("no test types out catalog text", { timeout: 60_000 }, () => {
     const catalog = fixedCopy();
-    const hits = allFiles.filter((file) => /\.test\.tsx?$/.test(file) && !skipDir.test(file)).flatMap((file) => testLiterals(file, read(file), catalog))
+    const hits = allFiles
+      .filter((file) => /\.test\.tsx?$/.test(file) && !skipDir.test(file))
+      .flatMap((file) => testLiterals(file, read(file), catalog))
       .filter((hit) => !isAllowed(hit));
     judge("Tests that type out catalog text (use the key)", hits);
   });
 
   test("the catalog keeps the mechanical style rules", () => {
     const files = allFiles.filter((file) => file.startsWith(catalogDir) && !notSource.test(file));
-    judge("Catalog text that breaks a style rule", files.flatMap((file) => catalogStyle(file, read(file))));
+    judge(
+      "Catalog text that breaks a style rule",
+      files.flatMap((file) => catalogStyle(file, read(file))),
+    );
   });
 
   test("the page title and the installed app's name are the catalog's app name", () => {

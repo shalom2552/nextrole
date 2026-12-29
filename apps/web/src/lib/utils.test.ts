@@ -21,9 +21,7 @@ test("the merger knows exactly the type roles, spacing steps and sizes the token
 });
 
 test("a type role replaces the size, weight and leading before it", () => {
-  expect(cn("font-heading text-base leading-snug font-medium text-muted-foreground", "text-card-title")).toBe(
-    "font-heading text-muted-foreground text-card-title",
-  );
+  expect(cn("font-heading text-base leading-snug font-medium text-muted-foreground", "text-card-title")).toBe("font-heading text-muted-foreground text-card-title");
 });
 
 test("a size, weight or leading after a type role refines it", () => {

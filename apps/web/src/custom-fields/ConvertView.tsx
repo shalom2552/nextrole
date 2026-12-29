@@ -22,7 +22,6 @@ type ConvertViewProps = {
   fieldId: string;
 } & ({ kind: CustomFieldKind; fixed?: undefined } | { fixed: CustomFieldPatch; kind?: undefined });
 
-
 function patchFor(kind: CustomFieldKind | null, list: ListChoice | null, target: EntitySlug): CustomFieldPatch | null {
   if (!kind) return null;
   if (kind === "relation") return { kind, target, several: false };
@@ -138,10 +137,9 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
           </RowGroup>
         )}
         {preview.isPending && patch && <p className="text-body text-muted-foreground">{copy.fields.convert.checking}</p>}
-        {preview.isError && !preview.isFetching && (
-          <LoadError title={copy.fields.convert.checkError} error={preview.error} onRetry={() => void preview.refetch()} inline />
-        )}
-        {preview.isSuccess && count === 0 &&
+        {preview.isError && !preview.isFetching && <LoadError title={copy.fields.convert.checkError} error={preview.error} onRetry={() => void preview.refetch()} inline />}
+        {preview.isSuccess &&
+          count === 0 &&
           (outcome ? (
             <p className="text-body">{outcome}</p>
           ) : countsFailure ? (

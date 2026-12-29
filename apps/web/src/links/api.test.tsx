@@ -73,9 +73,7 @@ test("creating a link with a new Contact by name sends it in one request and ref
 
   await act(() => result.current.create.mutateAsync({ body: { contact: { name: "Grace" }, organization: { id: acme.id }, roleId: engineer.id }, name: "Grace" }));
 
-  expect(api.writes).toEqual([
-    { method: "POST", url: "/api/links/contact-organizations", body: { newContact: { name: "Grace" }, organizationId: acme.id, roleId: engineer.id } },
-  ]);
+  expect(api.writes).toEqual([{ method: "POST", url: "/api/links/contact-organizations", body: { newContact: { name: "Grace" }, organizationId: acme.id, roleId: engineer.id } }]);
   await waitFor(() => expect(titles(result.current.acmeLinks.data)).toEqual(["Grace"]));
   await waitFor(() => expect(result.current.contacts.data?.map((record) => record.values.name)).toEqual(["Ada", "Grace"]));
 });
@@ -86,9 +84,7 @@ test("a new link shows on both sides even when the refetch after it fails", asyn
   const { result } = renderHook(() => ({ ...useAdaLinks(), betaLinks: useLinks(link, { organization: beta.id }) }), { wrapper });
   await waitFor(() => expect(result.current.links.data).toHaveLength(2));
   await waitFor(() => expect(result.current.betaLinks.data).toEqual([]));
-  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
-    init?.method === "POST" ? api.fetch(url, init) : Promise.resolve(Response.json({ message: "The server is busy." }, { status: 500 })),
-  );
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method === "POST" ? api.fetch(url, init) : Promise.resolve(Response.json({ message: "The server is busy." }, { status: 500 }))));
 
   await act(() => result.current.create.mutateAsync({ body: { contact: { id: ada.id }, organization: { id: beta.id }, roleId: null }, name: "Ada" }));
 

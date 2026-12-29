@@ -1,9 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { SlidersHorizontalIcon } from "lucide-react";
-import { Slot } from "radix-ui";
 import { type ReactElement, type ReactNode, useState } from "react";
 import { InlineField } from "./InlineField";
-import { useDialogStack, useDialogView } from "./ResponsiveDialog";
 import {
   matchesName,
   PickerChoiceItem,
@@ -18,7 +16,7 @@ import {
   PickerRetry,
 } from "./picker/PickerMenu";
 import { PickerSearch } from "./picker/PickerSearch";
-import { PickerSurface, SheetBody, usePickerSheet } from "./picker/PickerSurface";
+import { type PickerClose, PickerSurface, usePickerSheet } from "./picker/PickerSurface";
 import { PickerTrigger } from "./picker/PickerTrigger";
 import { type LoadingQuery, loadFailure } from "../api/query-client";
 
@@ -49,6 +47,7 @@ interface ChoiceFieldProps<V extends string> {
   onSave: (value: V) => string | null | Promise<string | null>;
   onClear?: () => string | null | Promise<string | null>;
   error?: string;
+  describedBy?: string;
   display?: string;
   footer?: ChoiceFooter;
   search?: ChoiceSearch<V>;
@@ -65,6 +64,7 @@ export function ChoiceField<V extends string>({
   onSave,
   onClear,
   error,
+  describedBy,
   display,
   footer,
   search,
@@ -96,7 +96,7 @@ export function ChoiceField<V extends string>({
                 aria-label={label}
                 aria-expanded={open}
                 aria-invalid={control.invalid || undefined}
-                aria-describedby={control.describedBy}
+                aria-describedby={[describedBy, control.describedBy].filter(Boolean).join(" ") || undefined}
                 text={shown}
                 placeholder={unnamed && failure ? copy.optionLists.picker.notLoaded : placeholder}
                 loading={unnamed && pending}
@@ -122,17 +122,25 @@ interface ChoicePickerProps<V extends string> extends ChoiceViewProps<V> {
   align?: "start" | "end";
 }
 
+const fittedMenu = "w-max min-w-(--radix-popover-trigger-width) max-w-[min(var(--radix-popover-content-available-width),var(--spacing-picker-menu-max))]";
+
 export function ChoicePicker<V extends string>({ trigger, load, align, ...view }: ChoicePickerProps<V>) {
   const [open, setOpen] = useState(false);
   const { touch } = usePickerSheet();
-  const stack = useDialogStack();
-
-  if (touch && stack && !load?.pending && !load?.failure) {
-    return <Slot.Root onClick={() => stack.push({ title: view.label, content: <ChoiceView {...view} /> })}>{trigger(false)}</Slot.Root>;
-  }
+  const settled = !load?.pending && !load?.failure;
+  const fitsChoices = settled && !view.search && !view.footer;
   return (
-    <PickerSurface open={open} onOpenChange={setOpen} title={view.label} slot="option-picker" align={align} trigger={trigger(open)}>
-      {() => <ChoiceMenu {...view} touch={touch} load={load} close={() => setOpen(false)} />}
+    <PickerSurface
+      open={open}
+      onOpenChange={setOpen}
+      title={view.label}
+      slot="option-picker"
+      align={align}
+      dialogView={settled ? "list" : undefined}
+      className={fitsChoices ? fittedMenu : undefined}
+      trigger={trigger(open)}
+    >
+      {(_, close) => <ChoiceMenu {...view} touch={touch} load={load} close={close} />}
     </PickerSurface>
   );
 }
@@ -147,22 +155,13 @@ interface ChoiceViewProps<V extends string> {
   onPick: (value: V | null) => void;
 }
 
-function ChoiceView<V extends string>(props: ChoiceViewProps<V>) {
-  const view = useDialogView();
-  return (
-    <SheetBody slot="option-picker">
-      <ChoiceMenu {...props} touch close={view.close} />
-    </SheetBody>
-  );
-}
-
 interface ChoiceMenuProps<V extends string> extends ChoiceViewProps<V> {
   touch: boolean;
   load?: ChoiceLoad | undefined;
-  close: () => void;
+  close: PickerClose;
 }
 
-function ChoiceMenu<V extends string>({ label, value, choices, footer, search, clearable, touch, load, close, onPick }: ChoiceMenuProps<V>) {
+export function ChoiceMenu<V extends string>({ label, value, choices, footer, search, clearable, touch, load, close, onPick }: ChoiceMenuProps<V>) {
   const [typed, setTyped] = useState("");
   const name = typed.trim();
   const known = !load?.pending && !load?.failure;
@@ -196,25 +195,14 @@ function ChoiceMenu<V extends string>({ label, value, choices, footer, search, c
           >
             {choice.detail && (
               <>
-                <span className="shrink-0">{choice.label}</span>{" "}
-                <span className="min-w-0 truncate text-muted-foreground">{choice.detail}</span>
+                <span className="shrink-0">{choice.label}</span> <span className="min-w-0 truncate text-muted-foreground">{choice.detail}</span>
               </>
             )}
           </PickerChoiceItem>
         ))}
         {canCreate && <PickerCreateItem label={create.label(name)} touch={touch} onSelect={() => pick(create.value(name))} />}
       </PickerList>
-      {footer && (
-        <PickerFooterAction
-          label={footer.label}
-          icon={SlidersHorizontalIcon}
-          touch={touch}
-          onSelect={() => {
-            close();
-            footer.onSelect();
-          }}
-        />
-      )}
+      {footer && <PickerFooterAction label={footer.label} icon={SlidersHorizontalIcon} touch={touch} onSelect={() => close(footer.onSelect)} />}
     </PickerCommand>
   );
 }

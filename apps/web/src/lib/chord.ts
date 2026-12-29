@@ -3,6 +3,7 @@ import { copy } from "@nextrole/shared";
 export interface Chord {
   key: string;
   mod?: true;
+  ctrl?: true;
   shift?: true;
 }
 
@@ -16,14 +17,14 @@ const keyNames: Record<string, string> = {
 };
 
 export function ariaKeys(chord: Chord, mac: boolean): string {
-  return [...(chord.mod ? [mac ? "Meta" : "Control"] : []), ...(chord.shift ? ["Shift"] : []), chord.key.toUpperCase()].join("+");
+  return [...(chord.mod ? [mac ? "Meta" : "Control"] : []), ...(chord.ctrl ? ["Control"] : []), ...(chord.shift ? ["Shift"] : []), chord.key.toUpperCase()].join("+");
 }
 
 export function chordParts(chord: Chord, mac: boolean): string[] {
   const words = copy.app.commands.keys;
   const key = keyNames[chord.key] ?? chord.key.toUpperCase();
-  if (mac) return [...(chord.shift ? [words.macShift] : []), ...(chord.mod ? [words.command] : []), key];
-  return [...(chord.mod ? [words.ctrl] : []), ...(chord.shift ? [words.shift] : []), key];
+  if (mac) return [...(chord.ctrl ? [words.macCtrl] : []), ...(chord.shift ? [words.macShift] : []), ...(chord.mod ? [words.command] : []), key];
+  return [...(chord.mod || chord.ctrl ? [words.ctrl] : []), ...(chord.shift ? [words.shift] : []), key];
 }
 
 const latinLetter = /^[a-z]$/;
@@ -39,6 +40,7 @@ function pressedKey(event: KeyboardEvent): string {
 export function matchesChord(event: KeyboardEvent, chord: Chord): boolean {
   if (event.altKey || pressedKey(event) !== chord.key) return false;
   const shiftMatches = event.shiftKey === Boolean(chord.shift);
+  if (chord.ctrl) return event.ctrlKey && !event.metaKey && shiftMatches;
   if (chord.mod) return (event.ctrlKey || event.metaKey) && shiftMatches;
   return !event.ctrlKey && !event.metaKey && (shiftMatches || !latinLetter.test(chord.key));
 }

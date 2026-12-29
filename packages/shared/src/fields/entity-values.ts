@@ -4,6 +4,7 @@ import type { OptionListDefinition } from "../option-lists/definition.js";
 import { isBuiltInList, optionListDefinition } from "../option-lists/registry.js";
 import { type FieldsResult, failFields, isRecord } from "../parse.js";
 import type { EntitySlug } from "../registry.js";
+import { dayTimeAt, holdsDayTime } from "./day-time.js";
 import { emptyFieldValue, hasStartingValue, isEmptyValue, parseFieldValue } from "./values.js";
 
 export type EntityValues = Record<string, unknown>;
@@ -27,6 +28,7 @@ export interface EntityRecord {
 export interface RecordHit {
   type: string;
   record: EntityRecord;
+  named: boolean;
 }
 
 export function withImplied(type: EntityType, values: EntityValues): EntityValues {
@@ -78,7 +80,8 @@ export function recordIdentity(type: EntityType, record: Pick<EntityRecord, "val
   const value = field && record.values[field.key];
   const subtitle = field && !isEmptyValue(value) ? { field, value } : null;
   const ownText = subtitle && subtitle.field.kind !== "singleOption" && subtitle.field.kind !== "multiOption" && typeof subtitle.value === "string" ? subtitle.value : "";
-  const tail = type.subtitleField === undefined ? "" : record.subtitleText !== undefined ? (record.subtitleText ?? "") : ownText;
+  const dated = field?.kind === "date" || field?.kind === "reminder";
+  const tail = type.subtitleField === undefined || dated ? "" : record.subtitleText !== undefined ? (record.subtitleText ?? "") : ownText;
   return { title, subtitle, oneLine: tail ? `${title}${copy.common.separator}${tail}` : title };
 }
 
@@ -114,6 +117,17 @@ export function linkRuleErrors(type: EntityType, values: EntityValues, sent?: En
   return Object.fromEntries(at.map((key) => [key, rule.message]));
 }
 
+const instantOf = (field: FieldDefinition, value: unknown) => Date.parse((holdsDayTime(field) ? dayTimeAt(value) : typeof value === "string" ? value : null) ?? "");
+
+export function endBeforeStartErrors(type: EntityType, values: EntityValues): Record<string, string> {
+  const start = type.fields.find((field) => field.role === "start");
+  const end = type.fields.find((field) => field.role === "end");
+  if (!start || !end) return {};
+  const from = instantOf(start, values[start.key]);
+  const to = instantOf(end, values[end.key]);
+  return Number.isNaN(from) || Number.isNaN(to) || to > from ? {} : { [end.key]: copy.server.records.endAfterStartError(end.label, start.label) };
+}
+
 export type EntityWriteMode = "create" | "update";
 
 export function parseEntityValues(type: EntityType, input: unknown, mode: EntityWriteMode): FieldsResult<EntityValues> {
@@ -135,12 +149,7 @@ interface ParsedFields {
   errors: Record<string, string>;
 }
 
-export function parseFields(
-  fields: readonly FieldDefinition[],
-  input: Record<string, unknown>,
-  mode: EntityWriteMode,
-  required: (field: FieldDefinition) => boolean,
-): ParsedFields {
+export function parseFields(fields: readonly FieldDefinition[], input: Record<string, unknown>, mode: EntityWriteMode, required: (field: FieldDefinition) => boolean): ParsedFields {
   const value: EntityValues = {};
   const errors: Record<string, string> = {};
   for (const field of fields) {

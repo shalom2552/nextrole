@@ -1,6 +1,7 @@
 import { focusLostOrOnToast, focusPastToast } from "@/lib/focus-lost";
 import { nearestTarget } from "../components/focus-handoff";
-import { motionIsReduced } from "../settings/motion";
+import { slideHeightFrom } from "../components/height-motion";
+import { canMove, startOnNextFrame, timing } from "../settings/motion";
 
 export interface ListRow<Item> {
   key: string;
@@ -31,27 +32,7 @@ export function nextRows<Item>(previous: readonly ListRow<Item>[], shown: readon
   return { rows, moves: { entering: rows.filter((row) => !row.leaving && !was.has(row.key)).map((row) => row.key), leaving } };
 }
 
-export const canMove = (element: Element) => typeof element.animate === "function" && !motionIsReduced();
-
-export function timing() {
-  const root = getComputedStyle(document.documentElement);
-  return {
-    fade: Number.parseFloat(root.getPropertyValue("--duration-quick")) || 0,
-    collapse: Number.parseFloat(root.getPropertyValue("--duration-surface")) || 0,
-    easing: root.getPropertyValue("--ease-out").trim() || "ease-out",
-  };
-}
-
-function play(element: Element, keyframes: Keyframe[] | PropertyIndexedKeyframes, options: KeyframeAnimationOptions): Animation {
-  const moving = element.animate(keyframes, options);
-  moving.ready.then(
-    () => {
-      if (moving.playState === "running") moving.startTime = performance.now();
-    },
-    () => {},
-  );
-  return moving;
-}
+const play = (element: Element, keyframes: Keyframe[] | PropertyIndexedKeyframes, options: KeyframeAnimationOptions) => startOnNextFrame(element.animate(keyframes, options));
 
 function clipWhile(element: HTMLElement, moving: Animation) {
   element.style.overflow = "clip";
@@ -110,9 +91,8 @@ export function enter(row: HTMLElement, { expand, afterLeave }: { expand: boolea
 }
 
 export function resize(box: HTMLElement, from: number) {
-  const { fade, collapse, easing } = timing();
-  const to = box.getBoundingClientRect().height;
-  if (Math.abs(to - from) >= 1) clipWhile(box, play(box, { height: [`${from}px`, `${to}px`] }, { duration: collapse, easing }));
+  const { fade, easing } = timing();
+  slideHeightFrom(box, from);
   const shown = box.firstElementChild;
   if (shown) play(shown, { opacity: [0, 1] }, { duration: fade, easing, fill: "backwards" });
 }

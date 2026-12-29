@@ -1,5 +1,7 @@
 import { copy } from "../copy/index.js";
+import { weekDays } from "../days.js";
 import { notificationToggleKeys, notificationToggles } from "../notifications/registry.js";
+import { goalSettings } from "../goals/goals.js";
 import { colorSwitchLists, type OptionListColorKey, optionListColorKey } from "../option-lists/registry.js";
 import { type FieldsResult, failFields, isRecord } from "../parse.js";
 import { type SettingDefinitions, type SettingsOf, type SettingsPatchOf, defineSettings } from "./define.js";
@@ -76,19 +78,56 @@ const generalSettings = defineSettings({
   },
 });
 
+const everyWeekday: readonly number[] = Array.from({ length: weekDays }, (_, day) => day);
+
 const notificationTimes = defineSettings({
-  digestTime: { kind: "time", label: notifications.digestTime.label, default: "08:30" },
+  digestTime: { kind: "time", ...notifications.digestTime, default: "08:30" },
+  digestDays: { kind: "weekdays", ...notifications.digestDays, default: everyWeekday },
   reminderLead: {
-    kind: "select",
+    kind: "lead",
     label: notifications.reminderLead.label,
-    description: notifications.reminderLead.description,
+    default: 60,
+  },
+});
+
+const calendar = copy.app.settings.calendar;
+
+const calendarSettings = defineSettings({
+  calendarView: {
+    kind: "select",
+    label: calendar.calendarView.label,
+    description: calendar.calendarView.description,
     options: [
-      { value: "15", label: notifications.reminderLead.minutes15 },
-      { value: "30", label: notifications.reminderLead.minutes30 },
-      { value: "60", label: notifications.reminderLead.hour1 },
-      { value: "1440", label: notifications.reminderLead.day1 },
+      { value: "day", label: calendar.calendarView.day },
+      { value: "week", label: calendar.calendarView.week },
+      { value: "month", label: calendar.calendarView.month },
+      { value: "list", label: calendar.calendarView.list },
     ],
-    default: "60",
+    default: "week",
+  },
+  weekStart: {
+    kind: "select",
+    label: calendar.weekStart.label,
+    description: calendar.weekStart.description,
+    options: [
+      { value: "sunday", label: calendar.weekStart.sunday },
+      { value: "monday", label: calendar.weekStart.monday },
+    ],
+    default: "monday",
+  },
+  calendarFrom: { kind: "time", label: calendar.calendarFrom.label, description: calendar.calendarFrom.description, default: "08:00" },
+  calendarTo: { kind: "time", label: calendar.calendarTo.label, description: calendar.calendarTo.description, default: "22:00" },
+  calendarSnap: {
+    kind: "select",
+    label: calendar.calendarSnap.label,
+    description: calendar.calendarSnap.description,
+    options: [
+      { value: "5", label: calendar.calendarSnap.minutes5 },
+      { value: "10", label: calendar.calendarSnap.minutes10 },
+      { value: "15", label: calendar.calendarSnap.minutes15 },
+      { value: "30", label: calendar.calendarSnap.minutes30 },
+    ],
+    default: "15",
   },
 });
 
@@ -96,16 +135,24 @@ export const optionListColorSettings = Object.fromEntries(
   colorSwitchLists.map((list) => [optionListColorKey(list.slug), { kind: "boolean", label: copy.app.settings.listColor(list.title), default: false }]),
 ) as { [K in OptionListColorKey]: BooleanSetting };
 
-export type KindSettings = SettingsOf<typeof generalSettings & typeof notificationTimes>;
+export type KindSettings = SettingsOf<typeof generalSettings & typeof notificationTimes & typeof calendarSettings>;
 
-export const settingDefinitions = defineSettings({ ...generalSettings, ...optionListColorSettings, ...notificationToggles, ...notificationTimes });
+export const settingDefinitions = defineSettings({ ...generalSettings, ...optionListColorSettings, ...notificationToggles, ...notificationTimes, ...calendarSettings, ...goalSettings });
 
-export const notificationTimeKeys = Object.keys(notificationTimes) as [keyof typeof notificationTimes, ...(keyof typeof notificationTimes)[]];
-
-export const notificationSettingKeys = [...notificationToggleKeys, ...notificationTimeKeys];
+export const notificationSettingKeys = [...notificationToggleKeys, ...(Object.keys(notificationTimes) as (keyof typeof notificationTimes)[])];
 
 export type Settings = SettingsOf<typeof settingDefinitions>;
 export type SettingsPatch = SettingsPatchOf<typeof settingDefinitions>;
 export type SettingKey = keyof Settings & string;
 
 export const settingDefaults = Object.fromEntries(Object.entries(settingDefinitions).map(([key, definition]) => [key, definition.default])) as Settings;
+
+export const calendarSettingKeys = Object.keys(calendarSettings) as [keyof typeof calendarSettings, ...(keyof typeof calendarSettings)[]];
+
+const calendarHours: readonly string[] = ["calendarFrom", "calendarTo"] satisfies SettingKey[];
+
+export function settingsPairErrors(settings: Settings, patched: readonly string[]): Record<string, string> {
+  const named = calendarHours.filter((key) => patched.includes(key));
+  if (named.length === 0 || settings.calendarTo > settings.calendarFrom) return {};
+  return Object.fromEntries(named.map((key) => [key, calendar.endsAfterStarts]));
+}

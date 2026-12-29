@@ -12,7 +12,7 @@ import { recentInteractionsPath, useLogInteraction } from "../../interactions/ap
 import { answerEmpty } from "../../notifications/fake-api";
 import { testId, testPalette } from "../../option-lists/fake-api";
 import { UndoProvider } from "../../undo/undo";
-import { drawWidgetsWide } from "../fake-api";
+import { drawWidgetsWide, soleCard } from "../fake-api";
 import { widgetKinds } from "../kinds";
 import { WidgetFrame } from "../WidgetFrame";
 import recentInteractions from "./recent-interactions";
@@ -71,7 +71,7 @@ function renderWidgets(interactions: EntityRecord[], widgets: Widget[], { answer
     <>
       {withLog && <LogMessage />}
       {widgets.map((one) => (
-        <WidgetFrame key={one.id} shown={{ widget: one, kind: recentInteractions, title: recentInteractions.words.title }} />
+        <WidgetFrame menu={soleCard} key={one.id} shown={{ widget: one, kind: recentInteractions, title: recentInteractions.words.title }} />
       ))}
     </>
   );
@@ -155,8 +155,8 @@ test("the gear offers Show 5, 10 and 20 Interactions and saves the pick", async 
 
   fireEvent.click(await screen.findByRole("button", { name: copy.dashboard.settings(words.title) }));
   const menu = await screen.findByRole("dialog", { name: copy.dashboard.settings(words.title) });
-  const show = within(within(menu).getByRole("group", { name: copy.dashboard.show })).getAllByRole("option");
-  expect(show.map((option) => option.textContent)).toEqual([5, 10, 20].map(words.shown));
+  const show = within(within(menu).getByRole("radiogroup", { name: copy.dashboard.show })).getAllByRole("radio");
+  expect(show.map((option) => option.textContent)).toEqual(["5", "10", "20"]);
   fireEvent.click(show[2] as HTMLElement);
 
   await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { options: { id: testId(1), options: { show: 20 } } } }]));
@@ -170,7 +170,11 @@ test("with nothing logged, or only planned ones, it says how Interactions get he
   expect(within(box).getByText(words.empty.description)).toBeDefined();
   const add = within(box).getByRole("link", { name: newLabel(interactionType) });
   expect(within(bodyOf(box)).getAllByRole("link")).toEqual([add]);
-  expect(within(box).getByRole("link", { name: words.open(words.title) }).getAttribute("href")).toBe(listPath(interactionType));
+  expect(
+    within(box)
+      .getByRole("link", { name: words.open(words.title) })
+      .getAttribute("href"),
+  ).toBe(listPath(interactionType));
   expect(add.getAttribute("href")).toBe(newPath(interactionType));
 });
 

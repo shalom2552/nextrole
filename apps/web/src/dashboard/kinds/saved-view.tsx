@@ -2,18 +2,20 @@ import {
   allViewKey,
   cardSetup,
   copy,
+  dayGroupLabel,
   type EntityRecord,
   type EntitySlug,
   type EntityType,
   entityTitle,
   entityTypeOf,
   groupHidesColumn,
+  groupingFor,
   type ListContext,
   type ListField,
   type ListState,
+  linkedRecordsOf,
   listDefinitionOf,
   listFieldsOf,
-  monthLabel,
   type OptionListDefinition,
   type OptionListRef,
   optionListRefsIn,
@@ -26,13 +28,13 @@ import {
   viewTitle,
   visibleFields,
 } from "@nextrole/shared";
-import { KanbanSquareIcon, ListFilterIcon, TableIcon } from "lucide-react";
+import { ListFilterIcon } from "lucide-react";
 import { type ReactNode, useCallback, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { allLoaded, isGone, type LoadingQuery, settledQuery } from "../../api/query-client";
-import { pipelinePath } from "../../applications/PipelinePage";
+import { useDoneRule } from "../../api/pending-ticks";
 import { DataTable } from "../../components/DataTable";
 import { GroupBand } from "../../components/GroupBand";
 import { SkeletonLines } from "../../components/SkeletonLines";
@@ -41,19 +43,24 @@ import { Loaded } from "../../components/LoadError";
 import { useResolvedType } from "../../custom-fields/api";
 import { OptionSources } from "../../entities/fields/cells";
 import { entityLooks } from "../../entities/look";
+import { webEntityParts } from "../../entities/parts";
 import { listPath, recordPath } from "../../entities/paths";
 import { useBelow } from "../../hooks/use-below";
 import { useReaches } from "../../hooks/use-main-reaches";
 import { useToday } from "../../hooks/use-today";
 import { boardColumns, movedCut } from "../../lists/board-columns";
 import { EntityKanban } from "../../lists/EntityKanban";
+import { AddedRows, useKeptPlaces } from "../../lists/kept-places";
 import { entityColumns, optionSourceOf, rowDays, tableGroups } from "../../lists/entity-columns";
+import { useTableCellEdit } from "../../lists/table-cell-edit";
 import { useCardMoves } from "../../lists/use-card-moves";
 import { useListOptions } from "../../lists/use-list-data";
+import { viewTypeIcons } from "../../lists/ViewTypeSwitch";
 import { useListDefinitionOf, useOptionLists } from "../../option-lists/api";
 import { useOptionColors } from "../../option-lists/colors";
-import { useEverySavedView, useViewCut } from "../../views/api";
-import { defineWidgetKind, type WidgetBodyProps, type WidgetChoiceGroup, type WidgetOptionValues, type WidgetPickOption } from "../kind";
+import { type ViewOf, viewOpening } from "../../views/opening";
+import { useEverySavedView, useViewCut, useViewCutTicksForgotten } from "../../views/api";
+import { defineWidgetKind, type WidgetBodyProps, type WidgetChoiceGroup } from "../kind";
 import { showOption } from "../show";
 import { OpenButton } from "../OpenButton";
 import { WidgetEmpty } from "../WidgetEmpty";
@@ -68,18 +75,11 @@ interface ViewOptions extends Record<string, unknown> {
   show: number;
 }
 
-const builtInPaths: Readonly<Record<string, string>> = { pipeline: pipelinePath };
-
 const isBoard = (view: SavedView) => viewState(view).viewType === "kanban";
 
-const viewIcon = (view: SavedView) => (isBoard(view) ? KanbanSquareIcon : TableIcon);
+const viewIcon = (view: SavedView) => viewTypeIcons[viewState(view).viewType];
 
-interface Found {
-  view: SavedView;
-  type: EntityType;
-}
-
-function useSavedView(id: string | null): Found | null | undefined {
+function useSavedView(id: string | null): ViewOf | null | undefined {
   const every = useEverySavedView();
   return useMemo(() => {
     if (id === null) return null;
@@ -92,6 +92,8 @@ function useSavedView(id: string | null): Found | null | undefined {
   }, [id, every.data]);
 }
 
+const allLast = (views: readonly SavedView[]) => [...views.filter((view) => view.key !== allViewKey), ...views.filter((view) => view.key === allViewKey)];
+
 function useViewChoices(): LoadingQuery<WidgetChoiceGroup<string | null>[]> {
   const every = useEverySavedView();
   const data = useMemo(
@@ -99,7 +101,7 @@ function useViewChoices(): LoadingQuery<WidgetChoiceGroup<string | null>[]> {
       every.data?.map(({ type, views }) => ({
         key: type.slug,
         heading: type.labels.title.many,
-        choices: views.map((view) => ({ value: view.id, label: viewTitle(view), ...(isBoard(view) && { icon: KanbanSquareIcon }) })),
+        choices: allLast(views).map((view) => ({ value: view.id, label: viewTitle(view), icon: viewIcon(view) })),
         empty: { label: words.saveOne(type.labels.title.many), to: listPath(type) },
       })),
     [every.data],
@@ -107,29 +109,17 @@ function useViewChoices(): LoadingQuery<WidgetChoiceGroup<string | null>[]> {
   return { ...every, data };
 }
 
-function opening({ view, type }: Found) {
-  if (view.key === allViewKey) return { to: listPath(type), place: type.labels.title.many };
-  const path = view.key === null ? undefined : builtInPaths[view.key];
-  if (path) return { to: path, place: view.name };
-  return { to: listPath(type), search: { view: view.id }, place: type.labels.title.many };
-}
-
 function OpenView({ title, options: { view, show } }: WidgetBodyProps<ViewOptions>) {
   const found = useSavedView(view);
   const cut = useViewCut(view, show);
   if (!found || isGone(cut.error)) return null;
-  const { to, search, place } = opening(found);
+  const { to, search, place } = viewOpening(found);
   return <OpenButton title={title} words={words} to={to} search={search} where={place} />;
 }
 
 function useViewIcon({ view }: ViewOptions) {
   const found = useSavedView(view);
   return found ? viewIcon(found.view) : undefined;
-}
-
-function useShowWords(options: WidgetOptionValues) {
-  const found = useSavedView(typeof options.view === "string" ? options.view : null);
-  return found && isBoard(found.view) ? (value: unknown) => words.shownCards(Number(value)) : undefined;
 }
 
 function SavedViewBody({ options: { view, show }, openMenu }: WidgetBodyProps<ViewOptions>) {
@@ -141,11 +131,7 @@ function SavedViewBody({ options: { view, show }, openMenu }: WidgetBodyProps<Vi
   const looks = useMemo(() => ({ definitionOf, colorOf }), [definitionOf, colorOf]);
   return (
     <div ref={box} data-slot="saved-view" className="flex min-w-0 flex-col">
-      {view === null ? (
-        <Choose state={words.noView} action={words.choose} openMenu={openMenu} />
-      ) : (
-        <ViewRows id={view} show={show} narrow={narrow} looks={looks} openMenu={openMenu} />
-      )}
+      {view === null ? <Choose state={words.noView} action={words.choose} openMenu={openMenu} /> : <ViewRows id={view} show={show} narrow={narrow} looks={looks} openMenu={openMenu} />}
     </div>
   );
 }
@@ -158,7 +144,7 @@ interface ChooseProps {
 
 function Choose({ state, action, openMenu }: ChooseProps) {
   return (
-    <WidgetEmpty title={state.title} description={state.description}>
+    <WidgetEmpty title={state.title} description={state.description} setup>
       <Button variant="outline" onClick={() => openMenu("view")}>
         <ListFilterIcon />
         {action}
@@ -178,6 +164,7 @@ interface ViewRowsProps {
 function ViewRows({ id, show, narrow, looks, openMenu }: ViewRowsProps) {
   const found = useSavedView(id);
   const cut = useViewCut(id, show);
+  useViewCutTicksForgotten();
   const shown = found?.view ?? cut.data?.view;
   const board = shown !== undefined && isBoard(shown);
   const keep = useKeepHeight();
@@ -199,8 +186,6 @@ function ViewRows({ id, show, narrow, looks, openMenu }: ViewRowsProps) {
 }
 
 const rowId = (record: EntityRecord) => record.id;
-
-const noLinked: ListContext["linked"] = () => [];
 
 interface Looks {
   definitionOf: (list: OptionListRef) => OptionListDefinition;
@@ -231,9 +216,9 @@ function cardsOf(type: EntityType, resolved: ResolvedEntityType, fields: readonl
   return { field, cards: shownCardFields(state.cardFields, setup), own: setup.own };
 }
 
-function bandWords(groups: ViewCut["groups"], field: ListField | undefined): ViewCut["groups"] {
+function bandWords(groups: ViewCut["groups"], field: ListField | undefined, today: string): ViewCut["groups"] {
   if (!field?.grouping?.byTime) return groups;
-  return groups.map((group) => (group.key === null ? group : { ...group, label: monthLabel(group.key) }));
+  return groups.map((group) => (group.key === null ? group : { ...group, label: dayGroupLabel(group.key, today) }));
 }
 
 function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: CutRowsProps) {
@@ -244,12 +229,12 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
   const fields = useMemo(() => listFieldsOf(resolved), [resolved]);
   const board = useMemo(() => cardsOf(type, resolved, fields, state), [type, resolved, fields, state]);
   const shownFields = useMemo(() => visibleFields(state.columns, fields), [state.columns, fields]);
-  const listed = useMemo(
-    () => (board ? fields.filter((field) => field === board.field || board.cards.includes(field.key)) : shownFields),
-    [board, fields, shownFields],
-  );
+  const listed = useMemo(() => (board ? fields.filter((field) => field === board.field || board.cards.includes(field.key)) : shownFields), [board, fields, shownFields]);
   const refs = useMemo(() => optionListRefsIn(listed.map(({ field }) => field)), [listed]);
-  const lists = useOptionLists(useMemo(() => refs.map(listDefinitionOf), [refs]), { refetchOnMount: false });
+  const lists = useOptionLists(
+    useMemo(() => refs.map(listDefinitionOf), [refs]),
+    { refetchOnMount: false },
+  );
   const options = useListOptions(
     refs,
     lists.map((list) => list.data),
@@ -257,27 +242,66 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
   const loaded = allLoaded<unknown>([definitions, ...lists]);
   const optionSource = useMemo(() => optionSourceOf(options, definitionOf, colorOf), [options, definitionOf, colorOf]);
   const groupField = useMemo(() => fields.find((field) => field.key === state.group), [fields, state.group]);
-  const groups = useMemo(() => tableGroups(bandWords(cut.groups, groupField), colorOf), [cut.groups, groupField, colorOf]);
-  const columns = useMemo(() => entityColumns(resolved, fields, shownFields.map((field) => field.key), today), [resolved, fields, shownFields, today]);
-  const context = useMemo(() => ({ options, linked: noLinked }), [options]);
-  const days = useMemo(() => rowDays(fields, [state.sort.field, state.group], context, today), [fields, state.sort.field, state.group, context, today]);
-  const groupedBy = useMemo(() => groupHidesColumn(fields, state.group), [fields, state.group]);
+  const sent = useMemo(() => cut.groups.flatMap((group) => group.rows), [cut.groups]);
+  const context = useMemo(() => ({ options, linked: linkedRecordsOf(sent) }), [options, sent]);
+  const name = useCallback((record: EntityRecord) => entityTitle(resolved, record), [resolved]);
+  const tableEdit = useTableCellEdit({ type: resolved, builtIn: type, fields, state, context, today, name, definitionOf, records: sent, enabled: !narrow && !board });
+  const edited = useMemo(() => new Map(tableEdit.records?.map((record) => [record.id, record])), [tableEdit.records]);
+  const banded = useMemo(
+    () => tableGroups(bandWords(cut.groups, groupField, today), colorOf).map((group) => ({ ...group, rows: group.rows.map((row) => edited.get(row.id) ?? row) })),
+    [cut.groups, groupField, today, colorOf, edited],
+  );
+  const kept = useKeptPlaces(banded, rowId, JSON.stringify(state), tableEdit.editingRow);
+  const groups = kept.groups ?? banded;
+  const columns = useMemo(
+    () =>
+      entityColumns(
+        resolved,
+        fields,
+        shownFields.map((field) => field.key),
+        today,
+      ),
+    [resolved, fields, shownFields, today],
+  );
+  const days = useMemo(() => rowDays(fields, state.viewType === "calendar" ? [state.calendarField] : [state.sort.field, state.group], context, today), [fields, state, context, today]);
+  const groupedBy = useMemo(() => (state.viewType === "calendar" ? null : groupHidesColumn(fields, state.group)), [fields, state.viewType, state.group]);
   const rowLink = useCallback((record: EntityRecord) => recordPath(type, record.id), [type]);
-  const shown = useMemo(() => new Set(cut.groups.flatMap((group) => group.rows.map(rowId))).size, [cut.groups]);
+  const shown = useMemo(() => new Set(sent.map(rowId)).size, [sent]);
   const plural = type.labels.title.many;
+  const part = webEntityParts[type.slug as EntitySlug];
+  const done = useDoneRule(type);
   const narrowed = state.filters.length > 0 || state.search.trim() !== "";
+  const addRow = part?.addRow ? <AddedRows onAdded={kept.onAdded}>{part.addRow()}</AddedRows> : undefined;
+  const empty =
+    cut.total === 0 && !narrowed ? (
+      <WidgetEmpty title={copy.lists.empty.none(plural)} description={copy.lists.empty.noneBody(plural)} adds={type} />
+    ) : cut.matched === 0 ? (
+      <WidgetEmpty {...words.noMatches(type.labels.sentence.many, viewTitle(cut.view))} />
+    ) : null;
 
   return (
     <Loaded query={loaded} title={words.loadError} loading={loading}>
       {() => (
         <div ref={keep} className="flex min-w-0 flex-col">
-          {cut.total === 0 && !narrowed ? (
-            <WidgetEmpty title={copy.lists.empty.none(plural)} description={copy.lists.empty.noneBody(plural)} adds={type} />
-          ) : cut.matched === 0 ? (
-            <WidgetEmpty {...words.noMatches(type.labels.sentence.many, viewTitle(cut.view))} />
+          {board && addRow}
+          {empty && (board || !addRow) ? (
+            empty
           ) : board ? (
             <OptionSources value={optionSource}>
-              <CutBoard type={type} resolved={resolved} fields={fields} board={board} cut={cut} answeredAt={answeredAt} show={show} context={context} looks={looks} rowLink={rowLink} />
+              <CutBoard
+                type={type}
+                resolved={resolved}
+                fields={fields}
+                board={board}
+                cut={cut}
+                answeredAt={answeredAt}
+                show={show}
+                context={context}
+                looks={looks}
+                rowLink={rowLink}
+                lead={part?.rowLead}
+                done={done}
+              />
             </OptionSources>
           ) : (
             <OptionSources value={optionSource}>
@@ -287,12 +311,17 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
                 rowId={rowId}
                 rowLink={rowLink}
                 errorTitle={words.loadError}
-                empty={null}
+                empty={empty}
                 groupedBy={groupedBy}
                 days={days}
                 stacked={narrow}
                 windowed={false}
+                lead={part?.rowLead}
+                done={done}
+                addRow={addRow}
+                cellEdit={tableEdit.cellEdit}
               />
+              {tableEdit.dialog}
               <WidgetMore shown={shown} total={cut.matched} />
             </OptionSources>
           )}
@@ -313,26 +342,28 @@ interface CutBoardProps {
   context: ListContext;
   looks: Looks;
   rowLink: (record: EntityRecord) => string;
+  lead: ((record: EntityRecord) => ReactNode) | undefined;
+  done: ((record: EntityRecord) => boolean) | undefined;
 }
 
 const turns = { previous: words.previousColumn, next: words.nextColumn };
 
-function CutBoard({ type, resolved, fields, board: { field, cards, own }, cut, answeredAt, show, context, looks: { definitionOf, colorOf }, rowLink }: CutBoardProps) {
+function CutBoard({ type, resolved, fields, board: { field, cards, own }, cut, answeredAt, show, context, looks: { definitionOf, colorOf }, rowLink, lead, done }: CutBoardProps) {
   const today = useToday();
   const { state } = cut;
   const sent = useMemo(() => cut.groups.flatMap((group) => group.rows), [cut.groups]);
   const moves = useCardMoves(type, sent, answeredAt);
   const moved = useMemo(() => new Map((moves.records ?? []).flatMap((record, at) => (record === sent[at] ? [] : [[record.id, record] as const]))), [moves.records, sent]);
-  const keyOf = useCallback((record: EntityRecord) => field.grouping?.keysOf(record, context)[0] ?? null, [field, context]);
+  const keyOf = useCallback((record: EntityRecord) => groupingFor(field, "kanban")?.keysOf(record, context, today)[0] ?? null, [field, context, today]);
   const order = useMemo(() => recordOrder(state.sort, fields, context), [state.sort, fields, context]);
-  const groups = useMemo(() => movedCut(tableGroups(cut.groups, colorOf), { moved, keyOf, order, show }), [cut.groups, colorOf, moved, keyOf, order, show]);
+  const groups = useMemo(() => movedCut(tableGroups(bandWords(cut.groups, field, today), colorOf), { moved, keyOf, order, show }), [cut.groups, field, today, colorOf, moved, keyOf, order, show]);
   const columns = useMemo(() => boardColumns(groups, { type: resolved, field, state, context, today }), [groups, resolved, field, state, context, today]);
   const shown = columns.columns.reduce((sum, column) => sum + (column.hidden ? 0 : column.rows.length), 0);
   const list = field.field?.kind === "singleOption" ? definitionOf(field.field.list) : undefined;
   const name = useCallback((record: EntityRecord) => entityTitle(resolved, record), [resolved]);
-  const allHidden = <WidgetEmpty title={copy.lists.board.allHidden(list ? list.title : field.label)} description={copy.lists.board.allHiddenBody} />;
+  const allHidden = <WidgetEmpty title={copy.lists.board.allHidden(list ? list.title : field.label)} description={copy.lists.board.allHiddenBody} setup />;
   const note = columns.hidden > 0 ? words.hiddenColumns(columns.hidden) : undefined;
-  const open = useMemo(() => opening({ view: cut.view, type }), [cut.view, type]);
+  const open = useMemo(() => viewOpening({ view: cut.view, type }), [cut.view, type]);
   const cutBoard = useMemo<KanbanCut>(
     () => ({ more: words.columnMore, open, turns, footer: (nav) => <WidgetMore shown={shown} total={cut.matched} note={note} end={nav} /> }),
     [open, shown, cut.matched, note],
@@ -341,6 +372,7 @@ function CutBoard({ type, resolved, fields, board: { field, cards, own }, cut, a
     <EntityKanban
       type={resolved}
       field={field}
+      context={context}
       columns={settledQuery(columns.columns)}
       rowLink={rowLink}
       name={name}
@@ -350,6 +382,8 @@ function CutBoard({ type, resolved, fields, board: { field, cards, own }, cut, a
       cards={cards}
       own={own}
       cut={cutBoard}
+      lead={lead}
+      done={done}
     />
   );
 }
@@ -362,18 +396,12 @@ function RowsLoading({ show, narrow, banded }: { show: number; narrow: boolean; 
       {banded && <GroupBand />}
       {rows.map((row) => (
         <div key={row} className={cn("flex items-center gap-stacked-gap border-b px-card last:border-b-0", narrow ? "py-stacked-y" : "h-table-row")}>
-          {narrow ? (
-            <SkeletonLines stacked className="flex-1" />
-          ) : (
-            <Skeleton className="h-loading-line w-loading-name max-w-full" />
-          )}
+          {narrow ? <SkeletonLines stacked className="flex-1" /> : <Skeleton className="h-loading-line w-loading-name max-w-full" />}
         </div>
       ))}
     </div>
   );
 }
-
-const show: WidgetPickOption<number> = { ...showOption(words.shown), useWords: useShowWords };
 
 export default defineWidgetKind<ViewOptions>({
   slug: "savedView",
@@ -381,6 +409,8 @@ export default defineWidgetKind<ViewOptions>({
   words,
   width: 2,
   several: true,
+  rank: 4,
+  hidesWhenEmpty: true,
   options: {
     view: {
       label: words.options.view,
@@ -391,7 +421,7 @@ export default defineWidgetKind<ViewOptions>({
       useChoices: useViewChoices,
       read: (stored) => (typeof stored === "string" ? stored : null),
     },
-    show,
+    show: showOption,
   },
   useIcon: useViewIcon,
   Action: OpenView,

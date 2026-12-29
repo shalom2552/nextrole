@@ -32,8 +32,7 @@ export function userListDefinition(list: UserOptionList): OptionListDefinition {
   };
 }
 
-export const listDefinitionOf = (ref: OptionListRef): OptionListDefinition =>
-  isBuiltInList(ref) ? optionListDefinition(ref) : userListDefinition({ id: ref, title: "", colored: false });
+export const listDefinitionOf = (ref: OptionListRef): OptionListDefinition => (isBuiltInList(ref) ? optionListDefinition(ref) : userListDefinition({ id: ref, title: "", colored: false }));
 
 export function parseListTitle(input: unknown): ParseResult<string> {
   const title = typeof input === "string" ? cleanText(input) : "";

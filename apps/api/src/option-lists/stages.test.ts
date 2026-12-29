@@ -31,9 +31,7 @@ beforeEach(async () => {
   await withoutJournal(testApp.database.db, async (tx) => {
     await tx.delete(stageHolders);
     await tx.delete(stages);
-    await tx.insert(stages).values(
-      seeded.map(({ id, name, position, color, extras }) => ({ id, name, position, color, category: String(extras.category) })),
-    );
+    await tx.insert(stages).values(seeded.map(({ id, name, position, color, extras }) => ({ id, name, position, color, category: String(extras.category) })));
   });
 });
 
@@ -64,9 +62,7 @@ test("a category outside the four is refused by the api and by the database", as
   expect(response.statusCode).toBe(400);
   expect(response.json().message).toContain(copy.optionLists.stages.categoryLabel);
 
-  const insert = withoutJournal(testApp.database.db, (tx) =>
-    tx.execute(sql`INSERT INTO stages (name, position, category, color_id) VALUES ('Closed', 6, 'closed', ${stage("Offer").color})`),
-  );
+  const insert = withoutJournal(testApp.database.db, (tx) => tx.execute(sql`INSERT INTO stages (name, position, category, color_id) VALUES ('Closed', 6, 'closed', ${stage("Offer").color})`));
   await expect(insert).rejects.toMatchObject({ cause: { constraint: "stages_category_known" } });
 });
 
@@ -75,6 +71,27 @@ test("a quick-added Stage goes last as active", async () => {
 
   expect(response.statusCode).toBe(200);
   expect(response.json().data).toMatchObject({ name: "Phone call", position: seeded.length, extras: { category: "active" } });
+});
+
+test("a quick-added Stage can take a color and category, and refuses an unknown palette color", async () => {
+  const palette = await list("palette");
+  const color = palette.at(-1)?.id as string;
+  const response = await testApp.app.inject({
+    method: "POST",
+    url: "/api/option-lists/stages",
+    payload: { name: "Signed", color, extras: { category: "won" } },
+  });
+
+  expect(response.statusCode).toBe(200);
+  expect(response.json().data).toMatchObject({ name: "Signed", position: seeded.length, color, extras: { category: "won" } });
+
+  const missing = await testApp.app.inject({
+    method: "POST",
+    url: "/api/option-lists/stages",
+    payload: { name: "Ghost", color: "0190a1b2-0000-7000-8000-00000000ffff" },
+  });
+  expect(missing.statusCode).toBe(409);
+  expect(missing.json().message).toBe(copy.server.optionLists.colorGoneError);
 });
 
 test("a category change saves as one labeled change and undoes", async () => {

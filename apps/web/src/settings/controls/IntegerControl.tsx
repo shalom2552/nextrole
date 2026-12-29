@@ -10,11 +10,12 @@ const wholeNumber = /^-?\d+$/;
 
 const parse = (text: string) => (wholeNumber.test(text) ? Number(text) : Number.NaN);
 
-export function IntegerControl({ id, name, definition, value, invalid, describedBy, onChange }: ControlProps<IntegerSetting>) {
+export function IntegerControl({ id, name, label, definition, value, invalid, describedBy, onChange }: ControlProps<IntegerSetting>) {
   const box = (
     <NumberBox
       id={id}
       name={name}
+      aria-label={label}
       className={cn("w-auto shrink-0", numberBoxSize)}
       {...nativeInput.integer}
       value={value}

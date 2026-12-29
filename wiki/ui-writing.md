@@ -6,7 +6,7 @@ How every string a user sees or hears reads. Strings live in `packages/shared/sr
 
 ## Voice
 
-Apple's interface voice: short, plain and calm, saying what happened. (user)
+Short, plain and calm, saying what happened. (user)
 
 - Plain words; no code names (kind, several, entity), jargon or idioms.
 - Never "Error" as a title.
@@ -18,7 +18,7 @@ Apple's interface voice: short, plain and calm, saying what happened. (user)
 
 ## Capitals and punctuation
 
-- Title-style, as Apple does: buttons, menu items, tabs, labels, tooltips, titles, names the app gives. (user)
+- Title-style: buttons, menu items, tabs, labels, tooltips, titles, names the app gives. (user)
 - Title-style lowercases only articles, short conjunctions, "to" before a verb, and prepositions of four letters or fewer.
 - Sentence-style: descriptions, hints, placeholders, errors, toasts, confirm bodies, server messages, announcements.
 - In a sentence a thing's name is a lowercase noun ("Keep at least one open stage."); a place keeps its title.
@@ -35,7 +35,7 @@ Apple's interface voice: short, plain and calm, saying what happened. (user)
 | Field error | What is wrong and the fix, led by the label | Priority must be a number from 1 to 10. |
 | Failed action | "Couldn’t <verb pressed> <thing>." then the server's reason | Couldn’t delete “Remote”. |
 | Load error | Title "Couldn’t Load <Things>", with Retry | Couldn’t Load Stages |
-| Toast | The thing, then what happened | Contact “Amit Levi” added |
+| Toast | The type, then what happened; no name, value or time, but a repeating tick adds "Next on <day>" | Block moved; 3 Tasks done |
 | Confirm | Title "<Verb> <thing>?"; body is the loss; button is the verb | Delete “Acme Corp”? |
 | Server refusal | Names exactly what was wrong; two checks never share a text (user) | Unknown view setting “layout”. |
 | Stale page | "doesn’t exist", not "was deleted", then "Reload." | This list doesn’t exist. Reload. |
@@ -43,7 +43,7 @@ Apple's interface voice: short, plain and calm, saying what happened. (user)
 ## Descriptions
 
 - One short description on every Fields & Lists section and every sheet that adds or edits something. (user)
-- None on Settings sections, record page sections or pickers; a Settings row keeps a hint only where its name alone is unclear. (user)
+- None on record page sections or pickers; a Settings section or row has one only where its name alone is unclear. (user)
 - Said once, where it applies: never again in a tooltip, hint or sibling.
 
 ## Fit

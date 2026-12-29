@@ -50,6 +50,8 @@ export function IconButton({ label, tooltip = label, icon, to, search, href, new
   );
 }
 
+export const softDisabled = "aria-disabled:cursor-default aria-disabled:opacity-disabled aria-disabled:hover:bg-transparent";
+
 export function Cue({ slot }: { slot: string }) {
   return <span aria-hidden data-slot={slot} className="pointer-events-none absolute top-cue-inset right-cue-inset size-cue rounded-chip bg-primary-ink" />;
 }

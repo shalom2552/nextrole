@@ -1,4 +1,4 @@
-import { changeLabel, copy, dashboardWidgetLimit, defaultDashboard, type Dashboard, type Widget, sideChoices, widthChoices } from "@nextrole/shared";
+import { changeLabel, copy, dashboardWidgetLimit, defaultDashboard, type Dashboard, type Widget, sideChoices, viewWidgetTitle, widthChoices } from "@nextrole/shared";
 import { count } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { withoutJournal } from "../journal/journal.js";
@@ -47,7 +47,14 @@ const widget = (kind: string, options: Record<string, unknown> = {}): Widget => 
 
 const withWidgets = (...widgets: Widget[]): Dashboard => ({ ...defaultDashboard, widgets: [...defaultDashboard.widgets, ...widgets] });
 
-const threeColumns: Dashboard = { ...defaultDashboard, sides: "both", columns: 3, heights: "stacks", band: { show: "numbers", look: "page", buttons: 3 }, widgets: [{ ...second, stack: 2 }, first, ...rest] };
+const threeColumns: Dashboard = {
+  ...defaultDashboard,
+  sides: "both",
+  columns: 3,
+  heights: "stacks",
+  band: { show: "numbers", look: "page", buttons: 3 },
+  widgets: [{ ...second, stack: 2 }, first, ...rest],
+};
 
 test("with no saved layout the Dashboard reads as the default", async () => {
   const response = await inject("GET", "/api/dashboard");
@@ -230,7 +237,9 @@ test("a Saved View's options change is named by its view, numbered as its header
   const two = widget("savedView", { view, show: 5 });
   await save(withWidgets(one, two));
 
-  expect((await setOptions(two.id, { show: 10 })).json().change.label).toBe(said.optionsChanged(said.named(kinds.savedView.title, copy.dashboard.nth("Recruiters 70", 2))));
+  expect((await setOptions(two.id, { show: 10 })).json().change.label).toBe(
+    said.optionsChanged(said.named(kinds.savedView.title, copy.dashboard.nth(viewWidgetTitle({ entityType: "contacts", key: null, name: "Recruiters 70" }), 2))),
+  );
 });
 
 test("a Sticky Note option the reader refuses is a 400 at the field and writes nothing", async () => {
@@ -271,7 +280,11 @@ test("names cost one statement per source, only on an options change while a Wid
   const plain = await counts();
   const one = await counts(widget("savedView", { view: await saveView("Counted 70") }));
   const both = await counts(widget("savedView", { view: await saveView("Counted 71") }), widget("stickyNote", { note: await saveNote("Counted 72") }));
-  const many = await counts(...(await Promise.all([0, 1, 2, 3, 4].map(async (n) => [widget("savedView", { view: await saveView(`Counted 73 ${n}`) }), widget("stickyNote", { note: await saveNote(`Counted 74 ${n}`) })]))).flat());
+  const many = await counts(
+    ...(
+      await Promise.all([0, 1, 2, 3, 4].map(async (n) => [widget("savedView", { view: await saveView(`Counted 73 ${n}`) }), widget("stickyNote", { note: await saveNote(`Counted 74 ${n}`) })]))
+    ).flat(),
+  );
 
   expect(one).toBe(plain + 1);
   expect(both).toBe(plain + 2);

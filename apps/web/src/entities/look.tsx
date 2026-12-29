@@ -1,5 +1,5 @@
 import { copy, type EntityParts, type EntitySlug, type EntityType } from "@nextrole/shared";
-import { BriefcaseBusiness, Building2, type LucideIcon, MessageSquare, StickyNote, Users } from "lucide-react";
+import { BriefcaseBusiness, Building2, CalendarClock, ListTodo, type LucideIcon, MessageSquare, StickyNote, Users } from "lucide-react";
 import { Avatar } from "../components/Avatar";
 
 interface EntityLook {
@@ -8,6 +8,8 @@ interface EntityLook {
   stackedFacts?: readonly string[];
   columnWidths?: Readonly<Record<string, number>>;
   noValue?: Readonly<Record<string, string>>;
+  dashed?: readonly string[];
+  stackedOff?: readonly string[];
   cardAge?: string;
 }
 
@@ -24,6 +26,8 @@ export const entityLooks: EntityParts<EntityLook> = {
   },
   interactions: { icon: MessageSquare, avatar: "icon", stackedFacts: ["medium"], columnWidths: { title: 280 } },
   notes: { icon: StickyNote, avatar: "icon" },
+  blocks: { icon: CalendarClock, avatar: "icon" },
+  tasks: { icon: ListTodo, avatar: "icon", dashed: ["day"], stackedOff: ["links"] },
 };
 
 export const entityIcon = (type: EntityType): LucideIcon => entityLooks[type.slug as EntitySlug].icon;

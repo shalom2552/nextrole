@@ -6,17 +6,9 @@ function markedOnRoot(attribute: string): SharedValue<number> {
   return count;
 }
 
-const sheets = new SharedValue(0);
 const bottomBars = markedOnRoot("data-bottom-bar-shown");
 const formBars = markedOnRoot("data-form-bar-shown");
-
-export function useMarkSheetOpen(open: boolean) {
-  useCountWhile(sheets, open);
-}
-
-export function useSheetOpen(): boolean {
-  return useAnyCounted(sheets);
-}
+const sheets = new SharedValue(0);
 
 export function useMarkBottomBarShown(shown: boolean) {
   useCountWhile(bottomBars, shown);
@@ -29,3 +21,11 @@ export function useMarkFormBarShown() {
 export function useBottomBarShown(): boolean {
   return useAnyCounted(bottomBars);
 }
+
+export function useMarkSheetOpen(open: boolean) {
+  useCountWhile(sheets, open);
+}
+
+export const sheetOpen = (): boolean => sheets.get() > 0;
+
+export const bottomBarShown = (): boolean => bottomBars.get() > 0;

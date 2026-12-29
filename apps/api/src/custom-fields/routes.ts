@@ -2,6 +2,7 @@ import {
   changeLabel,
   copy,
   type CustomFieldDefinition,
+  customizableTypeOf,
   type CustomFieldPreview,
   type EntitySlug,
   entityTypeOf,
@@ -14,6 +15,7 @@ import {
   type OptionListRef,
   parseCustomFieldCreate,
   parseCustomFieldPatch,
+  namedOptions,
 } from "@nextrole/shared";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
@@ -29,9 +31,7 @@ interface IdParams {
   id: string;
 }
 
-const isLossList = (value: unknown): value is ExpectedLoss[] =>
-  Array.isArray(value) &&
-  value.every((loss) => isRecord(loss) && typeof loss.id === "string" && typeof loss.value === "string");
+const isLossList = (value: unknown): value is ExpectedLoss[] => Array.isArray(value) && value.every((loss) => isRecord(loss) && typeof loss.id === "string" && typeof loss.value === "string");
 
 export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: UserListStore, journal: Journal) {
   const refusing = <T>(write: () => Promise<T>) =>
@@ -65,7 +65,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       throw new Refusal(400, copy.server.fields.pickListError, { list: copy.server.fields.pickListError });
     }
     const created = await userLists.create(tx, { title: list.new }, "list");
-    await userLists.options(created).seed(tx, await seed());
+    await userLists.options(created).seed(tx, namedOptions(await seed()));
     return created.id;
   }
 
@@ -90,13 +90,11 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
 
     app.post("/api/custom-fields", async (request) => {
       const { entityType, ...body } = (request.body ?? {}) as Record<string, unknown>;
-      const type = entityTypeOf(entityType);
+      const type = customizableTypeOf(entityType);
       if (!type) throw new Refusal(400, copy.server.pickRecordTypeError, { entityType: copy.server.pickRecordTypeError });
       const draft = accepted(parseCustomFieldCreate(type, await store.list(db), body));
       return refusing(async () => {
-        const written = await journal.record(changeLabel.added(copy.terms.field, draft.label), async (tx) =>
-          store.create(tx, type.slug, draft, (list) => listRef(tx, list, async () => [])),
-        );
+        const written = await journal.record(changeLabel.added(copy.terms.field, draft.label), async (tx) => store.create(tx, type.slug, draft, (list) => listRef(tx, list, async () => [])));
         return written;
       });
     });
@@ -108,12 +106,15 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
         const first = accepted(await parsePatch(db, loaded, patch));
         const { list } = first as { list?: ListChoice };
         const userList = typeof list === "string" && !isBuiltInList(list) ? await userLists.get(db, list) : undefined;
-        const written = await journal.record(changeLabel.fieldPatched(loaded, first, () => userList?.title), async (tx) => {
-          const current = await store.lock(tx, loaded.id);
-          if (!current) throw new CustomFieldGone();
-          const parsed = accepted(await parsePatch(tx, current, patch));
-          return store.update(tx, current, parsed, timeZone, lost, (list, seed) => listRef(tx, list, seed));
-        });
+        const written = await journal.record(
+          changeLabel.fieldPatched(loaded, first, () => userList?.title),
+          async (tx) => {
+            const current = await store.lock(tx, loaded.id);
+            if (!current) throw new CustomFieldGone();
+            const parsed = accepted(await parsePatch(tx, current, patch));
+            return store.update(tx, current, parsed, timeZone, lost, (list, seed) => listRef(tx, list, seed));
+          },
+        );
         return written;
       });
     });
@@ -135,9 +136,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       const { ids } = body;
       if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string" && isUuid(id))) throw new Refusal(400, copy.server.fields.orderError);
       return refusing(async () => {
-        const written = await journal.record(changeLabel.changedWhole({ text: copy.changes.typeFields(type.labels), user: false }, "reordered"), (tx) =>
-          store.reorder(tx, type.slug, ids as string[]),
-        );
+        const written = await journal.record(changeLabel.changedWhole({ text: copy.changes.typeFields(type.labels), user: false }, "reordered"), (tx) => store.reorder(tx, type.slug, ids as string[]));
         return written;
       });
     });

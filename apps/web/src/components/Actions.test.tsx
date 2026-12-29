@@ -57,11 +57,13 @@ test("a primary action sits in the bar with its label", () => {
   expect(within(bar).queryByRole("button", { name: copy.common.moreActions })).toBeNull();
 });
 
-test("below sm a primary action keeps its label", () => {
+test("below sm a primary action is a filled icon button", () => {
   window.innerWidth = 500;
   const bar = renderPage([{ label: "New thing", icon: PlusIcon, onClick: () => {}, primary: true }]);
 
-  expect(within(bar).getByRole("button", { name: "New thing" }).textContent).toBe("New thing");
+  const button = within(bar).getByRole("button", { name: "New thing" });
+  expect(button.textContent).toBe("");
+  expect(button.dataset.variant).toBe("default");
 });
 
 test("an action that is not primary is a bordered icon button, even alone", () => {
@@ -81,19 +83,20 @@ test("several actions: the primary keeps its label, the others are icon buttons"
   expect(within(bar).queryByRole("button", { name: copy.common.moreActions })).toBeNull();
 });
 
-test("past three actions the rest go into the more menu", async () => {
+test("past three actions the rest go into the more menu, whose button says it opens a menu and whose surface is that menu, not a dialog", async () => {
   const onClick = vi.fn();
   const bar = renderPage(five(onClick));
 
-  expect(names(bar)).toEqual([
-    "New thing",
-    copy.common.edit,
-    "Share",
-    copy.common.moreActions,
-  ]);
+  expect(names(bar)).toEqual(["New thing", copy.common.edit, "Share", copy.common.moreActions]);
+  expect(within(bar).getByRole("button", { name: copy.common.moreActions }).getAttribute("aria-haspopup")).toBe("menu");
   fireEvent.click(within(bar).getByRole("button", { name: copy.common.moreActions }));
   const menu = await screen.findByRole("menu");
-  expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Star", copy.common.delete]);
+  expect(menu.closest("[role=dialog]")).toBeNull();
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Star", copy.common.delete]);
   fireEvent.click(within(menu).getByRole("menuitem", { name: copy.common.delete }));
   expect(onClick).toHaveBeenCalledOnce();
 });
@@ -102,16 +105,14 @@ test("below sm, past two actions the rest go into the more menu", () => {
   window.innerWidth = 500;
   const bar = renderPage(five());
 
-  expect(names(bar)).toEqual([
-    "New thing",
-    copy.common.edit,
-    copy.common.moreActions,
-  ]);
-  expect(within(bar).getByRole("button", { name: "New thing" }).textContent).toBe("New thing");
+  expect(names(bar)).toEqual(["New thing", copy.common.edit, copy.common.moreActions]);
 });
 
 test("a control sits in the bar as it is drawn, with no label or icon of its own", () => {
-  const bar = renderPage([{ key: "own", control: <button type="button">Own Control</button> }, { label: copy.common.edit, icon: PencilIcon, onClick: () => {} }]);
+  const bar = renderPage([
+    { key: "own", control: <button type="button">Own Control</button> },
+    { label: copy.common.edit, icon: PencilIcon, onClick: () => {} },
+  ]);
 
   expect(names(bar)).toEqual(["Own Control", copy.common.edit]);
 });
@@ -129,7 +130,11 @@ test("below sm the primary action and every control stay in the bar, and only th
   expect(names(bar)).toEqual(["Add thing", "Own Control", "Finish", copy.common.moreActions]);
   fireEvent.click(within(bar).getByRole("button", { name: copy.common.moreActions }));
   const menu = await screen.findByRole("menu");
-  expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Share", copy.common.delete]);
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Share", copy.common.delete]);
 });
 
 test("an action marked for the menu sits in the more menu at every width, even alone", async () => {
@@ -142,7 +147,11 @@ test("an action marked for the menu sits in the more menu at every width, even a
   expect(names(bar)).toEqual(["New thing", copy.common.moreActions]);
   fireEvent.click(within(bar).getByRole("button", { name: copy.common.moreActions }));
   const menu = await screen.findByRole("menu");
-  expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([copy.common.delete]);
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent),
+  ).toEqual([copy.common.delete]);
   fireEvent.click(within(menu).getByRole("menuitem", { name: copy.common.delete }));
   expect(onClick).toHaveBeenCalledOnce();
 });
@@ -154,7 +163,11 @@ test("the menu keeps the actions' order, marked and overflowing alike", async ()
   expect(names(bar)).toEqual(["New thing", copy.common.edit, "Share", copy.common.moreActions]);
   fireEvent.click(within(bar).getByRole("button", { name: copy.common.moreActions }));
   const menu = await screen.findByRole("menu");
-  expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Star", copy.common.delete]);
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Star", copy.common.delete]);
 });
 
 function renderMenu(entries: MenuEntry[], label?: string) {
@@ -174,7 +187,16 @@ test("a menu named for its object draws a choice as a radio group under its labe
   renderMenu(
     [
       { label: "Rename", icon: PencilIcon, onClick: () => {} },
-      { label: "Size", choices: [{ value: "s", label: "Small" }, { value: "l", label: "Large" }], value: "s", onChoose, separated: true },
+      {
+        label: "Size",
+        choices: [
+          { value: "s", label: "Small" },
+          { value: "l", label: "Large" },
+        ],
+        value: "s",
+        onChoose,
+        separated: true,
+      },
       { label: copy.common.delete, icon: Trash2Icon, onClick: () => {}, separated: true },
     ],
     "More Actions for Box",
@@ -182,7 +204,11 @@ test("a menu named for its object draws a choice as a radio group under its labe
 
   const menu = await screen.findByRole("menu");
   const group = within(menu).getByRole("group", { name: "Size" });
-  expect(within(group).getAllByRole("menuitemradio").map((item) => [item.textContent, item.getAttribute("aria-checked")])).toEqual([
+  expect(
+    within(group)
+      .getAllByRole("menuitemradio")
+      .map((item) => [item.textContent, item.getAttribute("aria-checked")]),
+  ).toEqual([
     ["Small", "true"],
     ["Large", "false"],
   ]);

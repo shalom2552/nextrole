@@ -82,7 +82,14 @@ The same fact, two ways:
 
 ## When to write
 
-Write when something durable settles: a decision that meets the bar, a trap hit, a term pinned, a thread opened or closed. Write it then, not at session end. Most sessions write nothing. With subagents, the coordinator writes; the others report what settled.
+Most tasks write nothing. Write a line only when all three hold; in doubt, leave it out.
+
+1. An agent working here later would get something wrong without it.
+2. It will still be true after the next ticket in that area.
+3. No source can say it: not the code, the design, the issue or the commit.
+
+- A new line replaces or merges into an old one where it can.
+- With subagents, the coordinator writes; the others report what settled.
 
 ## Conflicts
 
@@ -107,5 +114,4 @@ Fix untagged lines directly. Findings on `(user)` lines and decisions go to the 
 - Privacy: the repo may go public, so no names of the user's other projects, private hosts, tailnet names, IPs, usernames or home paths in tracked files. The repo's own GitHub address is not private. (user)
 - The code has no comments (AGENTS.md "Code"), so a reason it cannot show goes on the gotchas page for its area, pointing at the symbol. (user)
 - `tech-debt` (cap 60): `- **<shortcut>**: why; what the real fix needs; pointer.` Delete the bullet once paid.
-- Decision ids are cited from code, docs and commits: grep the repo for one before deleting it. (user)
 - Give the reason with a rule, not a bare order: a reasonless "never" gets applied too widely.

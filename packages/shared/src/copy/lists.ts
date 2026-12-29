@@ -1,4 +1,5 @@
 import { common } from "./common.js";
+import { records } from "./records.js";
 import { article, count, list, plural, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
@@ -46,7 +47,14 @@ export const lists = {
     groupedBy: (label: string) => `Group by ${label}`,
     sortChanged: (label: string, descending: boolean) => `sorted by ${label}${descending ? " descending" : ""}`,
     groupChanged: (label: string) => `grouped by ${label}`,
-    kanbanChanged: `kanban ${view.sentence.one}`,
+    kanbanChanged: `board ${view.sentence.one}`,
+    calendarChanged: `calendar ${view.sentence.one}`,
+    dateField: `${common.date} ${field.title.one}`,
+    dateFieldBy: (label: string) => `${common.date} by ${label}`,
+    dateFieldChanged: (label: string) => `by ${label}`,
+    calendarModeChanged: (label: string) => `${label.toLowerCase()} ${view.sentence.one}`,
+    undated: (n: number) => `${n} undated`,
+    afterUndated: (n: number) => `, ${n} undated`,
     noGrouping: "No Grouping",
     showArchived: "Show Archived",
     showArchivedChanged: "archived shown",
@@ -58,6 +66,8 @@ export const lists = {
     title: column.title.many,
     reset: `Reset ${column.title.many}`,
     shown: (shown: number, all: number) => `${shown} of ${all} ${column.sentence.many} shown`,
+    boxText: (shown: number, all: number) => (shown === all ? "All" : `${shown} of ${all}`),
+    box: (label: string, shown: number, all: number) => `${label}, ${shown === all ? "all" : `${shown} of ${all}`} shown`,
   },
 
   filter: {
@@ -110,12 +120,13 @@ export const lists = {
     atMost: (n: string) => `at most ${n}`,
     atLeast: (n: string) => `at least ${n}`,
     range: (low: string, high: string) => `${low} to ${high}`,
-    salaryHint: "Compared per year, so a monthly salary counts 12 times.",
+    salaryHint: "Compared per year: a month counts 12 times, a week 52, an hour 2,080.",
   },
 
   views: {
     all: "All",
     allOf: (types: string) => `All ${types}`,
+    todo: "To Do",
     tabs: view.title.many,
     new: `New ${view.title.one}`,
     options: `${view.title.one} Options`,
@@ -123,7 +134,7 @@ export const lists = {
     unsaved: "Unsaved changes",
     name: common.name,
     defaultName: (n: number) => `${view.title.one} ${n}`,
-    saveAsNew: `Save as New ${view.title.one}`,
+    makeDefault: "Make Default",
     delete: `Delete ${view.title.one}`,
     saveAs: `Save as ${view.title.one}`,
     save: common.save,
@@ -135,6 +146,9 @@ export const lists = {
     saveError: `Couldn’t save the ${view.sentence.one}.`,
     saveNamedError: (name: string) => `Couldn’t save ${quote(name)}.`,
     deleteError: `Couldn’t delete the ${view.sentence.one}.`,
+    moveError: (name: string) => `Couldn’t move ${quote(name)}.`,
+    orderError: `The ${view.sentence.one} order must be a list of ${view.sentence.one} IDs.`,
+    orderStale: `${view.title.many} were changed. ${common.reload}`,
     gone: `This ${view.sentence.one} doesn’t exist. ${common.reload}`,
     mustBeObject: `${article(view.sentence.one, { start: true })} ${view.sentence.one} must be a set of named values.`,
     unknownSetting: (name: string) => `Unknown ${view.sentence.one} setting ${quote(name)}.`,
@@ -143,8 +157,9 @@ export const lists = {
 
   viewType: {
     label: `${view.title.one} Type`,
-    table: `Table ${view.title.one}`,
-    kanban: `Kanban ${view.title.one}`,
+    table: "Table",
+    kanban: "Board",
+    calendar: "Calendar",
   },
 
   board: {
@@ -152,6 +167,7 @@ export const lists = {
     afterCount: (n: number) => `, ${hidden(n)}`,
     allHidden: (title: string) => `All ${title} Hidden`,
     allHiddenBody: "The cards are in hidden columns.",
+    columns: `Board ${column.title.many}`,
     showAll: "Show All",
     hideEmpty: "Hide Empty",
     emptyNote: "Empty",
@@ -167,7 +183,6 @@ export const lists = {
     moveRight: "Move Right",
     hide: "Hide",
     editList: (title: string) => `Edit ${title}`,
-    choiceChanged: (what: string, name: string, to: string) => `${what} of ${quote(name)} changed to ${to}`,
     choiceError: (name: string) => `Couldn’t change ${quote(name)}.`,
     deleteError: (name: string) => `Couldn’t delete ${quote(name)}.`,
   },
@@ -182,16 +197,26 @@ export const lists = {
     newIn: (type: Noun, column: string) => `New ${type.title.one} in ${column}`,
   },
 
+  tableEdit: {
+    editCell: (label: string, name: string) => `Edit ${label} for ${name}`,
+    toggleCell: (label: string, name: string) => `Toggle ${label} for ${name}`,
+    saveError: (label: string, name: string) => `Couldn’t save ${label} for ${quote(name)}.`,
+  },
+
   bulk: {
     selected: (amount: number | string) => `${amount} selected`,
     of: (n: number, total: number) => `${n} of ${total}`,
     selectAll: "Select All",
+    select: (things: string) => `Select ${things}`,
     clearSelection: "Clear Selection",
     moveToStage: `Move to ${terms.stage.title.one}`,
     setField: `Set ${field.title.one}`,
     delete: common.delete,
     archive: common.archive,
     restore: common.restore,
+    markDone: "Mark as Done",
+    markOpen: records.tasks.reopen,
+    repeatingLeftOpen: (n: number) => `${n} repeating left open`,
     archiveError: (n: number, thing: Noun) => `Couldn’t archive ${count(n, thing.sentence)}.`,
     restoreError: (n: number, thing: Noun) => `Couldn’t restore ${count(n, thing.sentence)}.`,
     deleteTitleOne: (name: string) => `Delete ${quote(name)}?`,
@@ -238,8 +263,12 @@ export const lists = {
     sortShapeError: `Sort can hold only ${article(field.sentence.one)} ${field.sentence.one} and a direction.`,
     groupError: `Group must name ${article(field.sentence.one)} ${field.sentence.one}, or be empty.`,
     viewTypeError: `Unknown ${view.sentence.one} type.`,
+    calendarFieldError: `Date ${field.sentence.one} must name ${article(field.sentence.one)} ${field.sentence.one}, or be empty.`,
+    calendarModeError: (modes: readonly string[]) => `Calendar mode must be ${list(modes.map(quote), "or")}.`,
     mustBeObject: "Display settings must be a set of named values.",
     unknownSetting: (name: string) => `Unknown display setting ${quote(name)}.`,
     noValue: (label: string) => `No ${label}`,
+    beforeDay: (day: string) => `Before ${day}`,
+    afterDay: (day: string) => `After ${day}`,
   },
 } as const;

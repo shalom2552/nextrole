@@ -5,6 +5,7 @@ import {
   newColorHex,
   nextColor,
   type Option,
+  type OptionCreate,
   type OptionDraft,
   type OptionListDefinition,
   type OptionListSave,
@@ -43,9 +44,9 @@ export interface OptionListStore {
   definition: OptionListDefinition;
   nameUnique: string;
   list: (db: JournalDb) => Promise<Option[]>;
-  add: (tx: JournalTx, name: string) => Promise<Option>;
+  add: (tx: JournalTx, input: OptionCreate) => Promise<Option>;
   save: (tx: JournalTx, save: OptionListSave) => Promise<Option[]>;
-  seed: (tx: JournalTx, names: readonly string[]) => Promise<Option[]>;
+  seed: (tx: JournalTx, items: readonly OptionCreate[]) => Promise<Option[]>;
   usages: (db: JournalDb, optionId: string) => Promise<OptionUsers>;
   clearable: () => boolean;
 }
@@ -65,10 +66,7 @@ export async function optionRows(db: JournalReader, table: OptionTable, where: S
   return (await db.select().from(table).where(where).orderBy(asc(table.position), asc(table.name))) as Row[];
 }
 
-export function createOptionListStore(
-  { definition, table, scope }: OptionListRegistration,
-  { palette, references, entities, linkTables, profileTables }: StoreContext,
-): OptionListStore {
+export function createOptionListStore({ definition, table, scope }: OptionListRegistration, { palette, references, entities, linkTables, profileTables }: StoreContext): OptionListStore {
   const inList = scope ? eq(scope.column, scope.id) : undefined;
 
   const toOption = (row: Row): Option => optionOf(definition, row);
@@ -102,33 +100,34 @@ export function createOptionListStore(
   const rows = (db: JournalReader) => optionRows(db, table, inList);
 
   async function paletteIds(tx: JournalTx): Promise<string[]> {
+    if (definition.color === "own") return [];
     await tx.select({ id: palette.id }).from(palette).orderBy(asc(palette.id)).for("key share");
     const colors = await tx.select({ id: palette.id }).from(palette).orderBy(asc(palette.position), asc(palette.name));
     return colors.map((row) => row.id as string);
   }
 
-  async function append(tx: JournalTx, names: readonly string[]): Promise<Option[]> {
+  async function append(tx: JournalTx, items: readonly OptionCreate[]): Promise<Option[]> {
     await hold(tx);
-    if (names.length === 0) return [];
+    if (items.length === 0) return [];
     const existing = (await tx.select({ position: table.position, color: table.color }).from(table).where(inList)) as { position: number; color: string }[];
     const start = existing.reduce((last, row) => Math.max(last, row.position), -1) + 1;
-    const colors = definition.color === "own" ? [] : await paletteIds(tx);
+    const colors = await paletteIds(tx);
+    checkColors(
+      colors,
+      items.flatMap(({ color }) => color ?? []),
+    );
     const used = existing.map((row) => row.color);
-    const added = names.map((name, index) => {
-      const color = definition.color === "own" ? newColorHex : nextColor(colors, used);
+    const added = items.map((item, index) => {
+      const color = item.color ?? (definition.color === "own" ? newColorHex : nextColor(colors, used));
       if (!color) throw new Refusal(409, paletteEmpty);
       used.push(color);
-      return values({ name, color, extras: extrasDefaults(definition) }, start + index);
+      return values({ name: item.name, color, extras: item.extras ?? extrasDefaults(definition) }, start + index);
     });
     return ((await insert(tx, added)) as Row[]).map(toOption);
   }
 
-  async function checkColors(tx: JournalTx, options: readonly OptionDraft[]) {
-    if (definition.color === "own") return;
-    const known = new Set(await paletteIds(tx));
-    if (options.some((option) => !known.has(option.color))) {
-      throw new Refusal(409, copy.server.optionLists.colorGoneError);
-    }
+  function checkColors(known: readonly string[], colors: readonly string[]) {
+    if (definition.color !== "own" && colors.some((color) => !known.includes(color))) throw new Refusal(409, copy.server.optionLists.colorGoneError);
   }
 
   async function customFields(db: JournalReader) {
@@ -174,12 +173,7 @@ export function createOptionListStore(
     }
   }
 
-  async function deleteOptions(
-    tx: JournalTx,
-    deleted: readonly Row[],
-    replacements: OptionListSave["replacements"],
-    cleared: readonly string[],
-  ) {
+  async function deleteOptions(tx: JournalTx, deleted: readonly Row[], replacements: OptionListSave["replacements"], cleared: readonly string[]) {
     for (const row of deleted) {
       if (cleared.includes(row.id)) {
         if (!references.clearable(table)) {
@@ -220,8 +214,8 @@ export function createOptionListStore(
       return (await rows(db)).map(toOption);
     },
 
-    async add(tx, name) {
-      const [option] = await append(tx, [name]);
+    async add(tx, input) {
+      const [option] = await append(tx, [input]);
       if (!option) throw new Error("insert returned no option");
       return option;
     },
@@ -229,7 +223,10 @@ export function createOptionListStore(
     async save(tx, { options, deleted, replacements, cleared = [] }) {
       await readDefinitions(tx, undefined, { lock: true });
       await hold(tx);
-      await checkColors(tx, options);
+      checkColors(
+        await paletteIds(tx),
+        options.map(({ color }) => color),
+      );
       const current = (await tx.select().from(table).where(inList).orderBy(asc(table.id)).for("update")) as Row[];
       const byId = new Map(current.map((row) => [row.id, row]));
       const kept = new Set(options.flatMap((option) => (option.id ? [option.id] : [])));

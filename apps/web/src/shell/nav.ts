@@ -3,20 +3,25 @@ import type { ReactElement } from "react";
 import { cn } from "@/lib/utils";
 import type { PageNavItem } from "../components/PageNav";
 
+export type PageComponent = () => ReactElement;
+
+export type LoadPage = () => Promise<PageComponent>;
+
 export interface NavItem {
   path: string;
   label: string;
   icon: LucideIcon;
-  page?: () => ReactElement;
+  load?: LoadPage;
   pages?: readonly [PageRoute, ...PageRoute[]];
   phoneTab?: boolean;
+  belongsTo?: string;
   shortcut?: string;
   sections?: readonly PageNavItem[];
 }
 
 export interface PageRoute {
   path: string;
-  page: () => ReactElement;
+  load: LoadPage;
 }
 
 export interface NavSection {
@@ -32,6 +37,7 @@ export interface EntityNav {
 export interface Nav {
   sections: readonly NavSection[];
   footer: readonly NavItem[];
+  unlisted: readonly NavItem[];
 }
 
 export interface PhoneNav {
@@ -39,12 +45,12 @@ export interface PhoneNav {
   more: NavItem[][];
 }
 
-export const navItems = (nav: Nav): NavItem[] => [...nav.sections.flatMap((section) => section.items), ...nav.footer];
+export const navItems = (nav: Nav): NavItem[] => [...nav.sections.flatMap((section) => section.items), ...nav.footer, ...nav.unlisted];
 
 export function phoneNav(nav: Nav): PhoneNav {
   const groups = [nav.sections.flatMap((section) => section.items), [...nav.footer]];
   return {
-    tabs: navItems(nav).filter((item) => item.phoneTab),
+    tabs: groups.flat().filter((item) => item.phoneTab),
     more: groups.map((items) => items.filter((item) => !item.phoneTab)).filter((items) => items.length > 0),
   };
 }
@@ -61,11 +67,10 @@ export function isCurrent(item: NavItem, pathname: string): boolean {
 }
 
 export function currentItem(items: readonly NavItem[], pathname: string): NavItem | undefined {
-  return items.filter((item) => isCurrent(item, pathname)).toSorted((a, b) => b.path.length - a.path.length)[0];
+  const found = items.filter((item) => isCurrent(item, pathname)).toSorted((a, b) => b.path.length - a.path.length)[0];
+  return found?.belongsTo === undefined ? found : (items.find((item) => item.path === found.belongsTo) ?? found);
 }
 
-export const sidebarButton = cn(
-  "gap-nav-gap rounded-item py-0 hover:bg-row-hover data-active:hover:bg-sidebar-accent group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:p-0!",
-);
+export const sidebarButton = cn("gap-nav-gap rounded-item py-0 hover:bg-row-hover data-active:hover:bg-sidebar-accent group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:p-0!");
 
 export const navButton = cn(sidebarButton, "h-nav-item px-nav-item-x text-nav group-data-[collapsible=icon]:h-nav-item! group-data-[collapsible=icon]:px-nav-item-x!");

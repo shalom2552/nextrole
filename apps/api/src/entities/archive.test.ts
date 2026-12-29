@@ -1,4 +1,15 @@
-import { type ArchiveCounts, archiveCountsPath, copy, type EntityRecord, type NotificationList, type Option, type RecordHit, remindersPath, type StageCounts, type WaitingRows } from "@nextrole/shared";
+import {
+  type ArchiveCounts,
+  archiveCountsPath,
+  copy,
+  type EntityRecord,
+  type NotificationList,
+  type Option,
+  type RecordHit,
+  remindersQuery,
+  type StageCounts,
+  type WaitingRows,
+} from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { applications, contacts, interactions, notes, notificationStates, organizations, settings } from "../db/schema.js";
@@ -155,12 +166,13 @@ test("Waiting and stage counts leave out archived Applications and Contacts", as
 
 test("an archived Interaction still counts in its Contact's thread, Last Contact and timeline", async () => {
   const mia = await contact("Mia Owed");
-  const message = await create("interactions", { kind: "message", direction: "incoming", occurredAt: iso(21), contacts: [mia.id] });
+  const halcyon = await application("Halcyon");
+  const message = await create("interactions", { kind: "message", direction: "outgoing", occurredAt: iso(10), contacts: [mia.id], applications: [halcyon.id] });
 
   await answer("POST", `/api/entities/interactions/${message.id}/archive`);
 
-  expect((await answer<WaitingRows>("GET", "/api/waiting")).states.waitingOnMe.total).toBe(1);
-  expect((await answer<EntityRecord>("GET", `/api/entities/contacts/${mia.id}`)).values.lastContact).toBe(iso(21));
+  expect((await answer<WaitingRows>("GET", "/api/waiting")).states.quiet.total).toBe(1);
+  expect((await answer<EntityRecord>("GET", `/api/entities/contacts/${mia.id}`)).values.lastContact).toBe(iso(10));
   expect((await answer<EntityRecord[]>("GET", `/api/entities/contacts/${mia.id}/interactions`)).map((record) => record.id)).toEqual([message.id]);
 });
 
@@ -182,7 +194,7 @@ test("Notifications leave out an archived planned Interaction and an archived No
   await answer("POST", `/api/entities/notes/${cv.id}/archive`);
 
   expect(await listed()).toEqual([]);
-  expect((await answer<{ total: number }>("GET", remindersPath)).total).toBe(0);
+  expect((await answer<{ total: number }>("GET", remindersQuery("UTC"))).total).toBe(0);
 });
 
 test("search finds archived records after every live one", async () => {
@@ -205,5 +217,5 @@ test("counts answer the archived records per type", async () => {
   await answer("POST", `/api/entities/applications/${accepted.id}/archive`);
   await answer("POST", "/api/entities/organizations/archive", { ids: [accepted.values.organization] });
 
-  expect(await answer<ArchiveCounts>("GET", archiveCountsPath)).toEqual({ organizations: 1, contacts: 0, applications: 1, interactions: 0, notes: 0 });
+  expect(await answer<ArchiveCounts>("GET", archiveCountsPath)).toEqual({ organizations: 1, contacts: 0, applications: 1, interactions: 0, notes: 0, blocks: 0, tasks: 0 });
 });

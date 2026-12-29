@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { copy, type DataSummary, type ExportFile, type ExportRow, exportApp, exportFormat, isRecord, isUuid } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
+import { externalCalendars } from "../calendar/external-table.js";
 import { writeStarters } from "../custom-fields/starter-fields.js";
 import { installedStarterFields } from "../custom-fields/table.js";
 import { dashboard } from "../dashboard/table.js";
@@ -16,7 +17,10 @@ import { type JournalDb, type JournalTx, withoutJournal } from "../journal/journ
 import { changes } from "../journal/tables.js";
 import type { LinkStore } from "../links/store.js";
 import { mentions } from "../mentions/table.js";
+import { pushDeliveries } from "../notifications/push-table.js";
 import { notificationStates } from "../notifications/table.js";
+import { recordLinks } from "../record-links/table.js";
+import { taskTicks } from "../tasks/table.js";
 import { writeBuiltInViews } from "../views/built-in.js";
 import { readableRecords } from "./records.js";
 
@@ -35,6 +39,7 @@ interface DataParts {
   links: readonly LinkStore[];
   lockRank: LockRank;
   now: () => Date;
+  afterImport?: (tx: JournalTx) => Promise<void>;
 }
 
 type TableRows = Readonly<Record<string, readonly ExportRow[]>>;
@@ -83,7 +88,7 @@ function withCascades(roots: readonly PgTable[], tables: readonly PgTable[]): Se
   return found;
 }
 
-export function createDataStore(db: JournalDb, { tables, entities, stores, links, lockRank, now }: DataParts): DataStore {
+export function createDataStore(db: JournalDb, { tables, entities, stores, links, lockRank, now, afterImport }: DataParts): DataStore {
   const fileTables = [...tables, installedStarterFields];
   const nameOf = (table: PgTable) => getTableConfig(table).name;
   const byName = new Map(fileTables.map((table) => [nameOf(table), table]));
@@ -91,7 +96,15 @@ export function createDataStore(db: JournalDb, { tables, entities, stores, links
   const rankOf = (table: PgTable) => ranks.get(nameOf(table)) ?? 0;
   const parentsFirst = fileTables.toSorted((a, b) => rankOf(a) - rankOf(b));
   const childrenFirst = parentsFirst.toReversed();
-  const recordData = new Set([...withCascades(entities.map(({ table }) => table), fileTables), mentions]);
+  const recordData = new Set([
+    ...withCascades(
+      entities.map(({ table }) => table),
+      fileTables,
+    ),
+    mentions,
+    recordLinks,
+    taskTicks,
+  ]);
   const inLockOrder = parentsFirst.toSorted((a, b) => lockRank(nameOf(a), true) - lockRank(nameOf(b), true));
   const lockAll = sql`LOCK TABLE ${sql.join(
     inLockOrder.map((table) => sql.identifier(nameOf(table))),
@@ -106,12 +119,14 @@ export function createDataStore(db: JournalDb, { tables, entities, stores, links
     }
   }
 
-  function wipe(work: (tx: JournalTx) => Promise<void>): Promise<void> {
+  function wipe(work: (tx: JournalTx) => Promise<void>, after?: (tx: JournalTx) => Promise<void>): Promise<void> {
     return withoutJournal(db, async (tx) => {
       await tx.execute(lockAll);
       await work(tx);
       await tx.delete(changes);
       await tx.delete(notificationStates);
+      await tx.delete(pushDeliveries);
+      await after?.(tx);
     });
   }
 
@@ -148,9 +163,7 @@ export function createDataStore(db: JournalDb, { tables, entities, stores, links
   return {
     async summary() {
       const counted = entities.map(({ type, table }) => sql`(SELECT count(*)::int FROM ${table}) AS ${sql.identifier(type.slug)}`);
-      const { rows } = await db.execute<Record<string, number>>(
-        sql`SELECT ${sql.join(counted, sql`, `)}, pg_database_size(current_database())::float8 AS ${sql.identifier("databaseBytes")}`,
-      );
+      const { rows } = await db.execute<Record<string, number>>(sql`SELECT ${sql.join(counted, sql`, `)}, pg_database_size(current_database())::float8 AS ${sql.identifier("databaseBytes")}`);
       const [row = {}] = rows;
       return {
         counts: entities.map(({ type }) => ({ type: type.slug, count: row[type.slug] ?? 0 })) as DataSummary["counts"],
@@ -164,9 +177,7 @@ export function createDataStore(db: JournalDb, { tables, entities, stores, links
         await tx.execute(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`);
         const read: Record<string, ExportRow[]> = {};
         for (const name of [...byName.keys()].toSorted()) {
-          const { rows } = await tx.execute<{ rows: ExportRow[] }>(
-            sql`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY t.id), '[]'::jsonb) AS rows FROM ${sql.identifier(name)} AS t`,
-          );
+          const { rows } = await tx.execute<{ rows: ExportRow[] }>(sql`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY t.id), '[]'::jsonb) AS rows FROM ${sql.identifier(name)} AS t`);
           read[name] = rows[0]?.rows ?? [];
         }
         return { app: exportApp, format: exportFormat, exportedAt: now().toISOString(), records: await readableRecords(tx, stores, links), tables: read };
@@ -175,10 +186,14 @@ export function createDataStore(db: JournalDb, { tables, entities, stores, links
 
     async importFile(body) {
       const rows = tablesOf(body);
-      await wipe((tx) => replaceAll(tx, rows));
+      await wipe((tx) => replaceAll(tx, rows), afterImport);
     },
 
-    reset: () => wipe((tx) => replaceAll(tx, {})),
+    reset: () =>
+      wipe(async (tx) => {
+        await tx.delete(externalCalendars);
+        await replaceAll(tx, {});
+      }),
 
     deleteRecords: () =>
       wipe(async (tx) => {

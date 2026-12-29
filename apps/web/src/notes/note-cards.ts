@@ -2,8 +2,10 @@ import {
   applyListState,
   copy,
   type DayTime,
-  dayOf,
   daysSince,
+  dayTimeAt,
+  dueGroup,
+  type DueGroup,
   dueWords,
   type EntityRecord,
   type EntityValues,
@@ -20,12 +22,14 @@ import {
   readReminder,
   reminderOrder,
   repeatWords,
+  whenDay,
+  whenText,
 } from "@nextrole/shared";
 import { useMemo } from "react";
 import { dueTone, type WhenTone } from "../components/when-tone";
 import { dayTimeText } from "../entities/fields/cells";
 
-const noteSegments = ["all", "notes", "reminders"] as const;
+export const noteSegments = ["all", "notes", "reminders"] as const;
 
 export type NoteSegment = (typeof noteSegments)[number];
 
@@ -33,9 +37,11 @@ export const segmentParam = "show";
 
 export const readSegment = (value: unknown): NoteSegment => (noteSegments.includes(value as NoteSegment) ? (value as NoteSegment) : "all");
 
-type NoteFace = { id: string; title: string; values: EntityValues };
+type NoteFace = { id: string; title: string; values: EntityValues; made: string };
 
-const reminderKey = ({ id, title, values }: NoteFace) => ({ id, title, at: readDayTime(values.reminder)?.at ?? "" });
+const reminderKey = ({ id, values, made }: NoteFace) => ({ id, made, ...(readDayTime(values.reminder) ?? { at: "", timed: false }) });
+
+const toDo = reminderOrder();
 
 export function splitNotes<T>(items: readonly T[], face: (item: T) => NoteFace): { notes: T[]; reminders: T[] } {
   const notes: T[] = [];
@@ -47,11 +53,11 @@ export function splitNotes<T>(items: readonly T[], face: (item: T) => NoteFace):
     else if (isDoneReminder(values)) done.push(item);
     else open.push(item);
   }
-  open.sort((a, b) => reminderOrder(reminderKey(face(a)), reminderKey(face(b))));
+  open.sort((a, b) => toDo(reminderKey(face(a)), reminderKey(face(b))));
   return { notes, reminders: [...open, ...done] };
 }
 
-const recordFace = (record: EntityRecord): NoteFace => ({ id: record.id, title: String(record.values.title ?? ""), values: record.values });
+const recordFace = (record: EntityRecord): NoteFace => ({ id: record.id, title: String(record.values.title ?? ""), values: record.values, made: record.createdAt });
 
 const newestMade = (a: EntityRecord, b: EntityRecord) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
 
@@ -63,7 +69,7 @@ export function segmentNotes(records: readonly EntityRecord[], segment: NoteSegm
   return segment === "notes" ? split.notes.toSorted(pinnedNewest) : split.reminders;
 }
 
-interface ListedNotes {
+export interface ListedNotes {
   records: readonly EntityRecord[];
   fields: readonly ListField[];
   context: ListContext;
@@ -74,7 +80,7 @@ export function useShownNotes(data: ListedNotes | undefined, state: ListState, t
   return useMemo(() => listed && segmentNotes(listed, segment), [listed, segment]);
 }
 
-const reminderGroups = ["overdue", "today", "upcoming", "done"] as const;
+const reminderGroups = ["overdue", "today", "upcoming", "done"] as const satisfies readonly DueGroup[];
 
 type ReminderGroup = (typeof reminderGroups)[number];
 
@@ -83,10 +89,8 @@ export type NoteGroup = ReminderGroup | "pinned" | "others";
 export type NoteGroups = { group: NoteGroup; notes: EntityRecord[] }[];
 
 function reminderGroup(values: EntityValues, today: string): ReminderGroup {
-  if (isDoneReminder(values)) return "done";
-  const at = readDayTime(values.reminder)?.at ?? "";
-  if (daysSince(at, today) > 0) return "overdue";
-  return dayOf(new Date(at)) === today ? "today" : "upcoming";
+  const group = dueGroup(dayTimeAt(values.reminder), isDoneReminder(values), today);
+  return group === "none" ? "upcoming" : group;
 }
 
 function groupReminders(records: readonly EntityRecord[], today: string): NoteGroups {
@@ -102,7 +106,12 @@ function groupPinned(records: readonly EntityRecord[]): NoteGroups | null {
   const pinned = records.filter((record) => isPinned(record.values));
   if (pinned.length === 0) return null;
   const others = records.filter((record) => !isPinned(record.values));
-  return others.length > 0 ? [{ group: "pinned", notes: pinned }, { group: "others", notes: others }] : [{ group: "pinned", notes: pinned }];
+  return others.length > 0
+    ? [
+        { group: "pinned", notes: pinned },
+        { group: "others", notes: others },
+      ]
+    : [{ group: "pinned", notes: pinned }];
 }
 
 export function groupNotes(records: readonly EntityRecord[], segment: NoteSegment, today: string): NoteGroups | null {
@@ -122,25 +131,29 @@ export function notePreview(record: EntityRecord): string {
 
 export type WhenLine = { tone: WhenTone; text: string };
 
+const isAhead = (when: DayTime, today: string, now: Date) => (when.timed ? Date.parse(when.at) > now.getTime() : whenDay(when) > today);
+
 const words = copy.records.notes;
 
 export function openLine(reminder: DayTime, today: string, now: Date): WhenLine {
   const { at, timed } = reminder;
-  if (Date.parse(at) > now.getTime()) return { tone: "ahead", text: dayTimeText(reminder, today) ?? "" };
-  return { tone: dueTone(at, today), text: timed && daysSince(at, today) === 0 ? copy.app.notifications.followUpDue.dueTodayAt(formatTime(at)) : dueWords(at, today) };
+  const day = whenText(reminder);
+  if (isAhead(reminder, today, now)) return { tone: "ahead", text: dayTimeText(reminder, today) ?? "" };
+  return { tone: dueTone(day, today), text: timed && daysSince(at, today) === 0 ? copy.app.notifications.followUpDue.dueTodayAt(formatTime(at)) : dueWords(day, today) };
 }
 
 const repeatText = (values: EntityValues) => {
   const reminder = readReminder(values.reminder);
-  return reminder && repeatWords(reminder.repeat, reminder.days);
+  return reminder && repeatWords(reminder, whenDay(reminder));
 };
 
-export function reminderState(values: EntityValues, today: string, now: Date): WhenLine | null {
-  const reminder = readReminder(values.reminder);
+export function reminderState(value: unknown, done: boolean, today: string, now: Date, keepsDay = false): WhenLine | null {
+  const reminder = readReminder(value);
   if (!reminder) return null;
-  if (isDoneReminder(values)) return { tone: "done", text: words.doneMark };
-  if (Date.parse(reminder.at) > now.getTime()) return null;
-  return { tone: dueTone(reminder.at, today), text: dueWords(reminder.at, today) };
+  if (done) return { tone: "done", text: (keepsDay && dayTimeText(reminder, today)) || words.doneMark };
+  if (isAhead(reminder, today, now)) return null;
+  const day = whenText(reminder);
+  return { tone: dueTone(day, today), text: dueWords(day, today) };
 }
 
 export function whenLine(values: EntityValues, today: string, now: Date): WhenLine | null {

@@ -1,9 +1,9 @@
-import { contactType, copy, dayOf, emptyEntityValues, type EntityRecord, interactionType, type Option, optionLists, organizationType, readDate } from "@nextrole/shared";
+import { changeToast, contactType, copy, dayOf, emptyEntityValues, type EntityRecord, interactionType, type Option, optionLists, organizationType, readDate } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
-import { api, backend, json, loadedRows, openAddress, openMoreMenu, panelBeside, resetPage, resetPanelBeside, serve, setupApplications, titles } from "./entity-pages-fixtures";
+import { api, backend, json, loadedRows, openAddress, openMoreMenu, resetPage, serve, setupApplications, titles } from "./entity-pages-fixtures";
 import { testRecord } from "./fake-api";
 
 const shown = (at: string) => readDate(at, dayOf(new Date()), { time: true });
@@ -14,8 +14,7 @@ const amit = contact(2, "Amit Levi");
 const acme = testRecord(3, { ...emptyEntityValues(organizationType), name: "Acme" });
 const linkedin: Option = { id: testId(60), name: "LinkedIn", position: 0, color: testPalette[0]?.id as string, extras: {} };
 
-const interaction = (n: number, values: EntityRecord["values"]) =>
-  testRecord(n, { ...emptyEntityValues(interactionType), kind: "message", direction: "outgoing", ...values });
+const interaction = (n: number, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(interactionType), kind: "message", direction: "outgoing", ...values });
 const call = interaction(10, { occurredAt: "2026-11-09T14:40:00.000Z", kind: "call", contacts: [lena.id] });
 const reply = interaction(11, { occurredAt: "2026-11-12T09:15:00.000Z", direction: "incoming", contacts: [amit.id], medium: linkedin.id });
 const meeting = interaction(12, { occurredAt: "2026-11-01T16:00:00.000Z", kind: "meeting", organizations: [acme.id] });
@@ -61,7 +60,7 @@ test("the New page has no name to type, drafts now, a Message and Outgoing, and 
   expect(screen.queryByRole("button", { name: copy.records.fields.clear(copy.records.interactions.occurredAt) })).toBeNull();
   save();
 
-  expect(await screen.findByText(copy.changes.added(copy.terms.interaction, made("message", "outgoing", ["Lena Hartmann"])))).toBeDefined();
+  expect(await screen.findByText(changeToast({ kind: "added", thing: copy.terms.interaction }) as string)).toBeDefined();
   const body = api.writes.at(-1)?.body as Record<string, unknown>;
   expect(body).toMatchObject({ kind: "message", direction: "outgoing", contacts: [lena.id], applications: [], organizations: [] });
   expect(nearNow(body.occurredAt)).toBe(true);
@@ -99,6 +98,33 @@ test("Save with no Contact, Application or Organization shows why at Contacts an
   await waitFor(() => expect(screen.queryByText(linkRequired)).toBeNull());
 });
 
+test("Organizations shows only while no Application or Contact is picked, on New and on the record, and a hidden stored Organization stays", async () => {
+  const organizations = () => within(details()).queryByRole("group", { name: copy.terms.organization.title.many });
+  await openNew();
+  expect(organizations()).not.toBeNull();
+
+  fireEvent.click(within(contactsGroup()).getByRole("button", { name: addTo(copy.terms.contact) }));
+  fireEvent.click(await screen.findByRole("option", { name: /Lena Hartmann/ }));
+  await waitFor(() => expect(organizations()).toBeNull());
+  fireEvent.click(within(contactsGroup()).getByRole("button", { name: copy.records.relation.remove("Lena Hartmann") }));
+  await waitFor(() => expect(organizations()).not.toBeNull());
+
+  cleanup();
+  setupApplications([backend], { records: { contacts: [structuredClone(lena)], interactions: [] } });
+  await openNew(`?applications=${backend.id}`);
+  await within(details()).findByRole("group", { name: copy.terms.application.title.many });
+  expect(organizations()).toBeNull();
+
+  cleanup();
+  setupInteractions([interaction(16, { occurredAt: "2026-11-10T10:00:00.000Z", contacts: [lena.id, amit.id], organizations: [acme.id] })]);
+  await openAddress(`/interactions/${testId(16)}`);
+  await screen.findByRole("heading", { level: 1, name: made("message", "outgoing", ["Lena Hartmann", "Amit Levi"]) });
+  expect(organizations()).toBeNull();
+  fireEvent.click(await within(contactsGroup()).findByRole("button", { name: copy.records.relation.remove("Amit Levi") }));
+  await waitFor(() => expect(api.records.interactions?.[0]?.values).toMatchObject({ contacts: [lena.id], organizations: [acme.id] }));
+  expect(organizations()).toBeNull();
+});
+
 test("each link field's Add is named for what it adds", async () => {
   await openNew();
   for (const noun of [copy.terms.contact, copy.terms.application, copy.terms.organization]) {
@@ -118,6 +144,29 @@ test("the record page shows its made name as text, and changing the Type saves i
   expect(await screen.findByRole("heading", { level: 1, name: made("meeting", "outgoing", ["Lena Hartmann"]) })).toBeDefined();
 });
 
+test("a Type change renames the record at once, before the server answers", async () => {
+  await openAddress(`/interactions/${call.id}`);
+  await screen.findByRole("heading", { level: 1, name: made("call", "outgoing", ["Lena Hartmann"]) });
+  const served = globalThis.fetch;
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "PATCH") await answered;
+    return served(url, init);
+  });
+
+  fireEvent.click(screen.getByRole("radio", { name: kindName("meeting") }));
+
+  expect(await screen.findByRole("heading", { level: 1, name: made("meeting", "outgoing", ["Lena Hartmann"]) })).toBeDefined();
+  expect(api.writes).toEqual([]);
+  await act(async () => answer());
+  await waitFor(() => expect(api.writes).toHaveLength(1));
+  expect(screen.getByRole("heading", { level: 1, name: made("meeting", "outgoing", ["Lena Hartmann"]) })).toBeDefined();
+  vi.unstubAllGlobals();
+});
+
 test("the record page has no Mentioned In and asks for no mentions, since nothing can mention an Interaction", async () => {
   await openAddress(`/interactions/${call.id}`);
   await screen.findByRole("heading", { level: 1, name: made("call", "outgoing", ["Lena Hartmann"]) });
@@ -126,8 +175,6 @@ test("the record page has no Mentioned In and asks for no mentions, since nothin
 });
 
 const switchNames = [copy.records.interactions.kind, copy.records.interactions.direction];
-
-afterEach(resetPanelBeside);
 
 function expectOnlyTheDateInHeader() {
   const header = document.querySelector("[data-slot=record-header]") as HTMLElement;
@@ -139,16 +186,6 @@ function expectOnlyTheDateInHeader() {
   return header;
 }
 
-function expectSwitchesFirstInDetails() {
-  const header = expectOnlyTheDateInHeader();
-  const firstProperty = details().querySelector("[data-slot=record-property]") as HTMLElement;
-  for (const label of switchNames) {
-    const group = within(details()).getByRole("radiogroup", { name: label });
-    expect(header.contains(group)).toBe(false);
-    expect(group.compareDocumentPosition(firstProperty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  }
-}
-
 function expectSwitchesUnderHeader() {
   const header = expectOnlyTheDateInHeader();
   for (const label of switchNames) {
@@ -158,13 +195,12 @@ function expectSwitchesUnderHeader() {
   }
 }
 
-test("with Details beside the page, Type and Direction lead Details with no visible names, and still save", async () => {
-  panelBeside();
+test("Type and Direction sit under the header with no visible names, and still save", async () => {
   setupInteractions([reply]);
   await openAddress(`/interactions/${reply.id}`);
   await screen.findByRole("heading", { level: 1, name: made("message", "incoming", ["Amit Levi"]) });
 
-  expectSwitchesFirstInDetails();
+  expectSwitchesUnderHeader();
   expect(await within(details()).findByText(linkedin.name)).toBeDefined();
 
   fireEvent.click(screen.getByRole("radio", { name: copy.optionLists.fixed.interactionDirections.outgoing }));
@@ -172,20 +208,7 @@ test("with Details beside the page, Type and Direction lead Details with no visi
   expect(await screen.findByRole("heading", { level: 1, name: made("message", "outgoing", ["Amit Levi"]) })).toBeDefined();
 });
 
-test("with Details beside the page, the New page places Type, Direction and Medium as the record page does", async () => {
-  panelBeside();
-  await openNew();
-  expectSwitchesFirstInDetails();
-});
-
-test("with Details under the page, Type and Direction sit under the header with no visible names", async () => {
-  setupInteractions([reply]);
-  await openAddress(`/interactions/${reply.id}`);
-  await screen.findByRole("heading", { level: 1, name: made("message", "incoming", ["Amit Levi"]) });
-  expectSwitchesUnderHeader();
-});
-
-test("with Details under the page, New puts Type and Direction under the header, before Cancel and Save", async () => {
+test("New puts Type and Direction under the header, before Cancel and Save", async () => {
   await openNew();
   expectSwitchesUnderHeader();
   const direction = screen.getByRole("radiogroup", { name: copy.records.interactions.direction });
@@ -224,14 +247,13 @@ test("a Meeting keeps the Direction switch in its place, disabled with nothing c
 });
 
 test("the only link left has no remove button, and one of two has", async () => {
-  setupInteractions([interaction(14, { occurredAt: "2026-11-10T10:00:00.000Z", contacts: [lena.id], organizations: [acme.id] })]);
+  setupInteractions([interaction(14, { occurredAt: "2026-11-10T10:00:00.000Z", contacts: [amit.id, lena.id] })]);
   await openAddress(`/interactions/${testId(14)}`);
-  await screen.findByRole("heading", { level: 1, name: made("message", "outgoing", ["Lena Hartmann"]) });
-  const organizations = within(details()).getByRole("group", { name: copy.terms.organization.title.many });
+  await screen.findByRole("heading", { level: 1, name: made("message", "outgoing", ["Amit Levi", "Lena Hartmann"]) });
 
-  fireEvent.click(await within(organizations).findByRole("button", { name: copy.records.relation.remove("Acme") }));
+  fireEvent.click(await within(contactsGroup()).findByRole("button", { name: copy.records.relation.remove("Amit Levi") }));
 
-  await waitFor(() => expect(api.records.interactions?.[0]?.values.organizations).toEqual([]));
+  await waitFor(() => expect(api.records.interactions?.[0]?.values.contacts).toEqual([lena.id]));
   await waitFor(() => expect(within(contactsGroup()).queryByRole("button", { name: copy.records.relation.remove("Lena Hartmann") })).toBeNull());
   expect(within(contactsGroup()).getByRole("link", { name: "Lena Hartmann" })).toBeDefined();
 });
@@ -331,9 +353,7 @@ test("the Interactions list is newest first", async () => {
   setupInteractions([call, reply, meeting]);
   await openAddress("/interactions");
   await loadedRows();
-  await waitFor(() =>
-    expect(titles()).toEqual([made("message", "incoming", ["Amit Levi"]), made("call", "outgoing", ["Lena Hartmann"]), made("meeting", "outgoing", ["Acme"])]),
-  );
+  await waitFor(() => expect(titles()).toEqual([made("message", "incoming", ["Amit Levi"]), made("call", "outgoing", ["Lena Hartmann"]), made("meeting", "outgoing", ["Acme"])]));
 });
 
 test("the Interactions list filters by Type and groups by Direction", async () => {

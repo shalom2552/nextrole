@@ -8,8 +8,8 @@ import { defaultListState } from "./state.js";
 
 const base = { entityType: "organizations" } as const;
 const definitions: CustomFieldDefinition[] = [
-  { ...base, position: 0, id: "score", label: "Score", kind: "number", min: null, max: null, showInTable: true, showOnCards: false },
-  { ...base, position: 1, id: "nickname", label: "Nickname", kind: "text", showInTable: false, showOnCards: false },
+  { ...base, position: 0, id: "score", label: "Score", kind: "number", min: null, max: null, showInTable: true, showOnCards: false, showOnCalendar: false },
+  { ...base, position: 1, id: "nickname", label: "Nickname", kind: "text", showInTable: false, showOnCards: false, showOnCalendar: false },
 ];
 const fields = listFieldsOf(resolveEntityType(organizationType, definitions));
 const keys = (shown: readonly { key: string }[]) => shown.map((field) => field.key);
@@ -29,12 +29,12 @@ test("a list gives its fields plus the title, in field order", () => {
 
 test("unknown keys show nothing and resolve drops them", () => {
   expect(keys(visibleFields(["gone", "kind"], fields))).toEqual(["name", "kind"]);
-  const resolved = resolveListState({ ...defaultListState(organizationType), columns: ["gone", "kind"] }, fields, { options: () => [], linked: () => [] });
+  const resolved = resolveListState({ ...defaultListState(organizationType), columns: ["gone", "kind"] }, fields, { options: () => [], linked: () => [] }, "2024-02-01");
   expect(resolved.columns).toEqual(["kind"]);
 });
 
 test("a view whose chosen columns were all deleted shows the title alone, and reads as changed so it can be reset", () => {
-  const resolved = resolveListState({ ...defaultListState(organizationType), columns: ["gone", "lost"] }, fields, { options: () => [], linked: () => [] });
+  const resolved = resolveListState({ ...defaultListState(organizationType), columns: ["gone", "lost"] }, fields, { options: () => [], linked: () => [] }, "2024-02-01");
   expect(resolved.columns).toEqual([]);
   expect(keys(visibleFields(resolved.columns, fields))).toEqual(["name"]);
   expect(isDefaultColumns(resolved.columns, fields)).toBe(false);

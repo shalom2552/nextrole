@@ -65,6 +65,7 @@ export function useCreateLink<Side extends string>(link: LinkDefinition<string, 
           ...(roleId !== undefined && { roleId }),
         },
       }),
+    said: { kind: "added", thing: copy.terms.link },
     errorToast: ({ name }) => copy.records.links.linkError(name),
     cache: (queryClient, written) => {
       for (const side of linkSideNames(link)) {
@@ -78,7 +79,7 @@ export function useCreateLink<Side extends string>(link: LinkDefinition<string, 
 export function useUpdateLink(link: LinkDefinition) {
   return useUndoableMutation({
     mutationFn: ({ id, patch }: { id: string; patch: LinkPatch }) => apiRequest<Written<LinkOf>>(`${urlOf(link)}/${id}`, { method: "PATCH", body: patch }),
-    toastLabel: () => null,
+    said: { kind: "edited" },
     cache: (queryClient, written) => patchRow(queryClient, linksKey(link), written),
     refetch: entityWrites,
   });
@@ -87,7 +88,7 @@ export function useUpdateLink(link: LinkDefinition) {
 export function useRemoveLink(link: LinkDefinition, name: string) {
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<LinkOf>>(`${urlOf(link)}/${id}`, { method: "DELETE" }),
-    undoable: true,
+    said: { kind: "removed", thing: copy.terms.link },
     errorToast: copy.records.links.removeError(name),
     cache: (queryClient, written) => dropRow(queryClient, linksKey(link), written.id),
     refetch: entityWrites,

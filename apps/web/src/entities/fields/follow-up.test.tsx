@@ -47,7 +47,7 @@ function renderFollowUp(value: unknown) {
 const day = () => screen.getByLabelText(label) as HTMLInputElement;
 const leave = () => act(() => screen.getByRole("button", { name: "Elsewhere" }).focus());
 
-test("a day picked west of UTC is saved as that zone's local midnight, not UTC midnight", async () => {
+test("a day picked west of UTC is saved as that day, the same in every zone", async () => {
   vi.stubEnv("TZ", "America/Los_Angeles");
   try {
     const onSave = renderFollowUp(null);
@@ -56,7 +56,7 @@ test("a day picked west of UTC is saved as that zone's local midnight, not UTC m
     fireEvent.change(day(), { target: { value: "2026-11-26" } });
     leave();
 
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith(followUpField, { at: "2026-11-26T08:00:00.000Z", timed: false, note: null }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(followUpField, { at: "2026-11-26T00:00:00.000Z", timed: false, note: null }));
   } finally {
     vi.unstubAllEnvs();
   }

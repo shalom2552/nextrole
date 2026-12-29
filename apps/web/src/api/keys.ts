@@ -1,6 +1,16 @@
 export const entitiesKey = ["entities"];
 export const customFieldsKey = ["custom-fields"];
+export const customFieldsOf = (slug: string) => [...customFieldsKey, slug];
 export const filledCountsKey = ["custom-field-counts"];
 export const userListsKey = ["user-lists"];
+export const optionListKeyOf = (slug: string) => ["option-lists", slug];
 export const notificationsKey = [...entitiesKey, "notifications"];
+export const pushStatusKey = ["push", "status"];
+export const searchKey = [...entitiesKey, "search"];
 export const archiveCountsKey = [...entitiesKey, "archive", "counts"];
+export const datedRoot = [...entitiesKey, "dated"];
+export const externalCalendarsKey = ["calendar", "external"];
+export const externalBusyRoot = ["calendar", "busy"];
+export const todayRoot = [...entitiesKey, "today"];
+export const openTasksRoot = [...entitiesKey, "open-tasks"];
+export const viewCutRoot = [...entitiesKey, "views", "cut"];

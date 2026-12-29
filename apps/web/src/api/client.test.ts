@@ -124,17 +124,20 @@ test("a keepalive body counts against the budget until its answer has been read"
   const read = new Promise<void>((resolve) => {
     reading = resolve;
   });
-  const slowBody = new ReadableStream<Uint8Array>({
-    start(controller) {
-      finish = () => {
-        controller.enqueue(new TextEncoder().encode("{}"));
-        controller.close();
-      };
+  const slowBody = new ReadableStream<Uint8Array>(
+    {
+      start(controller) {
+        finish = () => {
+          controller.enqueue(new TextEncoder().encode("{}"));
+          controller.close();
+        };
+      },
+      pull() {
+        reading();
+      },
     },
-    pull() {
-      reading();
-    },
-  }, { highWaterMark: 0 });
+    { highWaterMark: 0 },
+  );
   vi.stubGlobal(
     "fetch",
     vi.fn(async (_path: string, init: RequestInit) => {

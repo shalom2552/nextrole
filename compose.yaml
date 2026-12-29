@@ -17,6 +17,7 @@ x-database-env: &database-env
 services:
   db:
     image: postgres:18-alpine
+    restart: unless-stopped
     env_file: .env
     volumes:
       - db_data:/var/lib/postgresql
@@ -44,19 +45,22 @@ services:
       deps:
         condition: service_completed_successfully
 
-  api:
+  app: &app
     <<: *node
+    restart: unless-stopped
     command: npm start -w @nextrole/api
     volumes: &api-volumes
       - .:/app
       - node_modules:/app/node_modules
       - ${BACKUP_DIR:-./backups}:/backups:ro
-    environment: &api-env
-      HOST: 0.0.0.0
-      PORT: "3000"
-      BACKUP_FOLDER: /backups
-      BACKUP_LOCATION: ${BACKUP_DIR:-./backups}
-      <<: *database-env
+    environment:
+      <<: &api-env
+        HOST: 0.0.0.0
+        PORT: "3000"
+        BACKUP_FOLDER: /backups
+        BACKUP_LOCATION: ${BACKUP_DIR:-./backups}
+        <<: *database-env
+      PGDATABASE: ${APP_DB:-${POSTGRES_DB}}
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/api/health"]
       interval: 2s
@@ -67,6 +71,12 @@ services:
         condition: service_completed_successfully
       db:
         condition: service_healthy
+
+  api:
+    <<: *app
+    restart: "no"
+    profiles: [dev, tools]
+    environment: *api-env
 
   api-dev:
     <<: *node
@@ -115,7 +125,7 @@ services:
       - NET_ADMIN
     restart: unless-stopped
     depends_on:
-      api:
+      app:
         condition: service_started
 
   browser:
@@ -136,12 +146,13 @@ services:
 
   backup:
     image: prodrigestivill/postgres-backup-local:18-alpine
+    restart: unless-stopped
     user: "1000:1000"
     environment:
       POSTGRES_HOST: db
       POSTGRES_USER: ${POSTGRES_USER:?set in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
-      POSTGRES_DB: ${POSTGRES_DB:?set in .env}
+      POSTGRES_DB: ${APP_DB:-${POSTGRES_DB}}
       SCHEDULE: "@daily"
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-7}
       BACKUP_KEEP_WEEKS: ${BACKUP_KEEP_WEEKS:-4}
@@ -168,7 +179,7 @@ configs:
         "TCP": { "443": { "HTTPS": true } },
         "Web": {
           "$${TS_CERT_DOMAIN}:443": {
-            "Handlers": { "/": { "Proxy": "http://api:3000" } }
+            "Handlers": { "/": { "Proxy": "http://app:3000" } }
           }
         }
       }

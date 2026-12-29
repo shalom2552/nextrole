@@ -19,7 +19,23 @@ const kanbanColumnAttribute = "data-kanban-column-scroller";
 export const kanbanColumnScrollerProps = { [kanbanColumnAttribute]: "" };
 export const kanbanColumnSelector = `[${kanbanColumnAttribute}]`;
 const kanbanBoard = '[data-slot="kanban"]';
-export const pageScrollerSelectors = [marked, `[${configAttribute}]`, `[${recordMainAttribute}]`, `[${recordPanelAttribute}]`, dashboardScrollerSelector, listTable, kanbanBoard];
+const dockedPanelAttribute = "data-docked-panel-scroller";
+export const dockedPanelScrollerProps = { [dockedPanelAttribute]: "" };
+const plannerGoalsAttribute = "data-planner-goals-scroller";
+export const plannerGoalsScrollerProps = { [plannerGoalsAttribute]: "" };
+const calendarListAttribute = "data-calendar-list-scroller";
+export const calendarListScrollerProps = { [calendarListAttribute]: "" };
+export const pageScrollerSelectors = [
+  marked,
+  `[${configAttribute}]`,
+  `[${recordMainAttribute}]`,
+  `[${recordPanelAttribute}]`,
+  dashboardScrollerSelector,
+  listTable,
+  kanbanBoard,
+  `[${dockedPanelAttribute}]`,
+  `[${plannerGoalsAttribute}]`,
+];
 
 export function focusMainColumnIfLost() {
   if (document.activeElement && document.activeElement !== document.body) return;

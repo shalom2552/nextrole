@@ -1,13 +1,4 @@
-import {
-  applicationStageField,
-  applicationType,
-  copy,
-  type StageHistoryDraft,
-  type StageHistoryEntry,
-  type StageHistoryPatch,
-  type StageHistoryWritten,
-  type Written,
-} from "@nextrole/shared";
+import { applicationStageField, applicationType, copy, type StageHistoryDraft, type StageHistoryEntry, type StageHistoryPatch, type StageHistoryWritten, type Written } from "@nextrole/shared";
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "../api/client";
 import { sectionRead } from "../api/query-client";
@@ -36,8 +27,8 @@ function cacheWritten(queryClient: QueryClient, applicationId: string, written: 
 
 export function useAddStageHistoryEntry(applicationId: string) {
   return useUndoableMutation({
-    mutationFn: (draft: StageHistoryDraft) =>
-      apiRequest<Written<StageHistoryWritten>>(historyUrl(applicationId), { method: "POST", body: draft }),
+    mutationFn: (draft: StageHistoryDraft) => apiRequest<Written<StageHistoryWritten>>(historyUrl(applicationId), { method: "POST", body: draft }),
+    said: { kind: "added", thing: copy.terms.stageHistoryEntry },
     cache: (queryClient, written) => cacheWritten(queryClient, applicationId, written),
     refetch: entityWrites,
   });
@@ -47,7 +38,7 @@ export function useEditStageHistoryEntry(applicationId: string) {
   return useUndoableMutation({
     mutationFn: ({ id, patch }: { id: string; patch: StageHistoryPatch; stageBefore: string | undefined }) =>
       apiRequest<Written<StageHistoryWritten>>(`${historyUrl(applicationId)}/${id}`, { method: "PATCH", body: patch }),
-    toastLabel: ({ stageBefore }, written) => (written.record.values[applicationStageField.key] === stageBefore ? null : undefined),
+    said: ({ stageBefore }, written) => ({ kind: written.record.values[applicationStageField.key] === stageBefore ? "edited" : "changed", thing: copy.terms.stageHistoryEntry }),
     cache: (queryClient, written) => cacheWritten(queryClient, applicationId, written),
     refetch: entityWrites,
   });
@@ -56,7 +47,7 @@ export function useEditStageHistoryEntry(applicationId: string) {
 export function useDeleteStageHistoryEntry(applicationId: string) {
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<StageHistoryWritten>>(`${historyUrl(applicationId)}/${id}`, { method: "DELETE" }),
-    undoable: true,
+    said: { kind: "deleted", thing: copy.terms.stageHistoryEntry },
     errorToast: copy.records.stageHistory.deleteError,
     cache: (queryClient, written) => cacheWritten(queryClient, applicationId, written),
     refetch: entityWrites,

@@ -1,8 +1,11 @@
 import { copy } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import { expect, test, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { fakeResizes, sized } from "./fake-resizes";
+import { SidePanelContext } from "./page-parts";
 import { DialogViewBody, ResponsiveDialog, useDialogStack, useDialogView } from "./ResponsiveDialog";
 
 function DetailView() {
@@ -173,31 +176,6 @@ test("each opening starts from a fresh first view", async () => {
   expect(await screen.findByRole("textbox", { name: "Draft" })).toHaveProperty("value", "");
 });
 
-function fakeResizes() {
-  const callbacks: ((entries: ResizeObserverEntry[]) => void)[] = [];
-  const Observer = window.ResizeObserver;
-  window.ResizeObserver = class {
-    constructor(callback: (entries: ResizeObserverEntry[]) => void) {
-      callbacks.push(callback);
-    }
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  } as unknown as typeof ResizeObserver;
-  return {
-    resized: () => {
-      for (const callback of callbacks) callback([]);
-    },
-    restore: () => {
-      window.ResizeObserver = Observer;
-    },
-  };
-}
-
-function sized(element: HTMLElement, height: () => number) {
-  Object.defineProperty(element, "offsetHeight", { configurable: true, get: height });
-}
-
 test("on a phone a sheet keeps the tallest height it reached while its content shrinks, up to the sheet's own cap, and the next opening starts over", async () => {
   const desktopWidth = window.innerWidth;
   window.innerWidth = 500;
@@ -271,4 +249,87 @@ test("on a phone the footer's buttons share its row: the footer is a fill row", 
 
   expect(screen.getByRole("button", { name: "Cancel" }).parentElement).toBe(screen.getByRole("button", { name: "Add" }).parentElement);
   expect(screen.getByRole("button", { name: "Add" }).parentElement?.hasAttribute("data-fill-row")).toBe(true);
+});
+
+const docked = { slot: document.createElement("div"), afterClose: vi.fn(), close: () => {} };
+
+function DockedPanel() {
+  const [open, setOpen] = useState(true);
+  docked.close = () => setOpen(false);
+  return (
+    <TooltipProvider>
+      <SidePanelContext.Provider value={docked.slot}>
+        <ResponsiveDialog side routed open={open} onOpenChange={setOpen} title="Panel" afterClose={docked.afterClose}>
+          <p>Body</p>
+        </ResponsiveDialog>
+      </SidePanelContext.Provider>
+    </TooltipProvider>
+  );
+}
+
+test("a side panel docked beside the page runs its after-close step once when it closes, and not on a later draw", async () => {
+  const width = window.innerWidth;
+  window.innerWidth = 1440;
+  document.body.append(docked.slot);
+  const router = createRouter({ routeTree: createRootRoute({ component: DockedPanel }), history: createMemoryHistory({ initialEntries: ["/"] }) });
+  try {
+    render(<RouterProvider router={router} />);
+    expect(await within(docked.slot).findByText("Body")).toBeDefined();
+    expect(docked.afterClose).not.toHaveBeenCalled();
+
+    act(() => docked.close());
+    await waitFor(() => expect(docked.afterClose).toHaveBeenCalledTimes(1));
+    act(() => docked.close());
+    expect(docked.afterClose).toHaveBeenCalledTimes(1);
+  } finally {
+    window.innerWidth = width;
+    docked.slot.remove();
+  }
+});
+
+test.each([".28s", "280ms"])("on a phone a sheet stays marked as entering for the sheet duration written as %s", async (written) => {
+  const desktopWidth = window.innerWidth;
+  window.innerWidth = 500;
+  document.documentElement.style.setProperty("--duration-sheet", written);
+  const delays: unknown[] = [];
+  const setTimer = window.setTimeout;
+  const spy = vi.spyOn(window, "setTimeout").mockImplementation(((handler: TimerHandler, delay?: number, ...rest: unknown[]) => {
+    delays.push(delay);
+    return setTimer(handler, delay, ...rest);
+  }) as typeof window.setTimeout);
+  try {
+    const router = createRouter({ routeTree: createRootRoute({ component: Opener }), history: createMemoryHistory({ initialEntries: ["/"] }) });
+    render(<RouterProvider router={router} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    await screen.findByRole("dialog", { name: "New thing" });
+
+    expect(delays).toContain(280);
+  } finally {
+    spy.mockRestore();
+    document.documentElement.removeAttribute("style");
+    window.innerWidth = desktopWidth;
+  }
+});
+
+test("on desktop pushing and popping a dialog view slides the dialog height", async () => {
+  const width = window.innerWidth;
+  window.innerWidth = 1024;
+  const animate = vi.fn((_keyframes: Record<string, string[]>) => ({ cancel: vi.fn(), pause: vi.fn(), addEventListener: vi.fn(), startTime: null }));
+  Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, value: animate });
+  try {
+    renderDialog();
+    const dialog = await screen.findByRole("dialog", { name: "New thing" });
+    dialog.getBoundingClientRect = () => DOMRect.fromRect({ width: 400, height: dialog.querySelector('[aria-label="Detail"]') ? 320 : 180 });
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Open detail" }));
+    expect(animate).toHaveBeenCalledTimes(1);
+    expect(animate.mock.calls[0]?.[0]).toMatchObject({ height: ["180px", "320px"] });
+
+    fireEvent.click(within(dialog).getByRole("button", { name: copy.common.back }));
+    expect(animate).toHaveBeenCalledTimes(2);
+    expect(animate.mock.calls[1]?.[0]).toMatchObject({ height: ["320px", "180px"] });
+  } finally {
+    window.innerWidth = width;
+    Reflect.deleteProperty(HTMLElement.prototype, "animate");
+  }
 });

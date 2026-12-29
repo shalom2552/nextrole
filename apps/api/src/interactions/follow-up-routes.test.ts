@@ -76,10 +76,10 @@ const { followUpWith } = copy.changes;
 const none = { rows: [], total: 0 };
 
 test("a reminder on a merged thread sets the Follow-Up of every member in one change, and the row leaves the list and the bell at once", async () => {
-  const mia = await contact("Mia Schröder");
+  const meridian = await application("Meridian");
   const halcyon = await application("Halcyon");
-  await log("incoming", iso(21), { contacts: [mia.id], applications: [halcyon.id] });
-  const [row] = (await waiting()).states.waitingOnMe.rows;
+  await log("outgoing", iso(10), { applications: [halcyon.id, meridian.id] });
+  const [row] = (await waiting()).states.quiet.rows;
   expect(row?.records).toHaveLength(2);
   expect((await bell()).notifications).toHaveLength(1);
 
@@ -87,35 +87,35 @@ test("a reminder on a merged thread sets the Follow-Up of every member in one ch
 
   expect(response.statusCode, response.body).toBe(200);
   const { data, change } = response.json();
-  expect(change.label).toBe(followUpWith(["Halcyon", "Mia Schröder"], 0, "set"));
+  expect(change.label).toBe(followUpWith(["Halcyon", "Meridian"], 0, "set"));
   expect((data as FollowUpWritten[]).map(({ type, record }) => [type, record.id, record.values.followUp])).toEqual([
-    ["contacts", mia.id, due(iso(26), "Chase the offer")],
+    ["applications", meridian.id, due(iso(26), "Chase the offer")],
     ["applications", halcyon.id, due(iso(26), "Chase the offer")],
   ]);
   for (const { type, record } of data as FollowUpWritten[]) expect((await get(type, record.id)).json()).toEqual(record);
-  expect((await waiting()).states.waitingOnMe).toEqual(none);
+  expect((await waiting()).states.quiet).toEqual(none);
   expect((await bell()).notifications).toEqual([]);
 });
 
 test("undo by the change id restores every member and brings the row back", async () => {
-  const mia = await contact("Mia Schröder");
+  const meridian = await application("Meridian");
   const halcyon = await application("Halcyon");
-  await log("incoming", iso(21), { contacts: [mia.id], applications: [halcyon.id] });
+  await log("outgoing", iso(10), { applications: [halcyon.id, meridian.id] });
   const before = await waiting();
-  const records = [(await get("contacts", mia.id)).json(), (await get("applications", halcyon.id)).json()];
+  const records = [(await get("applications", meridian.id)).json(), (await get("applications", halcyon.id)).json()];
 
-  const { change } = (await setFollowUps(before.states.waitingOnMe.rows[0]?.records ?? [], due(iso(26)))).json();
+  const { change } = (await setFollowUps(before.states.quiet.rows[0]?.records ?? [], due(iso(26)))).json();
   expect((await request("POST", `/api/changes/${change.id}/undo`, {})).statusCode).toBe(200);
 
-  expect([(await get("contacts", mia.id)).json(), (await get("applications", halcyon.id)).json()]).toEqual(records);
+  expect([(await get("applications", meridian.id)).json(), (await get("applications", halcyon.id)).json()]).toEqual(records);
   expect(await waiting()).toEqual(before);
 });
 
 test("once a merged row's Follow-Up comes due it is one Follow-Ups Due row, and one Done clears every member in one change that undo takes back", async () => {
-  const mia = await contact("Mia Schröder");
+  const meridian = await application("Meridian");
   const halcyon = await application("Halcyon");
-  await log("incoming", iso(21), { contacts: [mia.id], applications: [halcyon.id] });
-  const [thread] = (await waiting()).states.waitingOnMe.rows;
+  await log("outgoing", iso(10), { applications: [halcyon.id, meridian.id] });
+  const [thread] = (await waiting()).states.quiet.rows;
   await setFollowUps(thread?.records ?? [], due(iso(24, 9), "Chase the offer"));
 
   clock = new Date(iso(24, 10));
@@ -124,14 +124,14 @@ test("once a merged row's Follow-Up comes due it is one Follow-Ups Due row, and 
   expect(before.states.followUpDue.total).toBe(1);
   expect(row?.records).toEqual([
     { type: "applications", id: halcyon.id },
-    { type: "contacts", id: mia.id },
+    { type: "applications", id: meridian.id },
   ]);
   expect((await bell()).notifications).toHaveLength(2);
 
   const done = await setFollowUps(row?.records ?? [], null);
-  expect(done.json().change.label).toBe(followUpWith(["Halcyon", "Mia Schröder"], 0, "done"));
+  expect(done.json().change.label).toBe(followUpWith(["Halcyon", "Meridian"], 0, "done"));
   expect((await waiting()).states.followUpDue).toEqual(none);
-  expect((await get("contacts", mia.id)).json().values.followUp).toBeNull();
+  expect((await get("applications", meridian.id)).json().values.followUp).toBeNull();
   expect((await get("applications", halcyon.id)).json().values.followUp).toBeNull();
 
   expect((await request("POST", `/api/changes/${done.json().change.id}/undo`, {})).statusCode).toBe(200);
@@ -189,7 +189,14 @@ test("a record deleted since is skipped, and a set where every record is gone wr
   const dana = await contact("Dana Due");
   const gone = randomUUID();
 
-  const some = await setFollowUps([{ type: "applications", id: gone }, { type: "contacts", id: dana.id.toUpperCase() }, { type: "contacts", id: dana.id }], due(iso(26)));
+  const some = await setFollowUps(
+    [
+      { type: "applications", id: gone },
+      { type: "contacts", id: dana.id.toUpperCase() },
+      { type: "contacts", id: dana.id },
+    ],
+    due(iso(26)),
+  );
   expect(some.statusCode, some.body).toBe(200);
   expect(some.json().data.map(({ type, record }: FollowUpWritten) => [type, record.id])).toEqual([["contacts", dana.id]]);
   expect(some.json().change.label).toBe(followUpWith(["Dana Due"], 0, "set"));
@@ -241,7 +248,14 @@ test("takes Contacts before Applications whatever order they are sent in, so a w
       await tx.execute(sql`SET LOCAL deadlock_timeout = '10s'`);
       await tx.execute(sql`SELECT id FROM contacts WHERE id = ${mia.id} FOR UPDATE`);
     },
-    () => setFollowUps([{ type: "applications", id: halcyon.id }, { type: "contacts", id: mia.id }], due(iso(26))),
+    () =>
+      setFollowUps(
+        [
+          { type: "applications", id: halcyon.id },
+          { type: "contacts", id: mia.id },
+        ],
+        due(iso(26)),
+      ),
     (tx) => tx.execute(sql`SELECT id FROM applications WHERE id = ${halcyon.id} FOR UPDATE`),
   );
 

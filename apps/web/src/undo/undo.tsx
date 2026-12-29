@@ -1,15 +1,17 @@
-import { type ChangeSummary, copy, moveLabel, type Written } from "@nextrole/shared";
+import { type ChangeSummary, changeToast, copy, moveLabel, type Said, type Written } from "@nextrole/shared";
 import { type MutationKey, type QueryClient, type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { type ExternalToast, toast } from "sonner";
+import { type ExternalToast, type ToasterProps, toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { useBottomBarShown, useSheetOpen } from "@/components/open-sheets";
+import { bottomBarShown, sheetOpen, useBottomBarShown } from "@/components/open-sheets";
 import { Toaster } from "@/components/ui/sonner";
 import { focusLostOrOnToast, focusPastToast } from "@/lib/focus-lost";
 import { isTextEntry } from "@/lib/key-target";
 import { apiRequest, failureMessage, isRefusal } from "../api/client";
+import { isGone } from "../api/query-client";
 import { matchesChord } from "@/lib/chord";
 import { ownChords } from "../commands/keys";
+import { isBelow } from "../hooks/use-below";
 
 type UndoTarget = { kind: "change"; id: string } | { kind: "latest" };
 
@@ -32,7 +34,8 @@ export function showToast(label: string, { plain = false, note, ...data }: Exter
   forgetToastUndo();
   toast.dismiss();
   const title = note ? <ToastLines first={label} second={note} /> : <ToastLabel label={label} />;
-  return plain ? toast.message(title, data) : toast.success(title, data);
+  const options = { position: toastPosition(), ...data };
+  return plain ? toast.message(title, options) : toast.success(title, options);
 }
 
 function fitToLines(text: HTMLElement | null) {
@@ -54,13 +57,37 @@ function ToastLines({ first, second }: { first: string; second: string }) {
   );
 }
 
+const lineCount = (text: HTMLElement) => new Set(Array.from(text.getClientRects(), (rect) => Math.round(rect.bottom))).size;
+
+function cutFirstName(text: HTMLElement, lines: number) {
+  const name = text.querySelector("[data-slot=toast-name]")?.firstChild;
+  if (!(name instanceof Text) || lineCount(text) <= lines) return;
+  const full = name.data;
+  const show = (length: number) => {
+    name.data = `${full.slice(0, length).trimEnd()}…`;
+  };
+  let low = 1;
+  let high = full.length - 1;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    show(mid);
+    if (lineCount(text) <= lines) low = mid;
+    else high = mid - 1;
+  }
+  show(low);
+}
+
 function ToastLabel({ label, line = false }: { label: string; line?: boolean }) {
   const text = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    if (!line) fitToLines(text.current);
-  }, [line]);
   const parts = label.split(/(“[^”]*”)/);
-  if (parts.length === 1)
+  const quoted = parts.length > 1;
+  useLayoutEffect(() => {
+    const shown = text.current;
+    if (!shown) return;
+    if (quoted) cutFirstName(shown, line ? 1 : 2);
+    if (!line) fitToLines(shown);
+  }, [line, quoted]);
+  if (!quoted)
     return (
       <span ref={text} className={line ? "block truncate" : undefined}>
         {label}
@@ -69,24 +96,20 @@ function ToastLabel({ label, line = false }: { label: string; line?: boolean }) 
   return (
     <>
       <span className="sr-only">{label}</span>
-      <span ref={text} aria-hidden data-slot={line ? "toast-line" : "toast-label"}>
-        {parts.map((part, index) => {
-          if (index % 2 === 0) return index === 0 || endsLabel(part) ? part : null;
-          const end = endsLabel(parts[index + 1]);
-          return (
+      <span ref={text} aria-hidden data-slot="toast-label" className="[overflow-wrap:anywhere]">
+        {parts.map((part, index) =>
+          index % 2 === 0 ? (
+            part
+          ) : (
             // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one fixed string, never reordered.
-            <span key={index} data-slot="toast-quote" data-end={end || undefined} className={end ? undefined : "whitespace-pre"}>
-              “<span data-slot="toast-name">{part.slice(1, -1)}</span>”{end ? null : parts[index + 1]}
+            <span key={index} data-slot="toast-quote">
+              “<span data-slot="toast-name">{part.slice(1, -1)}</span>”
             </span>
-          );
-        })}
+          ),
+        )}
       </span>
     </>
   );
-}
-
-function endsLabel(part: string | undefined) {
-  return /^\.?$/.test(part ?? "");
 }
 
 export function showErrorToast(error: unknown, failed: string) {
@@ -94,7 +117,7 @@ export function showErrorToast(error: unknown, failed: string) {
 }
 
 export function showMessageToast(message: string) {
-  toast.error(<ToastLabel label={message} />);
+  toast.error(<ToastLabel label={message} />, { position: toastPosition() });
 }
 
 export async function refetchEverything(queryClient: QueryClient) {
@@ -111,8 +134,10 @@ export async function refetchEverything(queryClient: QueryClient) {
 
 const moving = new WeakMap<QueryClient, number>();
 
+const spoken = new Map<string, string>();
+
 const resetFailedSince = (queryClient: QueryClient, since: number) =>
-  queryClient.resetQueries({ predicate: ({ state }) => state.status === "error" && state.errorUpdatedAt >= since });
+  queryClient.resetQueries({ predicate: ({ state }) => state.status === "error" && state.errorUpdatedAt >= since && !isGone(state.error) });
 
 async function refetchAfterWrite(queryClient: QueryClient, refetch: Refetch, overMove: boolean) {
   const refetchedAt = Date.now();
@@ -125,14 +150,15 @@ type Move = UndoTarget | { kind: "redo" };
 function useUndo() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (target: Move & { refocus?: Element | null }) =>
-      apiRequest<Moved>(target.kind === "redo" ? "/api/changes/redo-latest" : undoPath(target), { method: "POST" }),
-    onSuccess: async (moved, { refocus }) => {
+    mutationFn: (target: Move & { refocus?: Element | null; said?: string }) => apiRequest<Moved>(target.kind === "redo" ? "/api/changes/redo-latest" : undoPath(target), { method: "POST" }),
+    onSuccess: async (moved, { refocus, said }) => {
       if ("nothing" in moved) {
         showToast(moved.nothing, { plain: true });
         return;
       }
-      showToast("undone" in moved ? moveLabel.undone : moveLabel.redone, { plain: true, note: "undone" in moved ? moved.undone.label : moved.redone.label });
+      const change = "undone" in moved ? moved.undone : moved.redone;
+      const words = said ?? spoken.get(change.id);
+      showToast("undone" in moved ? moveLabel.undone(words) : moveLabel.redone(words), { plain: true });
       await refetchEverything(queryClient);
       refocusIfLost(refocus);
     },
@@ -226,9 +252,8 @@ interface UndoableMutationOptions<Data, Variables> {
   cache: (queryClient: QueryClient, data: Data, variables: Variables) => void;
   refetch: Refetch | ((variables: Variables) => Refetch);
   onSuccess?: (data: Data) => unknown;
-  undoable?: boolean | ((variables: Variables) => boolean);
-  toastLabel?: (variables: Variables, data: Data) => string | null | undefined;
-  toastNote?: (variables: Variables) => string | undefined;
+  waitsForRefetch?: boolean;
+  said: Said | ((variables: Variables, data: Data) => Said);
   errorToast?: string | ((variables: Variables) => string);
   offer?: (answer: Written<Data>) => ToastOffer | undefined;
 }
@@ -239,9 +264,8 @@ export function useUndoableMutation<Data, Variables>({
   cache,
   refetch,
   onSuccess,
-  undoable = false,
-  toastLabel,
-  toastNote,
+  waitsForRefetch = false,
+  said,
   errorToast,
   offer: offers,
 }: UndoableMutationOptions<Data, Variables>) {
@@ -255,27 +279,25 @@ export function useUndoableMutation<Data, Variables>({
       const overMove = (moving.get(queryClient) ?? 0) > 0;
       const keys = typeof refetch === "function" ? refetch(variables) : refetch;
       await (keys === "all" ? queryClient.cancelQueries() : Promise.all(keys.map((queryKey) => queryClient.cancelQueries({ queryKey }))));
+      const told = typeof said === "function" ? said(variables, data) : said;
       cache(queryClient, data, variables);
       const offer = offers?.(answer);
-      const named = toastLabel?.(variables, data);
+      const words = changeToast(told);
       const pressed = document.activeElement;
       if (change) forgetToastUndo();
-      if (change && named !== null) {
-        const offersUndo = offer !== undefined || (typeof undoable === "function" ? undoable(variables) : undoable);
-        if (offersUndo) {
-          showUndoToast(named ?? change.label, () => undo.mutate({ kind: "change", id: change.id, refocus: pressed }), {
-            note: offer?.note ?? toastNote?.(variables),
-            other: offer && { label: offer.action, onPress: () => void offer.onAction().then(() => refocusIfLost(pressed)) },
-          });
-        } else showToast(named ?? change.label);
+      if (change && words !== null) spoken.set(change.id, words);
+      if (change && words !== null) {
+        const onUndo = () => undo.mutate({ kind: "change", id: change.id, refocus: pressed, said: words });
+        showUndoToast(words, onUndo, {
+          note: offer?.note ?? ("note" in told ? told.note : undefined),
+          other: offer && { label: offer.action, onPress: () => void offer.onAction().then(() => refocusIfLost(pressed)) },
+        });
       }
       await onSuccess?.(data);
-      void refetchAfterWrite(queryClient, keys, overMove);
+      const refetched = refetchAfterWrite(queryClient, keys, overMove);
+      if (waitsForRefetch) await refetched;
     },
-    onError:
-      errorToast === undefined
-        ? undefined
-        : (error, variables) => showErrorToast(error, typeof errorToast === "function" ? errorToast(variables) : errorToast),
+    onError: errorToast === undefined ? undefined : (error, variables) => showErrorToast(error, typeof errorToast === "function" ? errorToast(variables) : errorToast),
   });
 
   const running = useRef(new Map<string, Promise<Written<Data>>>());
@@ -326,18 +348,26 @@ function UndoShortcut() {
   return null;
 }
 
-const toastOffset = { bottom: "var(--spacing-toast-offset)", top: "var(--spacing-toast-top)" };
-const toastOverBarOffset = { ...toastOffset, bottom: "var(--spacing-toast-over-bar)" };
+type ToastPosition = NonNullable<ToasterProps["position"]>;
+
+const toastTop = "var(--spacing-toast-top)";
+const toastOffset = { top: toastTop, bottom: "var(--spacing-toast-offset)" };
+const toastOverBarOffset = { top: toastTop, bottom: "var(--spacing-toast-over-bar)" };
+
+function toastPosition(): ToastPosition {
+  const top = isBelow("md") ? sheetOpen() : bottomBarShown();
+  return top ? "top-center" : "bottom-center";
+}
 
 export function UndoProvider({ children }: { children: ReactNode }) {
-  const sheetOpen = useSheetOpen();
   const offset = useBottomBarShown() ? toastOverBarOffset : toastOffset;
   return (
     <>
       {children}
       <UndoShortcut />
       <Toaster
-        position={sheetOpen ? "top-center" : "bottom-center"}
+        position="bottom-center"
+        containerAriaLabel={copy.app.undo.region}
         offset={offset}
         mobileOffset={{ ...offset, left: "0", right: "0" }}
         visibleToasts={1}
@@ -345,8 +375,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
         toastOptions={{
           unstyled: true,
           classNames: {
-            toast:
-              "pointer-events-auto flex items-center gap-icon-label rounded-menu bg-popover px-toast-x py-toast-y font-sans text-toast text-popover-foreground shadow-lg",
+            toast: "pointer-events-auto flex items-center gap-icon-label rounded-menu bg-popover px-toast-x py-toast-y font-sans text-toast text-popover-foreground shadow-lg",
             icon: "flex shrink-0",
             content: "min-w-0",
             title: "line-clamp-2",

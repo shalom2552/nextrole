@@ -1,6 +1,20 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { appParts, buildApp } from "../../apps/api/src/app.ts";
 import { createDatabase } from "../../apps/api/src/db/database.ts";
+import {
+  datedQuery,
+  daysAfter,
+  goalWeekQuery,
+  occurrencePath,
+  openTasksQuery,
+  remindersQuery,
+  routineBlockPath,
+  routineDeletePath,
+  routinePath,
+  routineQuery,
+  settingDefaults,
+  todayQuery,
+} from "../../packages/shared/src/index.ts";
 import { config, measuredName, reset, sizeArg, withClient } from "./db.mjs";
 import { waitForApi } from "./wait.mjs";
 
@@ -77,7 +91,8 @@ async function measure(route, label, run, { warm = route.startsWith("GET"), befo
       if (sample.status >= 300 || sample.status === 0) failed = { failed: `warm-up ${refused(sample)}`, failedAfterMs: Math.round(sample.ms) };
     }
     for (let i = 0; i < runs && !failed; i++) {
-      for (let waited = 0; Number(readFileSync("/proc/loadavg", "utf8").split(" ")[0]) >= Number(process.env.PERF_MAX_LOAD || 3) && waited < 60; waited++) await new Promise((r) => setTimeout(r, 5000));
+      for (let waited = 0; Number(readFileSync("/proc/loadavg", "utf8").split(" ")[0]) >= Number(process.env.PERF_MAX_LOAD || 3) && waited < 60; waited++)
+        await new Promise((r) => setTimeout(r, 5000));
       if (before) await before(i);
       const sample = await run(i);
       if (sample.status >= 300 || sample.status === 0) {
@@ -138,7 +153,7 @@ const picks = await withClient(measuredName(size), async (client) => {
 const expected = { s: 300, l: 3000, xl: 50000 }[size];
 if (Math.abs(picks.applications - expected) > expected * 0.1) throw new Error(`perf_${size} has ${picks.applications} applications; is the instance started on ${size}?`);
 
-const types = ["organizations", "contacts", "applications", "interactions", "notes"];
+const types = ["organizations", "contacts", "applications", "interactions", "notes", "blocks", "tasks"];
 async function listOf(type) {
   const result = await request("GET", `/api/entities/${type}`);
   if (result.status === 200) return result.json;
@@ -166,7 +181,21 @@ await measure("GET /api/entities/:slug/:id", "note with most mentions", get(`/ap
 await measure("GET /api/notes/choices", "picker, no search", get("/api/notes/choices?limit=20"));
 await measure("GET /api/notes/choices", "picker, 'offer'", get("/api/notes/choices?search=offer&limit=20"));
 await measure("GET /api/notes/choices", "picker, no match (reads every body)", get("/api/notes/choices?search=zzqx&limit=20"));
-await measure("GET /api/reminders", "", get("/api/reminders"));
+await measure("GET /api/reminders", "", get(remindersQuery("UTC")));
+const today = new Date().toISOString().slice(0, 10);
+const datedAround = (before, after) => get(datedQuery({ from: daysAfter(today, -before), to: daysAfter(today, after), timeZone: "UTC" }));
+await measure("GET /api/dated", "week", datedAround(3, 3));
+await measure("GET /api/today", "Show 5", get(todayQuery({ show: 5, today, timeZone: "UTC", weekStart: settingDefaults.weekStart })));
+await measure("GET /api/today", "Show 20", get(todayQuery({ show: 20, today, timeZone: "UTC", weekStart: settingDefaults.weekStart })));
+await measure("GET /api/tasks/open", "", get(openTasksQuery("UTC")));
+await measure("GET /api/goals/week", "", get(goalWeekQuery({ day: today, timeZone: "UTC", weekStart: settingDefaults.weekStart })));
+const mostTasks = (type) => {
+  const counts = new Map();
+  for (const task of lists.tasks) for (const link of task.values?.links ?? []) if (link.type === type) counts.set(link.id, (counts.get(link.id) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? lists[type][0].id;
+};
+await measure("GET /api/entities/applications/:id/tasks", "most Tasks", get(`/api/entities/applications/${mostTasks("applications")}/tasks`));
+await measure("GET /api/entities/contacts/:id/tasks", "most Tasks", get(`/api/entities/contacts/${mostTasks("contacts")}/tasks`));
 await measure("GET /api/entities/:slug/:id/references", "organization with most applications", get(`/api/entities/organizations/${picks.bigOrg}/references`));
 await measure("GET /api/entities/organizations/:id/applications", "organization with most applications", get(`/api/entities/organizations/${picks.bigOrg}/applications`));
 await measure("GET /api/entities/:slug/:id/references", "contact", get(`/api/entities/contacts/${picks.busyContact}/references`));
@@ -187,7 +216,10 @@ await measure("GET /api/search", "'labs', contacts, page 2", get("/api/search?q=
 const notificationPath = "/api/notifications?timeZone=UTC";
 await measure("GET /api/notifications", "", get(notificationPath));
 await measure("GET /api/waiting", "", get("/api/waiting"));
-const followUpPair = [{ type: "contacts", id: lists.contacts[0].id }, { type: "applications", id: lists.applications[0].id }];
+const followUpPair = [
+  { type: "contacts", id: lists.contacts[0].id },
+  { type: "applications", id: lists.applications[0].id },
+];
 const followUpMany = [
   ...lists.contacts.slice(0, bulkSize / 2).map((c) => ({ type: "contacts", id: c.id })),
   ...lists.applications.slice(0, bulkSize / 2).map((a) => ({ type: "applications", id: a.id })),
@@ -213,7 +245,11 @@ const cutOf = (type, find, show) => () => request("GET", `/api/views/${savedView
 const named = (name) => (view) => view.name === name;
 await measure("GET /api/views/:id/cut", "applications Active, table, Show 20", cutOf("applications", named("Active"), 20));
 await measure("GET /api/views/:id/cut", "applications By stage, grouped table, Show 5", cutOf("applications", named("By stage"), 5));
-await measure("GET /api/views/:id/cut", "Pipeline, board, Show 5", cutOf("applications", (view) => view.key === "pipeline", 5));
+await measure(
+  "GET /api/views/:id/cut",
+  "Pipeline, board, Show 5",
+  cutOf("applications", (view) => view.key === "pipeline", 5),
+);
 await measure("GET /api/views/:id/cut", "contacts Recruiters, table, Show 5", cutOf("contacts", named("Recruiters"), 5));
 await measure("GET /api/custom-fields", "all types", get("/api/custom-fields"));
 await measure("GET /api/custom-fields", "applications", get("/api/custom-fields?entityType=applications"));
@@ -238,11 +274,16 @@ await measure("POST /api/entities/:slug", "application (adds first Stage history
   return result;
 });
 const madeInteractions = [];
-await measure("POST /api/entities/:slug", "interaction, one contact", async (i) => {
-  const result = await request("POST", "/api/entities/interactions", { kind: "call", contacts: [contact.id] });
-  if (i >= 0) madeInteractions.push(result.json?.data?.id);
-  return result;
-}, { warm: true });
+await measure(
+  "POST /api/entities/:slug",
+  "interaction, one contact",
+  async (i) => {
+    const result = await request("POST", "/api/entities/interactions", { kind: "call", contacts: [contact.id] });
+    if (i >= 0) madeInteractions.push(result.json?.data?.id);
+    return result;
+  },
+  { warm: true },
+);
 await measure("PATCH /api/entities/:slug/:id", "save an interaction's notes", (i) =>
   request("PATCH", `/api/entities/interactions/${madeInteractions[0]}`, { notes: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: `Perf note ${i}` }] }] } }),
 );
@@ -290,12 +331,22 @@ await measure("POST /api/entities/:slug/references", bulkLabel, () => request("P
 await measure("POST /api/entities/:slug/references", `${Math.min(bulkSize, lists.contacts.length)} contacts`, () =>
   request("POST", "/api/entities/contacts/references", { ids: lists.contacts.slice(0, bulkSize).map((c) => c.id) }),
 );
-await measure("PATCH /api/entities/:slug", `bulk set Stage, ${bulkLabel}`, (i) => request("PATCH", "/api/entities/applications", { ids: bulkIds, values: { stage: stageId(i % 2 ? "Offer" : "Interviewing") } }), {
-  after: () => ok("POST", "/api/changes/undo-latest", {}),
-});
-await measure("PATCH /api/entities/:slug", `bulk set a custom field, ${bulkLabel}`, (i) => request("PATCH", "/api/entities/applications", { ids: bulkIds, values: { [priority.id]: priorities[i % 2].id } }), {
-  after: () => ok("POST", "/api/changes/undo-latest", {}),
-});
+await measure(
+  "PATCH /api/entities/:slug",
+  `bulk set Stage, ${bulkLabel}`,
+  (i) => request("PATCH", "/api/entities/applications", { ids: bulkIds, values: { stage: stageId(i % 2 ? "Offer" : "Interviewing") } }),
+  {
+    after: () => ok("POST", "/api/changes/undo-latest", {}),
+  },
+);
+await measure(
+  "PATCH /api/entities/:slug",
+  `bulk set a custom field, ${bulkLabel}`,
+  (i) => request("PATCH", "/api/entities/applications", { ids: bulkIds, values: { [priority.id]: priorities[i % 2].id } }),
+  {
+    after: () => ok("POST", "/api/changes/undo-latest", {}),
+  },
+);
 await measure("POST /api/changes/undo-latest", `undo bulk set Stage, ${bulkLabel}`, () => request("POST", "/api/changes/undo-latest", {}), {
   before: (i) => ok("PATCH", "/api/entities/applications", { ids: bulkIds, values: { stage: stageId(i % 2 ? "Offer" : "Interviewing") } }),
 });
@@ -312,13 +363,18 @@ await measure("POST /api/changes/redo-latest", `redo bulk delete, ${bulkLabel}`,
 
 const historyUrl = `/api/entities/applications/${picks.longApp}/stage-history`;
 const entries = [];
-await measure("POST /api/entities/applications/:id/stage-history", "add a past entry", async (i) => {
-  const result = await request("POST", historyUrl, { stageId: stageId("Interviewing"), enteredAt: `2026-0${(i + 2) % 9 + 1}-1${(i + 2) % 9}T10:00:00.000Z` });
-  entries.push(result.json?.data?.entries?.find((e) => e.enteredAt.startsWith(`2026-0${(i + 2) % 9 + 1}-1${(i + 2) % 9}`))?.id);
-  return result;
-}, { warm: true });
+await measure(
+  "POST /api/entities/applications/:id/stage-history",
+  "add a past entry",
+  async (i) => {
+    const result = await request("POST", historyUrl, { stageId: stageId("Interviewing"), enteredAt: `2026-0${((i + 2) % 9) + 1}-1${(i + 2) % 9}T10:00:00.000Z` });
+    entries.push(result.json?.data?.entries?.find((e) => e.enteredAt.startsWith(`2026-0${((i + 2) % 9) + 1}-1${(i + 2) % 9}`))?.id);
+    return result;
+  },
+  { warm: true },
+);
 await measure("PATCH /api/entities/applications/:id/stage-history/:entryId", "move an entry's date", (i) =>
-  request("PATCH", `${historyUrl}/${entries[i + 1]}`, { enteredAt: `2026-0${(i + 3) % 9 + 1}-1${(i + 3) % 9}T11:00:00.000Z` }),
+  request("PATCH", `${historyUrl}/${entries[i + 1]}`, { enteredAt: `2026-0${((i + 3) % 9) + 1}-1${(i + 3) % 9}T11:00:00.000Z` }),
 );
 await measure("DELETE /api/entities/applications/:id/stage-history/:entryId", "", (i) => request("DELETE", `${historyUrl}/${entries[i + 1]}`, {}));
 
@@ -327,11 +383,16 @@ for (const [slug, body] of [
   ["contact-applications", (i) => ({ contactId: lists.contacts[i + 1].id, applicationId: picks.longApp })],
 ]) {
   const made = [];
-  await measure(`POST /api/links/${slug}`, "", async (i) => {
-    const result = await request("POST", `/api/links/${slug}`, body(i + 1));
-    made.push(result.json?.data?.id);
-    return result;
-  }, { warm: true });
+  await measure(
+    `POST /api/links/${slug}`,
+    "",
+    async (i) => {
+      const result = await request("POST", `/api/links/${slug}`, body(i + 1));
+      made.push(result.json?.data?.id);
+      return result;
+    },
+    { warm: true },
+  );
   const roleList = slug === "contact-organizations" ? "roles" : "hiring-roles";
   const roleIds = (await ok("GET", `/api/option-lists/${roleList}`)).map((o) => o.id);
   await measure(`PATCH /api/links/${slug}/:id`, "set role", (i) => request("PATCH", `/api/links/${slug}/${made[i + 1]}`, { roleId: roleIds[i % roleIds.length] }));
@@ -345,26 +406,41 @@ await measure("PUT /api/option-lists/:slug", "reorder roles (swap first two)", a
   const [a, b, ...rest] = asSaved(current);
   return request("PUT", "/api/option-lists/roles", { options: [b, a, ...rest], deleted: [], replacements: {} });
 });
-await measure("PUT /api/option-lists/:slug", "delete a used role, move its records", async (i) => {
-  const current = asSaved(await ok("GET", "/api/option-lists/roles"));
-  const gone = current[i + 1];
-  return request("PUT", "/api/option-lists/roles", { options: current.filter((o) => o !== gone), deleted: [gone.id], replacements: { [gone.id]: current[0].id } });
-}, { after: () => ok("POST", "/api/changes/undo-latest", {}) });
+await measure(
+  "PUT /api/option-lists/:slug",
+  "delete a used role, move its records",
+  async (i) => {
+    const current = asSaved(await ok("GET", "/api/option-lists/roles"));
+    const gone = current[i + 1];
+    return request("PUT", "/api/option-lists/roles", { options: current.filter((o) => o !== gone), deleted: [gone.id], replacements: { [gone.id]: current[0].id } });
+  },
+  { after: () => ok("POST", "/api/changes/undo-latest", {}) },
+);
 const madeLists = [];
-await measure("POST /api/option-lists", "new user list", async (i) => {
-  const result = await request("POST", "/api/option-lists", { title: `Perf list ${i}` });
-  madeLists.push(result.json?.data?.id);
-  return result;
-}, { warm: true });
+await measure(
+  "POST /api/option-lists",
+  "new user list",
+  async (i) => {
+    const result = await request("POST", "/api/option-lists", { title: `Perf list ${i}` });
+    madeLists.push(result.json?.data?.id);
+    return result;
+  },
+  { warm: true },
+);
 await measure("PATCH /api/option-lists/:slug", "rename user list", (i) => request("PATCH", `/api/option-lists/${madeLists[i + 1]}`, { title: `Perf list renamed ${i}` }));
 await measure("DELETE /api/option-lists/:slug", "unused user list", (i) => request("DELETE", `/api/option-lists/${madeLists[i + 1]}`, {}));
 
 const madeFields = [];
-await measure("POST /api/custom-fields", "text field on contacts", async (i) => {
-  const result = await request("POST", "/api/custom-fields", { entityType: "contacts", label: `Perf field ${i}`, kind: "text" });
-  madeFields.push(result.json?.data?.id);
-  return result;
-}, { warm: true });
+await measure(
+  "POST /api/custom-fields",
+  "text field on contacts",
+  async (i) => {
+    const result = await request("POST", "/api/custom-fields", { entityType: "contacts", label: `Perf field ${i}`, kind: "text" });
+    madeFields.push(result.json?.data?.id);
+    return result;
+  },
+  { warm: true },
+);
 await measure("PATCH /api/custom-fields/:id", "rename", (i) => request("PATCH", `/api/custom-fields/${madeFields[i + 1]}`, { label: `Perf renamed ${i}` }));
 const ticker = orgFields.find((f) => f.label === "Stock ticker");
 await measure("POST /api/custom-fields/:id/preview", "text to long text, organizations", () => request("POST", `/api/custom-fields/${ticker.id}/preview`, { kind: "longText" }));
@@ -378,22 +454,46 @@ await measure("PUT /api/custom-fields/order", "reverse contact fields", (i) =>
 await measure("DELETE /api/custom-fields/:id", "unused field", (i) => request("DELETE", `/api/custom-fields/${madeFields[i + 1]}`, {}));
 
 const madeViews = [];
-await measure("POST /api/views", "", async (i) => {
-  const result = await request("POST", "/api/views", { entityType: "applications", name: `Perf view ${i}`, state: { search: "labs" } });
-  madeViews.push(result.json?.data?.id);
-  return result;
-}, { warm: true });
+await measure(
+  "POST /api/views",
+  "",
+  async (i) => {
+    const result = await request("POST", "/api/views", { entityType: "applications", name: `Perf view ${i}`, state: { search: "labs" } });
+    madeViews.push(result.json?.data?.id);
+    return result;
+  },
+  { warm: true },
+);
 await measure("PATCH /api/views/:id", "rename", (i) => request("PATCH", `/api/views/${madeViews[i + 1]}`, { name: `Perf view renamed ${i}` }));
 await measure("DELETE /api/views/:id", "", (i) => request("DELETE", `/api/views/${madeViews[i + 1]}`, {}));
 const layout = await ok("GET", "/api/dashboard");
 const sticky = layout.widgets.find((widget) => widget.kind === "stickyNote");
 await measure("PUT /api/dashboard", "whole layout, columns 3 and back", (i) => request("PUT", "/api/dashboard", i % 2 ? layout : { ...layout, columns: 3 }));
-await measure("PATCH /api/dashboard", "Sticky Note's Note, off and back", (i) => request("PATCH", "/api/dashboard", { options: { id: sticky.id, options: { note: i % 2 ? sticky.options.note : null } } }));
+await measure("PATCH /api/dashboard", "Sticky Note's Note, off and back", (i) =>
+  request("PATCH", "/api/dashboard", { options: { id: sticky.id, options: { note: i % 2 ? sticky.options.note : null } } }),
+);
 await measure("GET /api/dashboard", "saved layout", get("/api/dashboard"));
 await measure("PATCH /api/profile", "headline", (i) => request("PATCH", "/api/profile", { headline: `Perf headline ${i % 2}` }));
 await measure("GET /api/profile", "", get("/api/profile"));
 const grace = (await ok("GET", "/api/settings")).stageGraceMinutes;
 await measure("PATCH /api/settings", "stage grace minutes", (i) => request("PATCH", "/api/settings", { stageGraceMinutes: i % 2 ? grace : grace + 1 }));
+
+const routineList = await ok("GET", routineQuery("UTC"));
+const nextOn = (block) => Array.from({ length: 7 }, (_, by) => daysAfter(today, by + 1)).find((on) => block.days.includes(new Date(`${on}T00:00:00Z`).getUTCDay()));
+await measure("GET /api/routine", `${routineList.length} Routine Blocks`, get(routineQuery("UTC")));
+await measure("PATCH /api/entities/blocks/:id/days/:day", "a Routine day renamed (a deleted day and a new Block)", (i) =>
+  request("PATCH", occurrencePath("blocks", routineList[i].id, nextOn(routineList[i])), { scope: "day", values: { name: `Perf day ${i}` }, timeZone: "UTC" }),
+);
+await measure("PATCH /api/routine/:id", "past days (splits off the past)", (i) => request("PATCH", routineBlockPath(routineList[i].id), { values: { name: `Perf routine ${i}` }, timeZone: "UTC" }));
+await measure("DELETE /api/routine/:id", "past days (ends yesterday)", (i) => request("DELETE", routineDeletePath(routineList[i + 5].id, "UTC")));
+const madeRoutine = [];
+await measure("POST /api/routine", "", async (i) => {
+  const result = await request("POST", routinePath, { values: { name: `Perf new ${i}`, color: null, start: "07:00", end: "07:30", days: [1, 3] }, timeZone: "UTC" });
+  madeRoutine.push(result.json?.data?.id);
+  return result;
+});
+await measure("PATCH /api/routine/:id", "no past days (in place)", (i) => request("PATCH", routineBlockPath(madeRoutine[i]), { values: { start: "06:00" }, timeZone: "UTC" }));
+await measure("DELETE /api/routine/:id", "no past days (deleted)", (i) => request("DELETE", routineDeletePath(madeRoutine[i], "UTC")));
 
 const missed = [...routes].filter((route) => !covered.has(route));
 const extra = [...covered].filter((route) => !routes.has(route));

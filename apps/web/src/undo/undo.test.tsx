@@ -8,8 +8,10 @@ import { afterEach, expect, test, vi } from "vitest";
 import { ApiError, apiRequest } from "../api/client";
 import { createQueryClient } from "../api/query-client";
 import { Loaded } from "../components/LoadError";
+import { BottomBar } from "../components/BottomBar";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
-import { showErrorToast, UndoProvider, useUndoableMutation } from "./undo";
+import { useExit } from "../hooks/use-exit";
+import { showErrorToast, showToast, UndoProvider, useUndoableMutation } from "./undo";
 
 const desktopWidth = window.innerWidth;
 afterEach(() => {
@@ -19,13 +21,24 @@ afterEach(() => {
 });
 
 function Screen() {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
+  const [bar, setBar] = useState(false);
+  const exit = useExit(bar || null);
   return (
-    <ResponsiveDialog open={open} onOpenChange={setOpen} title="Edit link">
-      <button type="button" onClick={() => setOpen(false)}>
-        Done
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Edit
       </button>
-    </ResponsiveDialog>
+      <button type="button" onClick={() => setBar(true)}>
+        Select
+      </button>
+      <BottomBar exit={exit}>Selected</BottomBar>
+      <ResponsiveDialog open={open} onOpenChange={setOpen} title="Edit link">
+        <button type="button" onClick={() => setOpen(false)}>
+          Done
+        </button>
+      </ResponsiveDialog>
+    </>
   );
 }
 
@@ -45,25 +58,39 @@ function renderScreen() {
   );
 }
 
-function toasterEdge() {
-  return document.querySelector("[data-sonner-toaster]")?.getAttribute("data-y-position");
+function edgeOf(text: string) {
+  return screen.getByText(text).closest("[data-sonner-toaster]")?.getAttribute("data-y-position");
 }
 
-test("on a phone, toasts move to the top while a sheet is open, and back to the bottom once it closes", async () => {
+test.each([
+  { what: "a sheet is open on a phone", width: 390, open: "Edit" },
+  { what: "the bulk bar is up on a desktop", width: desktopWidth, open: "Select" },
+])("while $what, a new toast shows at the top, and one already showing stays at the bottom", async ({ width, open }) => {
+  window.innerWidth = width;
+  renderScreen();
+  act(() => {
+    showToast("First");
+  });
+  await vi.waitFor(() => expect(edgeOf("First")).toBe("bottom"));
+
+  fireEvent.click(await screen.findByRole("button", { name: open }));
+  await act(() => new Promise((done) => setTimeout(done, 50)));
+  expect(edgeOf("First")).toBe("bottom");
+
+  act(() => {
+    showToast("Second");
+  });
+  await vi.waitFor(() => expect(edgeOf("Second")).toBe("top"));
+});
+
+test("on a phone, the bulk bar keeps toasts at the bottom", async () => {
   window.innerWidth = 390;
   renderScreen();
-  await screen.findByRole("dialog", { name: "Edit link" });
-
+  fireEvent.click(await screen.findByRole("button", { name: "Select" }));
   act(() => {
-    toast.success("Saved");
+    showToast("Saved");
   });
-  await vi.waitFor(() => expect(toasterEdge()).toBe("top"));
-
-  act(() => screen.getByRole("button", { name: "Done" }).click());
-  act(() => {
-    toast.success("Saved again");
-  });
-  await vi.waitFor(() => expect(toasterEdge()).toBe("bottom"));
+  await vi.waitFor(() => expect(edgeOf("Saved")).toBe("bottom"));
 });
 
 function Title() {
@@ -109,6 +136,7 @@ function SavedTitle({ onSaved }: { onSaved: (reload: Promise<unknown> | undefine
     mutationFn: () => apiRequest<Written<string>>("/api/title", { method: "PUT" }),
     cache: (queryClient, title) => queryClient.setQueryData(["title"], title),
     onSuccess: () => onSaved(reload.current),
+    said: { kind: "edited" },
     refetch: [["title"]],
   });
   return (
@@ -173,6 +201,7 @@ function TitleWithOtherSave() {
   const save = useUndoableMutation({
     mutationFn: () => apiRequest<Written<string>>("/api/other", { method: "PUT" }),
     cache: () => {},
+    said: { kind: "edited" },
     refetch: [["title"]],
   });
   return (
@@ -218,7 +247,6 @@ test("a save answered while an undo's refetch is out, whose own refetch then fai
 });
 
 test("a toast keeps the user's text apart, so a phone can cut a long name and keep what happened, and reads the whole label to a screen reader", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ undone: { id: "change-1", label: "Contact “A very long name indeed” deleted" } })));
   render(
     <QueryClientProvider client={createQueryClient()}>
       <UndoProvider>
@@ -227,10 +255,53 @@ test("a toast keeps the user's text apart, so a phone can cut a long name and ke
     </QueryClientProvider>,
   );
 
+  act(() => showToast("Contact “A very long name indeed” deleted"));
+
+  const name = await vi.waitFor(() => {
+    const found = document.querySelector<HTMLElement>("[data-sonner-toast] [data-slot=toast-name]");
+    if (!found) throw new Error("no toast");
+    return found;
+  });
+  expect(name.textContent).toBe("A very long name indeed");
+});
+
+function MovedBlock() {
+  const move = useUndoableMutation({
+    mutationFn: () => apiRequest<Written<string>>("/api/block", { method: "PUT" }),
+    cache: () => {},
+    said: { kind: "moved", thing: copy.terms.block },
+    refetch: [],
+  });
+  return (
+    <button type="button" onClick={() => move.mutate()}>
+      Move
+    </button>
+  );
+}
+
+test("Ctrl+Z says what it undid in the short words of the change's own toast, not the history's label with its name", async () => {
+  const label = "Block “Outreach” on Dec 12 changed";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => (url === "/api/changes/undo-latest" ? Response.json({ undone: { id: "change-7", label } }) : Response.json({ data: "moved", change: { id: "change-7", label } }))),
+  );
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>
+        <MovedBlock />
+      </UndoProvider>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Move" }));
+  await screen.findAllByText("Block moved");
+  act(() => {
+    toast.dismiss();
+  });
+
   fireEvent.keyDown(window, { key: "z", ctrlKey: true });
 
-  const label = await screen.findByText(copy.changes.undo.undone);
-  expect(label.closest("[data-sonner-toast]")?.querySelector("[data-slot=toast-name]")?.textContent).toBe("A very long name indeed");
+  const undone = (await screen.findByText(copy.changes.undo.undoneSaid("Block moved"))).closest("[data-sonner-toast]") as HTMLElement;
+  expect(undone.textContent).not.toContain("Outreach");
 });
 
 test("a toast whose text wraps is only as wide as its longest line, so it sits centered", async () => {
@@ -253,6 +324,48 @@ test("a toast whose text wraps is only as wide as its longest line, so it sits c
     return found;
   });
   expect(toastTitle.style.width).toBe("210px");
+});
+
+test("a toast too long for two lines cuts only the first name, with no space before its ellipsis, and keeps what happened whole", async () => {
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>{null}</UndoProvider>
+    </QueryClientProvider>,
+  );
+  const perLine = 30;
+  vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
+    if (this.getAttribute("data-slot") !== "toast-label") return [] as unknown as DOMRectList;
+    const lines = Math.ceil((this.textContent ?? "").length / perLine);
+    return Array.from({ length: lines }, (_, at) => new DOMRect(0, at * 20, perLine * 8, 20)) as unknown as DOMRectList;
+  });
+
+  act(() => showToast("Status of “Update the portfolio with the newest case study” is now “Done”"));
+
+  const label = await vi.waitFor(() => {
+    const found = document.querySelector<HTMLElement>("[data-sonner-toast] [data-slot=toast-label]");
+    if (!found) throw new Error("no toast");
+    return found;
+  });
+  const shown = label.textContent ?? "";
+  expect(shown.length).toBeLessThanOrEqual(2 * perLine);
+  expect(shown.endsWith("” is now “Done”")).toBe(true);
+  expect(shown).toMatch(/^Status of “Update the [^”]*\S…”/);
+  expect(screen.getByText("Status of “Update the portfolio with the newest case study” is now “Done”")).toBeDefined();
+});
+
+test("a toast that fits keeps its name whole", async () => {
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>{null}</UndoProvider>
+    </QueryClientProvider>,
+  );
+  act(() => showToast("Task “Sort the inbox” marked done"));
+  const name = await vi.waitFor(() => {
+    const found = document.querySelector<HTMLElement>("[data-sonner-toast] [data-slot=toast-name]");
+    if (!found) throw new Error("no toast");
+    return found;
+  });
+  expect(name.textContent).toBe("Sort the inbox");
 });
 
 test("Ctrl+Z in a text box is left to the browser's own undo, and on any other control undoes the last change", async () => {

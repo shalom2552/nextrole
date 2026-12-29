@@ -1,4 +1,4 @@
-import { type Option, type OptionListDefinition, type OptionListSave, isInUse, type OptionUsers, parseOptionListSave, parseOptionName } from "@nextrole/shared";
+import { type ChangeKind, type Option, type OptionListDefinition, type OptionListSave, isInUse, type OptionUsers, parseOptionListSave, parseOptionName } from "@nextrole/shared";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 import { useQueryClient } from "@tanstack/react-query";
@@ -33,18 +33,23 @@ interface DraftOptions extends OptionListRead {
 export function useOptionListDraft(definition: OptionListDefinition, { onError, ...read }: DraftOptions = {}) {
   const list = useOptionList(definition, read);
   const saveList = useSaveOptionList(definition);
-  const addOption = useAddOption(definition);
+  const addOption = useAddOption(definition, () => end(sending.current));
   const queryClient = useQueryClient();
-  const hexOf = useOptionHex(definition, read);
+  const hexOf = useOptionHex(definition);
   const colored = isColored(definition);
   const [pending, setPending] = useState<Pending[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<{ option: Option; users: OptionUsers; clearable: boolean } | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const nextKey = useRef(0);
+  const sending = useRef(0);
 
   const rows = pending.reduce<OptionRow[]>((current, edit) => edit.preview(current), list.data ?? []);
   const saved = rows.filter((row) => !row.adding);
+
+  function end(key: number) {
+    setPending((current) => current.filter((edit) => edit.key !== key));
+  }
 
   function enqueue(preview: Pending["preview"], send: (options: Option[]) => Promise<unknown>): Promise<void> {
     nextKey.current += 1;
@@ -52,10 +57,11 @@ export function useOptionListDraft(definition: OptionListDefinition, { onError, 
     setPending((current) => [...current, { key, preview }]);
     setError(null);
     const done = queue.current.then(async () => {
+      sending.current = key;
       try {
         await send(queryClient.getQueryData<Option[]>(optionListKey(definition)) ?? []);
       } finally {
-        setPending((current) => current.filter((edit) => edit.key !== key));
+        end(key);
       }
     });
     queue.current = done.catch(() => {});
@@ -70,8 +76,10 @@ export function useOptionListDraft(definition: OptionListDefinition, { onError, 
       (failure: unknown) => fail(errorMessage(failure)),
     );
 
-  const editing = (id: string, edit: OptionEdit) => <O extends Option>(options: O[]) =>
-    options.map((option) => (option.id === id ? { ...option, ...edit } : option));
+  const editing =
+    (id: string, edit: OptionEdit) =>
+    <O extends Option>(options: O[]) =>
+      options.map((option) => (option.id === id ? { ...option, ...edit } : option));
 
   function refusal(id: string, edit: OptionEdit): string | null {
     if (edit.name !== undefined) {
@@ -83,11 +91,11 @@ export function useOptionListDraft(definition: OptionListDefinition, { onError, 
     return checked.ok ? null : checked.message;
   }
 
-  function update(id: string, edit: OptionEdit): Promise<string | null> {
+  function update(id: string, edit: OptionEdit, kind?: ChangeKind): Promise<string | null> {
     const refused = refusal(id, edit);
     if (refused) return Promise.resolve(refused);
     const apply = editing(id, edit);
-    return enqueue(apply, (options) => saveList.mutateAsync(toSave(apply(options)))).then(() => null);
+    return enqueue(apply, (options) => saveList.mutateAsync({ ...toSave(apply(options)), ...(kind && { kind }) })).then(() => null);
   }
 
   function moveTo(id: string, overId: string): Promise<void> {
@@ -137,16 +145,14 @@ export function useOptionListDraft(definition: OptionListDefinition, { onError, 
     const row: OptionRow = { id: `adding-${nextKey.current + 1}`, name: name.value, position: rows.length, color: "", extras: {}, adding: true };
     return enqueue(
       (current) => [...current, row],
-      () => addOption.mutateAsync(name.value),
+      () => addOption.mutateAsync({ name: name.value }),
     ).then(
       () => null,
       (failure: unknown) => errorMessage(failure),
     );
   }
 
-  const candidates: ReplacementCandidate[] = saved
-    .filter((row) => row.id !== deleting?.option.id)
-    .map((row) => ({ id: row.id, name: row.name, hex: hexOf(row.color) }));
+  const candidates: ReplacementCandidate[] = saved.filter((row) => row.id !== deleting?.option.id).map((row) => ({ id: row.id, name: row.name, hex: hexOf(row.color) }));
 
   return {
     definition,

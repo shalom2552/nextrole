@@ -1,10 +1,33 @@
-import { copy, type DayTime, dayOf, type DeclaredFieldKind, type EntityValues, type FieldOfKind, fixedListOf, fixedValueOf, idsOf, isDoneReminder, type Option, type OptionListDefinition, type OptionListRef, parseSalary, readDayTime, readDate, readFollowUp, type RelatedRecord, salaryText } from "@nextrole/shared";
+import {
+  copy,
+  type DayTime,
+  dayOf,
+  type DeclaredFieldKind,
+  type EntityValues,
+  type FieldOfKind,
+  fixedListOf,
+  fixedValueOf,
+  idsOf,
+  doneRuleOf,
+  dueGroup,
+  type Option,
+  type OptionListDefinition,
+  type OptionListRef,
+  parseSalary,
+  readDayTime,
+  readDate,
+  readFollowUp,
+  type RelatedRecord,
+  salaryText,
+  whenText,
+} from "@nextrole/shared";
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { type LoadingQuery, loadFailure } from "../../api/query-client";
 import { HiddenNames, OverflowList } from "../../components/OverflowList";
+import { RepeatMark } from "../../components/RepeatMark";
 import { dueTone, whenTones } from "../../components/when-tone";
 import { FixedValueMark, fixedListMarks } from "../../fixed-lists/marks";
 import { useListDefinition, useOptionList } from "../../option-lists/api";
@@ -16,6 +39,8 @@ interface FieldCellProps<K extends DeclaredFieldKind> {
   field: FieldOfKind<K>;
   value: unknown;
   plain?: boolean;
+  colorless?: boolean;
+  dotless?: boolean;
   related?: Record<string, RelatedRecord>;
   values?: EntityValues;
   today?: string;
@@ -60,13 +85,13 @@ export function DateCell({ field, value, today }: FieldCellProps<"date">) {
   return shown && <span className="tabular-nums">{shown}</span>;
 }
 
-const dayTimeWhen = ({ at, timed }: DayTime, today: string) => readDate(at, today, { time: timed });
+const dayTimeWhen = (when: DayTime, today: string) => readDate(whenText(when), today, { time: when.timed });
 
 function followUpParts(value: unknown, today: string) {
   const followUp = readFollowUp(value);
   if (!followUp) return null;
   const when = dayTimeWhen(followUp, today);
-  return { when, overdue: dueTone(followUp.at, today) === "overdue", note: followUp.note, text: followUp.note ? copy.records.fields.withNote(when, followUp.note) : when };
+  return { when, overdue: dueTone(whenText(followUp), today) === "overdue", note: followUp.note, text: followUp.note ? copy.records.fields.withNote(when, followUp.note) : when };
 }
 
 export const followUpText = (value: unknown, today: string): string | null => followUpParts(value, today)?.text ?? null;
@@ -87,24 +112,29 @@ export function dayTimeText(value: unknown, today: string): string | null {
   return when && dayTimeWhen(when, today);
 }
 
-export function ReminderCell({ value, values, today }: FieldCellProps<"reminder">) {
-  if (values && isDoneReminder(values)) return <span className={whenTones.done}>{copy.records.notes.doneMark}</span>;
-  const shown = dayTimeText(value, shownToday(today));
+export function ReminderCell({ field, value, values, today }: FieldCellProps<"reminder">) {
+  const when = readDayTime(value);
+  if (!when) return null;
+  const day = shownToday(today);
+  const rule = doneRuleOf(field);
+  const group = dueGroup(whenText(when), values !== undefined && (rule?.is(values) ?? false), day);
+  if (group === "done" && !rule?.keepsDay) return <span className={whenTones.done}>{copy.records.notes.doneMark}</span>;
+  const shown = dayTimeWhen(when, day);
   return (
-    shown && (
-      <span title={shown} className="tabular-nums">
-        {shown}
-      </span>
-    )
+    <span title={shown} className={cn("inline-flex max-w-full items-center gap-inline tabular-nums", group === "overdue" && whenTones.overdue, group === "done" && whenTones.done)}>
+      <span className="truncate">{shown}</span>
+      <RepeatMark value={value} />
+    </span>
   );
 }
 
-export function FixedOptionCell({ field, value, values, today }: FieldCellProps<"fixedOption">) {
+export function FixedOptionCell({ field, value, values, today, dotless }: FieldCellProps<"fixedOption">) {
   const found = fixedValueOf(fixedListOf(field.fixedList), value);
   const marks = fixedListMarks[field.fixedList];
   const tone = found && marks?.tones[found.value];
   if (!found || !tone) return found?.label ?? null;
-  return <FixedValueMark label={found.label} tone={tone} age={values && today !== undefined ? marks.age?.(found.value, values, today) : null} />;
+  const age = values && today !== undefined ? marks.age?.(found.value, values, today) : null;
+  return dotless ? (age ?? found.label) : <FixedValueMark label={found.label} tone={tone} age={age} />;
 }
 
 export function CheckboxCell({ field, value }: FieldCellProps<"checkbox">) {
@@ -163,7 +193,7 @@ export function OptionCell(props: FieldCellProps<"singleOption" | "multiOption">
   return sourceOf ? <OptionValue {...props} source={sourceOf(props.field.list)} /> : <OwnOptionCell {...props} />;
 }
 
-function OptionValue({ value, plain, source: { definition, options, hexOf } }: FieldCellProps<"singleOption" | "multiOption"> & { source: OptionSource }) {
+function OptionValue({ value, plain, colorless, dotless, source: { definition, options, hexOf } }: FieldCellProps<"singleOption" | "multiOption"> & { source: OptionSource }) {
   const ids = idsOf(value);
   if (ids.length === 0) return null;
   if (options.data === undefined) {
@@ -171,13 +201,15 @@ function OptionValue({ value, plain, source: { definition, options, hexOf } }: F
     return <Skeleton aria-busy="true" className="h-loading-line w-loading-value max-w-full" />;
   }
   const chosen = options.data.filter((option) => ids.includes(option.id));
-  if (plain || !isColored(definition)) return chosen.map((option) => option.name).join(", ");
+  const names = chosen.map((option) => option.name).join(", ");
+  if (colorless || dotless || !isColored(definition)) return names;
   const [only] = chosen;
   if (chosen.length === 1 && only) return <ColorOption name={only.name} hex={hexOf(only.color)} />;
+  if (plain) return names;
   return <BadgeLine dots items={chosen.map((option) => ({ id: option.id, name: option.name, hex: hexOf(option.color) }))} />;
 }
 
-export function RelationCell({ value, related, plain }: FieldCellProps<"relation">) {
+export function RelationCell({ value, related, plain }: FieldCellProps<"relation" | "recordLinks">) {
   const records = idsOf(value).flatMap((id) => (related?.[id] ? [related[id]] : []));
   if (records.length === 0) return null;
   const joined = records.map((record) => record.oneLine).join(", ");

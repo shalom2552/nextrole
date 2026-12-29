@@ -1,4 +1,4 @@
-import { contactType, copy, dayMs, dayOf, emptyEntityValues, type EntityRecord, interactionType, type Option, organizationType, readDate } from "@nextrole/shared";
+import { changeToast, contactType, copy, dayMs, dayOf, emptyEntityValues, type EntityRecord, interactionType, type Option, organizationType, readDate } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api, applicationLists, backend, escapeRegExp, openAddress, resetPage, serve } from "../entities/entity-pages-fixtures";
@@ -13,8 +13,7 @@ const acme = testRecord(2, { ...emptyEntityValues(organizationType), name: "Acme
 const application = { ...backend, values: { ...backend.values, organization: acme.id } };
 const linkedin: Option = { id: testId(60), name: "LinkedIn", position: 0, color: testPalette[0]?.id as string, extras: {} };
 
-const interaction = (n: number, values: EntityRecord["values"]) =>
-  testRecord(n, { ...emptyEntityValues(interactionType), kind: "message", direction: "outgoing", ...values });
+const interaction = (n: number, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(interactionType), kind: "message", direction: "outgoing", ...values });
 
 const at = (offset: number) => new Date(Date.now() + offset).toISOString();
 const notes = (line: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: line }] }] });
@@ -29,6 +28,7 @@ const made = copy.records.interactions.name;
 const details = () => screen.getByRole("region", { name: copy.records.page.detailsTitle });
 const title = copy.terms.interaction.title.many;
 const quick = copy.records.interactions;
+const interactionAdded = changeToast({ kind: "added", thing: copy.terms.interaction }) as string;
 const kinds = ["message", "call", "meeting"] as const;
 const logButton = (card: HTMLElement, kind: (typeof kinds)[number]) => within(card).getByRole("button", { name: new RegExp(`^${quick.logShown[kind]}`) });
 const directionLine = (card: HTMLElement, name: string) => within(card).getByRole("button", { name });
@@ -78,14 +78,20 @@ async function openCard(path = `/contacts/${lena.id}`) {
   return screen.findByRole("region", { name: title });
 }
 
-const rowNames = (card: HTMLElement) => within(card).queryAllByRole("link").filter((link) => link.closest("li")).map((link) => link.querySelector("[data-slot=linked-row-title]")?.textContent);
+const rowNames = (card: HTMLElement) =>
+  within(card)
+    .queryAllByRole("link")
+    .filter((link) => link.closest("li"))
+    .map((link) => link.querySelector("[data-slot=linked-row-title]")?.textContent);
 
 test("planned Interactions come first under Upcoming, soonest first, then past ones newest first, with the count in the title", async () => {
   const card = await openCard();
   await waitFor(() => expect(rowNames(card)).toHaveLength(4));
 
   expect(rowNames(card)).toEqual([made("call", "outgoing", []), made("meeting", "outgoing", []), made("message", "incoming", []), made("call", "outgoing", [])]);
-  const headings = within(card).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
+  const headings = within(card)
+    .getAllByRole("heading", { level: 3 })
+    .map((heading) => heading.textContent);
   expect(headings).toEqual([expect.stringContaining(quick.upcoming), expect.stringContaining(quick.past)]);
   expect(within(card).getByRole("heading", { level: 2 }).parentElement?.textContent).toContain("4");
 });
@@ -120,7 +126,9 @@ test("an Interaction the server stamped as it was logged is past, even when this
   const card = await openCard();
   await waitFor(() => expect(rowNames(card)).toHaveLength(2));
 
-  const bands = within(card).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
+  const bands = within(card)
+    .getAllByRole("heading", { level: 3 })
+    .map((heading) => heading.textContent);
   expect(bands).toEqual([`${quick.upcoming}1`, `${quick.past}1`]);
   expect(rowNames(card)).toEqual([made("meeting", "outgoing", []), made("call", "outgoing", [])]);
 });
@@ -154,17 +162,21 @@ test("with no Interactions the card invites the first log, and its + opens New w
 test("an Application's and an Organization's + open New with that record, and an Organization lists its Applications' Interactions", async () => {
   setup([viaApplication]);
   const applicationCard = await openCard(`/applications/${application.id}`);
-  expect(within(applicationCard).getByRole("link", { name: copy.records.page.new(copy.terms.interaction) }).getAttribute("href")).toBe(
-    `/interactions/new?applications=${application.id}`,
-  );
+  expect(
+    within(applicationCard)
+      .getByRole("link", { name: copy.records.page.new(copy.terms.interaction) })
+      .getAttribute("href"),
+  ).toBe(`/interactions/new?applications=${application.id}`);
   await waitFor(() => expect(rowNames(applicationCard)).toHaveLength(1));
   cleanup();
   setup([viaApplication]);
 
   const organizationCard = await openCard(`/organizations/${acme.id}`);
-  expect(within(organizationCard).getByRole("link", { name: copy.records.page.new(copy.terms.interaction) }).getAttribute("href")).toBe(
-    `/interactions/new?organizations=${acme.id}`,
-  );
+  expect(
+    within(organizationCard)
+      .getByRole("link", { name: copy.records.page.new(copy.terms.interaction) })
+      .getAttribute("href"),
+  ).toBe(`/interactions/new?organizations=${acme.id}`);
   await waitFor(() => expect(rowNames(organizationCard)).toHaveLength(1));
 });
 
@@ -195,7 +207,7 @@ test("one tap logs a message now, linked to this Contact, toasts what it logged 
   sent.focus();
   fireEvent.click(sent);
 
-  const toast = await screen.findByText(quick.logged("message", "outgoing", ["Lena Hartmann"]));
+  const toast = await screen.findByText(interactionAdded);
   expect(api.writes).toEqual([{ method: "POST", url: "/api/entities/interactions", body: { kind: "message", direction: "outgoing", contacts: [lena.id] } }]);
   await waitFor(() => expect(rowNames(card)).toEqual([made("message", "outgoing", []), made("call", "outgoing", [])]));
   expect(within(card).queryByRole("heading", { level: 3 })).toBeNull();
@@ -241,29 +253,12 @@ test("the line reads You to the Contact and a tap swaps it; each kind logs that 
   await waitFor(() => expect(rowNames(card)).toHaveLength(6));
 });
 
-test("the toast names the log as its record is titled", async () => {
-  setup([]);
-  const card = await openCard();
-  await within(card).findByText(copy.common.components.record.empty(interactionType.labels));
-
-  for (const way of ["outgoing", "incoming"] as const) {
-    if (way === "incoming") await pastCooldown();
-    for (const kind of kinds) {
-      if (way === "incoming") fireEvent.click(directionLine(card, quick.directionLine(quick.you, "Lena Hartmann")));
-      fireEvent.click(logButton(card, kind));
-      const toast = await screen.findByText(quick.logged(kind, way, ["Lena Hartmann"]));
-      expect(toast.textContent).toContain(made(kind, way, ["Lena Hartmann"]));
-      await waitFor(() => expect(directionLine(card, quick.directionLine(quick.you, "Lena Hartmann"))).toBeDefined());
-    }
-  }
-});
-
 test("the toast names an Application by its Organization, so the verb always shows", async () => {
   setup([]);
   const applicationCard = await openCard(`/applications/${application.id}`);
   await within(applicationCard).findByText(copy.common.components.record.empty(interactionType.labels));
   fireEvent.click(logButton(applicationCard, "call"));
-  expect(await screen.findByText(quick.logged("call", "outgoing", ["Acme"]))).toBeDefined();
+  expect(await screen.findByText(interactionAdded)).toBeDefined();
 });
 
 test("each log button's name starts with the word it shows, and the line's with its first name", async () => {
@@ -291,22 +286,24 @@ test("on an Application the line names its Organization, and on an Organization 
   expect(await within(organizationCard).findByRole("button", { name: quick.directionLine(quick.you, "Acme") })).toBeDefined();
 });
 
-test("an incoming log leaves the Contact Waiting on Me and an outgoing one Waiting on Them", async () => {
+test("an incoming message and an incoming call log with the direction picked", async () => {
   setup([]);
   const card = await openCard();
   await within(card).findByText(copy.common.components.record.empty(interactionType.labels));
-  const waiting = copy.optionLists.fixed.waitingStates;
 
   fireEvent.click(directionLine(card, quick.directionLine(quick.you, "Lena Hartmann")));
-  fireEvent.click(logButton(card, "call"));
-  expect(await screen.findByText(waiting.waitingOnMe)).toBeDefined();
-  await waitFor(() => expect(rowNames(card)).toEqual([made("call", "incoming", [])]));
+  fireEvent.click(logButton(card, "message"));
+  await waitFor(() => expect(rowNames(card)).toEqual([made("message", "incoming", [])]));
 
   await waitFor(() => expect(directionLine(card, quick.directionLine(quick.you, "Lena Hartmann"))).toBeDefined());
   await pastCooldown();
+  fireEvent.click(directionLine(card, quick.directionLine(quick.you, "Lena Hartmann")));
   fireEvent.click(logButton(card, "call"));
-  expect(await screen.findByText(waiting.waitingOnThem)).toBeDefined();
-  expect(api.writes.map(({ body }) => (body as { direction: string }).direction)).toEqual(["incoming", "outgoing"]);
+  await waitFor(() => expect(api.writes).toHaveLength(2));
+  expect(api.writes.map(({ body }) => body as { kind: string; direction: string }).map(({ kind, direction }) => [kind, direction])).toEqual([
+    ["message", "incoming"],
+    ["call", "incoming"],
+  ]);
 });
 
 test("two fast taps on one button log once, whether the second comes while the first is out or just after it lands", async () => {
@@ -317,7 +314,7 @@ test("two fast taps on one button log once, whether the second comes while the f
 
   fireEvent.click(button);
   fireEvent.click(button);
-  await screen.findByText(quick.logged("call", "outgoing", ["Lena Hartmann"]));
+  await screen.findByText(interactionAdded);
   await waitFor(() => expect(rowNames(card)).toHaveLength(1));
   fireEvent.click(button);
   await act(async () => {});

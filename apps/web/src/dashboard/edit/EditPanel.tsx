@@ -4,6 +4,7 @@ import { type ReactNode, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { BottomBar } from "../../components/BottomBar";
+import { IconButton } from "../../components/IconButton";
 import { ActionRow, SectionDescription, useSidePanelSlot } from "../../components/page-parts";
 import { DialogViewBody, ResponsiveDialog } from "../../components/ResponsiveDialog";
 import { type Exit, useExit } from "../../hooks/use-exit";
@@ -47,7 +48,13 @@ function PanelAside({ exit, ...props }: PanelProps & { exit: Exit<Dashboard> }) 
         {words.options}
       </h2>
       <DialogViewBody footer={<PanelFoot {...props} />}>
-        <PanelBody {...props} layout entry={props.entryId} />
+        <div className="flex flex-col gap-card">
+          <Button id={props.entryId} variant="outline" className="w-full" onClick={props.onAdd}>
+            <PlusIcon aria-hidden />
+            {words.addWidget}
+          </Button>
+          <PanelBody {...props} layout />
+        </div>
       </DialogViewBody>
     </aside>
   );
@@ -57,42 +64,44 @@ function OptionsSheet({ exit, ...props }: PanelProps & { exit: Exit<Dashboard> }
   const [open, setOpen] = useState(false);
   return (
     <>
-      <BottomBar exit={exit}>
-        <Button id={props.entryId} variant="ghost" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
-          <SlidersHorizontalIcon aria-hidden />
-          {words.options}
+      <BottomBar exit={exit} className="gap-buttons">
+        <Button id={props.entryId} onClick={props.onAdd}>
+          <PlusIcon aria-hidden />
+          {words.addWidget}
         </Button>
+        <IconButton label={words.options} icon={SlidersHorizontalIcon} size="icon" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} />
       </BottomBar>
       <ResponsiveDialog open={open && exit.shown} onOpenChange={setOpen} title={words.options}>
         <DialogViewBody footer={<PanelFoot {...props} />}>
-          <PanelBody
-            {...props}
-            layout={props.fit > 1}
-            onAdd={() => {
-              setOpen(false);
-              props.onAdd();
-            }}
-          />
+          <PanelBody {...props} layout={props.fit > 1} />
         </DialogViewBody>
       </ResponsiveDialog>
     </>
   );
 }
 
-function PanelBody({ dashboard, fit, layout, entry, onLayout, onAdd }: PanelProps & { layout: boolean; entry?: string }) {
+function PanelBody({ dashboard, fit, layout, onLayout }: PanelProps & { layout: boolean }) {
   const { band } = dashboard;
   return (
     <div className="flex flex-col gap-card">
-      <Button id={entry} variant="outline" className="w-full" onClick={onAdd}>
-        <PlusIcon aria-hidden />
-        {words.addWidget}
-      </Button>
       {layout && (
         <Group title={words.layout.title}>
           <PictureChoice label={words.layout.sides.label} drawing="sides" options={choices(sideChoices, words.layout.sides)} value={dashboard.sides} onChange={(sides) => onLayout({ sides })} />
-          <PictureChoice label={words.layout.columns.label} drawing="columns" options={choices(columnChoices, words.layout.columns)} value={dashboard.columns} onChange={(columns) => onLayout({ columns })} />
+          <PictureChoice
+            label={words.layout.columns.label}
+            drawing="columns"
+            options={choices(columnChoices, words.layout.columns)}
+            value={dashboard.columns}
+            onChange={(columns) => onLayout({ columns })}
+          />
           {dashboard.columns > 1 && (
-            <PictureChoice label={words.layout.heights.label} drawing="heights" options={choices(heightChoices, words.layout.heights)} value={dashboard.heights} onChange={(heights) => onLayout({ heights })} />
+            <PictureChoice
+              label={words.layout.heights.label}
+              drawing="heights"
+              options={choices(heightChoices, words.layout.heights)}
+              value={dashboard.heights}
+              onChange={(heights) => onLayout({ heights })}
+            />
           )}
           <NarrowHint dashboard={dashboard} fit={fit} />
         </Group>
@@ -103,7 +112,13 @@ function PanelBody({ dashboard, fit, layout, entry, onLayout, onAdd }: PanelProp
           <PictureChoice label={words.band.look.label} drawing="look" options={choices(bandLookChoices, words.band.look)} value={band.look} onChange={(look) => onLayout({ band: { look } })} />
         )}
         {band.show === "buttons" && (
-          <PictureChoice label={words.band.buttons.label} drawing="buttons" options={choices(bandButtonChoices, words.band.buttons)} value={band.buttons} onChange={(buttons) => onLayout({ band: { buttons } })} />
+          <PictureChoice
+            label={words.band.buttons.label}
+            drawing="buttons"
+            options={choices(bandButtonChoices, words.band.buttons)}
+            value={band.buttons}
+            onChange={(buttons) => onLayout({ band: { buttons } })}
+          />
         )}
       </Group>
     </div>

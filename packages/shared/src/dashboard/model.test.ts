@@ -1,16 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { copy } from "../copy/index.js";
-import {
-  type Dashboard,
-  dashboardWidgetLimit,
-  defaultDashboard,
-  parseDashboard,
-  parseOptionsEdit,
-  readDashboard,
-  sameDashboard,
-  setWidgetOptions,
-  type Widget,
-} from "./model.js";
+import { type Dashboard, dashboardWidgetLimit, defaultDashboard, parseDashboard, parseOptionsEdit, readDashboard, sameDashboard, setWidgetOptions, type Widget } from "./model.js";
 
 const id = (n: number) => `0190a1b2-0000-7000-8000-${String(n).padStart(12, "0")}`;
 const widget = (n: number, more: Partial<Widget> = {}): Widget => ({ id: id(n), kind: "quiet", options: {}, width: 1, home: "main", stack: 0, ...more });
@@ -155,5 +145,11 @@ describe("one Widget's options", () => {
   test("a missing Widget or bad options are refused", () => {
     expect(setWidgetOptions(dashboard, id(9), {})).toEqual({ ok: false, refusal: "gone", message: errors.gone });
     expect(setWidgetOptions(dashboard, view.id, { show: 7 })).toEqual({ ok: false, refusal: "invalid", message: copy.dashboard.kinds.savedView.errors.show });
+  });
+
+  test("Hide When Empty is kept on every kind and must be on or off", () => {
+    expect(setWidgetOptions(dashboard, view.id, { hideEmpty: true })).toEqual({ ok: true, value: layout([widget(2), { ...view, options: { view: null, show: 5, hideEmpty: true } }]) });
+    expect(setWidgetOptions(dashboard, id(2), { hideEmpty: false })).toEqual({ ok: true, value: layout([{ ...widget(2), options: { hideEmpty: false } }, view]) });
+    expect(setWidgetOptions(dashboard, id(2), { hideEmpty: "yes" })).toEqual({ ok: false, refusal: "invalid", message: errors.hideEmpty });
   });
 });

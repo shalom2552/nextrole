@@ -1,10 +1,14 @@
-import { type EntityRecord, type EntityType, type EntityValues, type RecordSubtitle, recordIdentity } from "@nextrole/shared";
+import { type EntityRecord, type EntityType, type EntityValues, type RecordSubtitle, readDayTime, recordIdentity, whenText } from "@nextrole/shared";
 import type { JournalReader } from "../journal/journal.js";
 import { type ListsContext, optionNames } from "../option-lists/parts.js";
 
 function subtitleText({ field, value }: RecordSubtitle, names: ReadonlyMap<string, string>): string | null {
   if (field.kind === "singleOption") return names.get(value as string) ?? null;
   if (field.kind === "multiOption") return [...names].flatMap(([id, name]) => ((value as string[]).includes(id) ? [name] : [])).join(", ") || null;
+  if (field.kind === "reminder") {
+    const when = readDayTime(value);
+    return when && whenText(when);
+  }
   return typeof value === "string" || typeof value === "number" ? String(value) : null;
 }
 
@@ -23,7 +27,10 @@ export function createSubtitles({ lists }: ListsContext): Subtitles {
   return {
     async of(db, type, records) {
       const found = records.map((record) => [record.id, recordIdentity(type, record).subtitle] as const);
-      const names = await namesFor(db, found.map(([, subtitle]) => subtitle));
+      const names = await namesFor(
+        db,
+        found.map(([, subtitle]) => subtitle),
+      );
       return new Map(found.map(([id, subtitle]) => [id, subtitle && subtitleText(subtitle, names)]));
     },
 

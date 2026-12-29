@@ -61,9 +61,7 @@ test("a setting changed while the save is out stays as a change", async () => {
   const { router } = await openView(near, "&q=beta");
   let answer: () => void = () => {};
   const served = viewsApi().fetch;
-  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
-    init?.method === "PATCH" ? new Promise<Response>((done) => (answer = () => void served(url, init).then(done))) : served(url, init),
-  );
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method === "PATCH" ? new Promise<Response>((done) => (answer = () => void served(url, init).then(done))) : served(url, init)));
 
   let saving: Promise<void> = Promise.resolve();
   act(() => {
@@ -168,9 +166,7 @@ test("a save, rename or delete that fails leaves the list as it was and rejects"
   loaded.current = listData;
   const { router } = await openView(near, "&group=kind");
   const served = viewsApi().fetch;
-  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
-    init?.method && init.method !== "GET" ? Response.json({ message: "The app is busy." }, { status: 503 }) : served(url, init),
-  );
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method && init.method !== "GET" ? Response.json({ message: "The app is busy." }, { status: 503 }) : served(url, init)));
 
   for (const write of [() => views().save(), () => views().saveAsNew(), () => views().remove(near.id)]) {
     expect(await failure(write)).toBeInstanceOf(ApiError);
@@ -244,9 +240,7 @@ test("a setting changed while a fixed view saves stays as a change, with no view
   const { router } = await openPipeline(`?sort=${sortParam("role", "asc")}`);
   let answer: () => void = () => {};
   const served = viewsApi().fetch;
-  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
-    init?.method === "PATCH" ? new Promise<Response>((done) => (answer = () => void served(url, init).then(done))) : served(url, init),
-  );
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method === "PATCH" ? new Promise<Response>((done) => (answer = () => void served(url, init).then(done))) : served(url, init)));
 
   let saving: Promise<void> = Promise.resolve();
   act(() => {

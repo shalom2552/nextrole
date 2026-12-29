@@ -1,6 +1,6 @@
 import { copy } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { InboxIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -42,18 +42,7 @@ function renderBoard(props: Partial<KanbanProps<Task>> = {}) {
   const onMove = vi.fn();
   const root = createRootRoute({
     notFoundComponent: () => null,
-    component: () => (
-      <Kanban
-        columns={loaded(board)}
-        rowId={taskId}
-        rowLink={taskLink}
-        rowName={taskName}
-        card={taskName}
-        onMove={onMove}
-        errorTitle="Couldn't load tasks"
-        {...props}
-      />
-    ),
+    component: () => <Kanban columns={loaded(board)} rowId={taskId} rowLink={taskLink} rowName={taskName} card={taskName} onMove={onMove} errorTitle="Couldn't load tasks" {...props} />,
   });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
   render(
@@ -80,14 +69,25 @@ test("a column per column given, in order, each named by its label and count, em
   renderBoard();
 
   const lists = await screen.findAllByRole("list");
-  expect(lists.map((list) => list.getAttribute("aria-labelledby")?.split(" ").map((id) => document.getElementById(id)?.textContent))).toEqual([
+  expect(
+    lists.map((list) =>
+      list
+        .getAttribute("aria-labelledby")
+        ?.split(" ")
+        .map((id) => document.getElementById(id)?.textContent),
+    ),
+  ).toEqual([
     ["Todo", "2"],
     ["Doing", "1"],
     ["Done", "0"],
     ["No status", "0"],
   ]);
   const todo = lists[0] as HTMLElement;
-  expect(within(todo).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+  expect(
+    within(todo)
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual([
     ["Paint the fence", "/tasks/t1"],
     ["Fix the gate", "/tasks/t2"],
   ]);
@@ -107,11 +107,7 @@ test("Space, Right, Space moves a card to the next column, announcing the card a
   const said = await drag("Paint the fence", ["Space", "ArrowRight", "Space"]);
 
   expect(onMove.mock.calls).toEqual([[tasks[0], "doing"]]);
-  expect(said).toEqual([
-    copy.lists.kanban.pickedUp("Paint the fence", "Todo"),
-    copy.lists.kanban.over("Paint the fence", "Doing"),
-    copy.lists.kanban.dropped("Paint the fence", "Doing"),
-  ]);
+  expect(said).toEqual([copy.lists.kanban.pickedUp("Paint the fence", "Todo"), copy.lists.kanban.over("Paint the fence", "Doing"), copy.lists.kanban.dropped("Paint the fence", "Doing")]);
   expect(said.join(" ")).not.toContain("t1");
   expect(said.join(" ")).not.toContain("doing");
 });
@@ -157,6 +153,32 @@ test("on a phone a picked-up card stops the board snapping, so a column shown be
   }
 });
 
+test("a board opens with the column marked to open at at its start; a board with none stays at its first column", async () => {
+  const scrolled = new Map<Element, number>();
+  Object.defineProperty(HTMLElement.prototype, "scrollLeft", {
+    configurable: true,
+    get(this: HTMLElement) {
+      return scrolled.get(this) ?? 0;
+    },
+    set(this: HTMLElement, value: number) {
+      scrolled.set(this, value);
+    },
+  });
+  placeBoard();
+  try {
+    renderBoard({ columns: loaded(board.map((column) => (column.key === "done" ? { ...column, opensAt: true as const } : column))) });
+    await screen.findByRole("link", { name: "Paint the fence" });
+    expect(scrolled.get(document.querySelector("[data-slot=kanban]") as Element)).toBe(600);
+    cleanup();
+    scrolled.clear();
+    renderBoard();
+    await screen.findByRole("link", { name: "Paint the fence" });
+    expect(scrolled.get(document.querySelector("[data-slot=kanban]") as Element) ?? 0).toBe(0);
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, "scrollLeft");
+  }
+});
+
 test("a sideways swipe past the board's last column stays on the board and never goes Back", async () => {
   renderBoard();
   const frame = (await screen.findAllByRole("list"))[0]?.closest("[data-slot=kanban]") as HTMLElement;
@@ -194,6 +216,45 @@ test("after Escape the card has focus in its own column, which is brought back i
   const card = within(screen.getByRole("list", { name: "Todo 2" })).getByRole("link", { name: "Paint the fence" });
   expect(document.activeElement).toBe(card);
   expect(scrolled.at(-1)).toBe(card.closest("[data-slot=kanban-column]"));
+});
+
+test("a card held past the last column fully in view turns the board a column after a pause, and again while held; held over a column in view it turns nothing", async () => {
+  renderBoard();
+  const card = await screen.findByRole("link", { name: "Paint the fence" });
+  const frame = document.querySelector<HTMLElement>("[data-slot=kanban]") as HTMLElement;
+  const placed = placeBoard();
+  const columnBox = placed.getMockImplementation() as (this: Element) => DOMRect;
+  placed.mockImplementation(function (this: Element) {
+    return this === frame ? ({ x: 0, y: 0, left: 0, top: 0, right: 700, bottom: columnHeight, width: 700, height: columnHeight, toJSON: () => ({}) } as DOMRect) : columnBox.call(this);
+  });
+  Object.defineProperty(frame, "clientWidth", { configurable: true, value: 700 });
+  Object.defineProperty(document.querySelector("[data-slot=kanban-column]"), "offsetWidth", { configurable: true, value: 288 });
+  const turns: number[] = [];
+  frame.scrollBy = ((options: ScrollToOptions) => turns.push(options.left ?? 0)) as typeof frame.scrollBy;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+    fireEvent.mouseDown(card, { button: 0, clientX: 100, clientY: 70 });
+    fireEvent.mouseMove(document, { clientX: 110, clientY: 70 });
+    await wait(0);
+    fireEvent.mouseMove(document, { clientX: 450, clientY: 70 });
+    await wait(3000);
+    expect(turns).toEqual([]);
+
+    fireEvent.mouseMove(document, { clientX: 650, clientY: 70 });
+    await wait(500);
+    expect(turns).toEqual([]);
+    await wait(500);
+    expect(turns).toEqual([288]);
+    await wait(1000);
+    expect(turns).toEqual([288, 288]);
+
+    fireEvent.mouseUp(document, { clientX: 650, clientY: 70 });
+    await wait(3000);
+    expect(turns).toEqual([288, 288]);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("a column that takes no drops is skipped by the keyboard", async () => {
@@ -554,9 +615,9 @@ test("on a board wider than the screen a wheel over a column's head scrolls the 
   const scroller = (await screen.findAllByRole("list"))[0]?.closest("[data-slot=kanban]") as HTMLElement;
   Object.defineProperties(scroller, { clientWidth: { value: 600 }, scrollWidth: { value: 1200 } });
 
+  await waitFor(() => expect(fireEvent.wheel(columnHead("Doing"), { deltaY: 80 })).toBe(false));
+  expect(scroller.scrollLeft).toBe(80);
   expect(fireEvent.wheel(screen.getByRole("link", { name: "Paint the fence" }), { deltaY: 80 })).toBe(true);
-  expect(scroller.scrollLeft).toBe(0);
-  expect(fireEvent.wheel(columnHead("Doing"), { deltaY: 80 })).toBe(false);
   expect(scroller.scrollLeft).toBe(80);
 });
 
@@ -572,17 +633,32 @@ test("a cut board draws every card with no column height to fit, counts each col
   renderBoard({ cut: cutWords, columns: loaded([{ ...(board[0] as KanbanColumn<Task>), count: 5 }, { ...(board[1] as KanbanColumn<Task>), count: 1 }, board[2] as KanbanColumn<Task>]) });
 
   const lists = await screen.findAllByRole("list");
-  expect(lists.map((list) => list.getAttribute("aria-labelledby")?.split(" ").map((id) => document.getElementById(id)?.textContent))).toEqual([
+  expect(
+    lists.map((list) =>
+      list
+        .getAttribute("aria-labelledby")
+        ?.split(" ")
+        .map((id) => document.getElementById(id)?.textContent),
+    ),
+  ).toEqual([
     ["Todo", "5"],
     ["Doing", "1"],
     ["Done", "0"],
   ]);
-  expect(within(lists[0] as HTMLElement).getAllByRole("listitem").map((item) => [item.textContent, item.getAttribute("aria-setsize")])).toEqual([
+  expect(
+    within(lists[0] as HTMLElement)
+      .getAllByRole("listitem")
+      .map((item) => [item.textContent, item.getAttribute("aria-setsize")]),
+  ).toEqual([
     ["Paint the fence", "5"],
     ["Fix the gate", "5"],
   ]);
   const columns = document.querySelectorAll("[data-slot=kanban-column]");
-  expect(within(columns[0] as HTMLElement).getByRole("link", { name: "3 more" }).getAttribute("href")).toBe("/tasks?view=mine");
+  expect(
+    within(columns[0] as HTMLElement)
+      .getByRole("link", { name: "3 more" })
+      .getAttribute("href"),
+  ).toBe("/tasks?view=mine");
   expect(within(columns[1] as HTMLElement).queryByText(/more$/)).toBeNull();
   expect(screen.queryByRole("button", { name: "Column After" })).toBeNull();
 });

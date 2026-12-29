@@ -5,9 +5,10 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { installLayers } from "../components/history-layers";
+import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { createQueryClient } from "../api/query-client";
 import { fakeOptionListsApi, testPalette } from "./fake-api";
-import { PalettePicker } from "./PalettePicker";
+import { PalettePicker, PaletteSelect } from "./PalettePicker";
 
 let api: ReturnType<typeof fakeOptionListsApi>;
 const gray = testPalette[0]?.id as string;
@@ -108,6 +109,42 @@ test("on a phone an option's color opens a sheet, and Back closes it", async () 
     await waitFor(() => expect(router.history.location.state.__TSR_index).toBe(1));
     act(() => router.history.go(-1));
     await waitFor(() => expect(sheet.getAttribute("data-state")).toBe("closed"));
+  } finally {
+    window.innerWidth = width;
+  }
+});
+
+test("on a phone inside a dialog, Color pushes onto the dialog stack instead of opening a popover", async () => {
+  const width = window.innerWidth;
+  window.innerWidth = 500;
+  try {
+    const onChange = vi.fn();
+    const router = createRouter({
+      routeTree: createRootRoute({
+        component: () => (
+          <ResponsiveDialog open onOpenChange={() => {}} title="Stage">
+            <PaletteSelect label="Color" value={gray} withNone={false} onChange={onChange} />
+          </ResponsiveDialog>
+        ),
+      }),
+      history: createMemoryHistory(),
+    });
+    installLayers(router);
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <TooltipProvider>
+          <RouterProvider router={router} />
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+
+    const sheet = await screen.findByRole("dialog", { name: "Stage" });
+    fireEvent.click(within(sheet).getByRole("combobox", { name: "Color" }));
+
+    const group = await within(sheet).findByRole("radiogroup", { name: copy.optionLists.colors.pickerLabel });
+    expect(document.querySelector("[data-slot=popover-content]")).toBeNull();
+    fireEvent.click(within(group).getByRole("radio", { name: "Red" }));
+    expect(onChange).toHaveBeenCalledWith(red);
   } finally {
     window.innerWidth = width;
   }

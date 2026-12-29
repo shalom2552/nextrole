@@ -1,8 +1,9 @@
-import { copy, type FieldOfKind, formatTime, formatWeekdayOf, noteType } from "@nextrole/shared";
+import { copy, type FieldOfKind, formatTime, noteType, taskType } from "@nextrole/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { whenTones } from "../../components/when-tone";
 import { EntityInlineField } from "../EntityInlineField";
 import { WithQueries } from "../../test-queries";
 import { ReminderCell } from "./cells";
@@ -50,8 +51,9 @@ const toggle = () => screen.getByRole("switch", { name: field.label });
 const date = () => screen.getByLabelText(words.date) as HTMLInputElement;
 const time = () => screen.getByLabelText(timeLabel) as HTMLInputElement;
 const repeat = (name: string) => screen.getByRole("radio", { name });
-const dayToggle = (day: number) => screen.getByRole("button", { name: formatWeekdayOf(day, "long") });
-const noDays = () => expect(screen.queryByRole("toolbar", { name: words.days, hidden: true })).toBeNull();
+const repeatRow = () => screen.getByRole("button", { name: new RegExp(`^${words.repeat}`) });
+const openRepeat = () => fireEvent.click(repeatRow());
+const noDays = () => expect(screen.queryByRole("group", { name: words.days, hidden: true })).toBeNull();
 const leave = () => act(() => screen.getByRole("button", { name: "Elsewhere" }).focus());
 const todayAt = () => {
   const now = new Date();
@@ -77,8 +79,28 @@ test("the switch on writes a Reminder for today with no time and no repeat, and 
   expect(toggle().getAttribute("aria-checked")).toBe("true");
   expect(date()).toBeDefined();
   expect(time()).toBeDefined();
+  expect(repeatRow().textContent).toContain(copy.optionLists.fixed.repeats.never);
+  openRepeat();
   expect(repeat(copy.optionLists.fixed.repeats.never).getAttribute("aria-checked")).toBe("true");
   noDays();
+});
+
+test("pressing the card's name works the switch, on and then off", async () => {
+  const onSave = renderReminder(null);
+  const name = () => within(screen.getByRole("region", { name: field.label })).getByRole("heading", { name: field.label });
+  fireEvent.click(name());
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(field, once(todayAt())));
+  expect(toggle().getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(name());
+  await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(field, null));
+  expect(toggle().getAttribute("aria-checked")).toBe("false");
+});
+
+test("Monthly shows Monthly on the row and the start day in its well", () => {
+  renderReminder({ ...once(dec3), repeat: "monthly" });
+  expect(repeatRow().textContent).toContain(copy.optionLists.fixed.repeats.monthly);
+  openRepeat();
+  expect(within(screen.getByRole("group", { name: words.repeat })).getByText(words.starts).nextElementSibling?.textContent).toBe("Thu, Dec 3");
 });
 
 test("the switch off writes none and leaves only the card's header", async () => {
@@ -101,22 +123,6 @@ test("a day typed saves once, when focus leaves the card", async () => {
   expect(onSave).toHaveBeenCalledTimes(1);
 });
 
-test("Weekly saves at once and brings the days, a day toggle saves them, and another Repeat takes the days away", async () => {
-  const onSave = renderReminder(once(dec3));
-  noDays();
-
-  fireEvent.click(repeat(copy.optionLists.fixed.repeats.weekly));
-  await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(field, { ...once(dec3), repeat: "weekly" }));
-  expect(dayToggle(new Date(dec3).getDay()).getAttribute("aria-pressed")).toBe("true");
-
-  fireEvent.click(dayToggle(5));
-  await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(field, { ...once(dec3), repeat: "weekly", days: [new Date(dec3).getDay(), 5].toSorted() }));
-
-  fireEvent.click(repeat(copy.optionLists.fixed.repeats.daily));
-  await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(field, { ...once(dec3), repeat: "daily" }));
-  noDays();
-});
-
 test("a new time keeps the repeat, and Clear Time takes it back to the day", async () => {
   const onSave = renderReminder({ ...once(dec3), repeat: "weekly", days: [1, 3] });
   fireEvent.change(time(), { target: { value: "09:30" } });
@@ -134,6 +140,51 @@ test("a list shows the day, and the time when it has one", () => {
   expect(container.textContent).toBe(`Dec 3, ${formatTime(dec3At0930)}`);
   rerender(<ReminderCell field={field} value={null} />);
   expect(container.textContent).toBe("");
+});
+
+const taskDay = taskType.fields.find((candidate) => candidate.key === "day") as FieldOfKind<"reminder">;
+
+test("a past day takes the overdue tone in a list; a done Task keeps its day faint, a done Note says Done, each by its own type's rule", () => {
+  const cell = (value: unknown, state: string, today = "2026-12-11") => <ReminderCell field={taskDay} value={value} values={{ state, day: value }} today={today} />;
+  const { rerender, container } = render(cell(once(dec3), "open"));
+  const shown = () => container.firstElementChild as HTMLElement;
+  expect(container.textContent).toBe("Dec 3");
+  expect(shown().className).toContain(whenTones.overdue);
+  rerender(cell(once(dec3), "open", "2026-12-03"));
+  expect(shown().className).not.toContain(whenTones.overdue);
+  rerender(cell(once(dec3), "done"));
+  expect(container.textContent).toBe("Dec 3");
+  expect(shown().className).toContain(whenTones.done);
+  expect(shown().className).not.toContain(whenTones.overdue);
+  rerender(cell(null, "done"));
+  expect(container.textContent).toBe("");
+  rerender(<ReminderCell field={field} value={once(dec3)} values={{ state: "done", reminder: once(dec3) }} today="2026-12-11" />);
+  expect(container.textContent).toBe(words.doneMark);
+});
+
+test("a done Task's Due card heads no state, since its date box already says the day", () => {
+  render(
+    <TooltipProvider>
+      <EntityInlineField type={taskType} id="day" field={taskDay} value={once(dec3)} values={{ title: "Send the portfolio", state: "done", day: once(dec3) }} onSave={async () => null} />
+    </TooltipProvider>,
+    { wrapper: WithQueries },
+  );
+  expect(screen.getByRole("region", { name: taskDay.label }).querySelector("[data-slot=reminder-state]")).toBeNull();
+});
+
+test("a Task due today heads no state on its Due card; only Overdue is said there", () => {
+  const now = new Date();
+  const today = localAt(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0);
+  const card = (day: string) => (
+    <TooltipProvider>
+      <EntityInlineField type={taskType} id="day" field={taskDay} value={once(day)} values={{ title: "Send the portfolio", state: "open", day: once(day) }} onSave={async () => null} />
+    </TooltipProvider>
+  );
+  const { rerender } = render(card(today), { wrapper: WithQueries });
+  const state = () => screen.getByRole("region", { name: taskDay.label }).querySelector("[data-slot=reminder-state]");
+  expect(state()).toBeNull();
+  rerender(card(localAt(2020, 0, 2, 0, 0)));
+  expect(state()?.className).toContain(whenTones.overdue);
 });
 
 test("a lost time, repeat, chosen days or whole Reminder is a loss, so it offers Undo", () => {

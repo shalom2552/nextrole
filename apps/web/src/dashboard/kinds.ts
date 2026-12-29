@@ -1,9 +1,14 @@
-import { type SourceNames, type Widget, widgetNames } from "@nextrole/shared";
+import { type Dashboard, type SourceNames, type Widget, widgetNames } from "@nextrole/shared";
 import type { WidgetKind } from "./kind";
 
 const files = import.meta.glob<WidgetKind>(["./kinds/*.tsx", "!./kinds/*.test.tsx"], { eager: true, import: "default" });
 
 export const widgetKinds: readonly WidgetKind[] = Object.values(files);
+
+const knownSlugs = new Set(widgetKinds.map((kind) => kind.slug));
+
+export const withKnownWidgets = (dashboard: Dashboard): Dashboard =>
+  dashboard.widgets.every((widget) => knownSlugs.has(widget.kind)) ? dashboard : { ...dashboard, widgets: dashboard.widgets.filter((widget) => knownSlugs.has(widget.kind)) };
 
 export interface ShownWidget {
   widget: Widget;

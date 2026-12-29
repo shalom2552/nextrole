@@ -5,6 +5,8 @@ import {
   type EntityRecord,
   type EntityValues,
   entityTitle,
+  fixedListOf,
+  fixedValueOf,
   isEmptyValue,
   isRecord,
   isUuid,
@@ -13,10 +15,13 @@ import {
   parseEntityValues,
   type ResolvedEntityType,
   type ResolvedField,
+  timeZoneHeader,
   titleFieldOf,
   withImplied,
+  doneFieldOf,
+  doneFieldsOf,
 } from "@nextrole/shared";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Db } from "../db/database.js";
 import { Refusal, accepted } from "../errors.js";
 import type { Journal, JournalReader, JournalTx } from "../journal/journal.js";
@@ -37,6 +42,11 @@ function namesGoneField(type: ResolvedEntityType, body: unknown): boolean {
   return Object.keys(body).some((key) => isUuid(key) && !type.fields.some((field) => field.key === key));
 }
 
+const zoneOf = (request: FastifyRequest): string | undefined => {
+  const zone = request.headers[timeZoneHeader];
+  return typeof zone === "string" ? zone : undefined;
+};
+
 const archivedValues: Readonly<Record<string, boolean>> = { true: true, false: false };
 
 function archivedOf(value: string | undefined): boolean {
@@ -51,7 +61,17 @@ const archiveActions = [
   { path: "restore", archived: false },
 ] as const;
 
-type AfterCreate = (tx: JournalTx, record: EntityRecord) => Promise<object>;
+export interface AfterCreate<Sent = unknown> {
+  takes: string;
+  parse(sent: unknown): Sent;
+  run(tx: JournalTx, record: EntityRecord, sent: Sent): Promise<object>;
+}
+
+function takenOut(body: unknown, after: AfterCreate | undefined): { input: unknown; given?: unknown } {
+  if (!after || !isRecord(body)) return { input: body };
+  const { [after.takes]: given, ...input } = body;
+  return { input, given };
+}
 
 export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Journal, afterCreate: Readonly<Record<string, AfterCreate>> = {}) {
   const bySlug = new Map(stores.map((store) => [store.type.slug, store]));
@@ -88,8 +108,18 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     return namedByText(type) ? changeLabel.renamed(was, now) : changeLabel.nowIs(fieldName(field), await store.oneLine(db, before), now);
   }
 
+  function doneLabel(type: ResolvedEntityType, before: EntityRecord, after: EntityRecord, values: EntityValues, name: string): string | undefined {
+    const rule = doneFieldsOf(type);
+    const field = doneFieldOf(type.fields.flatMap((candidate) => candidate.custom ?? []));
+    if (!rule || !field || !Object.hasOwn(values, field.id) || Object.hasOwn(values, rule.state)) return undefined;
+    const moved = (key: string) => JSON.stringify(before.values[key] ?? null) !== JSON.stringify(after.values[key] ?? null);
+    if (!moved(rule.state) && !moved(rule.due)) return undefined;
+    return type.editLabel?.({ [rule.state]: after.values[rule.state], ...(moved(rule.due) && { [rule.due]: after.values[rule.due] }) }, name, before.values);
+  }
+
   async function valueName(db: JournalReader, field: ResolvedField, value: unknown): Promise<string | null | undefined> {
     if (isEmptyValue(value)) return null;
+    if (field.kind === "fixedOption") return fixedValueOf(fixedListOf(field.fixedList), value)?.label;
     if (field.kind !== "singleOption" || typeof value !== "string") return undefined;
     return (await optionNames(db, apiOptionListParts, field.list, [value])).get(value);
   }
@@ -101,9 +131,13 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     const [only] = written;
     if (written.length === 1 && only) {
       const name = await store.oneLine(tx, only);
+      const said = type.editLabel?.(values, name, only.values);
+      if (said) return said;
       if (!field) return changeLabel.edited(type.labels, name);
       return typeof to === "string" ? changeLabel.nowIs(fieldName(field), name, to) : changeLabel.changed(fieldName(field), name);
     }
+    const said = type.bulkLabel?.(values, written.length);
+    if (said) return said;
     return field && to !== undefined ? changeLabel.changedCount(fieldName(field), written.length, type.labels, to) : changeLabel.editedCount(written.length, type.labels);
   }
 
@@ -113,13 +147,14 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     return changeLabel[archived ? "archivedCount" : "restoredCount"](written.length, store.type.labels);
   }
 
-  async function create(store: EntityStore, values: EntityValues, how: "added" | "duplicated" = "added") {
+  async function create(store: EntityStore, values: EntityValues, how: "added" | "duplicated" = "added", given?: unknown, timeZone?: string) {
     const after = afterCreate[store.type.slug];
+    const sent = after?.parse(given);
     const { data, change } = await journal.record(
       (tx, { record }: { record: EntityRecord; extra: object | undefined }) => label(how, store, record, tx),
       async (tx) => {
-        const record = await store.create(tx, values);
-        return { record, extra: await after?.(tx, record) };
+        const record = await store.create(tx, values, timeZone);
+        return { record, extra: await after?.run(tx, record, sent) };
       },
     );
     return { data: data.record, change, ...data.extra };
@@ -134,7 +169,8 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       const store = find(request.params.slug);
       const type = await store.resolve(db);
       if (namesGoneField(type, request.body)) throw new FieldGone();
-      return create(store, withImplied(type, accepted(parseEntityValues(type, request.body, "create"))));
+      const { input, given } = takenOut(request.body, afterCreate[store.type.slug]);
+      return create(store, withImplied(type, accepted(parseEntityValues(type, input, "create"))), "added", given, zoneOf(request));
     });
 
     app.patch<{ Params: TypeParams }>("/api/entities/:slug", async (request) => {
@@ -146,7 +182,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       const values = accepted(parseEntityValues(type, given, "update"));
       return journal.record(
         (tx, written: EntityRecord[]) => setLabel(tx, type, store, values, written),
-        (tx) => store.updateMany(tx, ids, withImplied(type, values)),
+        (tx) => store.updateMany(tx, ids, withImplied(type, values), zoneOf(request)),
       );
     });
 
@@ -155,9 +191,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       const ids = accepted(parseBulkIds(request.body));
       return journal.record(
         async (tx, removed: EntityRecord[]) =>
-          removed.length === 1 && removed[0]
-            ? changeLabel.deleted(store.type.labels, await store.oneLine(tx, removed[0]))
-            : changeLabel.deletedCount(removed.length, store.type.labels),
+          removed.length === 1 && removed[0] ? changeLabel.deleted(store.type.labels, await store.oneLine(tx, removed[0])) : changeLabel.deletedCount(removed.length, store.type.labels),
         async (tx) => {
           const records = await store.getMany(tx, ids);
           const removed = new Set(await store.remove(tx, ids));
@@ -199,7 +233,11 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       const values = accepted(parseEntityValues(type, request.body, "update"));
       const written = withImplied(type, values);
       const next = await store.describe(db, { ...record.values, ...written }, type);
-      return journal.record(await editLabel(type, store, record, next, values), (tx) => store.update(tx, record.id, written));
+      const said = await editLabel(type, store, record, next, values);
+      return journal.record(
+        async (tx, after: EntityRecord) => doneLabel(type, record, after, values, await store.oneLine(tx, after)) ?? said,
+        (tx) => store.update(tx, record.id, written, zoneOf(request)),
+      );
     });
 
     app.delete<{ Params: RecordParams }>("/api/entities/:slug/:id", async (request) => {

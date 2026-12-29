@@ -9,12 +9,13 @@ import { MoreMenu } from "../../components/Actions";
 import { ActionRow } from "../../components/page-parts";
 import { IconButton } from "../../components/IconButton";
 import { BottomBar } from "../../components/BottomBar";
+import { useWidthSlide } from "../../components/height-motion";
 import type { PickerOpener } from "../../components/picker/PickerSurface";
 import { ownChords } from "../../commands/keys";
 import { useBelow } from "../../hooks/use-below";
 import { useExit } from "../../hooks/use-exit";
 import type { BulkAction, BulkLaunch } from "./registry";
-import { focusSelectAll, type Selection, SelectBox } from "./row-selection";
+import { focusSelectAll, SelectAllBox, type Selection } from "./row-selection";
 
 type BulkButtonProps = Omit<ComponentProps<typeof Button>, "children" | "variant" | "size" | "asChild"> & {
   label: string;
@@ -69,19 +70,19 @@ interface BulkBarProps {
   type: ResolvedEntityType;
   records: readonly EntityRecord[];
   total: number;
-  selection: Pick<Selection, "all" | "setAll" | "clear">;
+  selection: Pick<Selection, "all" | "active" | "toggleAll" | "clear">;
   actions: readonly BulkAction[];
 }
 
 export function BulkBar({ type, records, total, selection, actions: every }: BulkBarProps) {
-  const exit = useExit(records.length > 0 ? records : null);
+  const exit = useExit(records.length > 0 || selection.active ? records : null);
   const shown = exit.shown;
   const held = exit.value ?? records;
-  const actions = every.filter((action) => action.offered?.(held) ?? true);
+  const actions = held.length === 0 ? [] : every.filter((action) => action.offered?.(held, type) ?? true);
   const count = held.length;
   const amount = count === bulkLimit && total > count ? copy.lists.bulk.of(count, total) : String(count);
   const selected = copy.lists.bulk.selected(amount);
-  const { clear, setAll, all } = selection;
+  const { clear } = selection;
   const phone = useBelow("md");
   const inBar = phone ? actions.slice(0, 1) : actions;
   const inMenu = actions.slice(inBar.length);
@@ -99,6 +100,7 @@ export function BulkBar({ type, records, total, selection, actions: every }: Bul
 
   const holdsFocus = useRef(false);
   const bar = exit.node;
+  const widthSlide = useWidthSlide<HTMLDivElement>(shown ? `${inBar.map((action) => action.key).join(",")}|${inMenu.length > 0}` : "");
   useEffect(() => {
     if (shown || (!holdsFocus.current && !bar.current?.contains(document.activeElement))) return;
     holdsFocus.current = false;
@@ -114,53 +116,48 @@ export function BulkBar({ type, records, total, selection, actions: every }: Bul
         {shown ? selected : ""}
       </span>
       <BottomBar
-          exit={exit}
-          role="toolbar"
-          aria-label={selected}
-          data-slot="bulk-bar"
-          onFocus={() => {
-            holdsFocus.current = true;
-          }}
-          onBlur={() => {
-            holdsFocus.current = false;
-          }}
-          className="gap-buttons"
-        >
-          {phone && (
-            <div className="flex size-control shrink-0 items-center justify-center">
-              <SelectBox kind="bar" label={copy.lists.bulk.selectAll} checked={all} onToggle={() => setAll(all !== true)} />
-            </div>
-          )}
-          <span aria-hidden className={cn("shrink-0 whitespace-nowrap text-button text-foreground", !phone && "ps-button-x")}>
-            {phone ? amount : selected}
-          </span>
-          <ActionRow className="min-w-0 empty:hidden">
-            {inBar.map(({ key, Control }) => (
-              <Control key={key} type={type} records={held} done={clear} />
-            ))}
-            {inMenu.length > 0 && (
-              <MoreMenu
-                look="ghost"
-                actions={inMenu.map(({ key, label, icon, destructive }) => ({
-                  label,
-                  icon,
-                  variant: destructive ? "destructive" : "default",
-                  afterClose: (at: HTMLElement) => setLaunched({ key, at, open: true }),
-                }))}
-              />
-            )}
-          </ActionRow>
-          {inMenu.map(({ key, Control }) => (
-            <Control
-              key={key}
-              type={type}
-              records={held}
-              done={clear}
-              launch={{ at: launched?.key === key ? launched.at : null, open: launched?.key === key && launched.open, close: closeLaunched }}
-            />
+        exit={exit}
+        barRef={widthSlide}
+        role="toolbar"
+        aria-label={selected}
+        data-slot="bulk-bar"
+        onFocus={() => {
+          holdsFocus.current = true;
+        }}
+        onBlur={() => {
+          holdsFocus.current = false;
+        }}
+        className="gap-buttons"
+      >
+        {phone && (
+          <div className="flex size-control shrink-0 items-center justify-center">
+            <SelectAllBox selection={selection} kind="bar" />
+          </div>
+        )}
+        <span aria-hidden className={cn("shrink-0 whitespace-nowrap text-button text-foreground", !phone && "ps-button-x")}>
+          {phone ? amount : selected}
+        </span>
+        <ActionRow className="min-w-0 empty:hidden">
+          {inBar.map(({ key, Control }) => (
+            <Control key={key} type={type} records={held} done={clear} />
           ))}
-          <IconButton label={copy.lists.bulk.clearSelection} icon={XIcon} size="icon" onClick={clear} />
-        </BottomBar>
+          {inMenu.length > 0 && (
+            <MoreMenu
+              look="ghost"
+              actions={inMenu.map(({ key, label, icon, destructive }) => ({
+                label,
+                icon,
+                variant: destructive ? "destructive" : "default",
+                afterClose: (at: HTMLElement) => setLaunched({ key, at, open: true }),
+              }))}
+            />
+          )}
+        </ActionRow>
+        {inMenu.map(({ key, Control }) => (
+          <Control key={key} type={type} records={held} done={clear} launch={{ at: launched?.key === key ? launched.at : null, open: launched?.key === key && launched.open, close: closeLaunched }} />
+        ))}
+        <IconButton label={copy.lists.bulk.clearSelection} icon={XIcon} size="icon" onClick={clear} />
+      </BottomBar>
     </>
   );
 }

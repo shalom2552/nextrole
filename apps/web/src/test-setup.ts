@@ -58,7 +58,7 @@ function tokenIn(name: string): string {
   return alias ? tokenIn(alias) : value;
 }
 
-for (const token of ["--spacing-dashboard-track", "--spacing-stage-tile", "--spacing-swatch-cell", "--container-dashboard-panel"]) {
+for (const token of ["--spacing-dashboard-track", "--spacing-stage-tile", "--spacing-swatch-cell", "--container-dashboard-panel", "--container-record-action"]) {
   document.documentElement.style.setProperty(token, tokenIn(token));
 }
 

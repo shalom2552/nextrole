@@ -1,6 +1,6 @@
-import { changeLabel, copy, customFieldKindLabels, entityTypes, type FieldDefinition, optionLists, quote } from "@nextrole/shared";
+import { changeToast, copy, type EntityType, entityTypes, type FieldDefinition, type Option, optionLists, taskType } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -8,6 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../api/query-client";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { UndoProvider } from "../undo/undo";
+import { fieldPath } from "../option-lists/paths";
 import { fakeCustomFieldsApi, testCustomField } from "./fake-api";
 import { FieldRows } from "./FieldRows";
 import { BuiltInFieldSheet, CustomFieldSheet } from "./FieldSheet";
@@ -31,20 +32,21 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-function Harness() {
+function Harness({ type }: { type: EntityType }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [builtIn, setBuiltIn] = useState<FieldDefinition | null>(null);
   return (
     <main tabIndex={-1}>
-      <FieldRows type={organizations} onOpen={(field) => ("id" in field ? setOpenId(field.id) : setBuiltIn(field))} />
-      <CustomFieldSheet type={organizations} fieldId={openId} onClose={() => setOpenId(null)} />
+      <FieldRows type={type} onOpen={(field) => ("id" in field ? setOpenId(field.id) : setBuiltIn(field))} />
+      <CustomFieldSheet type={type} fieldId={openId} onClose={() => setOpenId(null)} />
       <BuiltInFieldSheet field={builtIn} onClose={() => setBuiltIn(null)} />
     </main>
   );
 }
 
-function renderHarness() {
-  const router = createRouter({ routeTree: createRootRoute({ component: Harness }), history: createMemoryHistory() });
+function renderHarness(type: EntityType = organizations, at = "/") {
+  const root = createRootRoute({ component: () => <Harness type={type} /> });
+  const router = createRouter({ routeTree: root.addChildren([createRoute({ getParentRoute: () => root, path: "$" })]), history: createMemoryHistory({ initialEntries: [at] }) });
   render(
     <QueryClientProvider client={createQueryClient()}>
       <UndoProvider>
@@ -56,8 +58,8 @@ function renderHarness() {
   );
 }
 
-async function openSheet(name: string) {
-  renderHarness();
+async function openSheet(name: string, type?: EntityType, at?: string) {
+  renderHarness(type, at);
   fireEvent.click(await screen.findByRole("button", { name }));
   return screen.findByRole("dialog");
 }
@@ -94,7 +96,11 @@ test("a built-in List field's List row opens its list page", async () => {
 
   const typeRow = within(sheet).getByText(copy.fields.settings.kind).closest("[data-setting-row]") as HTMLElement;
   expect(within(typeRow).getByText(copy.fields.types.list)).toBeDefined();
-  expect(within(sheet).getByRole("link", { name: new RegExp(copy.terms.organizationKind.title.many) }).getAttribute("href")).toBe("/fields/lists/organization-kinds");
+  expect(
+    within(sheet)
+      .getByRole("link", { name: new RegExp(copy.terms.organizationKind.title.many) })
+      .getAttribute("href"),
+  ).toBe("/fields/lists/organization-kinds");
 });
 
 test("a rename saves and the row follows", async () => {
@@ -133,11 +139,28 @@ test("the Show on Cards switch sits right under Show in Table and saves at once,
   expect(await within(row).findByRole("img", { name: copy.fields.rows.shownOnCards, hidden: true })).toBeDefined();
 });
 
+test("a date field has a Show on Calendar switch that saves at once, without a toast; other kinds have none", async () => {
+  api.definitions = [...api.definitions, testCustomField(3, { entityType: "organizations", label: "Founded", kind: "date", time: false })];
+  const sheet = await openSheet("Founded");
+
+  const onCalendar = within(sheet).getByRole("switch", { name: copy.fields.settings.showOnCalendar });
+  expect(within(sheet).getByText(copy.fields.settingDescriptions.showOnCalendar)).toBeDefined();
+  fireEvent.click(onCalendar);
+
+  await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ showOnCalendar: true })]));
+  await waitFor(() => expect(onCalendar.getAttribute("aria-checked")).toBe("true"));
+  expect(document.querySelector("[data-sonner-toast]")).toBeNull();
+});
+
+test("a field that is not a date has no Show on Calendar switch", async () => {
+  const sheet = await openSheet("Salary range");
+
+  expect(within(sheet).getByRole("switch", { name: copy.fields.settings.showOnCards })).toBeDefined();
+  expect(within(sheet).queryByRole("switch", { name: copy.fields.settings.showOnCalendar })).toBeNull();
+});
+
 test("Show on Cards is left out where the field can never be a card line: the only field a board can be grouped by", async () => {
-  vi.stubGlobal(
-    "fetch",
-    fakeCustomFieldsApi([testCustomField(0, { entityType: "organizations", label: "Tier", kind: "list", list: "locations", several: false })], options.fetch).fetch,
-  );
+  vi.stubGlobal("fetch", fakeCustomFieldsApi([testCustomField(0, { entityType: "organizations", label: "Tier", kind: "list", list: "locations", several: false })], options.fetch).fetch);
   const lone = { ...organizations, fields: organizations.fields.filter((field) => field.kind !== "singleOption") };
   const router = createRouter({ routeTree: createRootRoute({ component: () => <CustomFieldSheet type={lone} fieldId={testId(900)} onClose={() => {}} /> }), history: createMemoryHistory() });
   render(
@@ -154,13 +177,40 @@ test("Show on Cards is left out where the field can never be a card line: the on
   expect(screen.queryByRole("switch", { name: copy.fields.settings.showOnCards })).toBeNull();
 });
 
+test("a field sheet opened before the fields load waits for them, never saying the field was deleted", async () => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal("fetch", async (url: RequestInfo | URL, init?: RequestInit) => {
+    if (String(url).includes("/api/custom-fields") && (init?.method ?? "GET") === "GET") await held;
+    return api.fetch(String(url), init);
+  });
+  const router = createRouter({ routeTree: createRootRoute({ component: () => <CustomFieldSheet type={organizations} fieldId={testId(900)} onClose={() => {}} /> }), history: createMemoryHistory() });
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>
+        <TooltipProvider>
+          <RouterProvider router={router} />
+        </TooltipProvider>
+      </UndoProvider>
+    </QueryClientProvider>,
+  );
+
+  expect(await screen.findByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
+  expect(screen.queryByText(copy.fields.sheet.gone)).toBeNull();
+  release();
+  expect(await screen.findByRole("switch", { name: copy.fields.settings.showInTable })).toBeDefined();
+  expect(screen.queryByText(copy.fields.sheet.gone)).toBeNull();
+});
+
 test("deleting a field with values does not ask, since Undo brings back the field and its values: it closes the sheet and offers Undo", async () => {
   const sheet = await openSheet("Salary range");
 
   fireEvent.click(within(sheet).getByRole("button", { name: copy.fields.sheet.deleteButton }));
 
   expect(screen.queryByRole("alertdialog")).toBeNull();
-  const toast = (await screen.findByText(changeLabel.deleted(copy.terms.field, "Salary range"))).closest("li") as HTMLElement;
+  const toast = (await screen.findByText(changeToast({ kind: "deleted", thing: copy.terms.field }) as string)).closest("li") as HTMLElement;
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   expect(screen.queryByRole("dialog")).toBeNull();
   await waitFor(() => expect(api.fetch.mock.calls.some(([url]) => /\/api\/changes\/.+\/undo/.test(String(url)))).toBe(true));
@@ -232,9 +282,7 @@ test("the wait for the sheet's focus hand-back ends after a second, and with the
 });
 
 test("a delete that fails says so, though the sheet has closed", async () => {
-  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-    init?.method === "DELETE" ? Response.json({ message: copy.common.serverDownError }, { status: 503 }) : api.fetch(url, init),
-  );
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (init?.method === "DELETE" ? Response.json({ message: copy.common.serverDownError }, { status: 503 }) : api.fetch(url, init)));
   const sheet = await openSheet("Notes to self");
 
   fireEvent.click(within(sheet).getByRole("button", { name: copy.fields.sheet.deleteButton }));
@@ -313,9 +361,7 @@ test("a type change previews the values it would clear, saves on confirm and off
   expect(patches()).toEqual([]);
 
   fireEvent.click(screen.getByRole("button", { name: copy.fields.convert.changeAndClear }));
-  await waitFor(() =>
-    expect(patches()).toEqual([{ kind: "number", lost: [salary, { id: "r2", title: "Globex", value: "ask later" }], timeZone: expect.any(String) }]),
-  );
+  await waitFor(() => expect(patches()).toEqual([{ kind: "number", lost: [salary, { id: "r2", title: "Globex", value: "ask later" }], timeZone: expect.any(String) }]));
   expect(await screen.findByRole("button", { name: copy.common.undo })).toBeDefined();
   await waitFor(() => expect(within(screen.getByRole("dialog")).getByRole("combobox", { name: copy.fields.settings.kind }).textContent).toContain(copy.fields.types.number));
 });
@@ -323,9 +369,7 @@ test("a type change previews the values it would clear, saves on confirm and off
 test("a preview that fails offers Retry, and the change can go ahead once it works", async () => {
   api.losses = () => [salary];
   let fail = true;
-  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-    fail && url.endsWith("/preview") ? Response.json({ message: "The server is busy." }, { status: 500 }) : api.fetch(url, init),
-  );
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (fail && url.endsWith("/preview") ? Response.json({ message: "The server is busy." }, { status: 500 }) : api.fetch(url, init)));
   const sheet = await openSheet("Salary range");
   await pickType(sheet, copy.fields.types.number);
 
@@ -342,7 +386,7 @@ test("a type change that loses nothing saves at once, names the new type and off
   await pickType(sheet, copy.fields.types.longText);
 
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ kind: "longText" })]));
-  await screen.findByText(changeLabel.isNow("Salary range", customFieldKindLabels.longText));
+  await screen.findByText(changeToast({ kind: "changed", thing: copy.terms.field }) as string);
   expect(await screen.findByRole("button", { name: copy.common.undo })).toBeDefined();
   expect(screen.queryByRole("heading", { name: changeHeading })).toBeNull();
 });
@@ -423,7 +467,7 @@ test("Edit list pushes the list editor inside the sheet, and Back returns to the
 test("a user list shows its name, not its id, in the type text and the undo toast", async () => {
   const sources = { id: testId(500), title: "Sources", colored: false };
   options.userLists.push(sources);
-  api.definitions = [...api.definitions, { ...workMode(), filled: 2 } as typeof api.definitions[number]];
+  api.definitions = [...api.definitions, { ...workMode(), filled: 2 } as (typeof api.definitions)[number]];
   api.losses = (patch) => (patch.list === sources.id ? [salary] : []);
   const sheet = await openSheet("Work mode");
 
@@ -431,14 +475,14 @@ test("a user list shows its name, not its id, in the type text and the undo toas
   fireEvent.click(await screen.findByRole("option", { name: "Sources" }));
   fireEvent.click(await confirmButton(copy.fields.convert.changeAndClear));
 
-  await screen.findByText(changeLabel.set({ text: copy.fields.settings.list, user: false }, "Work mode", quote("Sources")));
+  await screen.findByText(changeToast({ kind: "changed", thing: copy.terms.field }) as string);
   expect((await screen.findAllByText(copy.fields.kindWith(copy.fields.types.list, "Sources"))).length).toBeGreaterThan(0);
 });
 
 test("when the user's lists fail to load, a field on one says so in its row and List, which offers Retry", async () => {
   const sources = { id: testId(500), title: "Sources", colored: false };
   options.userLists.push(sources);
-  api.definitions = [...api.definitions, { ...workMode(), list: sources.id, filled: 2 } as typeof api.definitions[number]];
+  api.definitions = [...api.definitions, { ...workMode(), list: sources.id, filled: 2 } as (typeof api.definitions)[number]];
   let fail = true;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
     fail && url === "/api/option-lists" ? Response.json({ message: copy.common.unexpectedError }, { status: 500 }) : api.fetch(url, init),
@@ -536,7 +580,7 @@ test("a Records field shows what it links to, and changing it previews the links
   expect(patches()).toEqual([]);
   fireEvent.click(screen.getByRole("button", { name: copy.fields.convert.changeAndClear }));
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ target: "organizations" })]));
-  expect(await screen.findByText(changeLabel.set({ text: copy.fields.settings.target, user: false }, "Referrer", copy.terms.organization.title.many))).toBeDefined();
+  expect(await screen.findByText(changeToast({ kind: "changed", thing: copy.terms.field }) as string)).toBeDefined();
 });
 
 test("picking Records as the type asks what it links to before saving", async () => {
@@ -549,4 +593,84 @@ test("picking Records as the type asks what it links to before saving", async ()
   expect(patches()).toEqual([]);
   fireEvent.click(await screen.findByRole("button", { name: copy.fields.convert.changeTypeLabel }));
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ kind: "relation", target: "contacts", several: false })]));
+});
+
+test("Edit list from a field shows what uses the list, with no Delete; a built-in list shows its lock mark there too", async () => {
+  const sources = { id: testId(500), title: "Sources", colored: false };
+  options.userLists.push(sources);
+  api.definitions = [
+    ...api.definitions,
+    testCustomField(3, { entityType: "organizations", label: "Work mode", kind: "list", list: sources.id, several: false }),
+    testCustomField(4, { entityType: "organizations", label: "Base", kind: "list", list: "locations", several: false }),
+  ];
+  const sheet = await openSheet("Work mode");
+
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.list }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.fields.list.editFooter }));
+
+  const usedBy = await screen.findByRole("button", { name: new RegExp(`^${copy.optionLists.sheet.usedByTitle}`) });
+  fireEvent.click(usedBy);
+  expect(await screen.findByRole("link", { name: /Work mode/ })).toBeDefined();
+  expect(screen.queryByRole("button", { name: copy.optionLists.sheet.deleteButton })).toBeNull();
+  expect(screen.queryByRole("img", { name: copy.optionLists.sheet.builtInLabel })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.common.close }));
+  cleanup();
+
+  const base = await openSheet("Base");
+  fireEvent.click(within(base).getByRole("combobox", { name: copy.fields.settings.list }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.fields.list.editFooter }));
+  expect(await screen.findByRole("heading", { name: copy.terms.location.title.many })).toBeDefined();
+  expect(screen.getByRole("img", { name: copy.optionLists.sheet.builtInLabel })).toBeDefined();
+});
+
+test("setting Marks Done on one Tasks field says the one that had it no longer marks done, and reads every Tasks field again, so that one shows None", async () => {
+  const steps: Option[] = ["Planned", "Done"].map((name, position) => ({ id: testId(70 + position), name, position, color: "", extras: {} }));
+  options.lists.locations = steps;
+  const [toDo, finished] = steps as [Option, Option];
+  api.definitions = [
+    testCustomField(5, { entityType: "tasks", label: "Progress", kind: "list", list: "locations", several: false, done: finished.id }),
+    testCustomField(6, { entityType: "tasks", label: "Stage two", kind: "list", list: "locations", several: false }),
+  ];
+  const sheet = await openSheet("Stage two", taskType);
+  const before = reads("/api/custom-fields?entityType=tasks");
+
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.done }));
+  fireEvent.click(await screen.findByRole("option", { name: toDo.name }));
+
+  await waitFor(() => expect(patches()).toEqual([{ done: toDo.id, timeZone: expect.any(String) }]));
+  expect(await screen.findByText(copy.fields.doneTakenFrom("Progress"))).toBeDefined();
+  await waitFor(() => expect(reads("/api/custom-fields?entityType=tasks")).toBe(before + 1));
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.common.close }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: "Progress" }));
+  const other = await screen.findByRole("dialog");
+  await waitFor(() => expect(within(other).getByRole("combobox", { name: copy.fields.settings.done }).textContent).toBe(copy.common.none));
+});
+
+test("Used By leaves the field the sheet came from as plain text, so pressing it adds no step back to the same sheet", async () => {
+  const sources = { id: testId(500), title: "Sources", colored: false };
+  options.userLists.push(sources);
+  const workMode = testCustomField(3, { entityType: "organizations", label: "Work mode", kind: "list", list: sources.id, several: false });
+  api.definitions = [...api.definitions, workMode, testCustomField(4, { entityType: "organizations", label: "Lead source", kind: "list", list: sources.id, several: false })];
+  const sheet = await openSheet("Work mode", organizations, fieldPath(organizations.slug, workMode.id));
+
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.list }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.fields.list.editFooter }));
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${copy.optionLists.sheet.usedByTitle}`) }));
+
+  expect(await screen.findByRole("link", { name: /Lead source/ })).toBeDefined();
+  expect(screen.queryByRole("link", { name: /Work mode/ })).toBeNull();
+  expect(screen.getAllByText("Work mode").length).toBeGreaterThan(0);
+});
+
+test("Marks Done on a field whose list is empty offers to add an option and to edit the list", async () => {
+  options.lists.locations = [];
+  api.definitions = [testCustomField(6, { entityType: "tasks", label: "Stage two", kind: "list", list: "locations", several: false })];
+  const sheet = await openSheet("Stage two", taskType);
+
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.done }));
+
+  expect(await screen.findByPlaceholderText(copy.optionLists.picker.searchOrCreate)).toBeDefined();
+  expect(screen.getByRole("button", { name: copy.optionLists.picker.editList })).toBeDefined();
 });

@@ -1,5 +1,5 @@
 import { common, type OptionUserCounts as Users, optionHolders, optionUsersParts } from "./common.js";
-import { article, capitalized, count, formatOverdue, list, quote } from "./format.js";
+import { article, capitalized, count, formatOverdue, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
 const usedOnce = (users: Users) => optionHolders(users) === 1;
@@ -45,7 +45,7 @@ export const optionLists = {
 
   fields: {
     title: terms.field.title.many,
-    description: `What each ${terms.recordType.sentence.one} holds. ${article(terms.field.sentence.one, { start: true })} ${terms.field.sentence.one} you add shows on every ${terms.record.sentence.one} of its type.`,
+    description: `What each ${terms.recordType.sentence.one} holds.`,
   },
 
   stages: {
@@ -93,6 +93,13 @@ export const optionLists = {
     createButton: common.add,
   },
 
+  addOption: {
+    description: (option: Noun, listTitle: string) => `Adds ${article(option.sentence.one)} ${option.sentence.one} to ${listTitle}.`,
+    error: (option: Noun) => `Couldn’t add the ${option.sentence.one}.`,
+    adding: "Adding…",
+    addButton: common.add,
+  },
+
   sheet: {
     fallbackTitle: terms.list.title.one,
     builtInLabel: `${terms.builtIn.title} ${terms.list.title.one}`,
@@ -103,7 +110,6 @@ export const optionLists = {
     usedByTitle: "Used By",
     fieldsLoadError: common.loadError(terms.field.title.many),
     unused: `No ${terms.field.sentence.many}`,
-    colorDescription: `Shows each ${terms.option.sentence.one}’s ${terms.color.sentence.one} by its name.`,
   },
 
   options: {
@@ -117,8 +123,8 @@ export const optionLists = {
   deleteOption: {
     confirmTitle: (name: string) => `Delete ${quote(name)}?`,
     moveBody: (users: Users) => usedBy(users, (subject, one) => `Choose where ${subject} ${one ? "goes" : "go"}.`),
-    noReplacementBody: (users: Users, option: Noun) =>
-      usedBy(users, (subject, one) => `Add and save another ${option.sentence.one} first, so ${subject} ${one ? "has" : "have"} somewhere to go.`),
+    endsDone: (label: string) => `${label} stops marking done.`,
+    noReplacementBody: (users: Users, option: Noun) => usedBy(users, (subject, one) => `Add and save another ${option.sentence.one} first, so ${subject} ${one ? "has" : "have"} somewhere to go.`),
     confirmButton: common.delete,
     replacementLabel: "Replacement",
     replacementPlaceholder: "Choose",
@@ -138,12 +144,12 @@ export const optionLists = {
   },
 
   hints: {
-    organizationKinds: `What ${article(terms.organization.sentence.one)} ${terms.organization.sentence.one} is, like an employer, an agency, or a course.`,
-    contactKinds: `Who ${article(terms.contact.sentence.one)} ${terms.contact.sentence.one} is, like a recruiter, a hiring manager, or a friend.`,
+    organizationKinds: `What ${article(terms.organization.sentence.one)} ${terms.organization.sentence.one} is, like an employer or an agency.`,
+    contactKinds: `Who ${article(terms.contact.sentence.one)} ${terms.contact.sentence.one} is, like a recruiter or a friend.`,
     locations: `Where ${article(terms.organization.sentence.one)} ${terms.organization.sentence.one}, ${terms.contact.sentence.one}, or job is.`,
-    roles: `What ${article(terms.contact.sentence.one)} ${terms.contact.sentence.one} does at ${article(terms.organization.sentence.one)} ${terms.organization.sentence.one}, the job ${article(terms.application.sentence.one)} ${terms.application.sentence.one} is for, or a job your ${terms.profile.sentence} looks for.`,
+    roles: "Job titles, like Recruiter or Software Engineer.",
     hiringRoles: `What ${article(terms.contact.sentence.one)} ${terms.contact.sentence.one} does in ${article(terms.application.sentence.one)} ${terms.application.sentence.one}.`,
-    mediums: `Where ${article(terms.interaction.sentence.one)} ${terms.interaction.sentence.one} happened, like email, a phone call, or in person.`,
+    mediums: `Where ${article(terms.interaction.sentence.one)} ${terms.interaction.sentence.one} happened, like email or a call.`,
   },
 
   fixed: {
@@ -170,15 +176,11 @@ export const optionLists = {
       incoming: "Incoming",
     },
     waitingStates: {
-      title: "Waiting States",
-      why: `Who acts next on ${article(terms.application.sentence.one)} ${terms.application.sentence.one} or ${terms.contact.sentence.one}, from its ${list([terms.interaction.sentence.many, terms.followUp.sentence.one, `latest ${terms.stage.sentence.one} change`], "and")}.`,
+      title: terms.waiting.title,
+      why: `What needs you on an ${terms.application.sentence.one}: its ${terms.followUp.sentence.one} came due, or it went ${terms.quiet.sentence} with no ${terms.interaction.sentence.one} or ${terms.stage.sentence.one} change for a while.`,
       followUpDue: `${terms.followUp.title.one} Due`,
       followUpOverdue: (days: number) => `${terms.followUp.title.one} ${formatOverdue(days)}`,
-      waitingOnMe: terms.waitingOnMe.title,
       quiet: terms.quiet.title,
-      waitingOnThem: terms.waitingOnThem.title,
-      notStarted: "Not Started",
-      closed: "Closed",
     },
     repeats: {
       title: "Repeats",
@@ -189,8 +191,8 @@ export const optionLists = {
       monthly: "Monthly",
     },
     reminderStates: {
-      title: `${terms.reminder.title.one} States`,
-      why: `Whether ${article(terms.reminder.sentence.one)} ${terms.reminder.sentence.one} is done. A done one no longer notifies you.`,
+      title: "Done States",
+      why: `Whether ${article(terms.reminder.sentence.one)} ${terms.reminder.sentence.one} or ${terms.task.sentence.one} is done. A done one no longer notifies you.`,
       open: "Open",
       done: "Done",
     },
@@ -199,7 +201,9 @@ export const optionLists = {
       why: "A salary is an amount per one of these. Sorting and filtering compare yearly amounts.",
       year: "Per Year",
       month: "Per Month",
-      sentence: { year: "per year", month: "per month" },
+      week: "Per Week",
+      hour: "Per Hour",
+      sentence: { year: "per year", month: "per month", week: "per week", hour: "per hour" },
     },
   },
 
@@ -210,6 +214,7 @@ export const optionLists = {
     hexColor: (label: string) => `${label} must be a hex color, like #3b82f6.`,
     paletteColor: (label: string) => `${label} needs a color from ${terms.palette.sentence}.`,
     unknownExtra: (label: string, key: string) => `${label} has an unknown setting ${quote(key)}.`,
+    extrasNotObject: (label: string) => `${label} settings must be a set of named values.`,
     extra: (label: string, error: string) => `${label}: ${error}`,
     notAList: `The ${terms.option.sentence.many} must be sent as a list.`,
     invalidId: `${article(terms.option.sentence.one, { start: true })} ${terms.option.sentence.one} in the ${terms.list.sentence.one} has an ID that isn’t valid.`,

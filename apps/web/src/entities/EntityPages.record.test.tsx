@@ -29,7 +29,7 @@ import {
   website,
 } from "./entity-pages-fixtures";
 import { testRecord } from "./fake-api";
-import { webEntityParts } from "./parts";
+import { entityPageParts } from "./page-parts";
 
 beforeEach(() => setup());
 afterEach(resetPage);
@@ -68,8 +68,9 @@ test("a record's page renders with no React warning about a spread key", async (
 });
 
 test("a type's related records show in a record's panel, and not on a draft", async () => {
-  const { related } = webEntityParts.organizations;
-  webEntityParts.organizations.related = (record) => <section aria-label="Related">Related to {record.values.name as string}</section>;
+  const parts = entityPageParts.organizations ?? {};
+  const { related } = parts;
+  parts.related = (record) => <section aria-label="Related">Related to {record.values.name as string}</section>;
   try {
     await openAcme();
     const panel = screen.getByRole("complementary");
@@ -80,7 +81,7 @@ test("a type's related records show in a record's panel, and not on a draft", as
     await screen.findByRole("heading", { level: 1, name: newOrganizationLabel });
     expect(screen.queryByRole("region", { name: "Related" })).toBeNull();
   } finally {
-    webEntityParts.organizations.related = related;
+    parts.related = related;
   }
 });
 
@@ -286,17 +287,13 @@ test("leaving with two typed values where one fails to save saves the other and 
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
-test("closing the tab with a value still being typed asks the browser to confirm", async () => {
+test("closing the tab with a value still being typed does not ask, since the value saves as the page hides", async () => {
   await openAcme();
-  const quiet = new Event("beforeunload", { cancelable: true });
-  window.dispatchEvent(quiet);
-  expect(quiet.defaultPrevented).toBe(false);
-
   typeInto("Website", "https://acme.io");
   const typed = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(typed);
 
-  expect(typed.defaultPrevented).toBe(true);
+  expect(typed.defaultPrevented).toBe(false);
 });
 
 test("a typed value saves when the app goes to the background", async () => {
@@ -358,8 +355,16 @@ test("a Contact's page: kind under the name, email and phone in Details with the
   expect(within(details).queryByRole("combobox", { name: copy.terms.kind.title.one })).toBeNull();
   expect(within(details).getByRole("textbox", { name: copy.records.fields.email })).toHaveProperty("value", "jane@example.com");
   expect(within(details).getByRole("textbox", { name: copy.records.fields.phone })).toHaveProperty("value", "+1 555 123 4567");
-  expect(within(details).getByRole("link", { name: copy.records.fields.emailLink("jane@example.com") }).getAttribute("href")).toBe("mailto:jane@example.com");
-  expect(within(details).getByRole("link", { name: copy.records.fields.callLink("+1 555 123 4567") }).getAttribute("href")).toMatch(/^tel:/);
+  expect(
+    within(details)
+      .getByRole("link", { name: copy.records.fields.emailLink("jane@example.com") })
+      .getAttribute("href"),
+  ).toBe("mailto:jane@example.com");
+  expect(
+    within(details)
+      .getByRole("link", { name: copy.records.fields.callLink("+1 555 123 4567") })
+      .getAttribute("href"),
+  ).toMatch(/^tel:/);
   expect(screen.getByRole("textbox", { name: copy.terms.notes.title })).toBeDefined();
 });
 
@@ -389,7 +394,7 @@ function setupRelations(values: Record<string, unknown> = {}) {
   setup([record, bootcamp], {}, [partner, peers]);
 }
 
-test("a number field keeps \"2,5\" as typed and marks it wrong instead of saving 25", async () => {
+test('a number field keeps "2,5" as typed and marks it wrong instead of saving 25', async () => {
   setup([testRecord(1, { ...acme.values, [size.id]: 50 })], {}, [size]);
   await openAcme();
 
@@ -465,6 +470,47 @@ test("the list shows a relation's titles", async () => {
   await openList();
 
   const rows = await loadedRows();
-  expect(within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent)).toContain("Partner");
+  expect(
+    within(rows[0] as HTMLElement)
+      .getAllByRole("columnheader")
+      .map((cell) => cell.textContent),
+  ).toContain("Partner");
   expect(within(rows[1] as HTMLElement).getAllByText("Bootcamp").length).toBeGreaterThan(0);
+});
+
+test("opening a record from a loaded list shows its details at once from the list cache while the server read runs", async () => {
+  await openList();
+  const link = await screen.findByRole("link", { name: "Acme" });
+  const held = holdRecordGet();
+
+  fireEvent.click(link);
+
+  await waitFor(() => expect(held.asked).toBe(true));
+  expect(screen.getByRole("heading", { level: 1, name: "Acme" })).toBeDefined();
+  expect(box("Website").value).toBe("acme.com");
+
+  held.release();
+  await waitFor(() => expect(box(nameLabel).value).toBe("Acme"));
+});
+
+test("a record opened from a list stays open with its typed text when the server read fails", async () => {
+  await openList();
+  const link = await screen.findByRole("link", { name: "Acme" });
+  const rest = globalThis.fetch;
+  let failed = 0;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url !== `/api/entities/organizations/${acme.id}` || (init?.method ?? "GET") !== "GET") return rest(url, init);
+    failed += 1;
+    return Response.json({ message: "No." }, { status: 400 });
+  });
+
+  fireEvent.click(link);
+  await waitFor(() => expect(box("Website").value).toBe("acme.com"));
+  fireEvent.focus(box("Website"));
+  typeInto("Website", "acme.dev");
+  await waitFor(() => expect(failed).toBeGreaterThan(0));
+  await waitFor(() => expect(pageBarStatus().textContent).not.toBe(""));
+
+  expect(box("Website").value).toBe("acme.dev");
+  expect(screen.queryByText(copy.common.loadError("Organization"))).toBeNull();
 });

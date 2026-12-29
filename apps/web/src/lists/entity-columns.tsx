@@ -18,7 +18,6 @@ import type { DataTableColumn, RowDay, TableGroup } from "../components/DataTabl
 import type { OptionSource } from "../entities/fields/cells";
 import { blankWhenEmpty, listedFields } from "../entities/fields/list-parts";
 import { entityLooks } from "../entities/look";
-import { leftOffCards } from "../fixed-lists/marks";
 
 const titleMinWidth = 200;
 
@@ -33,14 +32,15 @@ export function entityColumns(type: ResolvedEntityType, fields: readonly ListFie
     minWidth: Math.max(look?.columnWidths?.[field.key] ?? minWidth, field.key === type.titleField ? titleMinWidth : 0),
     primary: field.key === type.titleField,
     fact: facts.includes(field.key),
+    ...(look?.stackedOff?.includes(field.key) && { stacked: false }),
     sortable: sortable.has(field.key),
     numeric,
-    none: blankWhenEmpty(field) ? "" : look?.noValue?.[field.key],
-    cell: (record, plain) =>
+    none: blankWhenEmpty(field) && !look?.dashed?.includes(field.key) ? "" : look?.noValue?.[field.key],
+    cell: (record, plain, dotless) =>
       field.key === type.titleField ? (
         <MarkedName name={recordIdentity(type, record).title} archived={isArchived(record)} compact />
-      ) : plain && leftOffCards(field, record.values[field.key]) ? null : (
-        <Cell field={field} value={record.values[field.key]} plain={plain} related={record.related} values={record.values} today={today} />
+      ) : (
+        <Cell field={field} value={record.values[field.key]} plain={plain} dotless={dotless} related={record.related} values={record.values} today={today} />
       ),
   }));
 }

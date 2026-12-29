@@ -38,11 +38,7 @@ test("a save refused in the middle of the queue drops only its own edit, and the
 
   let outcomes: PromiseSettledResult<string | null>[] = [];
   await act(async () => {
-    outcomes = await Promise.allSettled([
-      result.current.update(idOf(0), { name: "Ash" }),
-      result.current.update(idOf(1), { name: "Rose" }),
-      result.current.update(idOf(2), { name: "Navy" }),
-    ]);
+    outcomes = await Promise.allSettled([result.current.update(idOf(0), { name: "Ash" }), result.current.update(idOf(1), { name: "Rose" }), result.current.update(idOf(2), { name: "Navy" })]);
   });
 
   expect(outcomes.map((outcome) => outcome.status)).toEqual(["fulfilled", "rejected", "fulfilled"]);
@@ -141,4 +137,29 @@ test("a save that only reorders refetches the list alone; a rename refetches eve
     await result.current.update(idOf(0), { name: "Ash" });
   });
   await waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
+});
+
+test("an added option shows as one row from the press to the saved one, never two", async () => {
+  vi.stubGlobal("fetch", vi.fn(api.fetch));
+  const shown: string[][] = [];
+  const { result } = renderHook(
+    () => {
+      const draft = useOptionListDraft(paletteList);
+      shown.push(draft.rows.map((row) => row.name));
+      return draft;
+    },
+    { wrapper },
+  );
+  await waitFor(() => expect(result.current.rows).toHaveLength(3));
+  shown.length = 0;
+
+  await act(() => result.current.add("Teal"));
+
+  expect(result.current.rows.map((row) => [row.name, row.adding])).toEqual([
+    ["Gray", undefined],
+    ["Red", undefined],
+    ["Blue", undefined],
+    ["Teal", undefined],
+  ]);
+  expect(new Set(shown.map((names) => names.join()))).toEqual(new Set(["Gray,Red,Blue,Teal"]));
 });

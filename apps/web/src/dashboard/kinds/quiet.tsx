@@ -15,6 +15,8 @@ export default defineWidgetKind({
   words,
   width: 1,
   several: false,
-  options: { show: showOption(words.shown) },
-  Body: ({ options: { show } }) => <ThreadRows state="quiet" show={show} words={words} when={when} logIcon={SendIcon} />,
+  rank: 10,
+  hidesWhenEmpty: true,
+  options: { show: showOption },
+  Body: ({ options: { show } }) => <ThreadRows show={show} words={words} when={when} logIcon={SendIcon} />,
 });

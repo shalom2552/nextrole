@@ -1,8 +1,11 @@
 import {
   copy,
   isBuiltInList,
+  type ChangeKind,
+  type Noun,
   list,
   type Option,
+  type OptionCreate,
   type OptionListDefinition,
   type OptionListRef,
   type OptionListSave,
@@ -12,6 +15,7 @@ import {
   type OptionListSlug,
   optionLists,
   paletteList,
+  type Said,
   type Settings,
   stageCategories,
   stagesList,
@@ -26,11 +30,9 @@ import { useCallback, useMemo } from "react";
 import { byTitle, dropRow, putRow, swapOptionValues } from "../api/cache";
 import { apiRequest } from "../api/client";
 import { loadFailure } from "../api/query-client";
-import { entitiesKey, userListsKey } from "../api/keys";
+import { entitiesKey, optionListKeyOf, userListsKey } from "../api/keys";
 import { useSettings } from "../settings/api";
 import { useUndoableMutation } from "../undo/undo";
-
-const optionListsKey = ["option-lists"];
 
 const stageCategoryWords = list(
   stageCategories.values.map((category) => copy.optionLists.fixed.stageCategories.sentence[category.value]),
@@ -47,7 +49,7 @@ function listPath(definition: OptionListDefinition): string {
 }
 
 export function optionListKey(definition: OptionListDefinition) {
-  return [...optionListsKey, definition.slug];
+  return optionListKeyOf(definition.slug);
 }
 
 export interface OptionListRead {
@@ -72,20 +74,21 @@ export function useOptionLists(definitions: readonly OptionListDefinition[], { r
   });
 }
 
-export function usePalette(read: OptionListRead = {}) {
-  return useOptionList(paletteList, read);
+export function usePalette() {
+  return useOptionList(paletteList, { refetchOnMount: false });
 }
 
-export function useAddOption(definition: OptionListDefinition) {
+export function useAddOption(definition: OptionListDefinition, onAdded?: () => void) {
   return useUndoableMutation({
-    mutationFn: (name: string) => apiRequest<Written<Option>>(listPath(definition), { method: "POST", body: { name } }),
+    mutationFn: (input: OptionCreate) => apiRequest<Written<Option>>(listPath(definition), { method: "POST", body: input }),
+    said: { kind: "added", thing: definition.labels },
     cache: (queryClient, option) => putRow(queryClient, optionListKey(definition), option),
-    refetch: [optionListsKey],
+    onSuccess: onAdded,
+    refetch: [optionListKey(definition)],
   });
 }
 
-const sameOption = (a: Option, b: OptionListSave["options"][number]) =>
-  a.name === b.name && a.color === b.color && JSON.stringify(a.extras) === JSON.stringify(b.extras);
+const sameOption = (a: Option, b: OptionListSave["options"][number]) => a.name === b.name && a.color === b.color && JSON.stringify(a.extras) === JSON.stringify(b.extras);
 
 function onlyReorders(before: readonly Option[] | undefined, save: OptionListSave): boolean {
   if (!before || save.deleted.length > 0 || (save.cleared?.length ?? 0) > 0 || before.length !== save.options.length) return false;
@@ -96,12 +99,19 @@ function onlyReorders(before: readonly Option[] | undefined, save: OptionListSav
   });
 }
 
+export type OptionListWrite = OptionListSave & { kind?: ChangeKind };
+
+function savedAs(before: readonly Option[] | undefined, { kind, ...save }: OptionListWrite, thing: Noun): Said {
+  if (kind === "changed") return { kind, thing };
+  if (save.deleted.length > 0) return { kind: "deleted", thing, ...(save.deleted.length > 1 && { n: save.deleted.length }) };
+  return onlyReorders(before, save) && before?.some((option, at) => option.id !== save.options[at]?.id) ? { kind: "reordered", thing } : { kind: "edited" };
+}
+
 export function useSaveOptionList(definition: OptionListDefinition) {
   const queryClient = useQueryClient();
   return useUndoableMutation({
-    mutationFn: (save: OptionListSave) => apiRequest<Written<Option[]>>(listPath(definition), { method: "PUT", body: save }),
-    undoable: (save) => save.deleted.length > 0,
-    toastLabel: (save) => (save.deleted.length > 0 ? undefined : null),
+    mutationFn: ({ kind: _, ...save }: OptionListWrite) => apiRequest<Written<Option[]>>(listPath(definition), { method: "PUT", body: save }),
+    said: (save) => savedAs(queryClient.getQueryData<Option[]>(optionListKey(definition)), save, definition.labels),
     cache: (client, options, save) => {
       client.setQueryData(optionListKey(definition), options);
       swapOptionValues(client, entitiesKey, save.replacements, save.cleared ?? []);
@@ -113,7 +123,6 @@ export function useSaveOptionList(definition: OptionListDefinition) {
 export function fetchOptionUsages(definition: OptionListDefinition, optionId: string): Promise<OptionUsages> {
   return apiRequest<OptionUsages>(`${listPath(definition)}/${optionId}/usages`);
 }
-
 
 function useUserLists() {
   return useQuery({ queryKey: userListsKey, queryFn: () => apiRequest<UserOptionList[]>("/api/option-lists") });
@@ -155,8 +164,8 @@ const putList = (queryClient: QueryClient, list: UserOptionList) => putRow(query
 
 export function useCreateList() {
   return useUndoableMutation({
-    mutationFn: (draft: Partial<UserOptionListDraft> & Pick<UserOptionListDraft, "title">) =>
-      apiRequest<Written<UserOptionList>>("/api/option-lists", { method: "POST", body: draft }),
+    mutationFn: (draft: Partial<UserOptionListDraft> & Pick<UserOptionListDraft, "title">) => apiRequest<Written<UserOptionList>>("/api/option-lists", { method: "POST", body: draft }),
+    said: { kind: "added", thing: copy.terms.list },
     cache: putList,
     refetch: [userListsKey],
   });
@@ -164,9 +173,8 @@ export function useCreateList() {
 
 export function useUpdateList() {
   return useUndoableMutation({
-    mutationFn: ({ id, patch }: { id: string; patch: UserOptionListPatch }) =>
-      apiRequest<Written<UserOptionList>>(`/api/option-lists/${id}`, { method: "PATCH", body: patch }),
-    toastLabel: () => null,
+    mutationFn: ({ id, patch }: { id: string; patch: UserOptionListPatch }) => apiRequest<Written<UserOptionList>>(`/api/option-lists/${id}`, { method: "PATCH", body: patch }),
+    said: { kind: "edited" },
     cache: putList,
     refetch: [userListsKey],
   });
@@ -175,7 +183,7 @@ export function useUpdateList() {
 export function useDeleteList() {
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<UserOptionList>>(`/api/option-lists/${id}`, { method: "DELETE" }),
-    undoable: true,
+    said: { kind: "deleted", thing: copy.terms.list },
     cache: (queryClient, list) => dropRow(queryClient, userListsKey, list.id),
     refetch: [userListsKey],
   });
@@ -191,10 +199,9 @@ export function useListDefinitions(): ListDefinitions {
   const settings = useSettings().data;
   return useMemo(
     () => ({
-      definitions: [
-        ...optionLists.filter((list) => !list.ownSection).map((list) => builtInDefinition(list.slug, settings)),
-        ...(data ?? []).map(userListDefinition),
-      ].toSorted((a, b) => a.title.localeCompare(b.title)),
+      definitions: [...optionLists.filter((list) => !list.ownSection).map((list) => builtInDefinition(list.slug, settings)), ...(data ?? []).map(userListDefinition)].toSorted((a, b) =>
+        a.title.localeCompare(b.title),
+      ),
       userLists: { data, isSuccess, error, failureReason, isFetching, refetch },
     }),
     [data, settings, isSuccess, error, failureReason, isFetching, refetch],

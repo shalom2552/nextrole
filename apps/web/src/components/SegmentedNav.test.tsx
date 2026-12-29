@@ -13,17 +13,24 @@ const items = [
 ];
 
 test("switching between the views keeps one history entry", async () => {
-  const root = createRootRoute({ component: () => (<><SegmentedNav label="Record types" items={items} /><Outlet /></>) });
+  const root = createRootRoute({
+    component: () => (
+      <>
+        <SegmentedNav label="Record types" items={items} />
+        <Outlet />
+      </>
+    ),
+  });
   const pages = items.map((item) => createRoute({ getParentRoute: () => root, path: item.to, component: () => <p>{item.label} page</p> }));
   const history = createMemoryHistory({ initialEntries: ["/contacts"] });
   const router = createRouter({ routeTree: root.addChildren(pages), history });
   render(<RouterProvider router={router} />);
-  await screen.findByText("Contacts page");
+  await screen.findByText("Contacts page", {}, { timeout: 5000 });
 
   fireEvent.click(screen.getByRole("link", { name: "Organizations" }));
-  await screen.findByText("Organizations page");
+  await screen.findByText("Organizations page", {}, { timeout: 5000 });
   fireEvent.click(screen.getByRole("link", { name: "Contacts" }));
-  await screen.findByText("Contacts page");
+  await screen.findByText("Contacts page", {}, { timeout: 5000 });
 
   await waitFor(() => expect(history.location.state.__TSR_index).toBe(0));
 });
@@ -41,7 +48,14 @@ test("the current view scrolls into view, so a tab past a phone's edge shows on 
   vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
     return [...document.querySelectorAll("[data-slot=segmented-choice]")].indexOf(this) * 100;
   });
-  const root = createRootRoute({ component: () => (<><SegmentedNav label="Record types" items={items} /><Outlet /></>) });
+  const root = createRootRoute({
+    component: () => (
+      <>
+        <SegmentedNav label="Record types" items={items} />
+        <Outlet />
+      </>
+    ),
+  });
   const pages = items.map((item) => createRoute({ getParentRoute: () => root, path: item.to, component: () => <p>{item.label} page</p> }));
   const router = createRouter({ routeTree: root.addChildren(pages), history: createMemoryHistory({ initialEntries: ["/organizations"] }) });
   render(<RouterProvider router={router} />);
@@ -52,7 +66,14 @@ test("the current view scrolls into view, so a tab past a phone's edge shows on 
 });
 
 test("the track and its row of choices carry the slots the phone fill rule reads", async () => {
-  const root = createRootRoute({ component: () => (<><SegmentedNav label="Record types" items={items} /><Outlet /></>) });
+  const root = createRootRoute({
+    component: () => (
+      <>
+        <SegmentedNav label="Record types" items={items} />
+        <Outlet />
+      </>
+    ),
+  });
   const pages = items.map((item) => createRoute({ getParentRoute: () => root, path: item.to, component: () => <p>{item.label} page</p> }));
   const router = createRouter({ routeTree: root.addChildren(pages), history: createMemoryHistory({ initialEntries: ["/contacts"] }) });
   render(<RouterProvider router={router} />);

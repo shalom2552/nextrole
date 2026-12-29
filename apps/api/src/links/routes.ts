@@ -1,15 +1,4 @@
-import {
-  changeLabel,
-  copy,
-  isUuid,
-  type LinkOf,
-  type LinkSide,
-  linkIdKey,
-  linkSideNames,
-  parseEntityValues,
-  parseLinkEdit,
-  parseNewLink,
-} from "@nextrole/shared";
+import { changeLabel, copy, isUuid, type LinkOf, type LinkSide, linkIdKey, linkSideNames, parseEntityValues, parseLinkEdit, parseNewLink } from "@nextrole/shared";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import { foreignKeyName } from "../db/errors.js";

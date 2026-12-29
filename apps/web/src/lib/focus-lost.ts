@@ -7,3 +7,9 @@ export function focusPastToast(element: HTMLElement) {
   element.focus();
   if (document.activeElement !== element) element.focus();
 }
+
+export function leaveBox(box: HTMLElement) {
+  const holder = box.closest<HTMLElement>("[role=dialog][tabindex]");
+  box.blur();
+  if (focusLost()) holder?.focus({ preventScroll: true });
+}

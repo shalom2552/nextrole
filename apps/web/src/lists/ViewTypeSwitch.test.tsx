@@ -17,7 +17,7 @@ function Harness({ start, onState }: { start: ListState; onState: (state: ListSt
       onState(next, patch);
       return next;
     });
-  return <ViewTypeSwitch state={state} onChange={onChange} disabled={false} />;
+  return <ViewTypeSwitch types={["table", "kanban"]} state={state} onChange={onChange} disabled={false} />;
 }
 
 function renderSwitch(initial: Partial<ListState> = {}) {

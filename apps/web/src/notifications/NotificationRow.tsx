@@ -80,7 +80,7 @@ export function NotificationRow({ notification, index, measure, today, touch, on
       {...swipe.handlers}
     >
       {opens ? (
-        <Link to={opens.to} draggable={false} onClick={() => onOpen(notification)} className={press}>
+        <Link to={opens.to} search={opens.search} draggable={false} onClick={() => onOpen(notification)} className={press}>
           {body}
         </Link>
       ) : (

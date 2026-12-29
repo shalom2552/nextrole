@@ -31,12 +31,9 @@ export function appliedControl(record: EntityRecord): ComputedControl {
   if (typeof at === "string") return { control: (id) => <AppliedDay id={id} record={record} at={at} /> };
   return {
     shown: (
-      <>
-        <span data-slot="computed-value" className="min-w-0 text-body text-faint">
-          {field.noValue}
-        </span>
-        <span className="text-caption text-faint">{copy.records.applied.openHint}</span>
-      </>
+      <span data-slot="computed-value" className="min-w-0 text-body text-faint">
+        {field.noValue}
+      </span>
     ),
   };
 }

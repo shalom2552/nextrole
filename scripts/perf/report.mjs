@@ -40,7 +40,9 @@ for (const web of inputs.filter((i) => i.measure === "web")) {
   lines.push("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
   for (const s of web.screens) {
     const c = s.cold ?? {};
-    lines.push(`| ${s.screen} | ${timed(s.cold, "readyMs")} | ${val(c.overWire)} | ${kib(c.bytes)} | ${timed(s.warm, "readyMs")} | ${val(s.warm.overWire)} | ${kib(s.warm.bytes)} | ${val(s.warm.longTaskMs)} | ${val(s.warm.apiOnce?.length)} | ${val(s.warm.statements)} | ${val(s.warm.domNodes)} |`);
+    lines.push(
+      `| ${s.screen} | ${timed(s.cold, "readyMs")} | ${val(c.overWire)} | ${kib(c.bytes)} | ${timed(s.warm, "readyMs")} | ${val(s.warm.overWire)} | ${kib(s.warm.bytes)} | ${val(s.warm.longTaskMs)} | ${val(s.warm.apiOnce?.length)} | ${val(s.warm.statements)} | ${val(s.warm.domNodes)} |`,
+    );
   }
   lines.push("");
   if (web.flows.length) {
@@ -52,8 +54,13 @@ for (const web of inputs.filter((i) => i.measure === "web")) {
   }
   if (web.probes?.length) {
     lines.push(`## Probes, ${web.size.toUpperCase()}, ${web.build} build, ${web.profile}`, "");
-    lines.push("Medians over runs, (min-max) across runs. Frame gaps from requestAnimationFrame; a frame counts as over 16.7 ms when its gap is over 20 ms (vsync jitter). Keys: keydown to next paint.", "");
-    lines.push("| Probe | runs | scrolled px | frame ms | frame p95 ms | worst frame ms | frames >16.7 ms | frames >50 ms | key ms | key p95 ms | worst key ms | INP ms | answer ms | LoAF blocking ms | worst script |");
+    lines.push(
+      "Medians over runs, (min-max) across runs. Frame gaps from requestAnimationFrame; a frame counts as over 16.7 ms when its gap is over 20 ms (vsync jitter). Keys: keydown to next paint.",
+      "",
+    );
+    lines.push(
+      "| Probe | runs | scrolled px | frame ms | frame p95 ms | worst frame ms | frames >16.7 ms | frames >50 ms | key ms | key p95 ms | worst key ms | INP ms | answer ms | LoAF blocking ms | worst script |",
+    );
     lines.push("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|");
     for (const p of web.probes) {
       if (p.skipped) {
@@ -72,7 +79,10 @@ for (const web of inputs.filter((i) => i.measure === "web")) {
 
 for (const bundle of inputs.filter((i) => i.initial)) {
   lines.push("## Bundle (production build)", "");
-  lines.push(`Loaded up front: ${bundle.initial.files.length} files, ${kib(bundle.initial.raw)} raw, ${kib(bundle.initial.gzip)} gzip. Service worker precache: ${bundle.precache.count} entries, ${kib(bundle.precache.raw)}.`, "");
+  lines.push(
+    `Loaded up front: ${bundle.initial.files.length} files, ${kib(bundle.initial.raw)} raw, ${kib(bundle.initial.gzip)} gzip. Service worker precache: ${bundle.precache.count} entries, ${kib(bundle.precache.raw)}.`,
+    "",
+  );
   lines.push("| File | raw | gzip |", "|---|---:|---:|");
   for (const f of bundle.files.filter((f) => f.raw > 2048)) lines.push(`| ${f.file} | ${kib(f.raw)} | ${kib(f.gzip)} |`);
   if (bundle.mainChunkByPackage) {

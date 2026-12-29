@@ -1,11 +1,12 @@
-import { changeLabel, copy, defineOptionList, list, listName, type Option, paletteList, stagesList, userListDefinition } from "@nextrole/shared";
+import { changeToast, copy, defineOptionList, list, type Option, paletteList, stagesList, userListDefinition } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../api/query-client";
+import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { UndoProvider } from "../undo/undo";
 import { fakeOptionListsApi, testId, testPalette } from "./fake-api";
 import { useListDefinition } from "./api";
@@ -73,6 +74,15 @@ function MultiPicker() {
   return <OptionPicker definition={workModes} label="Work modes" multiple value={value} onChange={setValue} />;
 }
 
+function SavingPicker({ onSave }: { onSave: (before: number) => void }) {
+  const [value, setValue] = useState<readonly string[]>([]);
+  const save = (next: string[]) => {
+    onSave(value.length);
+    setValue(next);
+  };
+  return <OptionPicker definition={workModes} label="Work modes" multiple value={value} onChange={save} />;
+}
+
 function renderInApp(picker: () => React.ReactElement) {
   const router = createRouter({ routeTree: createRootRoute({ component: picker }), history: createMemoryHistory() });
   render(
@@ -108,9 +118,25 @@ test("a name not in a long list can be created on the spot and is selected", asy
   fireEvent.change(screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate), { target: { value: "Hybrid" } });
   fireEvent.click(await screen.findByRole("option", { name: copy.optionLists.picker.create("Hybrid") }));
 
-  expect(await screen.findByText(changeLabel.addedTo("Hybrid", listName(cities)))).toBeDefined();
+  expect(await screen.findByText(changeToast({ kind: "added", thing: cities.labels }) as string)).toBeDefined();
   expect(api.lists.cities?.map((option) => option.name)).toEqual([...cityNames, "Hybrid"]);
   expect((await screen.findByRole("combobox", { name: "City" })).textContent).toContain("Hybrid");
+});
+
+test("a refused new name says why inside the menu, until the name is changed", async () => {
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (init?.method === "POST" ? Response.json({ message: copy.common.unexpectedError }, { status: 400 }) : api.fetch(url, init)));
+  renderInApp(LongPicker);
+  await open("City");
+  const search = screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate);
+  fireEvent.change(search, { target: { value: "Hybrid" } });
+  fireEvent.click(await screen.findByRole("option", { name: copy.optionLists.picker.create("Hybrid") }));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain(copy.optionLists.picker.addError("Hybrid"));
+  expect(alert.closest("[data-slot=option-picker]")).not.toBeNull();
+
+  fireEvent.change(search, { target: { value: "Hybri" } });
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
 });
 
 test("an existing name, in any case, is not offered for creation", async () => {
@@ -157,6 +183,28 @@ test("Edit list opens the list's editor in a dialog, with no Save button", async
   const panel = await screen.findByRole("dialog", { name: "Work modes" });
   expect(within(panel).queryByRole("button", { name: copy.common.save })).toBeNull();
   expect(await within(panel).findAllByRole("textbox", { name: copy.optionLists.name })).not.toHaveLength(0);
+});
+
+test("Edit list opens the editor once the picker has finished closing, and the editor takes the focus", async () => {
+  const leaving = document.createElement("style");
+  leaving.textContent = "[data-slot=option-picker][data-state=closed] { animation-name: leave; }";
+  document.head.append(leaving);
+  try {
+    renderInApp(SinglePicker);
+    const picker = (await open("Work mode")).closest("[data-slot=option-picker]") as HTMLElement;
+    fireEvent.click(await screen.findByRole("button", { name: copy.optionLists.picker.editList }));
+    expect(picker.getAttribute("data-state")).toBe("closed");
+    expect(document.querySelector("[data-slot=dialog-content]")).toBeNull();
+
+    act(() => {
+      picker.dispatchEvent(Object.assign(new Event("animationend", { bubbles: true }), { animationName: "leave" }));
+    });
+    const panel = await screen.findByRole("dialog", { name: "Work modes" });
+    expect(picker.isConnected).toBe(false);
+    await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true));
+  } finally {
+    leaving.remove();
+  }
 });
 
 test("Edit list names the add box by the list's own noun, Stages and a user list alike", async () => {
@@ -443,9 +491,7 @@ test("arrow keys move the active option and Enter picks it without submitting a 
 });
 
 function listAnswers(answer: () => Promise<Response>) {
-  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
-    url === "/api/option-lists/work-modes" && (init?.method ?? "GET") === "GET" ? answer() : api.fetch(url, init),
-  );
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (url === "/api/option-lists/work-modes" && (init?.method ?? "GET") === "GET" ? answer() : api.fetch(url, init)));
 }
 
 test("while its options load, the picker says so and offers no Create", async () => {
@@ -494,4 +540,55 @@ test("a set value never reads as empty while its list loads or after it failed",
   await waitFor(() => expect(trigger.getAttribute("aria-busy")).toBeNull());
   expect(trigger.textContent).not.toBe("");
   expect(trigger.textContent).not.toContain(copy.common.none);
+});
+
+describe("on a phone inside a dialog", () => {
+  const desktopWidth = window.innerWidth;
+
+  beforeEach(() => {
+    window.innerWidth = 500;
+  });
+
+  afterEach(() => {
+    window.innerWidth = desktopWidth;
+  });
+
+  const inDialog = (Picker: () => React.ReactElement) => () => (
+    <ResponsiveDialog open onOpenChange={() => {}} title="Link">
+      <Picker />
+    </ResponsiveDialog>
+  );
+
+  test("the menu opens as a page of the sheet with a way back, and choosing an option goes back with it set", async () => {
+    renderInApp(inDialog(SinglePicker));
+    const sheet = await screen.findByRole("dialog", { name: "Link" });
+
+    fireEvent.click(await within(sheet).findByRole("combobox", { name: "Work mode" }));
+    expect(await screen.findByRole("dialog", { name: "Work mode" })).toBe(sheet);
+    fireEvent.click(within(sheet).getByRole("button", { name: copy.common.back }));
+    expect(await screen.findByRole("dialog", { name: "Link" })).toBe(sheet);
+
+    fireEvent.click(within(sheet).getByRole("combobox", { name: "Work mode" }));
+    fireEvent.click(await within(sheet).findByRole("option", { name: "Remote" }));
+    expect(await screen.findByRole("dialog", { name: "Link" })).toBe(sheet);
+    expect(within(sheet).getByRole("combobox", { name: "Work mode" }).textContent).toContain("Remote");
+  });
+
+  test("a multi option picker's page stays open, checks each choice and takes one back", async () => {
+    const saved: number[] = [];
+    const onSave = (before: number) => saved.push(before);
+    renderInApp(inDialog(() => <SavingPicker onSave={onSave} />));
+    const sheet = await screen.findByRole("dialog", { name: "Link" });
+    fireEvent.click(await within(sheet).findByRole("combobox", { name: "Work modes" }));
+
+    fireEvent.click(await within(sheet).findByRole("option", { name: "Remote" }));
+    fireEvent.click(within(sheet).getByRole("option", { name: "Office" }));
+    fireEvent.click(within(sheet).getByRole("option", { name: "Remote" }));
+    expect(saved).toEqual([0, 1, 2]);
+
+    fireEvent.click(within(sheet).getByRole("button", { name: copy.common.back }));
+    const picker = await within(sheet).findByRole("combobox", { name: "Work modes" });
+    expect(picker.textContent).toContain("Office");
+    expect(picker.textContent).not.toContain("Remote");
+  });
 });

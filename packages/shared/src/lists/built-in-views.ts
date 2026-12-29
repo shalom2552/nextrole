@@ -1,6 +1,9 @@
+import { common } from "../copy/common.js";
 import { lists } from "../copy/lists.js";
 import { terms } from "../copy/terms.js";
 import { applicationType } from "../entities/applications.js";
+import { taskType } from "../entities/tasks.js";
+import type { ReminderState } from "../fixed-lists.js";
 import { type EntitySlug, entityTypeOf, entityTypes } from "../registry.js";
 import { defaultListState, type ListState } from "./state.js";
 
@@ -12,7 +15,19 @@ export interface BuiltInView {
   saved: readonly (keyof ListState)[];
 }
 
+export interface StarterView {
+  entityType: EntitySlug;
+  name: string;
+  state: ListState;
+}
+
 export const allViewKey = "all";
+
+const open: ReminderState = "open";
+
+export const starterViews: readonly StarterView[] = [
+  { entityType: "tasks", name: lists.views.todo, state: { ...defaultListState(taskType), filters: [{ field: "state", type: "fixed", values: [open] }] } },
+];
 
 export const builtInViews: readonly BuiltInView[] = [
   {
@@ -29,13 +44,24 @@ export const builtInViews: readonly BuiltInView[] = [
       key: allViewKey,
       name: lists.views.all,
       state: defaultListState(type),
-      saved: ["sort", "group", "viewType", "columns", "hiddenColumns", "hideEmpty", "cardFields"] as const,
+      saved: ["sort", "group", "viewType", "columns", "hiddenColumns", "hideEmpty", "cardFields", "calendarField", "calendarMode"] as const,
     })),
 ];
 
-export function viewTitle(view: { entityType: string; key: string | null; name: string }): string {
+interface TitledView {
+  entityType: string;
+  key: string | null;
+  name: string;
+}
+
+export function viewTitle(view: TitledView): string {
   const type = view.key === allViewKey ? entityTypeOf(view.entityType) : undefined;
   return type ? lists.views.allOf(type.labels.title.many) : view.name;
+}
+
+export function viewWidgetTitle(view: TitledView): string {
+  const type = view.key === allViewKey ? undefined : entityTypeOf(view.entityType);
+  return type ? `${type.labels.title.many}${common.separator}${viewTitle(view)}` : viewTitle(view);
 }
 
 export function builtInWith(builtIn: BuiltInView, stored: ListState): ListState {

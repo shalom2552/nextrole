@@ -1,17 +1,5 @@
 import { copy } from "@nextrole/shared";
-import {
-  type Active,
-  type Announcements,
-  closestCenter,
-  DndContext,
-  type DragEndEvent,
-  KeyboardSensor,
-  type Modifier,
-  type Over,
-  type UniqueIdentifier,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
+import { type Active, type Announcements, closestCenter, DndContext, type DragEndEvent, KeyboardSensor, type Modifier, type Over, type UniqueIdentifier, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVerticalIcon } from "lucide-react";
@@ -20,7 +8,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { cardRow } from "./CardRow";
 import { IconButton } from "./IconButton";
-import { usePressSensors } from "./drag-start";
+import { grip } from "./drag-start";
+import { usePressSensors } from "./press-sensors";
 
 export const ruledRow = cn(cardRow, "col-span-full grid grid-cols-subgrid items-center px-option-row-x py-option-row-y");
 
@@ -61,17 +50,13 @@ function sortableWords(ids: readonly string[]): DragWords {
   };
 }
 
+export const useSortableAnnouncements = (ids: readonly string[]) => useDragAnnouncements(sortableWords(ids), ownRow);
+
 export function SortableRows({ ids, onMove, children }: { ids: readonly string[]; onMove: (event: DragEndEvent) => void; children: ReactNode }) {
   const sensors = useSensors(...usePressSensors(), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
-  const announcements = useDragAnnouncements(sortableWords(ids), ownRow);
+  const announcements = useSortableAnnouncements(ids);
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      modifiers={[verticalOnly]}
-      accessibility={{ announcements }}
-      onDragEnd={onMove}
-    >
+    <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[verticalOnly]} accessibility={{ announcements }} onDragEnd={onMove}>
       <SortableContext items={[...ids]} strategy={verticalListSortingStrategy}>
         <ul className="col-span-full grid grid-cols-subgrid">{children}</ul>
       </SortableContext>
@@ -89,9 +74,13 @@ export function useSortableRow(id: string, label: string, disabled = false) {
         icon={GripVerticalIcon}
         className="cursor-grab row-idle:opacity-idle"
         disabled={disabled}
+        {...grip}
         {...attributes}
         {...listeners}
-        onPointerDown={(event) => event.stopPropagation()}
+        onPointerDown={(event) => {
+          listeners?.onPointerDown?.(event);
+          event.stopPropagation();
+        }}
         onContextMenu={(event) => event.stopPropagation()}
       />
     </TooltipProvider>

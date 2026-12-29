@@ -1,15 +1,39 @@
 import { copy } from "../copy/index.js";
 import type { OptionListRef } from "../option-lists/registry.js";
+import type { StarterOption } from "../option-lists/starter-options.js";
 import type { EntityParts } from "../registry.js";
 import type { CustomFieldBase, CustomFieldSettings, CustomFieldSwitches, NewList } from "./custom-fields.js";
 
-const { fields: names, lists: starterLists } = copy.starter;
+const { fields: names, lists: starterLists, options: starterNames } = copy.starter;
+const { palette: colors } = starterNames;
 
-export type StarterList = NewList & { options: readonly string[] };
+export type StarterList = NewList & ({ options: readonly string[] } | { colored: true; options: readonly StarterOption[] });
 
-type StarterField = { key: string } & Pick<CustomFieldBase, "label"> & Partial<CustomFieldSwitches> & CustomFieldSettings<OptionListRef | StarterList>;
+type StarterField = { key: string; done?: string } & Pick<CustomFieldBase, "label"> & Partial<CustomFieldSwitches> & CustomFieldSettings<OptionListRef | StarterList>;
 
-const priorities: StarterList = { new: starterLists.priorities.title, options: starterLists.priorities.options };
+const [veryHigh, high, medium, low] = starterLists.priorities.options;
+const priorities: StarterList = {
+  new: starterLists.priorities.title,
+  colored: true,
+  options: [
+    { name: veryHigh, color: colors.red },
+    { name: high, color: colors.orange },
+    { name: medium, color: colors.green },
+    { name: low, color: colors.blue },
+  ],
+};
+
+const [toDo, inProgress, waiting, done] = starterLists.taskStatuses.options;
+const taskStatuses: StarterList = {
+  new: starterLists.taskStatuses.title,
+  colored: true,
+  options: [
+    { name: toDo, color: colors.blue },
+    { name: inProgress, color: colors.green },
+    { name: waiting, color: colors.orange },
+    { name: done, color: colors.gray },
+  ],
+};
 
 export const starterFields: EntityParts<readonly StarterField[]> = {
   organizations: [
@@ -71,7 +95,7 @@ export const starterFields: EntityParts<readonly StarterField[]> = {
     { key: "referrer", label: names.referrer, kind: "relation", target: "contacts", several: false, showInTable: true, showOnCards: true },
     { key: "posting", label: names.posting, kind: "url" },
     { key: "priority", label: names.priority, kind: "list", list: priorities, several: false, showInTable: true },
-    { key: "deadline", label: names.deadline, kind: "date", time: false },
+    { key: "deadline", label: names.deadline, kind: "date", time: false, showOnCalendar: true },
     {
       key: "employmentType",
       label: names.employmentType,
@@ -89,4 +113,16 @@ export const starterFields: EntityParts<readonly StarterField[]> = {
   ],
   interactions: [],
   notes: [],
+  tasks: [
+    { key: "priority", label: names.priority, kind: "list", list: priorities, several: false, showInTable: true },
+    {
+      key: "status",
+      label: names.progress,
+      kind: "list",
+      list: taskStatuses,
+      several: false,
+      done: starterLists.taskStatuses.done,
+    },
+  ],
+  blocks: [],
 };

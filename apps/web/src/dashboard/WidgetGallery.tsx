@@ -4,6 +4,7 @@ import { type RefObject, useId, useRef, useState } from "react";
 import { DialogViewBody, ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
 import { SkeletonLines } from "../components/SkeletonLines";
 import { TitledCard } from "../components/TitledCard";
+import { Tag } from "../components/Tag";
 import type { Carry, Landing } from "./drag/use-board-drag";
 import { type AskedOption, askedOption, type WidgetKind } from "./kind";
 import { widgetKinds } from "./kinds";
@@ -39,6 +40,8 @@ const draftOf = (kind: WidgetKind, options: Readonly<Record<string, unknown>> = 
 export function WidgetGallery({ open, onOpenChange, widgets, onAdd, carry, kinds = widgetKinds }: WidgetGalleryProps) {
   const full = widgets.length >= dashboardWidgetLimit;
   const placed = new Set(widgets.map((widget) => widget.kind));
+  const taken = (kind: WidgetKind) => !kind.several && placed.has(kind.slug);
+  const shown = [...kinds].sort((a, b) => Number(taken(a)) - Number(taken(b)) || a.rank - b.rank || a.slug.localeCompare(b.slug));
   const picked = useRef<Picked | null>(null);
   const leaving = useRef<string | null>(null);
   const [ask, setAsk] = useState<Ask | null>(null);
@@ -107,9 +110,9 @@ export function WidgetGallery({ open, onOpenChange, widgets, onAdd, carry, kinds
         afterClose={afterClose}
       >
         <DialogViewBody>
-          <div data-vaul-no-drag className="grid gap-buttons md:grid-cols-2">
-            {kinds.map((kind) => (
-              <KindTile key={kind.slug} kind={kind} taken={!kind.several && placed.has(kind.slug)} full={full} onAdd={add} onLeave={leave} onLift={lift} />
+          <div className="grid gap-buttons md:grid-cols-2">
+            {shown.map((kind) => (
+              <KindTile key={kind.slug} kind={kind} taken={taken(kind)} full={full} onAdd={add} onLeave={leave} onLift={lift} />
             ))}
           </div>
         </DialogViewBody>
@@ -159,11 +162,7 @@ function KindTile({ kind, taken, full, onAdd, onLeave, onLift }: KindTileProps) 
           <Icon className="size-icon" />
         </span>
         <span className="min-w-0 flex-1 truncate text-row-title">{kind.words.title}</span>
-        {taken && (
-          <span id={reasonId} className="inline-flex h-chip shrink-0 items-center rounded-chip bg-surface-2 px-chip-x text-chip text-muted-foreground">
-            {words.gallery.onDashboard}
-          </span>
-        )}
+        {taken && <Tag id={reasonId}>{words.gallery.onDashboard}</Tag>}
       </span>
       <span id={descriptionId} data-slot="gallery-kind-description" className="text-caption text-muted-foreground">
         {kind.words.description}

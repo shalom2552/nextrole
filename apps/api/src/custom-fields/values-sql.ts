@@ -53,6 +53,8 @@ export function replaced(fieldId: string, from: string, to: string): SQL {
   return sql`jsonb_set(custom, ARRAY[${key(fieldId)}], CASE WHEN ${isArray(fieldId)} THEN ${swapped} ELSE to_jsonb(${to}::text) END)`;
 }
 
+export const emptiedWhere = (fieldId: string, option: string, from: SQL): SQL => sql`CASE WHEN custom -> ${key(fieldId)} = to_jsonb(${option}::text) THEN (${from}) - ${key(fieldId)} ELSE ${from} END`;
+
 export function merged(set: Readonly<Record<string, unknown>>, cleared: readonly string[]): SQL {
   const kept = cleared.reduce<SQL>((current, fieldId) => sql`(${current} - ${key(fieldId)})`, sql`custom`);
   return sql`${kept} || ${JSON.stringify(set)}::jsonb`;

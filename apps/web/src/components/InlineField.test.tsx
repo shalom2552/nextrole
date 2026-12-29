@@ -43,11 +43,7 @@ function Harness({
             "aria-invalid": field.invalid || undefined,
             "aria-describedby": field.describedBy,
           };
-          return multiline ? (
-            <textarea {...props} onChange={(event) => field.onChange(event.target.value)} />
-          ) : (
-            <input {...props} onChange={(event) => field.onChange(event.target.value)} />
-          );
+          return multiline ? <textarea {...props} onChange={(event) => field.onChange(event.target.value)} /> : <input {...props} onChange={(event) => field.onChange(event.target.value)} />;
         }}
       </InlineField>
       <button type="button">Elsewhere</button>
@@ -213,13 +209,24 @@ test("Enter on a value the check refuses keeps the field, with why, and saves no
   expect(onSave).not.toHaveBeenCalled();
 });
 
+test("leaving a value the check refuses shows why and sends nothing, as Enter does", async () => {
+  const rule = (value: string) => (value.includes("@") ? null : "Must have an @.");
+  const sent = vi.fn(rule);
+  render(<Harness reject={sent} check={rule} />, { wrapper: WithQueries });
+
+  type("ada");
+  fireEvent.blur(nameBox());
+
+  expect((await screen.findByRole("alert")).textContent).toBe("Must have an @.");
+  expect(sent).not.toHaveBeenCalled();
+  expect(nameBox().value).toBe("ada");
+});
+
 function Saved({ value, onSave }: { value: string; onSave: (value: string) => string | null }) {
   return (
     <>
       <InlineField value={value} onSave={onSave}>
-        {(field) => (
-          <input aria-label="Name" aria-describedby={field.describedBy} value={field.value} onChange={(event) => field.onChange(event.target.value)} />
-        )}
+        {(field) => <input aria-label="Name" aria-describedby={field.describedBy} value={field.value} onChange={(event) => field.onChange(event.target.value)} />}
       </InlineField>
       <button type="button">Elsewhere</button>
     </>

@@ -1,11 +1,11 @@
+import type { BlockAlert } from "../calendar/block-alerts.js";
 import type { FollowUp } from "../fields/follow-up.js";
 import type { Reminder } from "../fields/reminder.js";
 import type { WaitingState } from "../fixed-lists.js";
+import type { EntitySlug } from "../registry.js";
 import { type WaitingCause, type WaitingFacts, waitingCause, waitingNext, waitingState, waitingThread } from "../waiting.js";
 
 export type WaitingSubjectType = "contacts" | "applications";
-
-export type NoticeState = Extract<WaitingState, "followUpDue" | "waitingOnMe" | "quiet">;
 
 export interface WaitingInput {
   type: WaitingSubjectType;
@@ -18,7 +18,7 @@ export interface WaitingInput {
 interface WaitingNotice {
   type: WaitingSubjectType;
   id: string;
-  state: NoticeState;
+  state: WaitingState;
   cause: WaitingCause;
   thread: string | null;
   followUp: FollowUp | null;
@@ -47,6 +47,7 @@ export interface WaitingList {
 }
 
 export interface OpenReminder extends Reminder {
+  type: EntitySlug;
   id: string;
   title: string;
 }
@@ -55,6 +56,7 @@ export interface NotificationFacts {
   waiting: WaitingList;
   planned: readonly PlannedInteraction[];
   reminders: readonly OpenReminder[];
+  blocks: readonly BlockAlert[];
 }
 
 export function waitingNotices(inputs: readonly WaitingInput[]): WaitingNotices {
@@ -63,7 +65,7 @@ export function waitingNotices(inputs: readonly WaitingInput[]): WaitingNotices 
   for (const { type, id, facts, followUp, nextPlanned } of inputs) {
     const state = waitingState(facts);
     const cause = waitingCause(facts, state);
-    if (cause) notices.push({ type, id, state: state as NoticeState, cause, thread: waitingThread(facts), followUp });
+    if (state && cause) notices.push({ type, id, state, cause, thread: waitingThread(facts), followUp });
     const changes = waitingNext(facts, nextPlanned);
     if (changes !== null && (next === null || changes < next)) next = changes;
   }

@@ -1,9 +1,11 @@
+import { externalFutureDays, externalPastDays } from "../calendar/external-window.js";
+import { calendar as calendarCopy } from "./calendar.js";
 import { common } from "./common.js";
-import { article, capitalized, count, formatDays, formatOverdue, list, quote } from "./format.js";
+import { article, capitalized, count, formatDays, formatOverdue, list, plural, quote } from "./format.js";
 import { lists } from "./lists.js";
 import { terms } from "./terms.js";
 
-const { color, followUp, interaction, location, note, pipeline, profile, quiet, reminder, role, stage, thread } = terms;
+const { block, color, followUp, interaction, location, note, pipeline, profile, quiet, reminder, role, stage, task } = terms;
 
 const notifications = terms.notification.sentence;
 
@@ -11,15 +13,21 @@ const appName = "NextRole";
 
 const quietAfter = `${quiet.title} After`;
 
-const digestTime = "Digest Time";
-
 const dueToday = "Due today";
 
 const currency = "Currency";
 
 const settingsTitle = "Settings";
 
+const calendarTitle = "Calendar";
+
+const dayStarts = "Day Starts";
+
+const dayEnds = "Day Ends";
+
 const noUndo = "This can’t be undone. To keep a copy, download an export first.";
+
+const onDay = (day: string | undefined) => (day === undefined ? "" : `${day} `);
 
 const records = (n: number) => count(n, terms.record.sentence);
 
@@ -32,7 +40,8 @@ export const app = {
     records: terms.record.title.many,
     library: "Library",
     dashboard: terms.dashboard.title,
-    calendar: "Calendar",
+    planner: terms.planner.title,
+    calendar: calendarTitle,
     pipeline: pipeline.title,
     docs: "Docs",
     stats: "Stats",
@@ -64,15 +73,19 @@ export const app = {
     pageTitle: "Something Went Wrong",
   },
 
-  undo: { error: "Couldn’t undo.", redoError: "Couldn’t redo.", button: common.undo },
+  undo: { error: "Couldn’t undo.", redoError: "Couldn’t redo.", button: common.undo, region: "Messages" },
 
   commands: {
     title: "Search or Create",
-    placeholder: "Search or create",
+    placeholder: "Search, create or run a command",
     hints: { move: "Move", run: "Run" },
-    groups: { records: "Records", new: lists.toolbar.new, goTo: "Go to", actions: "Actions" },
-    prefixes: { new: "new:", goTo: "go:", actions: "set:" },
-    lists: { new: "Start Something New", goTo: "Open a Page or Section", actions: "Change Something in the App" },
+    groups: { records: "Records", lists: "Lists", views: "Saved Views", only: "Search In", inText: "Found in Text", new: lists.toolbar.new, goTo: "Go to", actions: "Actions" },
+    prefixes: { new: "new:", goTo: "go:", actions: "set:", lists: "list:", views: "view:" },
+    typePrefixes: { organizations: "org:", contacts: "contact:", applications: "app:", notes: "note:", tasks: "task:", blocks: "block:" } as Readonly<Record<string, string>>,
+    only: (things: string) => `Only ${things}`,
+    moveDown: "Move Down in Results",
+    moveUp: "Move Up in Results",
+    lists: { new: "Start Something New", goTo: "Open a Page or Section", actions: "Change Something in the App", lists: "Edit a List", views: "Open a Saved View" },
     switchTheme: "Switch Theme",
     setTheme: (value: string) => `Set Theme to ${value}`,
     openNotifications: "Open Notifications",
@@ -82,8 +95,8 @@ export const app = {
     cancelEdit: "Cancel Editing a Field",
     clearSelection: lists.bulk.clearSelection,
     stopEditing: "Stop Editing Dashboard",
-    examples: { new: "new: con", goTo: "go: set pro", actions: "set: dark" },
-    keys: { ctrl: "Ctrl", shift: "Shift", command: "⌘", macShift: "⇧", up: "↑", down: "↓", enter: "Enter", escape: "Esc" },
+    examples: { new: "new: con", goTo: "go: set pro", actions: "set: dark", lists: "list: stag" },
+    keys: { ctrl: "Ctrl", shift: "Shift", command: "⌘", macShift: "⇧", macCtrl: "⌃", up: "↑", down: "↓", enter: "Enter", escape: "Esc" },
   },
 
   settings: {
@@ -145,6 +158,7 @@ export const app = {
     mustBeOneOfChoices: (label: string) => `${label} must be one of its choices.`,
     mustBeOneOfColors: (label: string) => `${label} must be one of its ${color.sentence.many}.`,
     mustBeTime: (label: string) => `${label} must be a time like 08:30.`,
+    mustBeWeekdays: (label: string) => `${label} must be one or more days of the week.`,
     minutes: { one: "minute", many: "minutes" },
     listColor: (list: string) => `${list} ${color.title.one}`,
     accentColor: {
@@ -172,14 +186,14 @@ export const app = {
     },
     stageGraceMinutes: {
       label: `Merge ${stage.title.one} Changes`,
-      description: "Changes within this time merge into one history entry. 0 turns it off.",
+      description: "Changes within this time merge into one history entry.",
     },
     quietDays: {
       label: quietAfter,
-      description: `${capitalized(terms.waitingOnThem.sentence)} turns to ${terms.quiet.sentence} after this many days with nothing new.`,
+      description: `Days with nothing new before ${article(terms.application.sentence.one)} ${terms.application.sentence.one} goes ${terms.quiet.sentence}.`,
     },
     data: {
-      title: "Data & Backup",
+      title: "Data",
       loadError: common.loadError("Data"),
       records: terms.record.title.many,
       total: "Total",
@@ -195,8 +209,8 @@ export const app = {
         label: "Import",
         description: "Replaces all your data with an exported file.",
         button: "Import",
-        confirmTitle: "Import Data?",
-        confirmBody: (n: number) => `All data will be replaced, including ${records(n)}. ${noUndo}`,
+        dialogTitle: "Import Data",
+        dialogBody: (n: number) => `All data will be replaced, including ${records(n)}. ${noUndo}`,
         done: "Data imported",
         failed: "Couldn’t import data.",
       },
@@ -219,25 +233,93 @@ export const app = {
         failed: "Couldn’t reset everything.",
       },
     },
-    notifications: {
-      title: "Notifications",
-      alerts: "Alerts",
-      timing: "Timing",
-      digest: { label: "Daily Digest", description: `A summary of what needs you, from ${digestTime} each day.` },
-      followUpDue: { label: `${followUp.title.many} Due`, description: `When a ${followUp.sentence.one} date arrives.` },
-      reminderDue: { label: `${note.title.one} ${reminder.title.many}`, description: `When a ${note.sentence.one}’s ${reminder.sentence.one} date arrives.` },
-      quiet: { label: `Went ${quiet.title}`, description: `When someone you’re waiting on hasn’t replied in ${quietAfter} days.` },
-      reply: { label: "Replies Owed", description: "When someone is waiting on your reply." },
-      planned: { label: `Planned ${interaction.title.many}`, description: `Before each planned ${interaction.sentence.one} starts.` },
-      digestTime: { label: digestTime },
-      reminderLead: {
-        label: "Remind Me Before",
-        description: `How long before a planned ${interaction.sentence.one} starts.`,
+    calendar: {
+      title: calendarTitle,
+      display: "Display",
+      schedule: "Schedule",
+      calendarView: {
+        label: "Default View",
+        description: `Phones always open on ${calendarCopy.dayView}.`,
+        day: calendarCopy.dayView,
+        week: calendarCopy.weekView,
+        month: calendarCopy.monthView,
+        list: calendarCopy.listView,
+      },
+      weekStart: { label: "Week Starts On", description: `First day of the week across ${calendarTitle} and ${terms.planner.title}.`, sunday: "Sunday", monday: "Monday" },
+      calendarFrom: { label: dayStarts, description: `Opens the ${calendarTitle} here and dims earlier hours.` },
+      calendarTo: { label: dayEnds, description: `Dims hours after this time on the ${calendarTitle}.` },
+      calendarSnap: {
+        label: "Snap To",
+        description: `Step size when dragging or resizing ${terms.block.sentence.many}.`,
+        minutes5: "5 Min",
+        minutes10: "10 Min",
         minutes15: "15 Min",
         minutes30: "30 Min",
-        hour1: "1 Hour",
-        day1: "1 Day",
       },
+      endsAfterStarts: `${dayEnds} must be after ${dayStarts}.`,
+      connected: {
+        title: calendarCopy.connectedCalendars,
+        description: `Read-only, ${externalPastDays} days back and ${externalFutureDays} ahead.`,
+        add: "Add Calendar",
+        editTitle: "Edit Calendar",
+        dialogDescription: "Paste the private iCal address from your calendar provider.",
+        editDialogDescription: "Update the calendar name or replace its iCal address.",
+        nameLabel: "Name",
+        namePlaceholder: "Personal",
+        urlLabel: "iCal Address",
+        urlPlaceholder: "https://example.com/calendar.ics",
+        urlKeepPlaceholder: "Leave blank to keep current",
+        syncNow: "Sync Now",
+        edit: "Edit",
+        remove: "Remove",
+        removeTitle: (name: string) => `Remove ${quote(name)}?`,
+        removeBody: `Its events will be removed from the ${calendarTitle}. ${noUndo}`,
+        addedToast: "Calendar added",
+        updatedToast: "Calendar saved",
+        removedToast: "Calendar removed",
+        syncedToast: "Calendar synced",
+        syncError: "Couldn’t sync calendar.",
+        addError: "Couldn’t add calendar.",
+        updateError: "Couldn’t save calendar.",
+        removeError: "Couldn’t remove calendar.",
+        loadError: common.loadError(calendarCopy.connectedCalendars),
+        sources: {
+          google: "Google Calendar",
+          icloud: "Apple iCloud",
+          outlook: "Outlook",
+        },
+      },
+    },
+    notifications: {
+      title: "Notifications",
+      thisDevice: "This Device",
+      push: {
+        label: "Push Notifications",
+        description: "Works even when the app is closed.",
+        insecure: "Open over HTTPS to enable.",
+        insecureTag: "Needs HTTPS",
+        installRequired: "Add to Home Screen first.",
+        installRequiredTag: "Install App",
+        unsupported: "Not supported in this browser.",
+        unsupportedTag: "Unavailable",
+        denied: "Blocked in browser settings.",
+        deniedTag: "Blocked",
+        loadError: common.loadError("Push Notifications"),
+        allowError: "Allow notifications in your browser to turn them on.",
+        enableError: "Couldn’t turn on push notifications.",
+        disableError: "Couldn’t turn off push notifications.",
+      },
+      alerts: "Alerts",
+      daily: "Daily",
+      digest: { label: "Daily Digest", description: "One summary of what needs you." },
+      followUpDue: { label: `${followUp.title.many} Due`, description: "When the date arrives." },
+      reminderDue: { label: `${note.title.one} ${reminder.title.many} and ${task.title.many}`, description: "When one is due." },
+      quiet: { label: `Went ${quiet.title}`, description: "After days with nothing new." },
+      planned: { label: `Planned ${interaction.title.many}`, description: "Before one starts." },
+      blockStart: { label: block.title.many, description: `Remind is set on each ${block.sentence.one}.` },
+      digestTime: { label: "Time", fullLabel: "Digest Time", description: "Also for untimed items." },
+      digestDays: { label: "Days", fullLabel: "Digest Days", description: "Untimed items wait too." },
+      reminderLead: { label: "Remind Me Before" },
     },
   },
 
@@ -252,7 +334,7 @@ export const app = {
     loadError: "Couldn’t Load Notifications",
     empty: {
       title: "No Notifications",
-      description: `${capitalized(followUp.sentence.many)} and ${reminder.sentence.many} that come due, replies you owe, ${quiet.sentence} ${thread.sentence.many} and planned ${interaction.sentence.many} show here.`,
+      description: "What comes due shows here.",
     },
     emptyUnread: { title: "No Unread Notifications", description: "You’re all caught up." },
     notificationSettings: "Notification Settings",
@@ -280,37 +362,39 @@ export const app = {
       overdue: formatOverdue,
       kind: followUp.title.one,
     },
-    reminderDue: {
-      kind: reminder.title.one,
-    },
-    reply: {
-      title: (names: readonly string[]) => `Reply to ${list(names, "and")}`,
-      kind: "Reply",
-    },
     quiet: {
       title: (names: readonly string[]) => `${list(names, "and")} Went ${quiet.title}`,
-      detail: (days: number) => `No reply in ${formatDays(days)}`,
+      detail: (days: number) => `No activity in ${formatDays(days)}`,
       kind: quiet.title,
     },
     planned: {
-      startsAt: (time: string) => `Starts at ${time}`,
-      startsTomorrow: (time: string) => `Starts tomorrow at ${time}`,
+      startsAt: (time: string, day?: string) => `Starts ${onDay(day)}at ${time}`,
       happened: (name: string) => `Did the ${name} Happen?`,
       plannedFor: (day: string, time: string) => `Planned for ${day} at ${time}`,
       kind: "Planned",
       markedHappened: (name: string) => `${capitalized(interaction.sentence.one)} ${quote(name)} marked as happened`,
     },
+    blockStart: {
+      startedAt: (time: string, day?: string) => `Started ${onDay(day)}at ${time}`,
+      kind: block.title.one,
+    },
     digest: {
       title: "Today’s Digest",
       counts: {
-        reply: (n: number) => `${n} to reply`,
         followUpDue: (n: number) => count(n, followUp.sentence),
-        reminderDue: (n: number) => count(n, reminder.sentence),
+        reminderDue: (n: number) => `${count(n, reminder.sentence)} ${n === 1 ? "or" : "and"} ${plural(n, task.sentence)}`,
         quiet: (n: number) => `${n} ${quiet.sentence}`,
         planned: (n: number) => `${n} planned`,
         plannedPassed: (n: number) => `${n} to confirm`,
+        blockStart: (n: number) => count(n, block.sentence),
       },
       kind: "Digest",
+    },
+    push: {
+      fallbackTitle: appName,
+      fallbackBody: "You have a new notification.",
+      bundleTitle: (n: number) => `${n} New ${terms.notification.title.many}`,
+      bundleMore: (n: number) => `and ${n} more`,
     },
   },
 } as const;

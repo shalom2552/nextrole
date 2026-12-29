@@ -31,7 +31,11 @@ function breakdown(mapDir) {
   let map;
   let name;
   try {
-    name = `assets/${readdirSync(join(mapDir, "assets")).filter((f) => f.endsWith(".js")).sort((a, b) => statSync(join(mapDir, "assets", b)).size - statSync(join(mapDir, "assets", a)).size)[0]}`;
+    name = `assets/${
+      readdirSync(join(mapDir, "assets"))
+        .filter((f) => f.endsWith(".js"))
+        .sort((a, b) => statSync(join(mapDir, "assets", b)).size - statSync(join(mapDir, "assets", a)).size)[0]
+    }`;
     map = JSON.parse(readFileSync(join(mapDir, `${name}.map`), "utf8"));
   } catch {
     return null;
@@ -84,7 +88,17 @@ const result = {
   measuredAt: new Date().toISOString(),
   load: readFileSync("/proc/loadavg", "utf8").trim(),
   initial: { files: initial, raw: sum(initial, "raw"), gzip: sum(initial, "gzip") },
-  js: { count: files.filter((f) => f.file.endsWith(".js")).length, raw: sum(files.filter((f) => f.file.endsWith(".js")), "raw"), gzip: sum(files.filter((f) => f.file.endsWith(".js")), "gzip") },
+  js: {
+    count: files.filter((f) => f.file.endsWith(".js")).length,
+    raw: sum(
+      files.filter((f) => f.file.endsWith(".js")),
+      "raw",
+    ),
+    gzip: sum(
+      files.filter((f) => f.file.endsWith(".js")),
+      "gzip",
+    ),
+  },
   precache: { count: precache.length, raw: sum(precache, "raw"), gzip: sum(precache, "gzip"), files: precached },
   files,
   mainChunkByPackage: mapDir ? breakdown(mapDir) : null,

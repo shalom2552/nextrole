@@ -1,15 +1,7 @@
-import {
-  applicationStageField as stageField,
-  copy,
-  type FieldErrors,
-  parseStageHistoryEntry,
-  readDate,
-  type StageHistoryEntry,
-  type StageHistoryPatch,
-  stageHistoryLabels,
-} from "@nextrole/shared";
+import { applicationStageField as stageField, copy, type FieldErrors, parseStageHistoryEntry, readDate, type StageHistoryEntry, type StageHistoryPatch, stageHistoryLabels } from "@nextrole/shared";
 import { PlusIcon } from "lucide-react";
 import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useLast } from "../hooks/use-last";
 import { Button } from "@/components/ui/button";
 import { ApiError, failureMessage } from "../api/client";
 import { ErrorText } from "../components/ErrorText";
@@ -41,6 +33,7 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
   const now = useMinuteClock();
   const entries = history.data ?? [];
   const editing = sheet?.kind === "edit" ? entries.find((entry) => entry.id === sheet.id) : undefined;
+  const shown = useLast(editing);
   const close = (open: boolean) => !open && setSheet(null);
   const baseId = useId();
   const rowId = (entryId: string) => `${baseId}-${entryId}`;
@@ -66,23 +59,11 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
       control={<IconButton id={addId} label={addLabel} tooltip={copy.records.stageHistory.addTooltip} icon={PlusIcon} size="icon-sm" data-edge="end" onClick={() => setSheet({ kind: "add" })} />}
       flush={entries.length > 0}
     >
-      <Loaded
-        query={history}
-        title={copy.common.loadError(copy.terms.stageHistory.title)}
-        inline
-        loading={<LoadingBlock size="row" />}
-      >
+      <Loaded query={history} title={copy.common.loadError(copy.terms.stageHistory.title)} inline loading={<LoadingBlock size="row" />}>
         {() => (
           <ul className="flex flex-col">
             {entries.map((entry, index) => (
-              <EntryRow
-                key={entry.id}
-                id={rowId(entry.id)}
-                entry={entry}
-                nextEnteredAt={entries[index - 1]?.enteredAt}
-                now={now}
-                onEdit={() => setSheet({ kind: "edit", id: entry.id })}
-              />
+              <EntryRow key={entry.id} id={rowId(entry.id)} entry={entry} nextEnteredAt={entries[index - 1]?.enteredAt} now={now} onEdit={() => setSheet({ kind: "edit", id: entry.id })} />
             ))}
           </ul>
         )}
@@ -91,16 +72,7 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
         <AddEntryView applicationId={applicationId} />
       </ResponsiveDialog>
       <ResponsiveDialog open={editing !== undefined} onOpenChange={close} title={copy.records.stageHistory.editTitle} description={copy.records.stageHistory.description} autoFocus={false}>
-        {editing && (
-          <EditEntryView
-            applicationId={applicationId}
-            entry={editing}
-            currentStage={entries[0]?.stageId}
-            isNewest={entries[0]?.id === editing.id}
-            isOnlyEntry={entries.length === 1}
-            onDelete={() => deleting(editing.id)}
-          />
-        )}
+        {shown && <EditEntryView applicationId={applicationId} entry={shown} currentStage={entries[0]?.stageId} isOnlyEntry={entries.length === 1} onDelete={() => deleting(shown.id)} />}
       </ResponsiveDialog>
     </TitledCard>
   );
@@ -184,10 +156,9 @@ interface EntryRowsProps {
   stage: ReactNode;
   date: ReactNode;
   errors?: FieldErrors;
-  stageHint?: string;
 }
 
-function EntryRows({ ids, stage, date, errors = {}, stageHint }: EntryRowsProps) {
+function EntryRows({ ids, stage, date, errors = {} }: EntryRowsProps) {
   const errorOf = (key: "stageId" | "enteredAt", id: string) =>
     errors[key] && (
       <ErrorText id={`${id}-error`} className="mt-label">
@@ -196,10 +167,10 @@ function EntryRows({ ids, stage, date, errors = {}, stageHint }: EntryRowsProps)
     );
   return (
     <RowsCard>
-      <SettingRow label={stageHistoryLabels.stageId} htmlFor={ids.stage} description={stageHint} error={errorOf("stageId", ids.stage)}>
+      <SettingRow label={stageHistoryLabels.stageId} htmlFor={ids.stage} below={errorOf("stageId", ids.stage)}>
         {stage}
       </SettingRow>
-      <SettingRow label={stageHistoryLabels.enteredAt} htmlFor={ids.date} error={errorOf("enteredAt", ids.date)}>
+      <SettingRow label={stageHistoryLabels.enteredAt} htmlFor={ids.date} below={errorOf("enteredAt", ids.date)}>
         {date}
       </SettingRow>
     </RowsCard>
@@ -294,12 +265,11 @@ interface EditEntryViewProps {
   applicationId: string;
   entry: StageHistoryEntry;
   currentStage: string | undefined;
-  isNewest: boolean;
   isOnlyEntry: boolean;
   onDelete: () => void;
 }
 
-function EditEntryView({ applicationId, entry, currentStage, isNewest, isOnlyEntry, onDelete }: EditEntryViewProps) {
+function EditEntryView({ applicationId, entry, currentStage, isOnlyEntry, onDelete }: EditEntryViewProps) {
   const edit = useEditStageHistoryEntry(applicationId);
   const remove = useDeleteStageHistoryEntry(applicationId);
   const view = useDialogView();
@@ -321,7 +291,13 @@ function EditEntryView({ applicationId, entry, currentStage, isNewest, isOnlyEnt
 
   return (
     <DialogViewBody
-      note={isOnlyEntry && <p id={noteId} className="text-caption text-muted-foreground">{copy.records.stageHistory.onlyEntry}</p>}
+      note={
+        isOnlyEntry && (
+          <p id={noteId} className="text-caption text-muted-foreground">
+            {copy.records.stageHistory.onlyEntry}
+          </p>
+        )
+      }
       footer={
         <Button
           type="button"
@@ -337,20 +313,13 @@ function EditEntryView({ applicationId, entry, currentStage, isNewest, isOnlyEnt
     >
       <EntryRows
         ids={{ stage: stageId, date: dateId }}
-        stageHint={isNewest ? copy.records.stageHistory.currentStage : undefined}
         stage={
           <InlineField id={stageId} value={entry.stageId} saveOn="change" boxed onSave={(next: string) => save({ stageId: next })}>
             {(field) => <StageInput id={field.id} value={field.value} describedBy={field.describedBy} onChange={field.onChange} />}
           </InlineField>
         }
         date={
-          <InlineField<string | null>
-            id={dateId}
-            value={entry.enteredAt}
-            boxed
-            check={dateError}
-            onSave={(next) => dateError(next) ?? save({ enteredAt: next ?? undefined })}
-          >
+          <InlineField<string | null> id={dateId} value={entry.enteredAt} boxed check={dateError} onSave={(next) => dateError(next) ?? save({ enteredAt: next ?? undefined })}>
             {(field) => <EnteredAtInput id={field.id} value={field.value} invalid={field.invalid} describedBy={field.describedBy} onChange={field.onChange} />}
           </InlineField>
         }

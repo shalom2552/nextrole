@@ -83,9 +83,7 @@ export const anyOf = (ids: readonly string[]): SQL => sql`(${idList(ids)})`;
 
 export function staying(going: readonly PgColumn[], table: string, ids: readonly string[]): SQL {
   return sql.join(
-    going
-      .filter((column) => getTableConfig(column.table).name === table)
-      .map((column) => sql` AND (${sql.identifier(column.name)} IS NULL OR ${sql.identifier(column.name)} NOT IN ${anyOf(ids)})`),
+    going.filter((column) => getTableConfig(column.table).name === table).map((column) => sql` AND (${sql.identifier(column.name)} IS NULL OR ${sql.identifier(column.name)} NOT IN ${anyOf(ids)})`),
   );
 }
 
@@ -102,12 +100,7 @@ function countOwners(owner: Owner, all: readonly Reference[], table: SQLWrapper,
   return sql`SELECT count(DISTINCT ${ownerColumn})::int AS count FROM ${table} WHERE ${where}${counted}`;
 }
 
-export function createReferences(
-  tables: readonly PgTable[],
-  ignore: readonly PgColumn[] = [],
-  owned: readonly PgColumn[] = [],
-  removable: readonly PgTable[] = [],
-): References {
+export function createReferences(tables: readonly PgTable[], ignore: readonly PgColumn[] = [], owned: readonly PgColumn[] = [], removable: readonly PgTable[] = []): References {
   const ignored = new Set(ignore);
   const ownedColumns = new Set(owned);
   const removableTables = new Set(removable);
@@ -139,9 +132,7 @@ export function createReferences(
       for (const reference of all.filter((candidate) => of(candidate.owner?.table ?? candidate.table, candidate.owner !== undefined))) {
         const table = sql.identifier(reference.table);
         const where = sql`${table}.${sql.identifier(reference.column)} IN ${anyOf(ids)}${staying(ignore, reference.table, ids)}`;
-        const result = await db.execute<{ count: number }>(
-          reference.owner ? countOwners(reference.owner, all, table, where, ids) : sql`SELECT count(*)::int AS count FROM ${table} WHERE ${where}`,
-        );
+        const result = await db.execute<{ count: number }>(reference.owner ? countOwners(reference.owner, all, table, where, ids) : sql`SELECT count(*)::int AS count FROM ${table} WHERE ${where}`);
         total += result.rows[0]?.count ?? 0;
       }
       return total;

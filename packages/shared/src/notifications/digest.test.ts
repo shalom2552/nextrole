@@ -17,15 +17,16 @@ const due = (id: string): WaitingSubject => ({
   followUp: null,
 });
 
-const owed = (id: string): WaitingSubject => ({ ...due(id), state: "waitingOnMe", cause: { at: "2026-10-20T09:00:00.000Z", interaction: id } });
+const quiet = (id: string): WaitingSubject => ({ ...due(id), state: "quiet", cause: { at: "2026-10-20T09:00:00.000Z", interaction: id } });
 
 const facts = (subjects: WaitingSubject[]): NotificationFacts => ({
   waiting: { subjects, messages: {}, next: null },
   planned: [{ id: "call", name: "Call with Lena Hartmann", occurredAt: "2026-12-01T09:00:00.000Z", updatedAt: "2026-11-01T09:00:00.000Z" }],
   reminders: [],
+  blocks: [],
 });
 
-const something = facts([due("a"), owed("b"), owed("c")]);
+const something = facts([due("a"), quiet("b"), quiet("c")]);
 
 const derive = (at: string, zone: string, given = something, settings: Partial<Settings> = {}, states: NotificationState[] = []) =>
   deriveNotifications(given, { now: new Date(at), zone, settings: { ...defaults, ...settings } }, states);
@@ -45,7 +46,7 @@ describe("the daily digest", () => {
       cause: "2026-11-01",
       at: "2026-11-01T13:30:00.000Z",
       record: null,
-      facts: { counts: { followUpDue: 1, reply: 2 } },
+      facts: { counts: { followUpDue: 1, quiet: 2 } },
     });
     expect(after.next).toBe("2026-11-02T05:00:00.000Z");
   });
@@ -73,6 +74,15 @@ describe("the daily digest", () => {
     expect(digestOf(derive("2026-11-23T12:00:00.000Z", "UTC", facts([due("a")]), { notifyFollowUpDue: false }))).toBeUndefined();
   });
 
+  test("is left out on a day that is not a Digest Day, and comes back on the next one", () => {
+    const digestDays = [0, 1, 2, 3, 4];
+    const friday = derive("2026-11-27T12:00:00.000Z", "UTC", something, { digestDays });
+    expect(digestOf(friday)).toBeUndefined();
+    expect(friday.derived).toHaveLength(3);
+    expect(friday.next).toBe("2026-11-28T00:00:00.000Z");
+    expect(digestOf(derive("2026-11-29T12:00:00.000Z", "UTC", something, { digestDays }))).toMatchObject({ cause: "2026-11-29" });
+  });
+
   test("is left out while its switch is off", () => {
     expect(digestOf(derive("2026-11-23T12:00:00.000Z", "UTC", something, { notifyDigest: false }))).toBeUndefined();
   });
@@ -82,7 +92,7 @@ describe("the daily digest", () => {
     const { digest: words, separator } = { ...copy.app.notifications, separator: copy.common.separator };
     expect(notificationWords(digest, { today: "2026-11-23" })).toEqual({
       title: words.title,
-      detail: [words.counts.reply(2), words.counts.followUpDue(1)].join(separator),
+      detail: [words.counts.followUpDue(1), words.counts.quiet(2)].join(separator),
       kind: words.kind,
       dismissed: copy.app.notifications.dismissed,
     });
@@ -93,11 +103,11 @@ describe("the daily digest", () => {
     const { derived } = derive("2026-11-23T12:00:00.000Z", "UTC");
     const states = (keys: string[], cause?: string): NotificationState[] =>
       derived.filter((found) => keys.includes(found.key)).map((found) => ({ key: found.key, cause: cause ?? found.cause, read: true, dismissed: true }));
-    expect(digestOf(derive("2026-11-23T12:00:00.000Z", "UTC", something, {}, states(["reply:b"])))?.facts).toEqual({ counts: { followUpDue: 1, reply: 1 } });
-    expect(digestOf(derive("2026-11-23T12:00:00.000Z", "UTC", something, {}, states(["reply:b"], "2026-10-01T00:00:00.000Z")))?.facts).toEqual({
-      counts: { followUpDue: 1, reply: 2 },
+    expect(digestOf(derive("2026-11-23T12:00:00.000Z", "UTC", something, {}, states(["quiet:b"])))?.facts).toEqual({ counts: { followUpDue: 1, quiet: 1 } });
+    expect(digestOf(derive("2026-11-23T12:00:00.000Z", "UTC", something, {}, states(["quiet:b"], "2026-10-01T00:00:00.000Z")))?.facts).toEqual({
+      counts: { followUpDue: 1, quiet: 2 },
     });
-    expect(digestOf(derive("2026-11-23T12:00:00.000Z", "UTC", something, {}, states(["reply:b", "reply:c", "followUpDue:contacts:a"])))).toBeUndefined();
+    expect(digestOf(derive("2026-11-23T12:00:00.000Z", "UTC", something, {}, states(["quiet:b", "quiet:c", "followUpDue:contacts:a"])))).toBeUndefined();
   });
 
   test("counts planned Interactions whose time has passed apart from those ahead", () => {
@@ -106,9 +116,11 @@ describe("the daily digest", () => {
       { id: "passed", name: "Call with Mia Schröder", occurredAt: "2026-11-22T12:00:00.000Z", updatedAt: "2026-11-20T09:00:00.000Z" },
       { id: "passed too", name: "Call", occurredAt: "2026-11-21T12:00:00.000Z", updatedAt: "2026-11-20T09:00:00.000Z" },
     ];
-    const digest = digestOf(derive("2026-11-23T12:00:00.000Z", "UTC", { waiting: { subjects: [], messages: {}, next: null }, planned, reminders: [] })) as DerivedNotification;
+    const digest = digestOf(derive("2026-11-23T12:00:00.000Z", "UTC", { waiting: { subjects: [], messages: {}, next: null }, planned, reminders: [], blocks: [] })) as DerivedNotification;
     expect(digest.facts).toEqual({ counts: { planned: 1, plannedPassed: 2 } });
-    expect(notificationWords(digest, { today: "2026-11-23" })?.detail).toBe([copy.app.notifications.digest.counts.planned(1), copy.app.notifications.digest.counts.plannedPassed(2)].join(copy.common.separator));
+    expect(notificationWords(digest, { today: "2026-11-23" })?.detail).toBe(
+      [copy.app.notifications.digest.counts.planned(1), copy.app.notifications.digest.counts.plannedPassed(2)].join(copy.common.separator),
+    );
   });
 
   test("has words to count every other kind", () => {

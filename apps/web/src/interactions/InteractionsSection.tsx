@@ -28,23 +28,20 @@ import { followUpText } from "../entities/fields/cells";
 import { newLabel, newPath } from "../entities/paths";
 import { useRefetchAt } from "../entities/use-refetch-when-due";
 import { useBelow } from "../hooks/use-below";
+import { interactionLinkKey } from "./link-key";
 import { useMinuteClock } from "../hooks/use-minute-clock";
 import { useToday } from "../hooks/use-today";
 import { useListDefinition, useOptionList } from "../option-lists/api";
 import { useLogInteraction, useTimeline } from "./api";
 import { InteractionRow, mediumList } from "./InteractionRow";
 import { interactionIcon } from "./look";
-import { type RowPlace, samePlace, type TimelineItem, TimelineRows } from "./TimelineRows";
+import { type RowPlace, samePlace, type TimelineItem, TimelineRows } from "../components/TimelineRows";
 
 const words = copy.records.interactions;
 
 const logCooldown = 1000;
 
 const loggedNowSlack = 60_000;
-
-export function interactionLinkKey(slug: string): string | undefined {
-  return interactionType.fields.find((candidate) => candidate.kind === "relation" && candidate.several && candidate.target === slug)?.key;
-}
 
 function linkKeyTo(of: EntityType): string {
   const key = interactionLinkKey(of.slug);
@@ -106,7 +103,7 @@ function isPlanned(record: EntityRecord, now: number): boolean {
 function timelineItems(records: readonly EntityRecord[], now: number): TimelineItem[] {
   const upcoming = records.filter((record) => isPlanned(record, now)).reverse();
   const past = records.filter((record) => !upcoming.includes(record));
-  const rows = (group: readonly EntityRecord[]) => group.map((record): TimelineItem => ({ kind: "row", record }));
+  const rows = (group: readonly EntityRecord[]) => group.map((record): TimelineItem => ({ kind: "row", row: record }));
   if (upcoming.length === 0) return rows(past);
   return [
     { kind: "band", key: "upcoming", label: words.upcoming, count: upcoming.length },
@@ -132,10 +129,13 @@ function Timeline({ of, id, records, options }: TimelineProps) {
     <TimelineRows
       items={items}
       rowShape={() => (phone ? "phone" : "two")}
+      rowKey={recordId}
       renderRow={(record, place) => <TimelineRow key={record.id} record={record} pageId={id} options={options} phone={phone} today={today} place={place} />}
     />
   );
 }
+
+const recordId = (record: EntityRecord) => record.id;
 
 function useRefreshWhenPlannedPass(of: EntityType, id: string, records: readonly EntityRecord[], now: Date) {
   const queryClient = useQueryClient();
@@ -295,35 +295,37 @@ function LogButtons({ of, record, linkKey }: { of: EntityType; record: EntityRec
   };
   return (
     // biome-ignore lint/a11y/useSemanticElements: Chrome neither scrolls nor lets shrink what a fieldset holds.
-    <div role="group" aria-label={words.logButtons} data-fill-row="" className="flex min-w-0 flex-wrap items-center gap-buttons border-b px-card py-card-hint md:flex-nowrap">
-      <div data-slot="log-direction" className="grid w-full min-w-0 grid-cols-2 md:flex md:w-auto">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="outline"
-              aria-label={words.directionLine(from, to)}
-              aria-describedby={hint}
-              data-slot="direction-line"
-              className="col-span-2 min-w-0 shrink justify-start pointer-coarse:h-button-hit"
-              onClick={() => setDirection(direction === "outgoing" ? "incoming" : "outgoing")}
-            >
-              {side(from)}
-              <ArrowRightIcon className="text-muted-foreground" />
-              {side(to)}
-              <span data-slot="swap-direction" className="ms-auto flex size-chip shrink-0 items-center justify-center rounded-item text-muted-foreground transition-colors">
-                <ArrowRightLeftIcon />
-              </span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{words.swapDirection}</TooltipContent>
-        </Tooltip>
-        {logButton("message", "min-w-0 pointer-coarse:h-button-hit")}
-        {logButton("call", "min-w-0 pointer-coarse:h-button-hit")}
+    <div role="group" aria-label={words.logButtons} className="@container/log-row border-b">
+      <div className="flex min-w-0 px-card py-card-hint">
+        <div data-slot="log-direction" data-joined="" className="grid w-full min-w-0 grid-cols-2 @log-row/log-row:flex @log-row/log-row:w-auto">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                aria-label={words.directionLine(from, to)}
+                aria-describedby={hint}
+                data-slot="direction-line"
+                className="col-span-2 min-w-0 shrink justify-start"
+                onClick={() => setDirection(direction === "outgoing" ? "incoming" : "outgoing")}
+              >
+                {side(from)}
+                <ArrowRightIcon className="text-muted-foreground" />
+                {side(to)}
+                <span data-slot="swap-direction" className="ms-auto flex size-chip shrink-0 items-center justify-center rounded-item text-muted-foreground transition-colors">
+                  <ArrowRightLeftIcon />
+                </span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{words.swapDirection}</TooltipContent>
+          </Tooltip>
+          {logButton("message", "min-w-0")}
+          {logButton("call", "min-w-0")}
+          {logButton("meeting", "col-span-2 min-w-0")}
+        </div>
+        <span id={hint} hidden>
+          {words.swapDirection}
+        </span>
       </div>
-      <span id={hint} hidden>
-        {words.swapDirection}
-      </span>
-      {logButton("meeting", "pointer-coarse:h-button-hit")}
     </div>
   );
 }

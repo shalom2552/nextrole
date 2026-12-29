@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 export const breakpoints = { sm: "40rem", md: "48rem", lg: "64rem", xl: "80rem" } as const;
 
-type Breakpoint = keyof typeof breakpoints;
+export type Breakpoint = keyof typeof breakpoints;
 
 function belowQuery(breakpoint: Breakpoint): string {
   return `(width < ${breakpoints[breakpoint]})`;
@@ -12,7 +12,9 @@ export function useBelow(breakpoint: Breakpoint): boolean {
   return useMatches(belowQuery(breakpoint));
 }
 
-function useMatches(query: string): boolean {
+export const isBelow = (breakpoint: Breakpoint): boolean => window.matchMedia(belowQuery(breakpoint)).matches;
+
+export function useMatches(query: string): boolean {
   return useSyncExternalStore(
     (onChange) => {
       const list = window.matchMedia(query);

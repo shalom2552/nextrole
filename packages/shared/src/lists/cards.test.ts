@@ -9,7 +9,7 @@ import { starterFields } from "../fields/starter-fields.js";
 import { listFieldsOf } from "./fields.js";
 
 const names = copy.starter.fields;
-const base = { entityType: "applications", showInTable: true, showOnCards: true } as const;
+const base = { entityType: "applications", showInTable: true, showOnCards: true, showOnCalendar: false } as const;
 const definitions: CustomFieldDefinition[] = [
   { ...base, position: 0, id: "source-id", label: "Channel", kind: "list", list: "source-list", several: false },
   { ...base, position: 1, id: "notes-id", label: "Questions", kind: "text", showOnCards: false },
@@ -31,10 +31,21 @@ test("a field named as a starter field with Show on Cards off stays off the card
   expect(shownCardFields(null, cardSetup(bare, listFieldsOf(bare), "stage", "lastContact"))).toEqual(["role", "applied", "waiting"]);
 });
 
-test("a Contacts card shows a field with Show on Cards on by default, after its own lines", () => {
-  const role: CustomFieldDefinition = { entityType: "contacts", showInTable: true, showOnCards: true, position: 0, id: "role-id", label: names.role, kind: "list", list: "roles", several: false };
+test("a Contacts card on a board by Kind shows a field with Show on Cards on by default", () => {
+  const role: CustomFieldDefinition = {
+    entityType: "contacts",
+    showInTable: true,
+    showOnCards: true,
+    showOnCalendar: false,
+    position: 0,
+    id: "role-id",
+    label: names.role,
+    kind: "list",
+    list: "roles",
+    several: false,
+  };
   const contacts = resolveEntityType(contactType, [role]);
-  expect(shownCardFields(null, cardSetup(contacts, listFieldsOf(contacts), "kind"))).toEqual(["waiting", "role-id"]);
+  expect(shownCardFields(null, cardSetup(contacts, listFieldsOf(contacts), "kind"))).toEqual(["role-id"]);
 });
 
 test("a view's own Card Fields still win over Show on Cards, and a view at the default follows the flag", () => {
@@ -68,10 +79,10 @@ test("a field can be a card line when it can be drawn and another field can make
   expect(onApplications.canBeLine.has("notes")).toBe(false);
   expect([...onApplications.byDefault]).toEqual(["organization", "role", "stage", "applied", "waiting", "source-id", "referrer-id"]);
   const only: CustomFieldDefinition = { ...base, entityType: "contacts", position: 0, id: "only-id", label: "Only", kind: "list", list: "roles", several: false };
-  const contacts = resolveEntityType({ ...contactType, fields: contactType.fields.filter((field) => field.key !== "kind") }, [only]);
+  const contacts = resolveEntityType({ ...contactType, fields: contactType.fields.filter((field) => field.key !== "kind" && field.key !== "followUp") }, [only]);
   expect(fieldsOnCards(contacts).canBeLine.has("only-id")).toBe(false);
   expect(fieldsOnCards(contacts).byDefault.has("only-id")).toBe(false);
-  const noBoard = resolveEntityType({ ...contactType, fields: contactType.fields.filter((field) => field.key !== "kind") }, []);
+  const noBoard = resolveEntityType({ ...contactType, fields: contactType.fields.filter((field) => field.key !== "kind" && field.key !== "followUp") }, []);
   expect(fieldsOnCards(noBoard)).toEqual({ canBeLine: new Set(), byDefault: new Set() });
 });
 
@@ -82,9 +93,10 @@ test("an Interactions card shows its date, Type, Direction and Medium by default
   expect(setup.own).toEqual(["occurredAt", "kind", "direction"]);
 });
 
-test("without such a field a Contacts card shows its own lines alone, none by Kind", () => {
+test("without such a field a Contacts card on a board by Kind shows no line, and Kind on any other board", () => {
   const contacts = resolveEntityType(contactType, []);
-  expect(shownCardFields(null, cardSetup(contacts, listFieldsOf(contacts), "kind"))).toEqual(["waiting"]);
+  expect(shownCardFields(null, cardSetup(contacts, listFieldsOf(contacts), "kind"))).toEqual([]);
+  expect(shownCardFields(null, cardSetup(contacts, listFieldsOf(contacts), null))).toEqual(["kind"]);
 });
 
 test("the choices are the column fields with the title first and fixed, leaving out the board's field and the age field", () => {

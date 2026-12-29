@@ -32,12 +32,14 @@ export function installTrail(router: AnyRouter) {
   });
 }
 
-export function useReturnedFrom(): string | undefined {
+function useFrom(of: WeakMap<AnyRouter, Return>): string | undefined {
   const router = useRouter();
   const index = useLocation({ select: (location) => location.state.__TSR_index });
-  const back = returns.get(router);
-  return back?.index === index && back.pathname === router.history.location.pathname ? back.from : undefined;
+  const visit = of.get(router);
+  return visit?.index === index && visit.pathname === router.history.location.pathname ? visit.from : undefined;
 }
+
+export const useReturnedFrom = (): string | undefined => useFrom(returns);
 
 interface LeftAt {
   search: Record<string, unknown> | undefined;
@@ -55,10 +57,9 @@ export function leftAt(router: AnyRouter, pathname: string): LeftAt {
   return { search: undefined, previous: false };
 }
 
-export function cameFrom(router: AnyRouter, pathnames: readonly string[]): string | undefined {
+export function cameFrom(router: AnyRouter): string | undefined {
   const { location } = router.history;
-  const visit = trails.get(router)?.get(location.state.__TSR_index - layersAt(location).length - 1);
-  return visit && pathnames.includes(visit.pathname) ? visit.pathname : undefined;
+  return trails.get(router)?.get(location.state.__TSR_index - layersAt(location).length - 1)?.pathname;
 }
 
 export function useLeftAt(pathname: string): LeftAt {
@@ -79,13 +80,26 @@ export function returnTo(router: AnyRouter, pathname: string, options: Omit<Dest
   return backOr(router, left.previous, { ...options, to: pathname, search: left.search });
 }
 
-export function backOr(router: AnyRouter, back: boolean, destination: Destination): Promise<void> {
-  if (!back) return router.navigate(destination);
+export function returnPast(router: AnyRouter, gone: (pathname: string) => boolean, pathname: string, options: Omit<Destination, "to" | "search"> = {}): Promise<void> {
+  const trail = trails.get(router);
+  const { location } = router.history;
+  const index = location.state.__TSR_index - layersAt(location).length;
+  let at = index - 1;
+  while (at >= 0 && gone(trail?.get(at)?.pathname ?? "")) at -= 1;
+  const visit = trail?.get(at);
+  return visit?.pathname === pathname ? goBy(router, at - index, options.ignoreBlocker) : router.navigate({ ...options, to: pathname, search: leftAt(router, pathname).search });
+}
+
+function goBy(router: AnyRouter, steps: number, ignoreBlocker: boolean | undefined): Promise<void> {
   return new Promise((resolve) => {
     const stop = router.subscribe("onResolved", () => {
       stop();
       resolve();
     });
-    router.history.back({ ignoreBlocker: destination.ignoreBlocker });
+    router.history.go(steps, { ignoreBlocker });
   });
+}
+
+export function backOr(router: AnyRouter, back: boolean, destination: Destination): Promise<void> {
+  return back ? goBy(router, -1, destination.ignoreBlocker) : router.navigate(destination);
 }

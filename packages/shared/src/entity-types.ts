@@ -15,6 +15,7 @@ export type FieldKind =
   | "singleOption"
   | "multiOption"
   | "relation"
+  | "recordLinks"
   | "salary"
   | "followUp"
   | "reminder"
@@ -30,6 +31,7 @@ interface FieldBase<Key extends string> {
   required?: true;
   computed?: true;
   internal?: true;
+  calendarNoun?: Noun;
 }
 
 type OptionFieldKind = "singleOption" | "multiOption";
@@ -44,9 +46,11 @@ interface NoKindSettings {
   target?: never;
   several?: never;
   fixedList?: never;
-  holds?: never;
   initial?: never;
   dayOnly?: never;
+  allDay?: never;
+  rings?: never;
+  cascade?: never;
 }
 
 type SettingsFor<Allowed> = Omit<NoKindSettings, keyof Allowed> & Allowed;
@@ -56,9 +60,11 @@ export type FieldDefinition<Key extends string = string, List extends OptionList
   | (FieldBase<Key> & SettingsFor<{ kind: "number"; min?: number; max?: number; whole?: true }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "singleOption"; list: List }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "multiOption"; list: List }>)
-  | (FieldBase<Key> & SettingsFor<{ kind: "relation"; target: string; several: boolean }>)
-  | (FieldBase<Key> & SettingsFor<{ kind: "fixedOption"; fixedList: FixedListSlug; holds?: readonly string[] }>)
-  | (FieldBase<Key> & SettingsFor<{ kind: Exclude<FieldKind, "date" | "number" | OptionFieldKind | "relation" | "fixedOption"> }>);
+  | (FieldBase<Key> & SettingsFor<{ kind: "relation"; target: string; several: boolean; cascade?: true }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: "fixedOption"; fixedList: FixedListSlug }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: "followUp"; role?: DateRole }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: "reminder"; role?: DateRole; allDay?: true; rings?: "timed" | "always"; done?: DoneRule }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: Exclude<FieldKind, "date" | "number" | OptionFieldKind | "relation" | "fixedOption" | "followUp" | "reminder"> }>);
 
 type BuiltInField<Key extends string> = FieldDefinition<Key, OptionListSlug>;
 
@@ -77,10 +83,12 @@ interface RecordPagePlacement<Key extends string = string> {
   switches?: readonly Key[];
   hidden?: readonly Key[];
   appliesWhen?: Partial<Record<Key, (values: Readonly<Record<string, unknown>>) => boolean>>;
+  shownWhen?: Partial<Record<Key, (values: Readonly<Record<string, unknown>>) => boolean>>;
   notes?: Key;
-  tallNotes?: boolean;
+  document?: boolean;
   notesTint?: Key;
   fieldCards?: readonly Key[];
+  panelCards?: readonly Key[];
 }
 
 export interface DerivedFrom {
@@ -95,6 +103,25 @@ interface AtLeastOne<Key extends string = string> {
   message: string;
 }
 
+export interface DoneRule<Key extends string = string> {
+  reads: readonly Key[];
+  is: (values: Readonly<Record<string, unknown>>) => boolean;
+  keepsDay?: true;
+}
+
+export interface SeriesFields<Key extends string = string> {
+  link: Key;
+  day: Key;
+  skipped: Key;
+  routine: Key;
+  remind: Key;
+  notes: Key;
+  notesCleared: Key;
+  whole: readonly Key[];
+}
+
+export const doneOf = (rule: DoneRule | undefined) => rule && ((record: { values: Readonly<Record<string, unknown>> }) => rule.is(record.values));
+
 export interface EntityType<Slug extends string = string, Key extends string = string> {
   slug: Slug;
   labels: Noun;
@@ -105,17 +132,20 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   capabilities: EntityCapabilities;
   duplicate?: { reset: readonly NoInfer<Key>[] };
   subtitleField?: NoInfer<Key>;
-  list?: { sort?: { field: string; direction: "asc" | "desc" }; kanban?: NoInfer<Key>; cardFields?: readonly NoInfer<Key>[] };
+  list?: { sort?: { field: string; direction: "asc" | "desc" }; kanban?: NoInfer<Key>; cardFields?: readonly NoInfer<Key>[]; columnsOff?: readonly NoInfer<Key>[] };
   atLeastOne?: AtLeastOne<NoInfer<Key>>;
   derived?: Readonly<Partial<Record<NoInfer<Key>, Derive>>>;
+  done?: DoneRule<NoInfer<Key>>;
+  series?: SeriesFields<NoInfer<Key>>;
   implies?: (written: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>;
   editLabel?: (written: Readonly<Record<string, unknown>>, name: string, before: Readonly<Record<string, unknown>>) => string | undefined;
+  bulkLabel?: (written: Readonly<Record<string, unknown>>, n: number) => string | undefined;
 }
 
-export function defineEntityType<const Slug extends string, const Key extends string>(
-  type: EntityType<Slug, Key> & { fields: readonly BuiltInField<Key>[] },
-): EntityType<Slug, Key> {
-  return type;
+export function defineEntityType<const Slug extends string, const Key extends string>(type: EntityType<Slug, Key> & { fields: readonly BuiltInField<Key>[] }): EntityType<Slug, Key> {
+  const { done } = type;
+  if (!done) return type;
+  return { ...type, fields: type.fields.map((field) => (field.kind === "reminder" ? { ...field, done } : field)) };
 }
 
 export function titleFieldOf(type: EntityType): FieldDefinition | undefined {

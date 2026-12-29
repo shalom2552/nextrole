@@ -1,4 +1,4 @@
-import type { Width } from "@nextrole/shared";
+import { hideEmptyKey, type Width } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { LoadingQuery } from "../api/query-client";
@@ -22,7 +22,6 @@ export interface WidgetPickOption<Value> {
   label: string;
   choices: readonly WidgetChoice<Value>[];
   default: NoInfer<Value>;
-  useWords?(options: WidgetOptionValues): ((value: unknown) => string) | undefined;
 }
 
 interface WidgetValueOption<Value> {
@@ -85,6 +84,7 @@ export interface WidgetBodyProps<Values extends WidgetOptionValues = WidgetOptio
 
 export interface WidgetMenuProps<Values extends WidgetOptionValues = WidgetOptionValues> extends WidgetBodyProps<Values> {
   touch: boolean;
+  cardItems: ReactNode;
   close(): void;
   openOption(option: string): void;
 }
@@ -95,6 +95,8 @@ export interface WidgetKind<Values extends WidgetOptionValues = WidgetOptionValu
   words: WidgetWords;
   width: Width;
   several: boolean;
+  rank: number;
+  hidesWhenEmpty?: true;
   options: { readonly [Key in keyof Values]: WidgetOption<Values[Key]> };
   useTint?(options: Values): string | undefined;
   useIcon?(options: Values): LucideIcon | undefined;
@@ -103,6 +105,8 @@ export interface WidgetKind<Values extends WidgetOptionValues = WidgetOptionValu
   Menu?(props: WidgetMenuProps<Values>): ReactNode;
   Body(props: WidgetBodyProps<Values>): ReactNode;
 }
+
+export const hidesWhenEmpty = (kind: WidgetKind, stored: Readonly<Record<string, unknown>>): boolean => kind.hidesWhenEmpty === true && stored[hideEmptyKey] === true;
 
 export const defineWidgetKind = <const Values extends WidgetOptionValues>(kind: WidgetKind<Values>): WidgetKind<Values> => kind;
 

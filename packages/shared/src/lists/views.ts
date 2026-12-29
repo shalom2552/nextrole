@@ -2,11 +2,12 @@ import { common } from "../copy/common.js";
 import { terms } from "../copy/terms.js";
 import type { EntityType } from "../entity-types.js";
 import { cleanText, type FieldsResult, fail, failFields, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
-import { entityTypeOf } from "../registry.js";
+import { type EntitySlug, entityTypeOf } from "../registry.js";
+import { isUuid } from "../ids.js";
 import { server } from "../copy/server.js";
 import { defaultListState, type ListState, listStateKeys, parseListState, readListSetting } from "./state.js";
 import { lists } from "../copy/lists.js";
-import { builtInViews, builtInWith } from "./built-in-views.js";
+import { allViewKey, builtInViews, builtInWith } from "./built-in-views.js";
 
 export interface SavedView {
   id: string;
@@ -78,6 +79,25 @@ export function parseViewDraft(input: unknown): FieldsResult<SavedViewDraft> {
   if (!patch.ok) return patch;
   return { ok: true, value: { entityType: type.slug, name: patch.value.name as string, state: patch.value.state as ListState } };
 }
+
+export interface ViewOrder {
+  entityType: EntitySlug;
+  ids: string[];
+}
+
+export const viewOrderPath = "/api/views/order";
+
+export function parseViewOrder(input: unknown): FieldsResult<ViewOrder> {
+  const body = readBody(input, ["entityType", "ids"]);
+  if (!body.ok) return body;
+  const type = entityTypeOf(body.value.entityType);
+  if (!type) return failFields({ entityType: server.pickRecordTypeError });
+  const { ids } = body.value;
+  if (!Array.isArray(ids) || !ids.every(isUuid)) return failFields({ ids: lists.views.orderError });
+  return { ok: true, value: { entityType: type.slug, ids } };
+}
+
+export const inViewOrder = ({ key }: Pick<SavedView, "key">) => key === null || key === allViewKey;
 
 export function readStoredState(input: unknown, type: EntityType): ListState {
   const state: Record<string, unknown> = { ...defaultListState(type) };

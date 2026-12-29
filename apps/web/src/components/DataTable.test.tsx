@@ -1,12 +1,13 @@
+import { readFileSync } from "node:fs";
 import { bulkLimit, copy, type Option, organizationKindsList } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { UsersIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { OptionCell, type OptionSource, OptionSources } from "../entities/fields/cells";
-import { useRowSelection } from "../lists/bulk/row-selection";
+import { holdToPick, useRowSelection } from "../lists/bulk/row-selection";
 import { EmptyState } from "./EmptyState";
 import { type DataTableColumn, DataTable, type DataTableProps, type TableGroup } from "./DataTable";
 import { installTrail } from "./history-trail";
@@ -61,12 +62,15 @@ function PeopleTable(props: Partial<DataTableProps<Person>>) {
   );
 }
 
+let start = () => {};
+
 function SelectableTable(props: Partial<DataTableProps<Person>>) {
   const selection = useRowSelection(
     people.map((person) => person.id),
     null,
     personName,
   );
+  start = selection.start;
   return <PeopleTable selection={selection} {...props} />;
 }
 
@@ -101,21 +105,27 @@ test("a row per record, a column per column, the primary cell links to the recor
   const rows = await screen.findAllByRole("row");
   expect(rows).toHaveLength(3);
   expect(screen.queryByRole("rowheader")).toBeNull();
-  expect(within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
-    "Name",
-    "City",
-    "Role",
-    "Team",
-  ]);
-  expect(within(rows[2] as HTMLElement).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
-    "Grace",
-    "New York",
-    "Admiral",
-    "Navy",
-  ]);
-  expect(within(rows[1] as HTMLElement).getByRole("link").getAttribute("href")).toBe("/people/p1");
+  expect(
+    within(rows[0] as HTMLElement)
+      .getAllByRole("columnheader")
+      .map((cell) => cell.textContent),
+  ).toEqual(["Name", "City", "Role", "Team"]);
+  expect(
+    within(rows[2] as HTMLElement)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent),
+  ).toEqual(["Grace", "New York", "Admiral", "Navy"]);
+  expect(
+    within(rows[1] as HTMLElement)
+      .getByRole("link")
+      .getAttribute("href"),
+  ).toBe("/people/p1");
   expect(within(rows[1] as HTMLElement).getByRole("link").textContent).toBe("Ada");
-  expect(within(rows[1] as HTMLElement).getByRole("link").getAttribute("title")).toBe("Ada");
+  expect(
+    within(rows[1] as HTMLElement)
+      .getByRole("link")
+      .getAttribute("title"),
+  ).toBe("Ada");
 });
 
 test("columns share the table's width in proportion to their minimums; it scrolls only below their sum", async () => {
@@ -126,16 +136,11 @@ test("columns share the table's width in proportion to their minimums; it scroll
   expect([...table.querySelectorAll("col")].map((col) => col.style.width)).toEqual(["40%", "20%", "20%", "20%"]);
 });
 
-test("a table a little wider than its box fits by narrowing every column a little, not by scrolling a few pixels", async () => {
-  const room = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(480);
+test("a table a little wider than its box scrolls and never narrows its columns", async () => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(480);
   renderTable();
 
-  const table = await screen.findByRole("table");
-  expect(table.style.minWidth).toBe("");
-  room.mockReturnValue(400);
-  renderTable();
-  await waitFor(() => expect(screen.getAllByRole("table")).toHaveLength(2));
-  expect((screen.getAllByRole("table")[1] as HTMLElement).style.minWidth).toBe("500px");
+  expect((await screen.findByRole("table")).style.minWidth).toBe("500px");
 });
 
 test("a cut value shows in full on hover; one that fits gets no tooltip", async () => {
@@ -158,6 +163,20 @@ test("loading on a desktop keeps the column headers over placeholder rows, with 
   expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Name", "City", "Role", "Team"]);
   expect(screen.queryByRole("cell", { name: "Ada" })).toBeNull();
   expect(screen.queryByText("No people yet")).toBeNull();
+});
+
+test.each([
+  ["stacked", true],
+  ["in the table", false],
+])("loading %s keeps the lead's room in each placeholder row, so the list does not jump when it loads", async (_, stacked) => {
+  const { container } = renderTable(
+    { stacked, lead: () => <button type="button">Star</button>, groups: { data: undefined, error: null, failureReason: null, isFetching: true, refetch: onRetry } },
+    { selectable: true },
+  );
+
+  expect(await screen.findByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
+  expect(container.querySelectorAll("[role=status] [data-row-lead]")).toHaveLength(3);
+  expect(container.querySelector("[role=status] [data-slot=checkbox]")).toBeNull();
 });
 
 test("loading stacked draws row-shaped placeholders, each with the checkbox slot when rows can be selected", async () => {
@@ -223,7 +242,16 @@ test("a button inside a row keeps its own click", async () => {
   const onClick = vi.fn();
   const withButton: DataTableColumn<Person>[] = [
     ...columns.slice(0, 1),
-    { id: "star", header: "Star", minWidth: 100, cell: () => <button type="button" onClick={onClick}>Star</button> },
+    {
+      id: "star",
+      header: "Star",
+      minWidth: 100,
+      cell: () => (
+        <button type="button" onClick={onClick}>
+          Star
+        </button>
+      ),
+    },
   ];
   const router = renderTable({ columns: withButton });
 
@@ -244,7 +272,16 @@ test("below md each record is one link: its primary column, then three more", as
   const grace = items[1] as HTMLElement;
   expect(within(grace).getByRole("link").getAttribute("href")).toBe("/people/p2");
   expect(within(grace).getByRole("link").textContent).toBe("Grace");
-  expect(grace.textContent).toBe("GraceNew YorkAdmiralNavy");
+  expect(grace.textContent).toBe("GraceNew YorkNavyAdmiral");
+});
+
+test("below md a column marked off the stacked row stays a table column but leaves the phone row", async () => {
+  window.innerWidth = 500;
+  renderTable({ columns: columns.map((column) => (column.id === "role" || column.id === "team" ? { ...column, stacked: false } : column)) });
+
+  const grace = (await screen.findAllByRole("listitem"))[1] as HTMLElement;
+  expect(grace.textContent).toBe("GraceNew York");
+  expect(grace.querySelector("[data-slot=stacked-fact]")).toBeNull();
 });
 
 test("below md a click anywhere on a row opens it", async () => {
@@ -366,10 +403,13 @@ test("below md each group is a band over its own list, named by the band with it
   renderTable({ groups: loaded(teams) });
 
   const lists = await screen.findAllByRole("list");
-  expect(lists.map((list) => within(list).getAllByRole("listitem").map((item) => item.querySelector("a")?.textContent))).toEqual([
-    ["Grace"],
-    ["Ada", "Grace"],
-  ]);
+  expect(
+    lists.map((list) =>
+      within(list)
+        .getAllByRole("listitem")
+        .map((item) => item.querySelector("a")?.textContent),
+    ),
+  ).toEqual([["Grace"], ["Ada", "Grace"]]);
   expect(screen.getByRole("list", { name: "Navy 1" })).toBe(lists[0]);
   expect(screen.getByRole("list", { name: "No team 2" })).toBe(lists[1]);
   expect(screen.queryByText("Army")).toBeNull();
@@ -450,7 +490,11 @@ test("the grouped field's column is left out of the table, the band names it", a
   renderTable({ groups: loaded(grouped), groupedBy: "team" });
 
   expect((await screen.findAllByRole("columnheader")).map((cell) => cell.textContent)).toEqual(["Name", "City", "Role"]);
-  expect(within(screen.getAllByRole("row")[2] as HTMLElement).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["Ada", "London", "Engineer"]);
+  expect(
+    within(screen.getAllByRole("row")[2] as HTMLElement)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent),
+  ).toEqual(["Ada", "London", "Engineer"]);
 });
 
 test("the grouped field's value is left out of a stacked row", async () => {
@@ -462,12 +506,22 @@ test("the grouped field's value is left out of a stacked row", async () => {
   expect(row.textContent).toBe("AdaLondon");
 });
 
+test("a stacked row keeps one value at its side, and its third joins the subtitle without a dot", async () => {
+  window.innerWidth = 400;
+  renderTable({ columns: columns.map((column) => ({ ...column, cell: (person, _, dotless) => `${dotless ? "" : "• "}${column.id} ${person.id}` })) });
+
+  const row = (await screen.findAllByRole("listitem"))[0] as HTMLElement;
+  const texts = (slot: string) => [...row.querySelectorAll(`[data-slot=${slot}]`)].map((part) => part.textContent);
+  expect(texts("stacked-fact")).toEqual(["• role p1"]);
+  expect(texts("stacked-part")).toEqual(["city p1", "team p1"]);
+});
+
 const box = (name: string) => screen.getByRole("checkbox", { name });
 
 test("each row's box is named after its record, and Select all picks every row, reading as mixed when some are picked", async () => {
   renderTable({}, { selectable: true });
 
-  const all = await screen.findByRole("checkbox", { name: copy.common.components.selectAll });
+  const all = await screen.findByRole("checkbox", { name: copy.lists.bulk.selectAll });
   expect(within(screen.getAllByRole("row")[0] as HTMLElement).getByRole("checkbox")).toBe(all);
   expect(screen.getByRole("columnheader", { name: "Name" })).toBeDefined();
   expect(all.getAttribute("aria-checked")).toBe("false");
@@ -486,6 +540,57 @@ test("each row's box is named after its record, and Select all picks every row, 
 
 const follows = (from: Element, to: Element) => (from.compareDocumentPosition(to) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
+test("in the table a row's box rests in the gutter before its lead, which sits at the content edge, and a press on the lead keeps its own click: it opens nothing and picks nothing", async () => {
+  const onLead = vi.fn();
+  const lead = (person: Person) => (
+    <button type="button" onClick={() => onLead(person.id)}>
+      {`Star ${person.name}`}
+    </button>
+  );
+  const router = renderTable({ lead }, { selectable: true });
+
+  const star = await screen.findByRole("button", { name: "Star Grace" });
+  const grace = box(copy.common.components.selectRow("Grace"));
+  expect(follows(grace, star)).toBe(true);
+  expect(grace.closest("[data-select-gutter]")).not.toBeNull();
+  expect(follows(star, screen.getByRole("link", { name: "Grace" }))).toBe(true);
+  expect(star.tabIndex).toBe(0);
+
+  fireEvent.click(box(copy.common.components.selectRow("Ada")));
+  fireEvent.click(star);
+  expect(onLead).toHaveBeenCalledExactlyOnceWith("p2");
+  expect(grace.getAttribute("aria-checked")).toBe("false");
+  expect(router.state.location.pathname).toBe("/");
+  fireEvent.click(grace);
+  expect(grace.getAttribute("aria-checked")).toBe("true");
+});
+
+test("in a stacked row with a lead only the lead shows at rest; once picking starts the box takes the lead's place and a tap picks the row", async () => {
+  window.innerWidth = 400;
+  const router = renderTable({ lead: (person) => <button type="button">{`Star ${person.name}`}</button> }, { selectable: true });
+
+  await screen.findByRole("button", { name: "Star Grace" });
+  expect(screen.queryByRole("checkbox", { name: copy.common.components.selectRow("Grace") })).toBeNull();
+
+  act(() => start());
+
+  const grace = box(copy.common.components.selectRow("Grace"));
+  expect(screen.queryByRole("button", { name: "Star Grace" })).toBeNull();
+  expect(grace.closest("[data-slot=stacked-row]")?.querySelector("[data-row-lead]")).toBeNull();
+  expect(router.container.querySelector("[data-slot=table-frame]")?.hasAttribute("data-picking")).toBe(true);
+  fireEvent.click(screen.getByRole("link", { name: "Grace" }));
+  expect(grace.getAttribute("aria-checked")).toBe("true");
+  expect(router.state.location.pathname).toBe("/");
+});
+
+test("the title header keeps the lead's room, so it lines up with the titles under it", async () => {
+  renderTable({ lead: () => <button type="button">Star</button> });
+
+  const head = await screen.findByRole("columnheader", { name: "Name" });
+  expect(head.querySelector("[data-row-lead]")?.getAttribute("aria-hidden")).toBe("true");
+  expect(screen.getAllByRole("row")[1]?.querySelector("[data-row-lead]")).not.toBeNull();
+});
+
 test.each([
   ["a desktop", undefined],
   ["a phone", 400],
@@ -493,11 +598,12 @@ test.each([
   if (width) window.innerWidth = width;
   renderTable({ bar: <button type="button">Act</button> }, { selectable: true });
 
-  const act = await screen.findByRole("button", { name: "Act" });
+  const bar = await screen.findByRole("button", { name: "Act" });
+  act(() => start());
   const first = box(copy.common.components.selectRow("Ada"));
-  expect(follows(act, first)).toBe(true);
-  const all = screen.queryByRole("checkbox", { name: copy.common.components.selectAll });
-  if (!width) expect(all && follows(all, act)).toBe(true);
+  expect(follows(bar, first)).toBe(true);
+  const all = screen.queryByRole("checkbox", { name: copy.lists.bulk.selectAll });
+  if (!width) expect(all && follows(all, bar)).toBe(true);
 });
 
 test("a box click picks its row and does not open it", async () => {
@@ -509,20 +615,173 @@ test("a box click picks its row and does not open it", async () => {
   expect(router.state.location.pathname).toBe("/");
 });
 
-test("on a phone a row has its box, and once something is picked a tap on a row picks it instead of opening it", async () => {
+const touch = { pointerType: "touch", isPrimary: true, button: 0 };
+
+function holdOn(target: Element) {
+  fireEvent.pointerDown(target, { ...touch, clientX: 10, clientY: 10 });
+  act(() => vi.advanceTimersByTime(holdToPick));
+  fireEvent.pointerUp(target, touch);
+  fireEvent.click(target);
+}
+
+const pickedState = (name: string) => screen.queryByRole("checkbox", { name: copy.common.components.selectRow(name) })?.getAttribute("aria-checked") ?? "none";
+
+test.each([
+  ["a phone", 400, undefined],
+  ["a phone, rows with a lead", 400, () => <button type="button">Star</button>],
+  ["a wide touch screen", undefined, undefined],
+])("on %s no row rests with a box; a hold picks a row and starts picking, a tap then picks or unpicks a row instead of opening it, and unpicking the last ends it", async (_, width, lead) => {
+  if (width) window.innerWidth = width;
+  else touchOnly();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const router = renderTable({ lead }, { selectable: true });
+    const grace = await vi.waitFor(() => screen.getByRole("link", { name: "Grace" }));
+    expect(screen.queryByRole("checkbox")).toBeNull();
+
+    holdOn(grace);
+    expect(pickedState("Grace")).toBe("true");
+    expect(pickedState("Ada")).toBe("false");
+    fireEvent.click(screen.getByRole("link", { name: "Ada" }));
+    expect(pickedState("Ada")).toBe("true");
+    fireEvent.click(screen.getByRole("link", { name: "Ada" }));
+    fireEvent.click(screen.getByRole("link", { name: "Grace" }));
+    expect(router.state.location.pathname).toBe("/");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+const cityEdit: NonNullable<DataTableProps<Person>["cellEdit"]> = {
+  mode: (_, columnId) => (columnId === "city" ? "inline" : false),
+  label: (person) => `Edit City for ${person.name}`,
+  onToggle: () => {},
+  renderInline: () => <input aria-label="City" />,
+  renderPopover: () => null,
+};
+
+test("on a wide touch screen a hold on an editable cell picks its row, a tap on one then picks too, and with nothing picked a tap edits", async () => {
+  touchOnly();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    renderTable({ cellEdit: cityEdit }, { selectable: true });
+    const cellOf = (name: string) => screen.getByRole("button", { name: `Edit City for ${name}` });
+    await vi.waitFor(() => cellOf("Grace"));
+
+    holdOn(cellOf("Grace"));
+    expect(pickedState("Grace")).toBe("true");
+    fireEvent.click(cellOf("Ada"));
+    expect(pickedState("Ada")).toBe("true");
+    expect(screen.queryByRole("textbox", { name: "City" })).toBeNull();
+
+    fireEvent.click(cellOf("Ada"));
+    fireEvent.click(cellOf("Grace"));
+    fireEvent.click(cellOf("Grace"));
+    expect(screen.getByRole("textbox", { name: "City" })).toBeDefined();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+function TickedTable(props: Partial<DataTableProps<Person>>) {
+  const [done, setDone] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setDone(true)}>
+        Tick Ada
+      </button>
+      <PeopleTable {...props} done={(person) => done && person.id === "p1"} />
+    </>
+  );
+}
+
+test("a row done by a tick is struck while the other rows keep their links, and with them focus", async () => {
+  renderTable({}, { Table: TickedTable });
+  const grace = await screen.findByRole("link", { name: "Grace" });
+  act(() => grace.focus());
+
+  fireEvent.click(screen.getByRole("button", { name: "Tick Ada" }));
+
+  expect(screen.getByRole("link", { name: "Ada" }).className).toContain("line-through");
+  expect(document.activeElement).toBe(grace);
+});
+
+function touchOnly() {
+  const real = window.matchMedia;
+  vi.spyOn(window, "matchMedia").mockImplementation((query) => (query === "(any-hover: hover)" ? { ...real(query), matches: false } : real(query)));
+}
+
+const frameOf = (router: { container: HTMLElement }) => router.container.querySelector("[data-slot=table-frame]");
+
+test.each([
+  ["with a row lead", () => <button type="button">Star</button>],
+  ["with none", undefined],
+])("on a desktop %s every box rests in the gutter, out of sight until its row is hovered or focused or something is picked, so no title moves", async (_, lead) => {
+  const router = renderTable({ lead }, { selectable: true });
+  const link = await screen.findByRole("link", { name: "Grace" });
+  const titleCell = link.closest("td") as HTMLElement;
+  expect(within(titleCell).getByRole("checkbox").closest("[data-select-gutter]")).not.toBeNull();
+  expect(screen.getByRole("checkbox", { name: copy.lists.bulk.selectAll }).closest("[data-select-gutter]")).not.toBeNull();
+  expect(frameOf(router)?.hasAttribute("data-quiet-boxes")).toBe(true);
+  expect(frameOf(router)?.hasAttribute("data-picking")).toBe(false);
+
+  fireEvent.click(box(copy.common.components.selectRow("Grace")));
+  expect(frameOf(router)?.hasAttribute("data-picking")).toBe(true);
+  cleanup();
+
+  renderTable({ lead });
+  await screen.findByRole("link", { name: "Grace" });
+  expect(document.querySelector("[data-quiet-boxes]")).toBeNull();
+});
+
+test("the rule that hides a resting box leaves it in sight on a hovered or focused row and while picking", () => {
+  const css = readFileSync(`${import.meta.dirname}/../index.css`, "utf8");
+  expect(css).toContain('[data-quiet-boxes]:not([data-picking]) :is(tr, li):not(:hover, :has(:focus-visible)) :is([data-select="row"], [data-select="all"]) {\n  opacity: 0;');
+});
+
+test.each([
+  ["a stacked row", 400],
+  ["the table", undefined],
+])("a touch hold on %s picks it, and the tap that ends the hold neither opens nor unpicks it", async (_, width) => {
+  if (width) window.innerWidth = width;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const router = renderTable({}, { selectable: true });
+    const grace = await vi.waitFor(() => screen.getByRole("link", { name: "Grace" }));
+
+    fireEvent.pointerDown(grace, { ...touch, clientX: 10, clientY: 10 });
+    act(() => vi.advanceTimersByTime(holdToPick));
+    fireEvent.pointerUp(grace, touch);
+    fireEvent.click(grace);
+
+    expect(box(copy.common.components.selectRow("Grace")).getAttribute("aria-checked")).toBe("true");
+    expect(router.state.location.pathname).toBe("/");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a touch hold picks nothing when it moves, when it is let go early, or with a mouse", async () => {
   window.innerWidth = 400;
-  const router = renderTable({}, { selectable: true });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    renderTable({ lead: () => <button type="button">Star</button> }, { selectable: true });
+    const grace = await vi.waitFor(() => screen.getByRole("link", { name: "Grace" }));
 
-  expect(screen.queryByRole("checkbox", { name: copy.common.components.selectAll })).toBeNull();
-  fireEvent.click(await screen.findByRole("checkbox", { name: copy.common.components.selectRow("Ada") }));
-  expect(router.state.location.pathname).toBe("/");
-
-  fireEvent.click(screen.getByText("Admiral"));
-  fireEvent.click(screen.getByRole("link", { name: "Grace" }));
-  expect(box(copy.common.components.selectRow("Grace")).getAttribute("aria-checked")).toBe("false");
-  fireEvent.click(screen.getByRole("link", { name: "Grace" }));
-  expect(box(copy.common.components.selectRow("Grace")).getAttribute("aria-checked")).toBe("true");
-  expect(router.state.location.pathname).toBe("/");
+    fireEvent.pointerDown(grace, { ...touch, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(grace, { ...touch, clientX: 10, clientY: 40 });
+    act(() => vi.advanceTimersByTime(holdToPick));
+    fireEvent.pointerDown(grace, { ...touch, clientX: 10, clientY: 10 });
+    act(() => vi.advanceTimersByTime(holdToPick / 2));
+    fireEvent.pointerUp(grace, touch);
+    act(() => vi.advanceTimersByTime(holdToPick));
+    fireEvent.pointerDown(grace, { pointerType: "mouse", isPrimary: true, button: 0 });
+    act(() => vi.advanceTimersByTime(holdToPick));
+    expect(pickedState("Grace")).not.toBe("true");
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("on a phone a row opens on a tap while nothing is picked", async () => {
@@ -585,7 +844,16 @@ function renderChanging(initial: Partial<Shown> = {}) {
   render(<RouterProvider router={router} />);
 }
 
-const rowTexts = () => screen.getAllByRole("row").flatMap((row) => (within(row).queryAllByRole("cell").length ? [within(row).getAllByRole("cell").map((cell) => cell.textContent)] : []));
+const rowTexts = () =>
+  screen.getAllByRole("row").flatMap((row) =>
+    within(row).queryAllByRole("cell").length
+      ? [
+          within(row)
+            .getAllByRole("cell")
+            .map((cell) => cell.textContent),
+        ]
+      : [],
+  );
 
 test.each([
   ["a wide screen", desktopWidth],
@@ -593,6 +861,8 @@ test.each([
 ])("on %s, picking a row redraws that row alone; a changed record redraws its row; a renamed option shows in its rows", async (_, width) => {
   window.innerWidth = width;
   renderChanging();
+  await screen.findByRole("link", { name: "Ada" });
+  act(() => start());
   await screen.findByRole("checkbox", { name: "Select Ada" });
   drawn.length = 0;
 
@@ -705,9 +975,9 @@ test("below md a list that starts down the page leaves no gap above its first ro
 test("Select all picks rows that are not drawn; the focused row stays drawn while scrolled away", async () => {
   renderCrowd();
 
-  fireEvent.click(await screen.findByRole("checkbox", { name: copy.common.components.selectAll }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: copy.lists.bulk.selectAll }));
   expect(picked()).toBe(bulkLimit);
-  fireEvent.click(screen.getByRole("checkbox", { name: copy.common.components.selectAll }));
+  fireEvent.click(screen.getByRole("checkbox", { name: copy.lists.bulk.selectAll }));
   expect(picked()).toBe(0);
 
   const first = box("Select Person 0");
@@ -744,4 +1014,72 @@ test("below md scrolling the list draws new rows without measuring where the lis
   }
   expect(listTopReads()).toBe(0);
   expect(screen.queryByText("Person 0")).toBeNull();
+});
+
+test("an addRow sits at aria-rowindex 2, increments aria-rowcount, and shifts data rows down by one", async () => {
+  renderTable({ addRow: <input aria-label="Add person" /> });
+
+  const table = await screen.findByRole("table");
+  expect(table.getAttribute("aria-rowcount")).toBe("4");
+  const rows = within(table).getAllByRole("row");
+  expect(rows.map((row) => row.getAttribute("aria-rowindex"))).toEqual(["1", "2", "3", "4"]);
+  expect(within(rows[1] as HTMLElement).getByRole("textbox", { name: "Add person" })).toBeDefined();
+});
+
+const waiting = { data: undefined, error: null, failureReason: null, isFetching: true, refetch: onRetry };
+const failed = { ...waiting, error: new ApiError("The database is down.", 500), isFetching: false };
+
+let answer: (groups: DataTableProps<Person>["groups"]) => void = () => {};
+
+function AddingTable(props: Partial<DataTableProps<Person>>) {
+  const [groups, setGroups] = useState<DataTableProps<Person>["groups"]>(waiting);
+  answer = (next) => act(() => setGroups(next));
+  return <PeopleTable addRow={<input aria-label="Add person" />} {...props} groups={groups} />;
+}
+
+async function typeInAddRow() {
+  const input = (await screen.findByRole("textbox", { name: "Add person" })) as HTMLInputElement;
+  act(() => input.focus());
+  fireEvent.change(input, { target: { value: "Edsger" } });
+  input.setSelectionRange(2, 2);
+  return () => {
+    expect(screen.getByRole("textbox", { name: "Add person" })).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect([input.value, input.selectionStart]).toEqual(["Edsger", 2]);
+  };
+}
+
+test.each([
+  ["a desktop", desktopWidth],
+  ["a phone", 400],
+])("on %s the add row is there while the rows load, on a load error and over the rows, and keeps its text and focus", async (_, width) => {
+  window.innerWidth = width;
+  renderTable({}, { Table: AddingTable });
+
+  const stays = await typeInAddRow();
+  expect(screen.getByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
+  answer(failed);
+  expect(screen.getByRole("alert")).toBeDefined();
+  stays();
+  answer(loaded(oneGroup));
+  expect(screen.getByText("Ada")).toBeDefined();
+  stays();
+  answer(loaded([]));
+  expect(screen.getByText("No people yet")).toBeDefined();
+  stays();
+});
+
+test("the add row keeps its text and focus when the table turns into phone rows and back", async () => {
+  renderTable({}, { Table: AddingTable });
+  const stays = await typeInAddRow();
+
+  for (const [width, role] of [
+    [400, "list"],
+    [desktopWidth, "table"],
+  ] as const) {
+    window.innerWidth = width;
+    answer(loaded(oneGroup));
+    expect(screen.getByRole(role)).toBeDefined();
+    stays();
+  }
 });

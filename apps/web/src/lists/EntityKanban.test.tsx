@@ -1,8 +1,8 @@
 import {
   applicationType,
   builtInViews,
+  changeToast,
   copy,
-  dayMs,
   dayOf,
   defaultListState,
   emptyEntityValues,
@@ -22,6 +22,7 @@ import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { createQueryClient } from "../api/query-client";
 import { columnHead, dragByKeys, mouseDrag, placeBoard, stubColumnHeight } from "../components/kanban-fixtures";
 import { fakeCustomFieldsApi, testCustomField } from "../custom-fields/fake-api";
+import { watchUndo } from "../entities/entity-pages-fixtures";
 import { fakeEntitiesApi, testRecord } from "../entities/fake-api";
 import { entityPageRoutes, webEntityParts } from "../entities/parts";
 import { newPath, recordPath } from "../entities/paths";
@@ -43,8 +44,7 @@ const [backendRole, dataRole] = roles as [Option, Option];
 const organization = (n: number, name: string) => testRecord(n, { ...emptyEntityValues(organizationType), name });
 const acme = organization(1, "Acme");
 const bootcamp = organization(2, "Bootcamp");
-const application = (n: number, of: EntityRecord, values: EntityRecord["values"]) =>
-  testRecord(n, { ...emptyEntityValues(applicationType), organization: of.id, ...values });
+const application = (n: number, of: EntityRecord, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(applicationType), organization: of.id, ...values });
 const backend = application(3, acme, { role: backendRole.id, stage: applied.id });
 const data = application(4, bootcamp, { role: dataRole.id, stage: wishlist.id });
 
@@ -89,7 +89,7 @@ afterEach(() => {
 
 const json = (value: unknown) => encodeURIComponent(JSON.stringify(value));
 
-const pages = [...entityPageRoutes([applicationType], webEntityParts), { path: "/board", page: () => <EntityList type={applicationType} viewKey="pipeline" /> }];
+const pages = [...entityPageRoutes([applicationType], webEntityParts), { path: "/board", load: async () => () => <EntityList type={applicationType} viewKey="pipeline" /> }];
 
 function openAt(path: string) {
   const router = createAppRouter({ entityNav: { records: [], library: [] }, entityPages: pages });
@@ -125,7 +125,10 @@ beforeAll(async () => {
   window.history.replaceState(null, "", "/");
 });
 
-const columnNames = () => within(board()).getAllByRole("list").map((list) => document.getElementById(list.getAttribute("aria-labelledby")?.split(" ")[0] ?? "")?.textContent);
+const columnNames = () =>
+  within(board())
+    .getAllByRole("list")
+    .map((list) => document.getElementById(list.getAttribute("aria-labelledby")?.split(" ")[0] ?? "")?.textContent);
 
 const column = (name: string) =>
   within(board())
@@ -176,9 +179,9 @@ test("a board by a list with its Color switch on draws each column's dot, and it
   expect(board().querySelector("[data-slot=kanban-card] [data-slot=color-dot]")).toBeNull();
 });
 
-test("a card shows its record's name, second line and Waiting state, not the value it is grouped by, and links to its record", async () => {
-  const ahead = { at: new Date(Date.now() + 3 * dayMs).toISOString(), timed: false, note: null };
-  setup([{ ...backend, values: { ...backend.values, followUp: ahead } }, data]);
+test("a card shows its record's name, second line and Needs You state, not the value it is grouped by, and links to its record", async () => {
+  const due = { at: new Date(Date.now() - 1000).toISOString(), timed: true, note: null };
+  setup([{ ...backend, values: { ...backend.values, followUp: due } }, data]);
   await openBoard();
 
   const card = within(column("Applied")).getByRole("link");
@@ -198,19 +201,18 @@ test("a card with no second line keeps its place for one, so every card is one h
   expect(kept.map((line) => [line.getAttribute("data-none"), line.textContent])).toEqual([[copy.records.page.noRole, ""]]);
 });
 
-test("a card leaves out Not Started and Closed, keeping the line's place so every card is one height", async () => {
+test("a card with no Needs You state keeps the line's place so every card is one height", async () => {
   const lost = stages.map((one) => (one.name === "Rejected" ? { ...one, extras: { category: "lost" } } : one));
   const rejectedId = stages.find((one) => one.name === "Rejected")?.id;
-  const ahead = { at: new Date(Date.now() + 3 * dayMs).toISOString(), timed: false, note: null };
-  const waitingOne = application(6, acme, { role: dataRole.id, stage: saved.id, followUp: ahead });
-  setup([backend, waitingOne, application(5, bootcamp, { role: dataRole.id, stage: rejectedId })], [], [pipelineView], { stages: structuredClone(lost) });
+  const due = { at: new Date(Date.now() - 1000).toISOString(), timed: true, note: null };
+  const dueOne = application(6, acme, { role: dataRole.id, stage: saved.id, followUp: due });
+  setup([backend, dueOne, application(5, bootcamp, { role: dataRole.id, stage: rejectedId, followUp: due })], [], [pipelineView], { stages: structuredClone(lost) });
   await openBoard();
 
   const card = (name: string) => within(column(name)).getByRole("link");
   await waitFor(() => expect(stateNames.filter((state) => within(card("Saved")).queryByText(state))).toHaveLength(1));
-  for (const name of ["Applied", "Rejected"]) expect(stateNames.filter((state) => within(card(name)).queryByText(state))).toEqual([]);
+  expect(stateNames.filter((state) => within(card("Rejected")).queryByText(state))).toEqual([]);
   const lines = (name: string) => card(name).querySelectorAll(".min-h-lh").length;
-  expect(lines("Applied")).toBe(lines("Saved"));
   expect(lines("Rejected")).toBe(lines("Saved"));
 });
 
@@ -236,12 +238,30 @@ test("a keyboard move shows the card in its new column before the answer comes, 
   expect(cardsIn("Applied")).toEqual([]);
 });
 
+test("a card dragged to another column says the record moved, with Undo, and Undo takes back that change by its id", async () => {
+  await openBoard();
+  const watched = watchUndo();
+
+  await dragByKeys(within(column("Applied")).getByRole("link"), ["Space", "ArrowRight", "Space"]);
+
+  const toast = (await screen.findByText(changeToast({ kind: "moved", thing: applicationType.labels }) as string)).closest("li") as HTMLElement;
+  fireEvent.click(within(toast).getByRole("button", { name: copy.app.undo.button }));
+  await waitFor(() => expect(watched.undone).toEqual(watched.written));
+  expect(watched.written).toHaveLength(1);
+});
+
+test("a Stage column moved saves the new order and says the Stages were reordered, with Undo", async () => {
+  await openBoard();
+  await chooseInColumn("Applied", copy.lists.board.moveRight);
+
+  expect(await screen.findByText(changeToast({ kind: "reordered", thing: copy.terms.stage }) as string)).toBeDefined();
+  expect(screen.getByRole("button", { name: copy.app.undo.button })).toBeDefined();
+});
+
 test("a move that fails puts the card back and says what failed", async () => {
   const served = globalThis.fetch;
   const refusal = copy.server.records.noRecordError(copy.terms.application);
-  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-    init?.method === "PATCH" ? Response.json({ message: refusal }, { status: 409 }) : served(url, init),
-  );
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (init?.method === "PATCH" ? Response.json({ message: refusal }, { status: 409 }) : served(url, init)));
   await openBoard();
 
   await dragByKeys(within(column("Applied")).getByRole("link"), ["Space", "ArrowRight", "Space"]);
@@ -379,7 +399,11 @@ test("a fixed view waits for its saved row, then shows its board with no tabs an
   expect(screen.queryByRole("radiogroup", { name: copy.lists.viewType.label })).toBeNull();
 });
 
-test("on a fixed view, Reset hands focus to the search box", async () => {
+test("on a fixed view a change that could not be kept offers Reset, which hands focus to the search box", async () => {
+  const served = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    init?.method === "PATCH" && url.startsWith("/api/views/") ? Response.json({ message: "Refused." }, { status: 409 }) : served(url, init),
+  );
   openAt(`/board?sort=${encodeURIComponent(JSON.stringify({ field: "role", direction: "asc" }))}`);
 
   const reset = await screen.findByRole("button", { name: copy.lists.views.resetChanges });
@@ -389,7 +413,6 @@ test("on a fixed view, Reset hands focus to the search box", async () => {
   await waitFor(() => expect(screen.queryByRole("button", { name: copy.lists.views.resetChanges })).toBeNull());
   expect(document.activeElement).toBe(screen.getByRole("textbox", { name: copy.lists.search.label }));
 });
-
 
 test("every Stage column has a New link that opens New on its Stage, none for no Stage, though cards sit there", async () => {
   setup([backend, application(6, bootcamp, { stage: null })]);
@@ -441,8 +464,9 @@ test("a Pipeline card shows its fields with Show on Cards on joined on one line 
   expect(cardsIn("Applied")).toEqual([`AcmeBackend EngineerReferral${copy.lists.board.cardJoin}Bootcamp`]);
 
   fireEvent.click(screen.getByRole("button", { name: copy.lists.display.title }));
-  const panel = await screen.findByRole("dialog", { name: copy.lists.display.title });
-  fireEvent.click(within(within(panel).getByRole("group", { name: copy.lists.board.cardFields })).getByRole("checkbox", { name: copy.starter.fields.source }));
+  const panel = await screen.findByRole("menu", { name: copy.lists.display.title });
+  fireEvent.click(within(panel).getByRole("menuitem", { name: new RegExp(`^${copy.lists.board.cardFields}, `) }));
+  fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: copy.starter.fields.source }));
   await waitFor(() => expect(lines()).toEqual(["Bootcamp"]));
 });
 
@@ -507,12 +531,17 @@ async function chooseInColumn(name: string, item: string) {
 
 const savedOrder = () => optionApi.saves.at(-1)?.body.options.map((option) => option.name);
 
-test("a Stage column's menu has Rename, Category, the moves, Hide, Edit Stages and Delete; the first column cannot move left", async () => {
+test("a Stage column's menu has Rename, Change Color, Category, the moves, Hide, Edit Stages and Delete; the first column cannot move left", async () => {
   await openBoard();
 
   const menu = await openColumnMenu("Applied");
-  expect(within(menu).getAllByRole("menuitem").map((item) => [item.textContent, item.getAttribute("aria-disabled") === "true"])).toEqual([
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => [item.textContent, item.getAttribute("aria-disabled") === "true"]),
+  ).toEqual([
     [copy.lists.board.rename, false],
+    [copy.optionLists.colors.change, false],
     [copy.lists.board.moveLeft, true],
     [copy.lists.board.moveRight, false],
     [copy.lists.board.hide, false],
@@ -521,7 +550,11 @@ test("a Stage column's menu has Rename, Category, the moves, Hide, Edit Stages a
   ]);
   const category = within(menu).getByRole("group", { name: copy.optionLists.stages.categoryLabel });
   expect(within(category).getByRole("menuitemradio", { checked: true }).textContent).toBe(copy.optionLists.fixed.stageCategories.open);
-  expect(within(menu).getByRole("menuitem", { name: copy.lists.board.editList(copy.optionLists.stages.title) }).getAttribute("href")).toBe("/fields/stages");
+  expect(
+    within(menu)
+      .getByRole("menuitem", { name: copy.lists.board.editList(copy.optionLists.stages.title) })
+      .getAttribute("href"),
+  ).toBe("/fields/stages");
 });
 
 test("Move Right shows the new order at once, saves the Stages in that order as one write, and keeps focus on the column's menu", async () => {
@@ -575,7 +608,11 @@ test("a checkbox column and the column for no value have Hide alone", async () =
   await openBoard(`&group=${remote.id}`);
 
   const menu = await openColumnMenu(copy.lists.filter.checked);
-  expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([copy.lists.board.hide]);
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent),
+  ).toEqual([copy.lists.board.hide]);
 });
 
 const renameBox = () => screen.getByRole("textbox", { name: copy.optionLists.name });
@@ -610,6 +647,18 @@ test("a name another Stage has shows its error at the field and keeps the text; 
   expect(columnNames()).toContain("Saved");
   expect(optionApi.saves).toEqual([]);
   await waitFor(() => expect(document.activeElement).toBe(columnMenuButton("Saved")));
+});
+
+test("Change Color in a Stage column's menu updates the color in one write with no toast", async () => {
+  await openBoard();
+
+  await chooseInColumn("Applied", copy.optionLists.colors.change);
+  const swatches = await screen.findByRole("radiogroup", { name: copy.optionLists.colors.pickerLabel });
+  fireEvent.click(within(swatches).getByRole("radio", { name: blue.name }));
+
+  await waitFor(() => expect(optionApi.saves).toHaveLength(1));
+  expect(optionApi.saves[0]?.body.options.find((option) => option.id === applied.id)?.color).toBe(blue.id);
+  expect(document.querySelector("[data-sonner-toast]")).toBeNull();
 });
 
 test("Category changes the Stage's category; one that would leave no open Stage is refused with a toast that says what failed, then why", async () => {
@@ -712,17 +761,16 @@ test("a hidden replacement column shows again as a deleted Stage's cards move in
 
 test("a Delete that fails leaves focus alone when the column is hidden later", async () => {
   const served = globalThis.fetch;
-  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-    url.endsWith("/usages") ? Response.json({ message: "The server is busy." }, { status: 503 }) : served(url, init),
-  );
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (url.endsWith("/usages") ? Response.json({ message: "The server is busy." }, { status: 503 }) : served(url, init)));
   const error = vi.spyOn(toast, "error");
   await openBoard();
 
   await chooseInColumn("Saved", copy.common.delete);
   await waitFor(() => expect(error).toHaveBeenCalled());
   fireEvent.click(screen.getByRole("button", { name: copy.lists.display.title }));
-  const panel = await screen.findByRole("dialog", { name: copy.lists.display.title });
-  const box = within(within(panel).getByRole("group", { name: copy.optionLists.stages.title })).getByRole("checkbox", { name: "Saved" });
+  const panel = await screen.findByRole("menu", { name: copy.lists.display.title });
+  fireEvent.click(within(panel).getByRole("menuitem", { name: new RegExp(`^${copy.lists.columns.title}, `) }));
+  const box = await screen.findByRole("menuitemcheckbox", { name: "Saved" });
   box.focus();
   fireEvent.click(box);
 
@@ -730,14 +778,13 @@ test("a Delete that fails leaves focus alone when the column is hidden later", a
   expect(document.activeElement).toBe(box);
 });
 
-test("a Category chosen from the column menu says so in a toast, since the board does not show it", async () => {
+test("a Category chosen from the column menu says so in a toast with Undo, since the board does not show it", async () => {
   await openBoard();
 
   fireEvent.click(within(await openColumnMenu("Saved")).getByRole("menuitemradio", { name: copy.optionLists.fixed.stageCategories.won }));
 
-  expect(
-    await screen.findByText(copy.lists.board.choiceChanged(copy.optionLists.stages.categoryLabel, "Saved", copy.optionLists.fixed.stageCategories.won)),
-  ).toBeDefined();
+  expect(await screen.findByText(changeToast({ kind: "changed", thing: copy.terms.stage }) as string)).toBeDefined();
+  expect(screen.getByRole("button", { name: copy.app.undo.button })).toBeDefined();
 });
 
 test.each([
@@ -749,9 +796,7 @@ test.each([
   ],
 ])("%s that fails to save says what failed, then why", async (_name, act, failed) => {
   const served = globalThis.fetch;
-  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-    init?.method === "PUT" ? Response.json({ message: copy.server.busyError }, { status: 503 }) : served(url, init),
-  );
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (init?.method === "PUT" ? Response.json({ message: copy.server.busyError }, { status: 503 }) : served(url, init)));
   await openBoard();
 
   await act("Applied");
@@ -761,9 +806,7 @@ test.each([
 
 test("a Delete that fails to save says what failed, then why", async () => {
   const served = globalThis.fetch;
-  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-    init?.method === "PUT" ? Response.json({ message: copy.server.busyError }, { status: 503 }) : served(url, init),
-  );
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (init?.method === "PUT" ? Response.json({ message: copy.server.busyError }, { status: 503 }) : served(url, init)));
   await openBoard();
 
   await chooseInColumn("Saved", copy.common.delete);

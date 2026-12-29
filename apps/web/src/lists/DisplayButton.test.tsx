@@ -1,10 +1,9 @@
 import { cardSetup, copy, groupKeyOf, type ListState, organizationType, resolveEntityType } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
-import { follows, tabStops } from "../components/picker/PickerSurface";
 import type { KanbanHidden } from "../components/Kanban";
 import type { BoardDisplay } from "./board-columns";
-import { builtInFields, nextControl, renderDisplay } from "./filter-fixtures";
+import { builtInFields, renderDisplay } from "./filter-fixtures";
 
 const displayTitle = copy.lists.display.title;
 const label = { name: copy.records.fields.name, kind: copy.terms.kind.title.one, location: copy.terms.location.title.one };
@@ -23,35 +22,85 @@ async function finishClosing() {
   });
 }
 
-const panelControls = (panel: HTMLElement) =>
-  [...panel.querySelectorAll("button")].map((control) => control.getAttribute("aria-label") ?? control.closest("label")?.textContent);
+async function openMenu() {
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${displayTitle}`) }));
+  return within(await screen.findByRole("menu", { name: new RegExp(`^${displayTitle}`) }));
+}
 
-test("on a desktop Display is a labeled button whose popover holds Sort, its direction, Group and the column checklist, in that order", async () => {
+async function openList(title: string, box = title) {
+  const menu = await openMenu();
+  fireEvent.click(menu.getByRole("menuitem", { name: new RegExp(`^${box}, `) }));
+  return within(await screen.findByRole("menu", { name: title }));
+}
+
+const menuControls = () => [...screen.getByRole("menu").querySelectorAll("[role^=menuitem]")].map((item) => item.getAttribute("aria-label") ?? item.textContent);
+
+const columnsBox = (shown: number, all: number) => copy.lists.columns.box(copy.lists.columns.title, shown, all);
+
+test("on a desktop Display is a labeled button whose menu holds Sort, its direction, Group, Columns and Show Archived, in that order", async () => {
   renderDisplay();
-  const button = await screen.findByRole("button", { name: displayTitle });
-  expect(button.textContent).toBe(displayTitle);
-  fireEvent.click(button);
+  expect((await screen.findByRole("button", { name: displayTitle })).textContent).toBe(displayTitle);
 
-  const panel = await screen.findByRole("dialog", { name: displayTitle });
-  expect(document.activeElement).toBe(panel);
-  expect(panelControls(panel)).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending, copy.lists.display.noGrouping, copy.lists.display.showArchived, label.name, label.kind, label.location]);
-  expect(within(panel).getByRole("group", { name: copy.lists.columns.title })).toBeDefined();
+  await openMenu();
+  expect(menuControls()).toEqual([
+    copy.lists.display.sortedBy(label.name),
+    copy.common.components.sortDirection.ascending,
+    copy.lists.display.noGrouping,
+    columnsBox(3, 3),
+    copy.lists.display.showArchived,
+  ]);
 });
 
-test("on a desktop a box opens its picker in place with Back, and a choice goes back to the panel and its box", async () => {
-  const { state: current } = renderDisplay();
-  fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
-  const panel = await screen.findByRole("dialog", { name: displayTitle });
+test("on a desktop a box opens its list beside the menu, and a choice leaves both open", async () => {
+  const { state } = renderDisplay();
+  const menu = await openMenu();
 
-  fireEvent.click(within(panel).getByRole("button", { name: copy.lists.display.noGrouping }));
-  const list = within(panel).getByRole("listbox", { name: copy.lists.display.groupBy });
-  expect(document.activeElement).toBe(list);
-  expect(within(panel).getByRole("button", { name: copy.common.back })).toBeDefined();
-  fireEvent.click(within(list).getByRole("option", { name: label.kind }));
+  fireEvent.click(menu.getByRole("menuitem", { name: copy.lists.display.noGrouping }));
+  const list = within(await screen.findByRole("menu", { name: copy.lists.display.group }));
+  fireEvent.click(list.getByRole("menuitemradio", { name: label.kind }));
 
-  expect(current().group).toBe("kind");
-  expect(screen.getByRole("dialog", { name: displayTitle })).toBe(panel);
-  expect(document.activeElement).toBe(within(panel).getByRole("button", { name: copy.lists.display.groupedBy(label.kind) }));
+  expect(state().group).toBe("kind");
+  expect(list.getByRole("menuitemradio", { name: label.kind }).getAttribute("aria-checked")).toBe("true");
+  expect(menu.getByRole("menuitem", { name: copy.lists.display.groupedBy(label.kind) })).toBeDefined();
+});
+
+test("on a desktop the arrow keys open a list and go back to its box", async () => {
+  renderDisplay();
+  const menu = await openMenu();
+  const box = menu.getByRole("menuitem", { name: columnsBox(3, 3) });
+  act(() => box.focus());
+
+  fireEvent.keyDown(box, { key: "ArrowRight" });
+  const list = await screen.findByRole("menu", { name: copy.lists.columns.title });
+  await waitFor(() => expect(list.contains(document.activeElement)).toBe(true));
+  fireEvent.keyDown(document.activeElement as Element, { key: "ArrowLeft" });
+  await waitFor(() => expect(screen.queryByRole("menu", { name: copy.lists.columns.title })).toBeNull());
+  expect(document.activeElement).toBe(box);
+});
+
+test("on a desktop the direction button flips the sort and leaves the Sort list open", async () => {
+  const { state } = renderDisplay();
+  const menu = await openMenu();
+  fireEvent.click(menu.getByRole("menuitem", { name: copy.lists.display.sortedBy(label.name) }));
+  await screen.findByRole("menu", { name: copy.lists.display.sort });
+
+  fireEvent.click(menu.getByRole("menuitem", { name: copy.common.components.sortDirection.ascending }));
+  expect(state().sort).toEqual({ field: "name", direction: "desc" });
+  expect(screen.getByRole("menu", { name: copy.lists.display.sort })).toBeDefined();
+});
+
+test("on a desktop a second press on Display, or Escape, closes the menu, and Escape returns to Display", async () => {
+  renderDisplay();
+  await openMenu();
+  const button = screen.getByRole("button", { name: displayTitle });
+  fireEvent.pointerDown(button, { button: 0 });
+  fireEvent.click(button);
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+
+  await openMenu();
+  fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(button));
 });
 
 test("on a phone Display is an icon button whose sheet leaves the keyboard down, and a box opens its picker with Back", async () => {
@@ -85,11 +134,8 @@ test("on a phone a picker's title and Back are the sheet's own head", async () =
   expect(within(sheet).queryByRole("button", { name: copy.common.back })).toBeNull();
 });
 
-test.each([
-  ["on a desktop", desktopWidth],
-  ["on a phone", 400],
-])("%s Escape in a picker goes back to the panel, and the next one closes it and returns to Display", async (_case, width) => {
-  renderDisplay({ width });
+test("on a phone Escape in a picker goes back to the panel, and the next one closes it and returns to Display", async () => {
+  renderDisplay({ width: 400 });
   const button = await screen.findByRole("button", { name: displayTitle });
   fireEvent.click(button);
   const panel = await screen.findByRole("dialog", { name: displayTitle });
@@ -98,7 +144,7 @@ test.each([
   fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
   expect(document.activeElement).toBe(within(panel).getByRole("button", { name: copy.lists.display.noGrouping }));
   fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
-  if (width !== desktopWidth) await finishClosing();
+  await finishClosing();
   await waitFor(() => expect(screen.queryByRole("dialog", { name: displayTitle })).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(button));
 });
@@ -121,46 +167,14 @@ test("a disabled Display does not open and says nothing is set", async () => {
   const button = await screen.findByRole("button", { name: displayTitle });
   expect(button).toHaveProperty("disabled", true);
   fireEvent.click(button);
-  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByRole("menu")).toBeNull();
 });
 
-function pressTab(shift = false) {
-  const from = document.activeElement as HTMLElement;
-  if (!fireEvent.keyDown(from, { key: "Tab", shiftKey: shift })) return;
-  const stops = tabStops(document.body);
-  const next = shift ? stops.findLast((stop) => follows(stop, from) && !stop.contains(from)) : stops.find((stop) => follows(from, stop));
-  act(() => next?.focus());
-}
-
-test("on a desktop Tab walks the Display popover from the top and on out of it, and Shift+Tab from its top goes back to Display", async () => {
-  renderDisplay({ initial: { columns: ["kind"] } });
-  const button = await screen.findByRole("button", { name: new RegExp(`^${displayTitle}`) });
-  fireEvent.click(button);
-  const panel = await screen.findByRole("dialog", { name: displayTitle });
-
-  const walked: (string | null)[] = [];
-  for (let step = 0; step < 7; step++) {
-    pressTab();
-    walked.push(document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.closest("label")?.textContent ?? document.activeElement?.textContent ?? null);
-  }
-  expect(walked).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending, copy.lists.display.noGrouping, copy.lists.display.showArchived, copy.lists.columns.reset, label.kind, label.location]);
-  expect(panel.contains(document.activeElement)).toBe(true);
-
-  pressTab();
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: displayTitle })).toBeNull());
-  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: nextControl })));
-
-  fireEvent.click(button);
-  const reopened = await screen.findByRole("dialog", { name: displayTitle });
-  act(() => within(reopened).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }).focus());
-  pressTab(true);
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: displayTitle })).toBeNull());
-  await waitFor(() => expect(document.activeElement).toBe(button));
-});
-
-const kindsTitle = "Kinds of Organization";
-
-const kindColumns = [{ key: "k1", label: "Agency", color: "#ff0000" }, { key: "k2", label: "Employer", color: "#00ff00" }, { key: null, label: "No Kind" }];
+const kindColumns = [
+  { key: "k1", label: "Agency", color: "#ff0000" },
+  { key: "k2", label: "Employer", color: "#00ff00" },
+  { key: null, label: "No Kind" },
+];
 
 const boardOf =
   (columns: typeof kindColumns, empty: readonly (string | null)[] = []) =>
@@ -168,7 +182,6 @@ const boardOf =
     const markOf = (key: string | null): KanbanHidden | undefined => (hiddenColumns.includes(groupKeyOf(key)) ? "picked" : hideEmpty && empty.includes(key) ? "empty" : undefined);
     const marked = columns.map((column) => ({ ...column, hidden: markOf(column.key) }));
     return {
-      title: kindsTitle,
       columns: marked,
       order: kindColumns.map((column) => groupKeyOf(column.key)),
       hidden: marked.filter((column) => column.hidden).length,
@@ -178,80 +191,67 @@ const boardOf =
   };
 
 const kinds = boardOf(kindColumns);
-const boardRows = (panel: HTMLElement) =>
-  within(within(panel).getByRole("group", { name: kindsTitle }))
-    .getAllByRole("checkbox")
-    .map((box) => [box.closest("label")?.textContent, box.getAttribute("aria-checked"), !!box.closest("label")?.querySelector("[data-slot=color-dot]")]);
+const openBoardColumns = () => openList(copy.lists.board.columns, copy.lists.columns.title);
+const rowsOf = (list: ReturnType<typeof within>): (string | null)[][] =>
+  list.getAllByRole("menuitemcheckbox").map((row: HTMLElement): (string | null)[] => [row.textContent, row.getAttribute("aria-checked")]);
 
-test("in a kanban the panel lists the board's columns in order in place of the column checklist; unchecking hides one and checking shows it", async () => {
+test("in a kanban Columns lists the board's columns in order; unchecking hides one and checking shows it", async () => {
   const { state } = renderDisplay({ initial: { viewType: "kanban", group: "kind", columns: ["kind"] }, board: kinds });
-  const button = await screen.findByRole("button", { name: displayTitle });
-  expect(button.querySelector("[data-slot=display-cue]")).toBeNull();
-  fireEvent.click(button);
-
-  const panel = await screen.findByRole("dialog", { name: displayTitle });
-  expect(within(panel).queryByRole("group", { name: copy.lists.columns.title })).toBeNull();
-  expect(boardRows(panel)).toEqual([
-    ["Agency", "true", true],
-    ["Employer", "true", true],
-    ["No Kind", "true", false],
+  const list = await openBoardColumns();
+  expect(rowsOf(list)).toEqual([
+    ["Agency", "true"],
+    ["Employer", "true"],
+    ["No Kind", "true"],
   ]);
 
-  fireEvent.click(within(panel).getByRole("checkbox", { name: "No Kind" }));
-  fireEvent.click(within(panel).getByRole("checkbox", { name: "Agency" }));
+  fireEvent.click(list.getByRole("menuitemcheckbox", { name: "No Kind" }));
+  fireEvent.click(list.getByRole("menuitemcheckbox", { name: "Agency" }));
   expect(state().hiddenColumns).toEqual(["k1", "~none"]);
-  expect(boardRows(panel).map(([, checked]) => checked)).toEqual(["false", "true", "false"]);
+  expect(rowsOf(list).map(([, checked]) => checked)).toEqual(["false", "true", "false"]);
+  expect(screen.getByRole("menuitem", { name: columnsBox(1, 3) })).toBeDefined();
   expect(screen.getByRole("button", { name: `${displayTitle}, ${copy.lists.board.hidden(2)}` }).querySelector("[data-slot=display-cue]")).not.toBeNull();
 
-  fireEvent.click(within(panel).getByRole("checkbox", { name: "Agency" }));
+  fireEvent.click(list.getByRole("menuitemcheckbox", { name: "Agency" }));
   expect(state().hiddenColumns).toEqual(["~none"]);
 });
 
 test("a hidden column the board does not show, as a filter left it out, sets no dot and offers no Show All", async () => {
   renderDisplay({ initial: { viewType: "kanban", group: "kind", hiddenColumns: ["k2"] }, board: boardOf(kindColumns.filter((column) => column.key !== "k2")) });
-  const button = await screen.findByRole("button", { name: displayTitle });
-  expect(button.querySelector("[data-slot=display-cue]")).toBeNull();
-  fireEvent.click(button);
-  const panel = await screen.findByRole("dialog", { name: displayTitle });
-  expect(boardRows(panel).map(([, checked]) => checked)).toEqual(["true", "true"]);
-  expect(within(panel).queryByRole("button", { name: copy.lists.board.showAll })).toBeNull();
+  expect((await screen.findByRole("button", { name: displayTitle })).querySelector("[data-slot=display-cue]")).toBeNull();
+  const list = await openBoardColumns();
+  expect(rowsOf(list).map(([, checked]) => checked)).toEqual(["true", "true"]);
+  expect(list.queryByRole("menuitem", { name: copy.lists.board.showAll })).toBeNull();
 });
 
-test("Show All brings every hidden column back and keeps focus in the panel", async () => {
+test("Show All brings every hidden column back and keeps focus in the list", async () => {
   const { state } = renderDisplay({ initial: { viewType: "kanban", group: "kind", hiddenColumns: ["k1", "k2"] }, board: kinds });
-  fireEvent.click(await screen.findByRole("button", { name: `${displayTitle}, ${copy.lists.board.hidden(2)}` }));
-  const panel = await screen.findByRole("dialog", { name: displayTitle });
+  const list = await openBoardColumns();
 
-  fireEvent.click(within(panel).getByRole("button", { name: copy.lists.board.showAll }));
+  fireEvent.click(list.getByRole("menuitem", { name: copy.lists.board.showAll }));
   await waitFor(() => expect(state().hiddenColumns).toEqual([]));
-  expect(document.activeElement).toBe(within(panel).getByRole("checkbox", { name: "Agency" }));
-  expect(within(panel).queryByRole("button", { name: copy.lists.board.showAll })).toBeNull();
+  expect(list.queryByRole("menuitem", { name: copy.lists.board.showAll })).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("menu", { name: copy.lists.board.columns }));
 });
 
 test("with Hide Empty on, an empty column's row is still checked and says Empty, and Show All shows it too by turning Hide Empty off", async () => {
   const { state } = renderDisplay({ initial: { viewType: "kanban", group: "kind", hideEmpty: true }, board: boardOf(kindColumns, ["k2"]) });
-  fireEvent.click(await screen.findByRole("button", { name: `${displayTitle}, ${copy.lists.board.hideEmptyChanged}` }));
-  const panel = await screen.findByRole("dialog", { name: displayTitle });
-  const note = (name: string) => {
-    const described = within(panel).getByRole("checkbox", { name }).getAttribute("aria-describedby");
-    return described === null ? null : document.getElementById(described)?.textContent;
-  };
+  const list = await openBoardColumns();
+  expect(rowsOf(list)).toEqual([
+    ["Agency", "true"],
+    [`Employer${copy.lists.board.emptyNote}`, "true"],
+    ["No Kind", "true"],
+  ]);
 
-  expect(within(panel).getByRole("checkbox", { name: "Employer" }).getAttribute("aria-checked")).toBe("true");
-  expect(note("Employer")).toBe(copy.lists.board.emptyNote);
-  expect(note("Agency")).toBeNull();
-  fireEvent.click(within(panel).getByRole("button", { name: copy.lists.board.showAll }));
-
+  fireEvent.click(list.getByRole("menuitem", { name: copy.lists.board.showAll }));
   await waitFor(() => expect(state()).toMatchObject({ hiddenColumns: [], hideEmpty: false }));
 });
 
-test("the Hide Empty switch sits with Sort and Group, above the board's columns, turns hiding empty columns on and off, and the Display button says so", async () => {
+test("the Hide Empty switch sits in the menu above Show Archived, turns hiding empty columns on and off, and the Display button says so", async () => {
   const { state } = renderDisplay({ initial: { viewType: "kanban", group: "kind" }, board: kinds });
-  fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
-  const panel = await screen.findByRole("dialog", { name: displayTitle });
-  const toggle = within(panel).getByRole("switch", { name: copy.lists.board.hideEmpty });
-  expect(panelControls(panel).slice(0, 4)).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending, copy.lists.display.groupedBy(label.kind), copy.lists.board.hideEmpty]);
+  const menu = await openMenu();
+  expect(menuControls().slice(-2)).toEqual([copy.lists.board.hideEmpty, copy.lists.display.showArchived]);
 
+  const toggle = menu.getByRole("menuitemcheckbox", { name: copy.lists.board.hideEmpty });
   fireEvent.click(toggle);
   expect(state().hideEmpty).toBe(true);
   expect(screen.getByRole("button", { name: `${displayTitle}, ${copy.lists.board.hideEmptyChanged}` })).toBeDefined();
@@ -259,113 +259,66 @@ test("the Hide Empty switch sits with Sort and Group, above the board's columns,
   expect(state().hideEmpty).toBe(false);
 });
 
-test("the Show Archived switch turns showing archived records on and off, and the Display button says so", async () => {
-  const { state } = renderDisplay({});
+test.each([
+  ["on a desktop", desktopWidth],
+  ["on a phone", 400],
+])("%s the Show Archived switch turns showing archived records on and off, and the Display button says so", async (_case, width) => {
+  const { state } = renderDisplay({ width });
   fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
-  const toggle = within(await screen.findByRole("dialog", { name: displayTitle })).getByRole("switch", { name: copy.lists.display.showArchived });
+  const toggle = await screen.findByRole(width === desktopWidth ? "menuitemcheckbox" : "switch", { name: copy.lists.display.showArchived });
 
   fireEvent.click(toggle);
   expect(state().showArchived).toBe(true);
-  expect(screen.getByRole("button", { name: `${displayTitle}, ${copy.lists.display.showArchivedChanged}` })).toBeDefined();
+  expect(screen.getByRole("button", { name: `${displayTitle}, ${copy.lists.display.showArchivedChanged}`, hidden: true })).toBeDefined();
   fireEvent.click(toggle);
   expect(state().showArchived).toBe(false);
 });
 
-test("on a fixed board the panel has Sort and the board's columns, with no Group box", async () => {
+test("on a fixed board the menu has Sort and the board's columns, with no Group box", async () => {
   renderDisplay({ initial: { viewType: "kanban", group: "kind" }, board: kinds, fixed: true });
-  fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
-  const panel = await screen.findByRole("dialog", { name: displayTitle });
+  const menu = await openMenu();
 
-  expect(within(panel).queryByText(copy.lists.display.group)).toBeNull();
-  expect(within(panel).getByRole("group", { name: kindsTitle })).toBeDefined();
+  expect(menu.queryByText(copy.lists.display.group)).toBeNull();
+  expect(menu.getByRole("menuitem", { name: columnsBox(3, 3) })).toBeDefined();
 });
 
-const before = (first: Element, second: Element) => (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-
-test("on a phone a board's Display sheet puts the view switch, Sort and Hide Empty above the board's lists, each list under its heading and that heading's Show All", async () => {
-  renderDisplay({ width: 400, switchable: true, initial: { viewType: "kanban", group: "kind", hiddenColumns: ["k1"] }, board: kinds });
+test("on a phone a board's Columns opens in the sheet with Show All, and Back returns to its box", async () => {
+  const { state } = renderDisplay({ width: 400, switchable: true, initial: { viewType: "kanban", group: "kind", hiddenColumns: ["k1"] }, board: kinds });
   fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${displayTitle}`) }));
+  const sheet = within(await screen.findByRole("dialog", { name: displayTitle }));
+  expect(sheet.getByRole("switch", { name: copy.lists.board.hideEmpty })).toBeDefined();
+  fireEvent.click(sheet.getByRole("button", { name: columnsBox(2, 3) }));
 
-  const sheet = await screen.findByRole("dialog", { name: displayTitle });
-  const columns = within(sheet).getByRole("group", { name: kindsTitle });
-  const cards = within(sheet).getByRole("group", { name: copy.lists.board.cardFields });
-  const fixed = [
-    within(sheet).getByRole("radiogroup", { name: copy.lists.viewType.label }),
-    within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }),
-    within(sheet).getByRole("switch", { name: copy.lists.board.hideEmpty }),
-  ];
-  expect(fixed.map((control) => before(control, columns))).toEqual([true, true, true]);
+  fireEvent.click(sheet.getByRole("button", { name: copy.lists.board.showAll }));
+  await waitFor(() => expect(state().hiddenColumns).toEqual([]));
+  expect(document.activeElement).toBe(sheet.getByRole("checkbox", { name: "Agency" }));
 
-  const showAll = within(sheet).getByRole("button", { name: copy.lists.board.showAll });
-  expect([columns.contains(showAll), before(showAll, columns), before(columns, cards)]).toEqual([false, true, true]);
+  fireEvent.click(sheet.getByRole("button", { name: copy.common.back }));
+  expect(document.activeElement).toBe(sheet.getByRole("button", { name: columnsBox(3, 3) }));
 });
 
-test("on a fixed view the panel has no Group box, and its group raises no cue", async () => {
+test("on a fixed view the menu has no Group box, and its group raises no cue", async () => {
   renderDisplay({ initial: { viewType: "kanban", group: "location" }, fixed: true });
-  const button = await screen.findByRole("button", { name: displayTitle });
-  expect(button.querySelector("[data-slot=display-cue]")).toBeNull();
-  fireEvent.click(button);
+  expect((await screen.findByRole("button", { name: displayTitle })).querySelector("[data-slot=display-cue]")).toBeNull();
 
-  const panel = await screen.findByRole("dialog", { name: displayTitle });
-  expect(panelControls(panel)).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending, copy.lists.display.showArchived]);
-  expect(within(panel).queryByText(copy.lists.display.group)).toBeNull();
+  await openMenu();
+  expect(menuControls()).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending, copy.lists.board.hideEmpty, copy.lists.display.showArchived]);
 });
-
-test("on a phone the Display sheet puts the view switch, Sort and Group above the Columns list, which sits under its heading and Reset", async () => {
-  renderDisplay({ width: 400, switchable: true, initial: { columns: ["kind"] } });
-  fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${displayTitle}`) }));
-
-  const sheet = await screen.findByRole("dialog", { name: displayTitle });
-  const columns = within(sheet).getByRole("group", { name: copy.lists.columns.title });
-  const above = [
-    within(sheet).getByRole("radiogroup", { name: copy.lists.viewType.label }),
-    within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }),
-    within(sheet).getByRole("button", { name: copy.lists.display.noGrouping }),
-  ];
-  expect(above.map((control) => before(control, columns))).toEqual([true, true, true]);
-  const reset = within(sheet).getByRole("button", { name: copy.lists.columns.reset });
-  expect([columns.contains(reset), before(reset, columns)]).toEqual([false, true]);
-  expect(within(columns).getAllByRole("checkbox")).toHaveLength(3);
-});
-
-const cardRows = (panel: HTMLElement) =>
-  within(within(panel).getByRole("group", { name: copy.lists.board.cardFields }))
-    .getAllByRole("checkbox")
-    .map((box) => [box.closest("label")?.textContent, box.getAttribute("aria-checked"), (box as HTMLButtonElement).disabled]);
 
 test("Card Fields lists what a card can show, the title fixed and the type's own lines checked; a change says so and Reset goes back", async () => {
   const { state } = renderDisplay({ initial: { viewType: "kanban", group: "kind" }, board: kinds });
-  fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
-  const panel = await screen.findByRole("dialog", { name: displayTitle });
-  expect(cardRows(panel)).toEqual([
-    [label.name, "true", true],
-    [label.location, "true", false],
+  const list = await openList(copy.lists.board.cardFields);
+  expect(rowsOf(list)).toEqual([
+    [label.name, "true"],
+    [label.location, "true"],
   ]);
+  expect(list.getByRole("menuitemcheckbox", { name: label.name }).getAttribute("aria-disabled")).toBe("true");
 
-  fireEvent.click(within(panel).getByRole("checkbox", { name: label.location }));
+  fireEvent.click(list.getByRole("menuitemcheckbox", { name: label.location }));
   expect(state().cardFields).toEqual([]);
   expect(screen.getByRole("button", { name: `${displayTitle}, ${copy.lists.board.cardFieldsChanged(0)}` }).querySelector("[data-slot=display-cue]")).not.toBeNull();
 
-  fireEvent.click(within(panel).getByRole("button", { name: copy.lists.board.cardFieldsReset }));
+  fireEvent.click(list.getByRole("menuitem", { name: copy.lists.board.cardFieldsReset }));
   await waitFor(() => expect(state().cardFields).toBeNull());
   expect(screen.getByRole("button", { name: displayTitle })).toBeDefined();
-});
-
-test("on a phone a section heading shows an edge under it once its list scrolls under it, and none at rest", async () => {
-  renderDisplay({ width: 400, initial: { viewType: "kanban", group: "kind" }, board: kinds });
-  fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${displayTitle}`) }));
-  const sheet = await screen.findByRole("dialog", { name: displayTitle });
-  const list = within(sheet).getByRole("group", { name: kindsTitle });
-  const head = within(sheet).getByText(kindsTitle).closest("[data-slot=check-section-head]") as HTMLElement;
-  const scroller = head.closest("[data-menu-scroll]") as HTMLElement;
-  let listTop = 100;
-  head.getBoundingClientRect = () => new DOMRect(0, 0, 400, 88);
-  list.getBoundingClientRect = () => new DOMRect(0, listTop, 400, 300);
-
-  fireEvent.scroll(scroller);
-  expect(head.hasAttribute("data-stuck")).toBe(false);
-
-  listTop = 40;
-  fireEvent.scroll(scroller);
-  expect(head.hasAttribute("data-stuck")).toBe(true);
 });

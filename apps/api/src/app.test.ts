@@ -58,9 +58,7 @@ test("a statement past the timeout is cancelled in the database, and the client 
 
   expect(response.statusCode).toBe(503);
   expect(response.json()).toEqual({ message: expect.any(String) });
-  const running = await testApp.database.db.execute(
-    sql`SELECT 1 FROM pg_stat_activity WHERE datname = ${scratch.config.database} AND state = 'active' AND query LIKE '%pg_sleep%'`,
-  );
+  const running = await testApp.database.db.execute(sql`SELECT 1 FROM pg_stat_activity WHERE datname = ${scratch.config.database} AND state = 'active' AND query LIKE '%pg_sleep%'`);
   expect(running.rows).toEqual([]);
   await app.close();
   await slow.close();

@@ -7,9 +7,8 @@ import {
   type FollowUpWritten,
   followUpField,
   followUpsPath,
-  interactionLogged,
   interactionType,
-  type NoticeState,
+  type WaitingState,
   type RecentInteractions,
   type RecordRef,
   recordKey,
@@ -24,7 +23,6 @@ import { apiRequest } from "../api/client";
 import { sectionRead } from "../api/query-client";
 import { entitiesKey } from "../api/keys";
 import { type Created, cacheRecord, typeOfSlug, useKeepFollowUps } from "../entities/api";
-import { losesTimeOrNote } from "../entities/fields/kinds";
 import { useQueryRefetchedAtNext } from "../entities/use-refetch-when-due";
 import { useUndoableMutation } from "../undo/undo";
 import { leavingWrite, settleRow, useLeftOut } from "../api/leaving-rows";
@@ -57,22 +55,22 @@ export const waitingPath = "/api/waiting";
 
 const waitingKey = [...entitiesKey, "waiting"];
 
-const leavingKey = (state: NoticeState, row: Pick<WaitingRow, "record">) => `${state}/${recordKey(row.record)}`;
+const leavingKey = (state: WaitingState, row: Pick<WaitingRow, "record">) => `${state}/${recordKey(row.record)}`;
 
 function withoutLeaving(data: WaitingRows, keys: ReadonlySet<string>): WaitingRows {
-  const kept = <Row extends WaitingRow>(state: NoticeState, { rows, total }: WaitingCut<Row>): WaitingCut<Row> => {
+  const kept = <Row extends WaitingRow>(state: WaitingState, { rows, total }: WaitingCut<Row>): WaitingCut<Row> => {
     const left = rows.filter((row) => !keys.has(leavingKey(state, row)));
     return { rows: left, total: total - (rows.length - left.length) };
   };
-  const { followUpDue, waitingOnMe, quiet } = data.states;
-  return { ...data, states: { followUpDue: kept("followUpDue", followUpDue), waitingOnMe: kept("waitingOnMe", waitingOnMe), quiet: kept("quiet", quiet) } };
+  const { followUpDue, quiet } = data.states;
+  return { ...data, states: { followUpDue: kept("followUpDue", followUpDue), quiet: kept("quiet", quiet) } };
 }
 
 export function useWaitingRows() {
   return useQueryRefetchedAtNext<WaitingRows>(waitingKey, waitingPath, { select: useLeftOut(withoutLeaving) });
 }
 
-function dropWaitingRow(queryClient: QueryClient, state: NoticeState, row: WaitingRow) {
+function dropWaitingRow(queryClient: QueryClient, state: WaitingState, row: WaitingRow) {
   queryClient.setQueryData<WaitingRows>(waitingKey, (data) => {
     const cut = data?.states[state];
     if (!data || !cut) return data;
@@ -83,7 +81,7 @@ function dropWaitingRow(queryClient: QueryClient, state: NoticeState, row: Waiti
 }
 
 interface RowLeaving {
-  state: NoticeState;
+  state: WaitingState;
   row: WaitingRow;
 }
 
@@ -100,19 +98,16 @@ interface WaitingFollowUp {
   followUp: FollowUp | null;
 }
 
-const leavesState = (state: NoticeState, followUp: FollowUp | null) => state !== "followUpDue" || followUp === null || Date.parse(followUp.at) > Date.now();
+const leavesState = (state: WaitingState, followUp: FollowUp | null) => state !== "followUpDue" || followUp === null || Date.parse(followUp.at) > Date.now();
 
-const offersUndo = ({ row, followUp }: WaitingFollowUp) => followUp === null || losesTimeOrNote(row.followUp, followUp);
-
-export function useWaitingFollowUp(state: NoticeState) {
+export function useWaitingFollowUp(state: WaitingState) {
   const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: ({ row, followUp }: WaitingFollowUp) =>
       rowWrite(queryClient, { state, row }, leavesState(state, followUp), () =>
         apiRequest<Written<FollowUpWritten[]>>(followUpsPath, { method: "PATCH", body: { records: row.records, [followUpField.key]: followUp } }),
       ),
-    undoable: offersUndo,
-    toastLabel: (set) => (offersUndo(set) ? undefined : null),
+    said: ({ followUp }) => ({ kind: followUp === null ? "done" : "pushed", thing: copy.terms.followUp }),
     cache: (client, written, { row, followUp }) => {
       for (const { type, record } of written) cacheRecord(client, typeOfSlug(type), record, { [followUpField.key]: followUp });
       if (leavesState(state, followUp)) hasLeft(client, { state, row });
@@ -150,8 +145,7 @@ export function useLogInteraction() {
       const post = () => apiRequest<Created>(`/api/entities/${interactionType.slug}`, { method: "POST", body: values });
       return leaves ? rowWrite(queryClient, leaves, true, post) : post();
     },
-    undoable: true,
-    toastLabel: (_, record) => interactionLogged(record),
+    said: { kind: "added", thing: interactionType.labels },
     errorToast: copy.records.interactions.logError,
     cache: (client, record, { leaves }) => {
       cacheRecord(client, interactionType, record);

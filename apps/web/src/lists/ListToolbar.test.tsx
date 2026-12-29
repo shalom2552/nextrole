@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { ListChange } from "./use-list-state";
 import { ListToolbar, type ListToolbarProps } from "./ListToolbar";
+import { availableViewTypes } from "./ViewTypeSwitch";
 
 const fields = listFieldsOf(resolveEntityType(organizationType, []));
 const filterTitle = copy.lists.filter.title;
@@ -42,6 +43,7 @@ function Harness({ onChange, initial, ...props }: Given & { onChange: (patch: Pa
       context={context}
       matched={12}
       labels={organizationType.labels}
+      viewTypes={availableViewTypes(props.fields ?? fields)}
       loading={false}
       create={{ label: newOrganization, to: "/organizations/new" }}
       searching={{ typeSearch: (search) => change({ search }), settleSearch: () => {} }}
@@ -100,7 +102,18 @@ test("on a desktop the left side holds the tabs with Reset and Save, then search
   renderToolbar({ initial: { filters: [kindFilter] }, views });
   await screen.findByRole("button", { name: kindChip });
 
-  expect(order()).toEqual([copy.lists.views.tabs, copy.lists.views.resetChanges, copy.lists.search.label, filterOne, displayTitle, newOrganization, viewType.table, viewType.kanban, kindChip, removeKind]);
+  expect(order()).toEqual([
+    copy.lists.views.tabs,
+    copy.lists.views.resetChanges,
+    copy.lists.search.label,
+    filterOne,
+    displayTitle,
+    newOrganization,
+    viewType.table,
+    viewType.kanban,
+    kindChip,
+    removeKind,
+  ]);
   const { tabs, reset, create, search, filter, display, count, kanban, chip } = parts;
   expect(rowsOf([tabs(), reset(), create(), search(), filter(), display(), count(), kanban(), chip()])).toEqual([0, 0, 0, 1, 1, 1, 1, 1, 2]);
   expect(count().compareDocumentPosition(kanban()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -117,7 +130,8 @@ test("on a phone the rows are the tabs alone; search, Filter, Display and New; t
   expect(screen.queryByRole("radiogroup", { name: viewType.label })).toBeNull();
 });
 
-const shownRows = () => [...(document.querySelector("[data-slot=list-toolbar]")?.children ?? [])].filter((row) => !row.matches("[aria-live]") && (row.textContent !== "" || row.querySelector("button, a, textarea")));
+const shownRows = () =>
+  [...(document.querySelector("[data-slot=list-toolbar]")?.children ?? [])].filter((row) => !row.matches("[aria-live]") && (row.textContent !== "" || row.querySelector("button, a, textarea")));
 
 test("on a phone an unchanged view adds no row after the chips", async () => {
   renderToolbar({ width: 400, views: { tabs: null, actions: null } });
@@ -132,7 +146,11 @@ test("on a phone the view type is the Display sheet's first row, as text, and a 
 
   const sheet = await screen.findByRole("dialog", { name: displayTitle });
   const group = within(sheet).getByRole("radiogroup", { name: viewType.label });
-  expect(within(group).getAllByRole("radio").map((radio) => radio.textContent)).toEqual([viewType.table, viewType.kanban]);
+  expect(
+    within(group)
+      .getAllByRole("radio")
+      .map((radio) => radio.textContent),
+  ).toEqual([viewType.table, viewType.kanban]);
   const sort = within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) });
   expect(group.compareDocumentPosition(sort) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
@@ -186,7 +204,7 @@ test.each([
 ])("%s the view type switch is absent when no field can be a board", async (_case, width) => {
   renderToolbar({ width, fields: fields.map((field) => ({ ...field, grouping: null })) });
   fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
-  await screen.findByRole("dialog", { name: displayTitle });
+  await screen.findByRole(width === desktopWidth ? "menu" : "dialog", { name: displayTitle });
 
   expect(screen.queryByRole("radiogroup", { name: viewType.label })).toBeNull();
 });
@@ -195,7 +213,7 @@ test("on a desktop the view type switch stays in the search row and is not in Di
   renderToolbar({ views });
   fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
 
-  const panel = await screen.findByRole("dialog", { name: displayTitle });
+  const panel = await screen.findByRole("menu", { name: displayTitle });
   expect(within(panel).queryByRole("radiogroup", { name: viewType.label })).toBeNull();
   expect(rowsOf([parts.search(), parts.kanban()])).toEqual([1, 1]);
 });
@@ -210,7 +228,7 @@ test("on a phone a fixed view shows no view type switch and no Group box in Disp
 });
 
 test("while the list loads the view type switch shows and waits", async () => {
-  renderToolbar({ fields: [], matched: undefined, loading: true });
+  renderToolbar({ fields: [], viewTypes: availableViewTypes(fields), matched: undefined, loading: true });
   await screen.findByRole("button", { name: displayTitle });
 
   expect(screen.getByRole("radio", { name: viewType.kanban })).toHaveProperty("disabled", true);
@@ -258,7 +276,7 @@ test("on a phone the Display sheet holds the Sort and Group boxes and the column
 
   const sheet = await screen.findByRole("dialog", { name: displayTitle });
   expect(within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }).textContent).toBe(label.name);
-  expect(within(sheet).getByRole("group", { name: copy.lists.columns.title })).toBeDefined();
+  expect(within(sheet).getByRole("button", { name: new RegExp(`^${copy.lists.columns.title}, `) })).toBeDefined();
   fireEvent.click(within(sheet).getByRole("button", { name: copy.lists.display.noGrouping }));
   fireEvent.click(within(within(sheet).getByRole("listbox", { name: copy.lists.display.groupBy })).getByRole("option", { name: label.kind }));
 
@@ -268,7 +286,11 @@ test("on a phone the Display sheet holds the Sort and Group boxes and the column
 });
 
 test.each([
-  ["a sort and a group", { sort: { field: "kind", direction: "asc" }, group: "kind" }, `${displayTitle}, ${copy.lists.display.sortChanged(label.kind, false)}, ${copy.lists.display.groupChanged(label.kind)}`],
+  [
+    "a sort and a group",
+    { sort: { field: "kind", direction: "asc" }, group: "kind" },
+    `${displayTitle}, ${copy.lists.display.sortChanged(label.kind, false)}, ${copy.lists.display.groupChanged(label.kind)}`,
+  ],
   ["a filter only", { filters: [kindFilter] }, displayTitle],
   ["a kanban", { viewType: "kanban" }, `${displayTitle}, ${copy.lists.display.kanbanChanged}`],
 ] as const)("on a phone with %s the Display button is named %s", async (_case, initial, name) => {
@@ -319,8 +341,8 @@ test.each([
   ["a desktop list, under New after the count and before the view type", desktopWidth, false, 1],
   ["a desktop fixed view, in the search row before Reset and Save", desktopWidth, true, 0],
   ["a tablet fixed view, in the search row before Reset and Save", 800, true, 0],
-  ["a phone list, in the Reset and Save row after the chips", 400, false, 3],
-  ["a phone fixed view, in the Reset and Save row after the chips", 400, true, 2],
+  ["a wide phone list, in the Reset and Save row after the chips", 700, false, 3],
+  ["a wide phone fixed view, in the Reset and Save row after the chips", 700, true, 2],
 ])("on %s the toolbar says how many columns are hidden, and the live region says it too", async (_case, width, fixed, row) => {
   renderToolbar({ width, fixed, hidden: 2, views: fixed ? { tabs: null, actions: null } : { tabs: views.tabs, actions: null } });
   await screen.findByRole("button", { name: displayTitle });
@@ -330,6 +352,18 @@ test.each([
   expect(rowsOf([shown])).toEqual([row]);
   expect(liveRegion()).toBe(`${count(12, copy.terms.organization.sentence)}, ${copy.lists.board.hidden(2)}`);
   if (width === desktopWidth && !fixed) expect(parts.count().compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test.each([
+  ["list", false],
+  ["fixed view", true],
+])("on a narrow phone a %s leaves the hidden count to the Display button and the live region, and adds no row", async (_case, fixed) => {
+  renderToolbar({ width: 400, fixed, hidden: 2, views: { tabs: null, actions: null } });
+  await screen.findByRole("button", { name: displayTitle });
+
+  expect(hiddenCount()).toBeNull();
+  expect(liveRegion()).toBe(`${count(12, copy.terms.organization.sentence)}, ${copy.lists.board.hidden(2)}`);
+  expect(shownRows()).toHaveLength(1);
 });
 
 test.each([

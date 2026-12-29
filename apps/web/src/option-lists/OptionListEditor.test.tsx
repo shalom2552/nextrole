@@ -1,13 +1,17 @@
-import { changeLabel, copy, count, defineOptionList, defineSettings, listName, type Option, type OptionListDefinition, type OptionUsers, paletteList } from "@nextrole/shared";
+import { changeToast, copy, count, defineOptionList, defineSettings, type Option, type OptionListDefinition, type OptionUsers, paletteList } from "@nextrole/shared";
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { customFieldsOf } from "../api/keys";
 import { createQueryClient } from "../api/query-client";
+import { testCustomField } from "../custom-fields/fake-api";
 import { UndoProvider } from "../undo/undo";
 import { fakeOptionListsApi, testId, testPalette } from "./fake-api";
+import { listEditView } from "./ListEditView";
 import { OptionListEditor } from "./OptionListEditor";
+import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { Page, PageSection } from "../components/Page";
 
 const workModes = defineOptionList({
@@ -75,7 +79,11 @@ test("the rows' card has no title of its own, as its section's title names the l
   const section = await renderEditor();
   await within(section).findAllByRole("textbox", { name: copy.optionLists.name });
 
-  expect(within(section).getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Work modes"]);
+  expect(
+    within(section)
+      .getAllByRole("heading")
+      .map((heading) => heading.textContent),
+  ).toEqual(["Work modes"]);
   expect(section.querySelectorAll("[data-slot=card]")).toHaveLength(1);
 });
 
@@ -284,7 +292,7 @@ test("the add input adds an option on Enter and empties for the next", async () 
   fireEvent.change(add, { target: { value: "Sand" } });
   fireEvent.keyDown(add, { key: "Enter" });
 
-  await toastOf(changeLabel.addedTo("Sand", listName(paletteList)));
+  await toastOf(changeToast({ kind: "added", thing: paletteList.labels }) as string);
   expect(add).toHaveProperty("value", "");
   await waitFor(() => expect(names(palette)).toEqual(["Gray", "Red", "Blue", "Sand"]));
 });
@@ -322,7 +330,7 @@ test("an unused option is deleted at once, and its toast names it and offers Und
 
   fireEvent.click(rowDelete(palette, "Red"));
 
-  const toast = await toastOf(changeLabel.deleted(paletteList.labels, "Red"));
+  const toast = await toastOf(changeToast({ kind: "deleted", thing: paletteList.labels }) as string);
   expect(within(toast).getByRole("button", { name: copy.common.undo })).toBeDefined();
   expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[1]?.id], replacements: {} });
   expect(api.saves[0]?.body.options.map((option) => option.name)).toEqual(["Gray", "Blue"]);
@@ -353,7 +361,7 @@ test("deleting an option in use on a required list asks what replaces it, offers
   fireEvent.click(blue);
   fireEvent.click(within(dialog).getByRole("button", { name: copy.common.delete }));
 
-  await toastOf(changeLabel.deleted(paletteList.labels, "Gray"));
+  await toastOf(changeToast({ kind: "deleted", thing: paletteList.labels }) as string);
   expect(api.saves[0]?.body).toMatchObject({
     options: [{ name: "Red" }, { name: "Blue" }],
     deleted: [testPalette[0]?.id],
@@ -372,7 +380,7 @@ test("deleting an option in use on a list that may be empty can clear it instead
   fireEvent.click(await screen.findByRole("option", { name: copy.optionLists.deleteOption.clear({ records: 3, links: 0 }) }));
   fireEvent.click(within(dialog).getByRole("button", { name: copy.common.delete }));
 
-  await toastOf(changeLabel.deleted(paletteList.labels, "Gray"));
+  await toastOf(changeToast({ kind: "deleted", thing: paletteList.labels }) as string);
   expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[0]?.id], replacements: {}, cleared: [testPalette[0]?.id] });
 });
 
@@ -387,7 +395,7 @@ test("deleting an option only the Profile picks asks first and offers to clear i
   fireEvent.click(await screen.findByRole("option", { name: copy.optionLists.deleteOption.clear(users) }));
   fireEvent.click(within(dialog).getByRole("button", { name: copy.common.delete }));
 
-  await toastOf(changeLabel.deleted(paletteList.labels, "Gray"));
+  await toastOf(changeToast({ kind: "deleted", thing: paletteList.labels }) as string);
   expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[0]?.id], cleared: [testPalette[0]?.id] });
 });
 
@@ -411,10 +419,14 @@ test("a row's menu (long press, or right click) holds its color and Delete", asy
 
   fireEvent.contextMenu(row);
   const menu = await screen.findByRole("menu");
-  expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([copy.optionLists.colors.change, copy.common.delete]);
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent),
+  ).toEqual([copy.optionLists.colors.change, copy.common.delete]);
   fireEvent.click(within(menu).getByRole("menuitem", { name: copy.common.delete }));
 
-  await toastOf(changeLabel.deleted(paletteList.labels, "Red"));
+  await toastOf(changeToast({ kind: "deleted", thing: paletteList.labels }) as string);
   expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[1]?.id] });
 });
 
@@ -426,4 +438,65 @@ test("the row's menu stays out of the way while its name is being typed", async 
   fireEvent.contextMenu(box);
 
   expect(screen.queryByRole("menu")).toBeNull();
+});
+
+test("on a phone, in the list's sheet, the replacement list opens above the delete dialog and the sheet keeps its own view", async () => {
+  const desktopWidth = window.innerWidth;
+  window.innerWidth = 500;
+  try {
+    api = fakeOptionListsApi([paletteList], { palette: structuredClone(testPalette) }, { [testPalette[0]?.id as string]: 3 });
+    vi.stubGlobal("fetch", api.fetch);
+    const router = createRouter({
+      routeTree: createRootRoute({
+        component: () => (
+          <ResponsiveDialog open onOpenChange={() => {}} title={paletteList.title}>
+            {listEditView(paletteList).content}
+          </ResponsiveDialog>
+        ),
+      }),
+      history: createMemoryHistory(),
+    });
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <UndoProvider>
+          <TooltipProvider>
+            <RouterProvider router={router} />
+          </TooltipProvider>
+        </UndoProvider>
+      </QueryClientProvider>,
+    );
+    const sheet = await screen.findByRole("dialog", { name: paletteList.title });
+    fireEvent.click(await within(sheet).findByRole("button", { name: copy.common.components.rowDelete.label("Gray") }));
+    const dialog = await screen.findByRole("alertdialog", { name: copy.optionLists.deleteOption.confirmTitle("Gray") });
+
+    fireEvent.click(within(dialog).getByRole("combobox", { name: copy.optionLists.deleteOption.replacementLabel }));
+    const blue = await screen.findByRole("option", { name: "Blue" });
+    expect(sheet.contains(blue)).toBe(false);
+    expect(sheet.querySelector("h2")?.textContent).toBe(paletteList.title);
+    fireEvent.click(blue);
+    fireEvent.click(within(dialog).getByRole("button", { name: copy.common.delete }));
+
+    await waitFor(() => expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[0]?.id], replacements: { [testPalette[0]?.id as string]: testPalette[2]?.id } }));
+  } finally {
+    window.innerWidth = desktopWidth;
+  }
+});
+
+test("deleting the option a Tasks field marks done with says that field stops marking done", async () => {
+  api = fakeOptionListsApi([paletteList, workModes], { palette: structuredClone(testPalette), "work-modes": structuredClone(modes) }, { [testId(10)]: 2, [testId(11)]: 1 }, true);
+  vi.stubGlobal("fetch", api.fetch);
+  const client = createQueryClient();
+  client.setQueryData(customFieldsOf("tasks"), [testCustomField(5, { entityType: "tasks", label: "Progress", kind: "list", list: workModes.slug, several: false, done: testId(10) })]);
+  const card = await renderEditor(client);
+  await within(card).findAllByRole("textbox", { name: copy.optionLists.name });
+
+  fireEvent.click(rowDelete(card, "Remote"));
+
+  const dialog = await screen.findByRole("alertdialog", { name: copy.optionLists.deleteOption.confirmTitle("Remote") });
+  expect(within(dialog).getByText(new RegExp(copy.optionLists.deleteOption.endsDone("Progress")))).toBeDefined();
+  fireEvent.click(within(dialog).getByRole("button", { name: copy.common.cancel }));
+
+  fireEvent.click(rowDelete(card, "Office"));
+  const other = await screen.findByRole("alertdialog", { name: copy.optionLists.deleteOption.confirmTitle("Office") });
+  expect(within(other).queryByText(new RegExp(copy.optionLists.deleteOption.endsDone("Progress")))).toBeNull();
 });

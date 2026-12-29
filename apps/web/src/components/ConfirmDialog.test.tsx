@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { ResponsiveDialog, useDialogStack } from "./ResponsiveDialog";
 
 function Asking({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
   const [open, setOpen] = useState(false);
@@ -84,4 +86,29 @@ test("the two buttons share the row on a phone", async () => {
   const { dialog } = await ask();
 
   expect(within(dialog).getByRole("button", { name: "Discard" }).parentElement?.hasAttribute("data-fill-row")).toBe(true);
+});
+
+function StackProbe() {
+  return <p>{useDialogStack() ? "Pushes onto the sheet" : "Opens on its own"}</p>;
+}
+
+test("what it holds cannot push onto a sheet under it, while the sheet itself still can", async () => {
+  const router = createRouter({
+    routeTree: createRootRoute({
+      component: () => (
+        <ResponsiveDialog open onOpenChange={() => {}} title="Roles">
+          <StackProbe />
+          <ConfirmDialog open title="Delete Recruiter?" confirmLabel="Delete" onConfirm={() => {}} onCancel={() => {}}>
+            <StackProbe />
+          </ConfirmDialog>
+        </ResponsiveDialog>
+      ),
+    }),
+    history: createMemoryHistory(),
+  });
+  render(<RouterProvider router={router} />);
+
+  const dialog = await screen.findByRole("alertdialog");
+  expect(within(dialog).getByText("Opens on its own")).toBeDefined();
+  expect(document.querySelector("[data-slot=dialog-content]")?.textContent).toContain("Pushes onto the sheet");
 });

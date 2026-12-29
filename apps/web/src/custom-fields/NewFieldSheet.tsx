@@ -1,4 +1,18 @@
-import { copy, customFieldKindLabels, type CustomFieldKind, type EntitySlug, type EntityType, isNewList, type ListChoice, maxCustomFieldLabelLength, maxListTitleLength, parseCustomFieldCreate, customFieldSettingLabels, switchesOff, type CustomFieldDefinition } from "@nextrole/shared";
+import {
+  copy,
+  customFieldKindLabels,
+  type CustomFieldKind,
+  type EntitySlug,
+  type EntityType,
+  isNewList,
+  type ListChoice,
+  maxCustomFieldLabelLength,
+  maxListTitleLength,
+  parseCustomFieldCreate,
+  customFieldSettingLabels,
+  switchesOff,
+  type CustomFieldDefinition,
+} from "@nextrole/shared";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ApiError, failureMessage } from "../api/client";
@@ -102,7 +116,9 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
               }}
             />
             {errors.name && (
-              <ErrorText id={nameError} className="mt-label">{errors.name}</ErrorText>
+              <ErrorText id={nameError} className="mt-label">
+                {errors.name}
+              </ErrorText>
             )}
           </SettingRow>
           <SettingRow label={customFieldSettingLabels.kind} htmlFor={typeId}>
@@ -170,9 +186,7 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
             />
           )}
         </RowGroup>
-        {errors.form && (
-          <ErrorText>{errors.form}</ErrorText>
-        )}
+        {errors.form && <ErrorText>{errors.form}</ErrorText>}
       </form>
     </DialogViewBody>
   );

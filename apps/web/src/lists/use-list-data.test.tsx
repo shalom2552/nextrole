@@ -1,7 +1,8 @@
 import { type Option, optionLists, organizationType } from "@nextrole/shared";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { fakeCustomFieldsApi, testCustomField } from "../custom-fields/fake-api";
+import { useArchiveEntity } from "../entities/api";
 import { fakeEntitiesApi, testRecord } from "../entities/fake-api";
 import { fakeOptionListsApi, testId } from "../option-lists/fake-api";
 import { WithQueries } from "../test-queries";
@@ -69,4 +70,19 @@ test("with Show Archived off the archived list is not asked for; on, the list ho
   rerender({ shown: true });
   await waitFor(() => expect(result.current.data?.records.map((record) => record.values.name)).toEqual(["Acme", "Bolt"]));
   expect(asked()).toContain("/api/entities/organizations?archived=true");
+});
+
+test("with Show Archived on a record being restored stays in the list while the write runs", async () => {
+  const lists = fakeOptionListsApi(optionLists, { "organization-kinds": [], locations: [] });
+  const old = { ...testRecord(11, { name: "Bolt" }), archivedAt: "2026-11-20T09:00:00.000Z" };
+  const entities = fakeEntitiesApi({ records: { organizations: [testRecord(10, { name: "Acme" }), old] }, fallback: lists.fetch });
+  const rest = fakeCustomFieldsApi([], entities.fetch).fetch;
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (url.endsWith("/restore") ? new Promise(() => {}) : rest(url, init)));
+  const { result } = renderHook(() => ({ list: useListData(organizationType, true), restore: useArchiveEntity(organizationType, false) }), { wrapper: WithQueries });
+  await waitFor(() => expect(result.current.list.data?.records).toHaveLength(2));
+
+  act(() => result.current.restore.mutate({ id: old.id, name: "Bolt" }));
+  await waitFor(() => expect(result.current.restore.isPending).toBe(true));
+
+  expect(result.current.list.data?.records.map((record) => record.values.name)).toEqual(["Acme", "Bolt"]);
 });

@@ -1,6 +1,6 @@
 import { copy, type OptionListDefinition, type SettingDefinition } from "@nextrole/shared";
 import { ListIcon, type LucideIcon, PaletteIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import { type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type Ref, useEffect, useId, useRef, useState } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { canHover } from "@/lib/can-hover";
 import { cn } from "@/lib/utils";
@@ -8,12 +8,13 @@ import { CardRowLead } from "../components/CardRow";
 import { EmptyState } from "../components/EmptyState";
 import { InlineField } from "../components/InlineField";
 import { LineInput } from "../components/LineInput";
+import { useAddLine } from "../components/use-add-line";
 import { RowDeleteButton } from "../components/RowDeleteButton";
 import { focusFirst } from "../components/return-focus";
 import { ruledRow as row, SortableRows, useSortableRow } from "../components/SortableRows";
 import { inputName, nativeInput } from "../components/native-input";
-import { controlByKind, saveOnByKind } from "../settings/controls/controls";
-import type { ControlProps } from "../settings/controls/types";
+import { saveOnByKind } from "../settings/controls/controls";
+import { DefinedControl } from "../settings/controls/DefinedControl";
 import { DraftDeleteDialog } from "./DeleteOptionDialog";
 import { ColorInput } from "./ColorInput";
 import { PalettePicker } from "./PalettePicker";
@@ -36,6 +37,15 @@ export interface OptionReadout {
   header: string;
   icon: LucideIcon;
   cell: (optionId: string) => ReactNode;
+}
+
+function scrollsWhenWide(box: HTMLDivElement | null) {
+  const grid = box?.firstElementChild;
+  if (!box || !grid) return;
+  const observer = new ResizeObserver(() => box.toggleAttribute("data-wide", (grid as HTMLElement).offsetWidth > box.clientWidth));
+  observer.observe(box);
+  observer.observe(grid);
+  return () => observer.disconnect();
 }
 
 export function OptionListRows({ draft, readout }: { draft: OptionListDraft; readout?: OptionReadout }) {
@@ -75,11 +85,8 @@ export function OptionListRows({ draft, readout }: { draft: OptionListDraft; rea
           {rows.length === 0 ? (
             <EmptyState icon={ListIcon} title={copy.optionLists.options.emptyTitle(definition.labels)} description={copy.optionLists.options.emptyDescription(definition.labels)} />
           ) : (
-            <div className="-my-focus-ring overflow-x-auto py-focus-ring">
-              <div
-                className="grid min-w-min grid-cols-(--option-grid) overflow-x-clip gap-x-option-columns"
-                style={{ "--option-grid": tracks.join(" ") } as CSSProperties}
-              >
+            <div ref={scrollsWhenWide} className="relative -my-focus-ring overflow-x-clip py-focus-ring data-wide:overflow-x-auto">
+              <div className="grid min-w-min grid-cols-(--option-grid) overflow-x-clip gap-x-option-columns" style={{ "--option-grid": tracks.join(" ") } as CSSProperties}>
                 {(extras.length > 0 || readout) && (
                   <div className={cn(row, "text-field-label text-faint")}>
                     <span aria-hidden className="justify-self-start ps-input-x" style={{ gridColumnStart: tracks.indexOf(nameTrack) + 1 }}>
@@ -105,9 +112,7 @@ export function OptionListRows({ draft, readout }: { draft: OptionListDraft; rea
             </div>
           )}
           <AddOption draft={draft} label={copy.optionLists.options.addLabel(definition.labels)} />
-          {draft.error && (
-            <ErrorText className="px-card pb-option-add-y">{draft.error}</ErrorText>
-          )}
+          {draft.error && <ErrorText className="px-card pb-option-add-y">{draft.error}</ErrorText>}
           <DraftDeleteDialog
             draft={draft}
             onCancel={() => {
@@ -162,32 +167,14 @@ function OptionRow({ draft, option, helpId, readout, onDelete }: OptionRowProps)
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild disabled={editingName || adding} onPointerDown={outsideRowOnly} onContextMenu={outsideRowOnly}>
-        <li
-          {...rowProps}
-          data-row
-          data-slot="option-row"
-          tabIndex={-1}
-          className={cn(row, "bg-card outline-none", isDragging && "relative z-10 rounded-control shadow-md")}
-        >
+        <li {...rowProps} data-row data-slot="option-row" tabIndex={-1} className={cn(row, "bg-card outline-none", isDragging && "relative z-10 rounded-control shadow-md")}>
           {handle}
           {!draft.colored ? null : (
             <span className="flex max-md:ml-option-columns">
               {definition.color === "own" ? (
-            <ColorInput
-              ref={colorControl as Ref<HTMLInputElement>}
-              value={option.color}
-              label={colorLabel}
-              disabled={adding}
-              onSave={(color) => draft.update(option.id, { color })}
-            />
-          ) : (
-            <PalettePicker
-              ref={colorControl as Ref<HTMLButtonElement>}
-              value={option.color}
-              label={colorLabel}
-              disabled={adding}
-              onChange={(color) => draft.setColor(option.id, color)}
-            />
+                <ColorInput ref={colorControl as Ref<HTMLInputElement>} value={option.color} label={colorLabel} disabled={adding} onSave={(color) => draft.update(option.id, { color })} />
+              ) : (
+                <PalettePicker ref={colorControl as Ref<HTMLButtonElement>} value={option.color} label={colorLabel} disabled={adding} onChange={(color) => draft.setColor(option.id, color)} />
               )}
             </span>
           )}
@@ -252,7 +239,6 @@ interface ExtraCellProps {
 
 function ExtraCell({ draft, option, extraKey, extra, helpId }: ExtraCellProps) {
   const id = `${draft.definition.slug}-${option.id}-${extraKey}`;
-  const Control = controlByKind[extra.kind] as (props: ControlProps<SettingDefinition>) => ReactElement;
   return (
     <InlineField
       id={id}
@@ -266,11 +252,11 @@ function ExtraCell({ draft, option, extraKey, extra, helpId }: ExtraCellProps) {
           <label htmlFor={field.id} className="sr-only">
             {extra.label}: {option.name}
           </label>
-          <Control
+          <DefinedControl
             id={field.id}
             name={inputName(draft.definition.slug, extraKey)}
             definition={extra}
-            value={field.value as never}
+            value={field.value}
             invalid={field.invalid}
             describedBy={[extra.description ? helpId : undefined, field.describedBy].filter(Boolean).join(" ") || undefined}
             compact
@@ -283,32 +269,13 @@ function ExtraCell({ draft, option, extraKey, extra, helpId }: ExtraCellProps) {
 }
 
 function AddOption({ draft, label }: { draft: OptionListDraft; label: string }) {
-  const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const errorId = useId();
-
-  async function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.nativeEvent.isComposing) return;
-    if (event.key === "Escape") {
-      setName("");
-      setError(null);
-      return;
-    }
-    if (event.key !== "Enter" || !name.trim()) return;
-    event.preventDefault();
-    const typed = name;
-    setName("");
-    const failure = await draft.add(typed);
-    if (!failure) return;
-    setName((current) => current || typed);
-    setError(failure);
-  }
+  const { error, errorId, input } = useAddLine(draft.add);
 
   return (
     <div
       data-slot="option-add"
       className={cn("relative flex min-h-option-row flex-col justify-center pr-option-row-x", draft.colored ? "pl-option-add-colored-x" : "pl-option-add-x")}
-      data-editing={name ? "" : undefined}
+      data-editing={input.value ? "" : undefined}
     >
       <span className="absolute top-0 left-option-row-x flex h-option-row items-center text-muted-foreground">
         <CardRowLead>
@@ -318,24 +285,18 @@ function AddOption({ draft, label }: { draft: OptionListDraft; label: string }) 
       <div data-slot="inline-field">
         <LineInput
           {...nativeInput.text}
-          enterKeyHint="enter"
+          {...input}
           name={inputName(draft.definition.slug, "new-option")}
           aria-label={label}
           placeholder={label}
-          value={name}
           disabled={!draft.list.data}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
           className="max-w-option-add"
-          onChange={(event) => {
-            setName(event.target.value);
-            setError(null);
-          }}
-          onKeyDown={onKeyDown}
         />
       </div>
       {error && (
-        <ErrorText id={errorId} className="pb-option-add-y">{error}</ErrorText>
+        <ErrorText id={errorId} className="pb-option-add-y">
+          {error}
+        </ErrorText>
       )}
     </div>
   );

@@ -1,9 +1,9 @@
-import { applicationType, contactType, copy, defineEntityType, interactionType, noteType, organizationType } from "@nextrole/shared";
+import { applicationType, blockType, contactType, copy, defineEntityType, interactionType, noteType, organizationType } from "@nextrole/shared";
 import { RocketIcon } from "lucide-react";
 import { expect, test } from "vitest";
 import { entityNavItems } from "../entities/parts";
 import { appNav } from "../router";
-import { appCommands, type Command, commandsFor } from "./commands";
+import { appCommands, type Command, commandsFor, togglePrefix } from "./commands";
 import { chordParts } from "@/lib/chord";
 
 const goTo = copy.common.goTo;
@@ -13,6 +13,7 @@ test("every Workspace page and every entity list has a key", () => {
 
   expect(Object.fromEntries(keyed)).toEqual({
     [goTo(copy.app.nav.dashboard)]: "d",
+    [goTo(copy.app.nav.planner)]: "e",
     [goTo(copy.app.nav.calendar)]: "w",
     [goTo(copy.app.nav.pipeline)]: "p",
     [goTo(copy.app.nav.docs)]: "f",
@@ -57,6 +58,13 @@ test("a type added to the registry gets a New row and a Go To row", () => {
   expect(commands.find((command) => command.label === goTo("Ventures"))).toMatchObject({ chord: { key: "v" }, run: { to: "/ventures" } });
 });
 
+test("a type with its own pages gets no New row, so Blocks are made only on the Calendar", () => {
+  const ids = appCommands(appNav()).map((command) => command.id);
+
+  expect(ids).not.toContain(`new:${blockType.slug}`);
+  expect(ids).toContain(`new:${noteType.slug}`);
+});
+
 test("every section has its own row, the one a page lands on too", () => {
   const labels = appCommands(appNav()).map((command) => command.label);
   const inPage = (page: string, section: string) => goTo(copy.common.sectionOf(page, section));
@@ -64,6 +72,7 @@ test("every section has its own row, the one a page lands on too", () => {
   expect(labels).toContain(inPage(copy.app.nav.settings, copy.app.settings.notifications.title));
   expect(labels).toContain(inPage(copy.app.nav.fields, copy.optionLists.sections.lists));
   expect(labels).toContain(inPage(copy.app.nav.settings, copy.app.settings.general));
+  expect(labels).toContain(inPage(copy.app.nav.settings, copy.app.settings.calendar.title));
   expect(labels).toContain(inPage(copy.app.nav.fields, copy.optionLists.sections.fields));
 });
 
@@ -75,4 +84,12 @@ test("New Interaction fills in the Contact, Application or Organization it start
   expect(run.from?.({ type: "applications", id: "a1" })).toEqual({ applications: "a1" });
   expect(run.from?.({ type: "organizations", id: "o1" })).toEqual({ organizations: "o1" });
   expect(run.from?.({ type: "notes", id: "n1" })).toBeUndefined();
+});
+
+test("a prefix goes in front of the text, swaps the one there, keeping the rest, and comes off when it is already there", () => {
+  const { goTo, actions } = copy.app.commands.prefixes;
+  expect(togglePrefix("hal", goTo)).toBe(`${goTo} hal`);
+  expect(togglePrefix("", goTo)).toBe(`${goTo} `);
+  expect(togglePrefix(`${actions}theme dark`, goTo)).toBe(`${goTo} theme dark`);
+  expect(togglePrefix(`  ${goTo.toUpperCase()} hal`, goTo)).toBe("hal");
 });

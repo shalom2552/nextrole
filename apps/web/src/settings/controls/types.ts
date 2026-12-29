@@ -6,6 +6,7 @@ export type OptionIcons = Readonly<Record<string, LucideIcon>>;
 export interface ControlProps<D extends SettingDefinition> {
   id: string;
   name: string;
+  label?: string;
   definition: D;
   value: SettingValue<D>;
   invalid: boolean;

@@ -2,7 +2,7 @@ import type { Written } from "../changes.js";
 import { copy, formatTime } from "../copy/index.js";
 import { readDate } from "../read-date.js";
 import type { NotificationFacts } from "./facts.js";
-import type { DeriveContext, NotificationDraft, NotificationKind, NotificationWords, Tallied, WordsContext } from "./kind.js";
+import type { DeriveContext, NotificationDraft, NotificationKind, NotificationTarget, NotificationWords, Tallied, WordsContext } from "./kind.js";
 import { type NotificationKindSlug, notificationKinds } from "./registry.js";
 
 type DerivedBy<Kind> = Kind extends NotificationKind<infer Slug, string, infer Facts> ? NotificationDraft<Facts> & { kind: Slug } : never;
@@ -44,11 +44,7 @@ const stateFor = (notification: Pick<NotificationDraft, "key" | "cause">, states
   return state && sameNotification(state, notification) ? state : undefined;
 };
 
-export function deriveNotifications(
-  facts: NotificationFacts,
-  context: DeriveContext,
-  states: readonly NotificationState[] = [],
-): { derived: DerivedNotification[]; next: string | null } {
+export function deriveNotifications(facts: NotificationFacts, context: DeriveContext, states: readonly NotificationState[] = []): { derived: DerivedNotification[]; next: string | null } {
   const derived: DerivedNotification[] = [];
   const shown: Tallied[] = [];
   const byKey = new Map(states.map((state) => [state.key, state]));
@@ -94,13 +90,16 @@ export function notificationWords(notification: DerivedNotification, context: Wo
   return kindOf(notification.kind)?.words(notification, context) ?? null;
 }
 
-export function notificationOpens(notification: DerivedNotification): { to: string } | null {
+export function notificationOpens(notification: DerivedNotification): NotificationTarget | null {
   return kindOf(notification.kind)?.opens(notification) ?? null;
 }
 
 export const momentWords = (at: string, today: string) => readDate(at, today, { near: { ...copy.common.when, today: formatTime(at) } });
 
+export function isDayOnlyNotification(notification: DerivedNotification): boolean {
+  return kindOf(notification.kind)?.dayOnly?.(notification) === true;
+}
+
 export function notificationWhen(notification: DerivedNotification, { today }: WordsContext): string {
-  const dayOnly = kindOf(notification.kind)?.dayOnly?.(notification);
-  return dayOnly ? readDate(notification.at, today) : momentWords(notification.at, today);
+  return isDayOnlyNotification(notification) ? readDate(notification.at, today) : momentWords(notification.at, today);
 }

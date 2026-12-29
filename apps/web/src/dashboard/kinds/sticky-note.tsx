@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, type FieldDefinition, isArchived, noteType, readNoteColor, type RichTextDoc, titleFieldOf, uuidOrNull } from "@nextrole/shared";
+import { copy, type EntityRecord, type FieldDefinition, isArchived, type NoteHeight, noteHeights, noteType, readNoteColor, type RichTextDoc, titleFieldOf, uuidOrNull } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
 import { StickyNoteIcon } from "lucide-react";
 import { type KeyboardEvent, type MouseEvent, type RefObject, useRef } from "react";
@@ -17,21 +17,15 @@ import { recordQuery } from "../../entities/api";
 import { checkEntityField, fieldCopyKey, useSaveEntityField } from "../../entities/EntityInlineField";
 import { sameFieldValue } from "../../entities/fields/kinds";
 import { recordPath } from "../../entities/paths";
-import { useMinuteClock } from "../../hooks/use-minute-clock";
-import { useToday } from "../../hooks/use-today";
-import { whenLine } from "../../notes/note-cards";
 import { NotePicker } from "../../notes/NotePicker";
-import { MarkDoneButton } from "../../notes/MarkDoneButton";
 import { usePalette } from "../../option-lists/api";
 import { usePaletteHex } from "../../option-lists/colors";
 import { ColorDot } from "../../option-lists/OptionBadge";
 import { NoColorMark, PaletteColors } from "../../option-lists/PalettePicker";
 import { SubViewHeader, SubViewItem, SubViews } from "../../lists/SubViews";
 import { useSetNoteColor } from "../../notes/note-color";
-import { markableNote } from "../../notes/use-mark-done";
-import { WhenText } from "../../notes/WhenText";
-import { NoChoice } from "../WidgetOptionsMenu";
-import { defineWidgetKind, type WidgetBodyProps, type WidgetMenuProps } from "../kind";
+import { NoChoice, PickGroup } from "../WidgetOptionsMenu";
+import { defineWidgetKind, type WidgetBodyProps, type WidgetMenuProps, type WidgetPickOption } from "../kind";
 import { useKeepHeight } from "../landed";
 import { WidgetLoadingBox } from "../WidgetLoading";
 import { WidgetEmpty } from "../WidgetEmpty";
@@ -49,8 +43,13 @@ const titleField = titleFieldOf(noteType) as FieldDefinition;
 
 const bodyField = noteType.fields.find((field) => field.key === "body") as FieldDefinition;
 
+const heightKey = "height";
+
+const heightOption: WidgetPickOption<NoteHeight> = { label: words.height, choices: noteHeights.map((value) => ({ value, label: words.heights[value] })), default: "fit" };
+
 interface NoteOptions extends Record<string, unknown> {
   note: string | null;
+  height: NoteHeight;
 }
 
 function useShownNote(id: string | null) {
@@ -72,12 +71,12 @@ function focusFromBlank(event: MouseEvent<HTMLDivElement>, text: RefObject<RichT
   text.current.focusEnd();
 }
 
-function NoteBody({ title, options: { note }, openMenu }: WidgetBodyProps<NoteOptions>) {
+function NoteBody({ title, options: { note, height }, openMenu }: WidgetBodyProps<NoteOptions>) {
   const query = useShownNote(note);
   if (!query) return <NoteGone state={note === null ? words.noNote : words.gone} openMenu={openMenu} />;
   return (
     <Loaded query={query} title={words.loadError} loading={<NoteLoading />}>
-      {(record) => <NoteLanded record={record} label={title} />}
+      {(record) => <NoteLanded record={record} label={title} height={height} />}
     </Loaded>
   );
 }
@@ -96,12 +95,11 @@ function NoteGone({ state, openMenu }: Pick<WidgetBodyProps, "openMenu"> & { sta
   );
 }
 
-function NoteLanded({ record, label }: { record: EntityRecord; label: string }) {
+function NoteLanded({ record, label, height }: { record: EntityRecord; label: string; height: NoteHeight }) {
   const keep = useKeepHeight();
   return (
     <div ref={keep} className="flex flex-1 flex-col">
-      <NoteText key={record.id} record={record} label={label} />
-      <NoteWhen record={record} />
+      <NoteText key={record.id} record={record} label={label} height={height} />
     </div>
   );
 }
@@ -116,7 +114,7 @@ function NoteLoading() {
   );
 }
 
-function NoteText({ record, label }: { record: EntityRecord; label: string }) {
+function NoteText({ record, label, height }: { record: EntityRecord; label: string; height: NoteHeight }) {
   const save = useSaveEntityField(noteType, record.id);
   const text = useRef<RichTextEditorHandle>(null);
   return (
@@ -131,12 +129,7 @@ function NoteText({ record, label }: { record: EntityRecord; label: string }) {
     >
       {(control) => (
         // biome-ignore lint/a11y/noStaticElementInteractions: it hears Escape from the note's text box, and a press on its blank part moves focus into that box, which keys already reach.
-        <div
-          data-slot="sticky-note"
-          className="flex flex-1 cursor-text flex-col"
-          onKeyDown={leaveOnEscape}
-          onMouseDown={(event) => focusFromBlank(event, text)}
-        >
+        <div data-slot="sticky-note" data-height={height} className="flex flex-1 cursor-text flex-col" onKeyDown={leaveOnEscape} onMouseDown={(event) => focusFromBlank(event, text)}>
           <RichTextEditor
             ref={text}
             label={label}
@@ -148,26 +141,11 @@ function NoteText({ record, label }: { record: EntityRecord; label: string }) {
             capped
             className="flex-1"
             onChange={control.onChange}
+            onCommit={(next) => void control.commit(next)}
           />
         </div>
       )}
     </InlineField>
-  );
-}
-
-function NoteWhen({ record }: { record: EntityRecord }) {
-  const line = whenLine(record.values, useToday(), useMinuteClock());
-  const note = markableNote(record);
-  if (!line) return null;
-  return (
-    <div className="flex min-h-option-row items-center gap-buttons border-t px-card">
-      <WhenText line={line} className="flex-1" />
-      {note && (
-        <span data-slot="widget-row-actions" className="flex shrink-0 items-center">
-          <MarkDoneButton note={note} />
-        </span>
-      )}
-    </div>
   );
 }
 
@@ -189,7 +167,7 @@ function NoteTitle({ record, name }: { record: EntityRecord; name: string }) {
     <InlineField
       value={saved}
       equals={(a, b) => sameFieldValue(titleField, a, b)}
-      check={(next) => checkEntityField(noteType, titleField, next)}
+      check={(next) => (next.trim() === "" ? null : checkEntityField(noteType, titleField, next))}
       keepsFocus
       className="flex-1"
       onSave={(next) => (next.trim() === "" ? null : save(titleField, next))}
@@ -218,7 +196,8 @@ function OpenNote({ title, options: { note } }: WidgetBodyProps<NoteOptions>) {
   return <OpenButton title={title} words={words} to={recordPath(noteType, query.data.id)} where={noteType.labels.title.many} />;
 }
 
-function NoteMenu({ title, options: { note }, touch, close, openOption }: WidgetMenuProps<NoteOptions>) {
+function NoteMenu({ title, options, save, touch, close, openOption, cardItems }: WidgetMenuProps<NoteOptions>) {
+  const { note } = options;
   const shown = useShownNote(note);
   const record = shown?.data;
   const chosen = record ? <PickerItemName name={String(record.values[titleField.key] ?? "")} /> : shown === null ? <NoChoice value={note} /> : undefined;
@@ -227,16 +206,12 @@ function NoteMenu({ title, options: { note }, touch, close, openOption }: Widget
       touch={touch}
       returnTo="[cmdk-list]"
       list={(openView) => (
-        <PickerCommand>
+        <PickerCommand unlit>
           <PickerList label={copy.dashboard.settings(title)} touch={touch}>
-            <SubViewItem
-              id={noteRow}
-              label={noteType.labels.title.one}
-              value={chosen}
-              touch={touch}
-              onOpen={() => openOption("note")}
-            />
+            <SubViewItem id={noteRow} label={noteType.labels.title.one} value={chosen} touch={touch} onOpen={() => openOption("note")} />
             {record && <NoteColorItem record={record} touch={touch} onOpen={() => openView(colorView)} />}
+            <PickGroup name={heightKey} option={heightOption} options={options} onPick={(_, value) => void save({ height: value as NoteHeight })} />
+            {cardItems}
           </PickerList>
         </PickerCommand>
       )}
@@ -299,8 +274,10 @@ export default defineWidgetKind<NoteOptions>({
   words,
   width: 1,
   several: true,
+  rank: 6,
   options: {
     note: { title: words.choose, ask: true, Picker: NotePicker, read: uuidOrNull },
+    height: heightOption,
   },
   useTint,
   Heading: NoteHeading,

@@ -2,7 +2,7 @@ import { copy, type Dashboard, drawnLayout, dropCard } from "@nextrole/shared";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { edgeText, type Latest, type Say, type Tell, whereText } from "./board-move";
 import { type Arrow, drawnBoxes, drawnRows, keyPlaces } from "./target";
-import type { Slide } from "./use-flip";
+import type { Slide } from "../../components/use-flip";
 
 export interface KeyboardMove {
   lifted: string | null;
@@ -21,8 +21,7 @@ const grip = "[data-edit-control=move]";
 
 const arrows: Readonly<Record<string, Arrow>> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
 
-const cardOf = (target: EventTarget | null): string | undefined =>
-  target instanceof Element ? target.closest(grip)?.closest<HTMLElement>("[data-widget-id]")?.dataset.widgetId : undefined;
+const cardOf = (target: EventTarget | null): string | undefined => (target instanceof Element ? target.closest(grip)?.closest<HTMLElement>("[data-widget-id]")?.dataset.widgetId : undefined);
 
 export function useKeyboardMove(latest: RefObject<Latest>, board: RefObject<HTMLElement | null>, movable: boolean, slide: Slide, say: Say, tell: Tell): KeyboardMove {
   const [lifted, setLifted] = useState<string | null>(null);

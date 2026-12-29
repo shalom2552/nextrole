@@ -19,6 +19,8 @@ function kindText(field: FieldDefinition): string {
       return copy.fields.kindWith(copy.fields.types.list, listTitles[field.list] ?? field.list);
     case "relation":
       return copy.fields.kindWith(customFieldKindLabels.relation, entityTypeOf(field.target)?.labels.title.many ?? field.target);
+    case "recordLinks":
+      return customFieldKindLabels.relation;
     case "richText":
       return copy.fields.types.richText;
     case "salary":
@@ -36,5 +38,5 @@ function kindText(field: FieldDefinition): string {
 
 export function builtInTypeLabel(field: FieldDefinition): string {
   if (field.kind === "singleOption" || field.kind === "multiOption" || field.kind === "fixedOption") return customFieldKindLabels.list;
-  return field.kind === "relation" ? customFieldKindLabels.relation : builtInKindText(field);
+  return field.kind === "relation" || field.kind === "recordLinks" ? customFieldKindLabels.relation : builtInKindText(field);
 }

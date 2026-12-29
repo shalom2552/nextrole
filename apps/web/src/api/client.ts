@@ -1,4 +1,4 @@
-import { copy, type FieldErrors } from "@nextrole/shared";
+import { copy, type FieldErrors, timeZoneHeader } from "@nextrole/shared";
 
 export class ApiError extends Error {
   constructor(
@@ -57,7 +57,7 @@ export async function apiRequest<T>(path: string, { method = "GET", body, timeou
   try {
     const response = await answered(path, {
       method,
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      headers: body === undefined ? undefined : { "content-type": "application/json", [timeZoneHeader]: browserTimeZone() },
       body: file ?? json,
       keepalive,
       signal: timeout ? AbortSignal.timeout(requestTimeoutMs) : undefined,

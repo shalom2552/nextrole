@@ -17,7 +17,9 @@ export default defineWidgetKind({
   words,
   width: 1,
   several: false,
-  options: { show: showOption(words.shown) },
+  rank: 8,
+  hidesWhenEmpty: true,
+  options: { show: showOption },
   Body: function FollowUpsDue({ options: { show } }) {
     const { mutateAsync: setFollowUp } = useWaitingFollowUp("followUpDue");
     return (

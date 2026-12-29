@@ -1,4 +1,4 @@
-import { copy, type NoticeState } from "@nextrole/shared";
+import { copy } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import { linkingAll, useLogInteraction, useWaitingFollowUp } from "../interactions/api";
 import { DayMenu } from "./DayMenu";
@@ -14,15 +14,15 @@ interface ThreadWords {
 }
 
 interface ThreadRowsProps {
-  state: Exclude<NoticeState, "followUpDue">;
   show: number;
   words: ThreadWords;
   when: (at: string, today: string) => string;
   logIcon: LucideIcon;
 }
 
-export function ThreadRows({ state, show, words, when, logIcon }: ThreadRowsProps) {
+export function ThreadRows({ show, words, when, logIcon }: ThreadRowsProps) {
   const { mutateAsync: log } = useLogInteraction();
+  const state = "quiet";
   const { mutateAsync: setFollowUp } = useWaitingFollowUp(state);
   return (
     <WaitingRows

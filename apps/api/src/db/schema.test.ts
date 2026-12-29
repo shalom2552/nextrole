@@ -12,7 +12,10 @@ test("every foreign key column leads an index, so finding or deleting what point
     .filter((value): value is PgTable => is(value, PgTable))
     .flatMap((table) => {
       const { name, foreignKeys, indexes } = getTableConfig(table);
-      const leading = indexes.map((index) => index.config.columns[0]).filter((column) => !is(column, SQL)).map((column) => (column as PgColumn).name);
+      const leading = indexes
+        .map((index) => index.config.columns[0])
+        .filter((column) => !is(column, SQL))
+        .map((column) => (column as PgColumn).name);
       return foreignKeys
         .map((foreignKey) => foreignKey.reference().columns)
         .filter((columns) => columns.length === 1 && !leading.includes((columns[0] as PgColumn).name))

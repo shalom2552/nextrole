@@ -22,7 +22,7 @@ Empty app, dev environment, persistent data, tailnet access. Proves the stack an
 
 ## Phase 1 — CRM core
 
-Foundations first (registry, undo, settings, Option lists, notes, custom fields), then Organizations, Contacts, Applications, Stages, Sources, Interactions, Pipeline, Waiting/Quiet, Notifications, customizable Dashboard, Profile, Archive. The daily driver.
+Foundations first (registry, undo, settings, Option lists, notes, custom fields), then Organizations, Contacts, Applications, Stages, Sources, Interactions, Pipeline, Quiet, Notifications, customizable Dashboard, Profile, Archive. The daily driver.
 
 - [x] #9 Phase 1 data model
 - [x] #60 Entity-type registry and shared package
@@ -73,31 +73,40 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 
 ## Phase 2 — Calendar
 
-Routine, Blocks, Targets, Tasks on one editable Calendar (Day, Week, Month), the Planner for the week, calendar export and Google busy times. Run the day and the week from inside the app. Ordered so each step is usable: the day first, then the repeating week, then planning it, then extras.
+Blocks and the Routine, Tasks and Goals on one editable Calendar (Day, Week, Month), Dashboard Widgets for today, Tasks and Goals, and busy times from another calendar. Run the day and the week from inside the app. Ordered so each step is usable: the day first, then Tasks, then the repeating week, then Goals, then extras.
 
-- [ ] #27 Phase 2 data model
-- [ ] #107 Dated fields in the registry
-- [ ] #106 Settings: Calendar
-- [ ] #29 Calendar page with Week view and Blocks
-- [ ] #30 Calendar Day view
-- [ ] #33 Tasks
-- [ ] #37 Today Widget
-- [ ] #109 Tasks Widget
-- [ ] #38 Mobile quick capture: tick a Block or Task
-- [ ] #31 Routine
-- [ ] #34 Recurring Tasks
-- [ ] #35 Targets with manual counter
-- [ ] #36 Targets auto-counted from activity
-- [ ] #110 Weekly Targets Widget
-- [ ] #77 Planner: week plan
-- [ ] #111 Week Goals Widget
-- [ ] #78 Planner: last-week review
-- [ ] #108 Calendar Month view
-- [ ] #28 Generic entity links
-- [ ] #32 Block notes, and links on Blocks and Tasks
-- [ ] #48 Calendar view type
-- [ ] #79 Calendar export and subscribe feed
-- [ ] #80 Google Calendar busy times
+- [x] #27 Phase 2 data model
+- [x] #107 Dated fields in the registry
+- [x] #29 Calendar page with Week view and Blocks
+- [x] #114 Archive tabs swipe like Settings
+- [x] #33 Tasks
+- [x] #37 Today Widget
+- [x] #109 Tasks Widget
+- [x] #30 Calendar Day view
+- [x] #31 Repeating Blocks
+- [x] #34 Recurring Tasks
+- [x] #115 Calendar List view
+- [x] #117 Smaller first load: split the web bundle
+- [x] #35 Goals
+- [x] #116 Goals counted by hand
+- [x] #110 Goals Widget
+- [x] #77 Planner: the week's Routine
+- [x] #112 Focus on Applications (not planned)
+- [x] #32 Block notes
+- [x] #120 Task Status: one editable list, in step with the tick
+- [x] #108 Calendar Month view
+- [x] #121 Notifications on the phone and in the browser
+- [x] #48 Calendar view type
+- [x] #80 Busy times from another calendar
+- [x] #118 Note page as a document, with markdown in and out
+- [x] #119 Lighter screens: measure drawing speed, then fix what is slow
+- [x] #122 Edit records from the table
+- [x] #106 Settings: Calendar (in #29)
+- [x] #38 Mobile quick capture: tick a Block or Task (in #109)
+- [x] #36 Targets auto-counted from activity (in #35)
+- [x] #111 Week Goals Widget (in #110)
+- [x] #78 Planner: last-week review (not planned)
+- [x] #28 Generic entity links (in #27)
 
 ## Phase 3 — Docs
 
@@ -147,11 +156,17 @@ Know what works: weekly output, pipeline conversion, response rates.
 Touch gestures on the phone, a first run that guides an empty workspace, and a public demo.
 
 - [ ] #84 Touch drag and long-press menus
+- [ ] #125 Several saved Dashboards
 - [ ] #85 Onboarding and empty states
 - [ ] #86 Fill a new Application from a job URL
 - [ ] #103 Help page and an API reference for agents
 - [x] #91 Serve the built app by default, dev server on its own command
 - [ ] #105 Run the app without Tailscale
+- [ ] #79 Calendar export and subscribe feed
 - [ ] #89 Static demo on GitHub Pages
 - [ ] #104 Language setting, Hebrew and right-to-left layout
 - [ ] #102 Lists answered by the server, for very many records (optional)
+- [ ] #113 Clean up before release: remove what only development needed
+- [ ] #123 Backups and restore in Settings
+- [ ] #126 Rethink and redesign Settings
+- [ ] #124 Updates that keep the data

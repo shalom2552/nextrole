@@ -58,6 +58,10 @@ export function isDefaultCardFields(cardFields: readonly string[] | null, setup:
 }
 
 export function toggleCardField(cardFields: readonly string[] | null, setup: CardSetup, key: string): readonly string[] | null {
-  const ordered = toggleKey(shownCardFields(cardFields, setup), setup.choices.map((field) => field.key), key);
+  const ordered = toggleKey(
+    shownCardFields(cardFields, setup),
+    setup.choices.map((field) => field.key),
+    key,
+  );
   return isDefaultCardFields(ordered, setup) ? null : ordered;
 }

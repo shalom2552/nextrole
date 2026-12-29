@@ -1,4 +1,5 @@
 import type {
+  DoneSync,
   EntityRecord,
   EntityReferences,
   EntitySlug,
@@ -15,6 +16,7 @@ import type {
 import {
   copy,
   emptyFieldValue,
+  endBeforeStartErrors,
   hasStartingValue,
   idsOf,
   initialListOf,
@@ -24,6 +26,7 @@ import {
   linkRuleErrors,
   mentionTargets,
   parseFieldValue,
+  readRecordLinks,
   recordIdentity,
   relatedRecord,
   resolveEntityType,
@@ -32,13 +35,14 @@ import {
   titleFieldOf,
 } from "@nextrole/shared";
 import { and, asc, count, desc, eq, inArray, isNotNull, type SQL, sql } from "drizzle-orm";
+import { getTableConfig } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
-import { merged } from "../custom-fields/values-sql.js";
+import { emptiedWhere, merged } from "../custom-fields/values-sql.js";
 import { anyOf, type References } from "../db/references.js";
 import { inBatches, rowParameters } from "../db/batches.js";
 import { compareKeys, inIdOrder } from "../db/lock-order.js";
-import { updateChangedMany } from "../db/update.js";
-import { Refusal } from "../errors.js";
+import { updateChangedMany, updateChangedRows } from "../db/update.js";
+import { Refusal, refusingViolations, type Violations } from "../errors.js";
 import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js";
 import { currentMentions } from "../mentions/labels.js";
 import { mentions } from "../mentions/table.js";
@@ -49,7 +53,7 @@ import type { HeldTargets, Relations } from "./relations.js";
 import type { ComputedRead, Dependent, EntityRegistration, SharedRead } from "./registration.js";
 import { createSubtitles } from "./subtitles.js";
 import { type GoingTargets, type Sweep, sweepConditions } from "./sweeps.js";
-import { live, type OptionLinkTable } from "./table.js";
+import { live, type OptionLinkTable, seriesIndexName } from "./table.js";
 
 export const noSuchRecord = (type: EntityType) => copy.server.records.noRecordError(type.labels);
 
@@ -85,9 +89,9 @@ export interface EntityStore {
   getMany: (db: JournalReader, ids: readonly string[], customFields?: readonly ResolvedField[]) => Promise<EntityRecord[]>;
   listWhere: (db: JournalReader, where: SQL) => Promise<EntityRecord[]>;
   related: (db: JournalReader, ids: readonly string[]) => Promise<Map<string, RelatedRecord>>;
-  create: (tx: JournalTx, values: EntityValues) => Promise<EntityRecord>;
-  update: (tx: JournalTx, id: string, values: EntityValues) => Promise<EntityRecord>;
-  updateMany: (tx: JournalTx, ids: readonly string[], values: EntityValues) => Promise<EntityRecord[]>;
+  create: (tx: JournalTx, values: EntityValues, timeZone?: string) => Promise<EntityRecord>;
+  update: (tx: JournalTx, id: string, values: EntityValues, timeZone?: string) => Promise<EntityRecord>;
+  updateMany: (tx: JournalTx, ids: readonly string[], values: EntityValues, timeZone?: string) => Promise<EntityRecord[]>;
   remove: (tx: JournalTx, ids: readonly string[]) => Promise<string[]>;
   archive: (tx: JournalTx, ids: readonly string[], archived: boolean) => Promise<EntityRecord[]>;
   references: (db: JournalDb, ids: readonly string[]) => Promise<EntityReferences>;
@@ -104,6 +108,27 @@ interface CustomValues {
 
 export type AfterWrite = (tx: JournalTx, records: readonly EntityRecord[], values: EntityValues, mode: EntityWriteMode) => Promise<void>;
 
+export type BeforeWrite = (
+  tx: JournalTx,
+  ids: readonly string[],
+  values: EntityValues,
+  rows?: ReadonlyMap<string, EntityValues>,
+) => Promise<((records: readonly EntityRecord[]) => Promise<void>) | undefined>;
+
+export interface Rolled {
+  values: EntityValues;
+  rows: ReadonlyMap<string, EntityValues>;
+}
+
+export type SyncedDone = DoneSync & { roll?: (tx: JournalTx, ids: readonly string[]) => Promise<Rolled | null> };
+
+export interface WriteContext {
+  resolved: () => Promise<ResolvedEntityType>;
+  timeZone?: string;
+}
+
+export type SyncDone = (tx: JournalTx, values: EntityValues, mode: EntityWriteMode, context: WriteContext) => Promise<SyncedDone | null>;
+
 interface StoreContext extends ListsContext {
   references: References;
   relations: Relations;
@@ -112,6 +137,8 @@ interface StoreContext extends ListsContext {
   now: () => Date;
   settings: (db: JournalReader) => Promise<Settings>;
   afterWrite?: AfterWrite;
+  beforeWrite?: BeforeWrite;
+  syncDone?: SyncDone;
 }
 
 interface SideTable extends LinkSide {
@@ -119,19 +146,19 @@ interface SideTable extends LinkSide {
   options?: ReturnType<typeof builtInOptions>;
 }
 
-export function createEntityStore(
-  registration: EntityRegistration,
-  { lists, references, relations, dependents, sweeps, now, settings, afterWrite }: StoreContext,
-): EntityStore {
+export function createEntityStore(registration: EntityRegistration, { lists, references, relations, dependents, sweeps, now, settings, afterWrite, beforeWrite, syncDone }: StoreContext): EntityStore {
   const { type, table, optionLinks } = registration;
   const columnFields = type.fields.filter(hasColumn);
   const linkFields = type.fields.filter((field): field is FieldOfKind<"multiOption"> => field.kind === "multiOption");
   const richTextFields = type.fields.filter((field) => field.kind === "richText");
   const relationFields = type.fields.filter((field): field is FieldOfKind<"relation"> => field.kind === "relation");
   const severalRelations = relationFields.filter((field) => field.several);
+  const recordLinkFields = type.fields.filter((field) => field.kind === "recordLinks");
   const builtInKeys = new Set(type.fields.map((field) => field.key));
   const derived = Object.entries(type.derived ?? {}).flatMap(([key, derive]) => (derive ? [{ key, derive }] : []));
   const computedTitle = titleFieldOf(type)?.computed === true;
+  const timeKeys = type.fields.filter((field) => field.role === "start" || field.role === "end").map((field) => field.key);
+  const violations: Violations = type.series ? { [seriesIndexName(getTableConfig(table).name, type.series)]: new Refusal(409, copy.server.records.seriesDayTaken(type.labels)) } : {};
   const readers = type.fields.flatMap((field) => {
     const read = registration.computed?.[field.key];
     if (field.computed && !read && !type.derived?.[field.key]) throw new Error(`${type.slug}.${field.key} is computed by nothing`);
@@ -173,6 +200,9 @@ export function createEntityStore(
       for (const id of ids) (byRecord.get(id) as Row)[field.key] = [];
       for (const row of rows) ((byRecord.get(row.recordId as string) as Row)[field.key] as string[]).push(row.otherId as string);
     }
+    if (recordLinkFields.length === 0) return byRecord;
+    const held = await relations.links.read(db, ids);
+    for (const id of ids) for (const field of recordLinkFields) (byRecord.get(id) as Row)[field.key] = held.get(id)?.[field.key] ?? [];
     return byRecord;
   }
 
@@ -262,12 +292,15 @@ export function createEntityStore(
 
   async function attachRelated(db: JournalReader, records: EntityRecord[], custom: readonly ResolvedField[]) {
     const fields = [...relationFields, ...custom.filter((field): field is ResolvedField & FieldOfKind<"relation"> => field.kind === "relation")];
-    if (fields.length === 0) return;
-    const named = new Map<string, RelatedRecord>();
-    for (const target of new Set(fields.map((field) => field.target))) {
-      const wanted = fields.filter((field) => field.target === target).flatMap((field) => records.flatMap((record) => idsOf(record.values[field.key])));
-      for (const [id, found] of await relations.related(db, target as EntitySlug, [...new Set(wanted)])) named.set(id, found);
+    if (fields.length === 0 && recordLinkFields.length === 0) return;
+    const wanted = new Map<string, Set<string>>();
+    const want = (target: string, ids: readonly string[]) => wanted.set(target, new Set([...(wanted.get(target) ?? []), ...ids]));
+    for (const record of records) {
+      for (const field of fields) want(field.target, idsOf(record.values[field.key]));
+      for (const field of recordLinkFields) for (const link of readRecordLinks(record.values[field.key])) want(link.type, [link.id]);
     }
+    const named = new Map<string, RelatedRecord>();
+    for (const [target, ids] of wanted) for (const [id, found] of await relations.related(db, target as EntitySlug, [...ids])) named.set(id, found);
     const rank = new Map([...named.keys()].map((id, index) => [id, index]));
     const byName = (a: string, b: string) => (rank.get(a) as number) - (rank.get(b) as number);
     for (const record of records) {
@@ -276,6 +309,11 @@ export function createEntityStore(
         const known = idsOf(record.values[field.key]).filter((id) => named.has(id));
         for (const id of known) related[id] = named.get(id) as RelatedRecord;
         record.values[field.key] = !field.several ? (known[0] ?? null) : severalRelations.includes(field) ? known.toSorted(byName) : known;
+      }
+      for (const field of recordLinkFields) {
+        const known = readRecordLinks(record.values[field.key]).filter((link) => named.has(link.id));
+        for (const link of known) related[link.id] = named.get(link.id) as RelatedRecord;
+        record.values[field.key] = known;
       }
       if (Object.keys(related).length > 0) record.related = related;
     }
@@ -302,10 +340,10 @@ export function createEntityStore(
     }
   }
 
-  async function customValues(tx: JournalTx, values: EntityValues): Promise<CustomValues | null> {
+  async function customValues(values: EntityValues, resolved: () => Promise<ResolvedEntityType>): Promise<CustomValues | null> {
     const named = Object.keys(values).filter((key) => !builtInKeys.has(key));
     if (named.length === 0) return null;
-    const fields = customOf(await resolve(tx, true));
+    const fields = customOf(await resolved());
     const set: Row = {};
     const cleared: string[] = [];
     const targets: HeldTargets[] = [];
@@ -326,8 +364,8 @@ export function createEntityStore(
     return { set, cleared, targets, fields };
   }
 
-  async function holdBeforeRow(tx: JournalTx, values: EntityValues): Promise<CustomValues | null> {
-    const custom = await customValues(tx, values);
+  async function holdBeforeRow(tx: JournalTx, values: EntityValues, resolved: () => Promise<ResolvedEntityType>): Promise<CustomValues | null> {
+    const custom = await customValues(values, resolved);
     const pickedCustom = custom?.fields.filter((field) => Object.hasOwn(custom.set, field.key)) ?? [];
     if (!(await holdPickedOptions(tx, lists, [...type.fields, ...pickedCustom], { ...values, ...custom?.set }))) throw new OptionGone();
     const builtIn = relationFields.flatMap((field) => {
@@ -335,7 +373,8 @@ export function createEntityStore(
       const ids = idsOf(values[field.key]);
       return ids.length > 0 ? [{ target: field.target as EntitySlug, ids }] : [];
     });
-    if (!(await relations.hold(tx, [...builtIn, ...(custom?.targets ?? [])]))) throw new RelationGone();
+    const linked = recordLinkFields.flatMap((field) => (Object.hasOwn(values, field.key) ? readRecordLinks(values[field.key]).map((link) => ({ target: link.type, ids: [link.id] })) : []));
+    if (!(await relations.hold(tx, [...builtIn, ...linked, ...(custom?.targets ?? [])]))) throw new RelationGone();
     return custom;
   }
 
@@ -354,10 +393,7 @@ export function createEntityStore(
   }
 
   function columnValues(values: EntityValues): Row {
-    return Object.assign(
-      {},
-      ...columnFields.filter((field) => Object.hasOwn(values, field.key)).map((field) => kindPart(field).write(field, values[field.key])),
-    );
+    return Object.assign({}, ...columnFields.filter((field) => Object.hasOwn(values, field.key)).map((field) => kindPart(field).write(field, values[field.key])));
   }
 
   async function writeLinks(tx: JournalTx, ids: readonly string[], values: EntityValues): Promise<Set<string>> {
@@ -365,6 +401,12 @@ export function createEntityStore(
     for (const side of sideTables) {
       if (!Object.hasOwn(values, side.field.key)) continue;
       for (const recordId of await writeLinkRows(tx, side, ids, idsOf(values[side.field.key]))) changed.add(recordId);
+    }
+    for (const field of recordLinkFields) {
+      if (!Object.hasOwn(values, field.key)) continue;
+      const links = readRecordLinks(values[field.key]);
+      if (links.some((link) => ids.includes(link.id))) throw new Refusal(400, copy.server.links.selfLinkError(type.labels), { [field.key]: copy.server.links.selfLinkError(type.labels) });
+      for (const recordId of await relations.links.write(tx, type.slug, ids, field.key, links)) changed.add(recordId);
     }
     return changed;
   }
@@ -413,15 +455,49 @@ export function createEntityStore(
     });
   }
 
-  async function updateMany(tx: JournalTx, ids: readonly string[], values: EntityValues): Promise<EntityRecord[]> {
-    const custom = await holdBeforeRow(tx, values);
+  function resolvedOnce(tx: JournalTx): () => Promise<ResolvedEntityType> {
+    let resolving: Promise<ResolvedEntityType> | undefined;
+    return () => {
+      resolving ??= resolve(tx, true);
+      return resolving;
+    };
+  }
+
+  function customWrite(custom: CustomValues | null, emptied: DoneSync["emptied"]): SQL | undefined {
+    const next = custom ? merged(custom.set, custom.cleared) : undefined;
+    if (!emptied) return next;
+    return emptiedWhere(emptied.key, emptied.option, next ?? sql`custom`);
+  }
+
+  const writeRows = (tx: JournalTx, ids: readonly string[], values: EntityValues, custom: SQL | undefined) =>
+    refusingViolations(violations, () => updateChangedMany(tx, table, ids, { ...columnValues(values), ...(custom && { custom }) }));
+
+  async function writeRolled(tx: JournalTx, { values, rows }: Rolled, resolved: () => Promise<ResolvedEntityType>): Promise<string[]> {
+    const ids = [...rows.keys()];
+    const custom = await customValues(values, resolved);
+    const common = await writeRows(tx, ids, values, customWrite(custom, undefined));
+    const own = await updateChangedRows(
+      tx,
+      table,
+      ids.map((id) => ({ id, values: columnValues(rows.get(id) ?? {}) })),
+    );
+    return [...common, ...own];
+  }
+
+  async function updateMany(tx: JournalTx, ids: readonly string[], given: EntityValues, timeZone?: string): Promise<EntityRecord[]> {
+    const resolved = resolvedOnce(tx);
+    const sync = (await syncDone?.(tx, given, "update", { resolved, timeZone })) ?? null;
+    const values = sync?.values ?? given;
+    const custom = await holdBeforeRow(tx, values, resolved);
     const sorted = [...new Set(ids)].toSorted(compareKeys);
-    const written = new Set(await updateChangedMany(tx, table, sorted, { ...columnValues(values), ...(custom && { custom: merged(custom.set, custom.cleared) }) }));
+    const rolled = (await sync?.roll?.(tx, sorted)) ?? null;
+    const rows = rolled && new Map([...rolled.rows].map(([id, own]) => [id, { ...rolled.values, ...own }]));
+    const follow = await beforeWrite?.(tx, sorted, values, rows ?? undefined);
+    const plain = rolled ? sorted.filter((id) => !rolled.rows.has(id)) : sorted;
+    const written = new Set([...(await writeRows(tx, plain, values, customWrite(custom, sync?.emptied))), ...(rolled ? await writeRolled(tx, rolled, resolved) : [])]);
     const unwritten = sorted.filter((id) => !written.has(id));
     const unchanged = new Set(
-      (
-        await inBatches(unwritten, 1, (batch) => tx.select({ id: table.id }).from(table).where(inArray(table.id, batch)).orderBy(asc(table.id)).for("no key update"))
-      ).map((row) => row.id as string),
+      (await inBatches(unwritten, 1, (batch) => tx.select({ id: table.id }).from(table).where(inArray(table.id, batch)).orderBy(asc(table.id)).for("no key update"))).map((row) => row.id as string),
     );
     const held = sorted.filter((id) => written.has(id) || unchanged.has(id));
     if (held.length === 0) return [];
@@ -434,10 +510,44 @@ export function createEntityStore(
     });
     const records = await writtenRecords(tx, held, custom?.fields);
     refuseUnlinked(records, values);
+    refuseBackwards(records, values);
     await writeMentions(tx, records, values);
     await afterWrite?.(tx, records, values, "update");
+    await follow?.(records);
     await readComputed(tx, records);
     return records;
+  }
+
+  async function insert(tx: JournalTx, given: EntityValues, timeZone?: string): Promise<EntityRecord> {
+    const resolved = resolvedOnce(tx);
+    const values = await withInitial(tx, (await syncDone?.(tx, given, "create", { resolved, timeZone }))?.values ?? given);
+    const custom = await holdBeforeRow(tx, values, resolved);
+    const follow = await beforeWrite?.(tx, [], values);
+    const written = { ...columnValues(values), ...(custom && { custom: custom.set }) };
+    const [row] = (await refusingViolations(violations, () =>
+      tx
+        .insert(table)
+        .values(written as never)
+        .returning(),
+    )) as Row[];
+    const id = (row as Row).id as string;
+    await writeLinks(tx, [id], values);
+    const records = await writtenRecords(tx, [id], custom?.fields);
+    refuseBackwards(records, values);
+    await writeMentions(tx, records, values);
+    await afterWrite?.(tx, records, values, "create");
+    await follow?.(records);
+    await readComputed(tx, records);
+    return records[0] as EntityRecord;
+  }
+
+  function refuseBackwards(records: readonly EntityRecord[], values: EntityValues) {
+    if (!timeKeys.some((key) => Object.hasOwn(values, key))) return;
+    for (const record of records) {
+      const errors = endBeforeStartErrors(type, record.values);
+      const [message] = Object.values(errors);
+      if (message) throw new Refusal(400, message, errors);
+    }
   }
 
   function refuseUnlinked(records: readonly EntityRecord[], values: EntityValues) {
@@ -461,7 +571,11 @@ export function createEntityStore(
     },
 
     async listWhere(db, where) {
-      const rows = (await db.select().from(table).where(where).orderBy(...listOrder())) as Row[];
+      const rows = (await db
+        .select()
+        .from(table)
+        .where(where)
+        .orderBy(...listOrder())) as Row[];
       return toRecords(db, rows);
     },
 
@@ -479,24 +593,10 @@ export function createEntityStore(
       return toRecords(db, rows, customFields);
     },
 
-    async create(tx, given) {
-      const values = await withInitial(tx, given);
-      const custom = await holdBeforeRow(tx, values);
-      const [row] = (await tx
-        .insert(table)
-        .values({ ...columnValues(values), ...(custom && { custom: custom.set }) } as never)
-        .returning()) as Row[];
-      const id = (row as Row).id as string;
-      await writeLinks(tx, [id], values);
-      const records = await writtenRecords(tx, [id], custom?.fields);
-      await writeMentions(tx, records, values);
-      await afterWrite?.(tx, records, values, "create");
-      await readComputed(tx, records);
-      return records[0] as EntityRecord;
-    },
+    create: (tx, given, timeZone) => insert(tx, given, timeZone),
 
-    async update(tx, id, values) {
-      const [record] = await updateMany(tx, [id], values);
+    async update(tx, id, values, timeZone) {
+      const [record] = await updateMany(tx, [id], values, timeZone);
       if (!record) throw new RecordGone(noSuchRecord(type));
       return record;
     },
@@ -511,9 +611,14 @@ export function createEntityStore(
       if ([pointing, ...dependentPointing].some((fields) => fields.length > 0)) {
         await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('relation_strip'))`);
       }
-      const held = (await tx.select({ id: table.id }).from(table).where(inArray(table.id, [...ids])).orderBy(asc(table.id)).for("update")).map(
-        (row) => row.id as string,
-      );
+      const held = (
+        await tx
+          .select({ id: table.id })
+          .from(table)
+          .where(inArray(table.id, [...ids]))
+          .orderBy(asc(table.id))
+          .for("update")
+      ).map((row) => row.id as string);
       if (held.length === 0) return [];
       const going: string[][] = [];
       for (const { registration: dependent, column } of dependents) {
@@ -538,10 +643,17 @@ export function createEntityStore(
       await tx.delete(table).where(inArray(table.id, held));
       const swept: string[][] = [];
       for (const { table: records, linkedNowhere, ids: candidates } of linked) {
-        const rows = await inBatches(candidates, 1, (batch) => tx.delete(records).where(and(inArray(records.id, batch), linkedNowhere)).returning({ id: records.id }));
+        const rows = await inBatches(candidates, 1, (batch) =>
+          tx
+            .delete(records)
+            .where(and(inArray(records.id, batch), linkedNowhere))
+            .returning({ id: records.id }),
+        );
         swept.push(rows.map((row) => row.id as string));
       }
-      await tx.delete(mentions).where(inIdOrder(mentions, inArray(mentions.fromId, [...held, ...going.flat(), ...swept.flat()]), "update"));
+      const gone = [...held, ...going.flat(), ...swept.flat()];
+      await tx.delete(mentions).where(inIdOrder(mentions, inArray(mentions.fromId, gone), "update"));
+      await relations.links.drop(tx, gone);
       await relations.strip(tx, pointing, held);
       for (const [index, fields] of dependentPointing.entries()) await relations.strip(tx, fields, going[index] ?? []);
       return held;
@@ -567,7 +679,10 @@ export function createEntityStore(
     async references(db, ids) {
       const deleted: EntityReferences["deleted"] = [];
       for (const { registration: dependent, column } of dependents) {
-        const [row] = await db.select({ count: count() }).from(dependent.table).where(inArray(column, [...ids]));
+        const [row] = await db
+          .select({ count: count() })
+          .from(dependent.table)
+          .where(inArray(column, [...ids]));
         if (row && row.count > 0) deleted.push({ type: dependent.type.slug as EntitySlug, count: row.count });
       }
       const going = dependents.map((dependent) => dependent.column);

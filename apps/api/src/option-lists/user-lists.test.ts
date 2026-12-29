@@ -23,8 +23,7 @@ beforeEach(async () => {
   });
 });
 
-const inject = (method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", url: string, payload?: object) =>
-  testApp.app.inject({ method, url, payload });
+const inject = (method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", url: string, payload?: object) => testApp.app.inject({ method, url, payload });
 
 const undo = (changeId: string) => inject("POST", `/api/changes/${changeId}/undo`);
 
@@ -149,10 +148,7 @@ test("deleting a list a field uses is refused and names the fields", async () =>
   const response = await inject("DELETE", `/api/option-lists/${modes.id}`);
   expect(response.statusCode).toBe(409);
   expect(response.json().message).toBe(
-    copy.server.optionLists.listInUseError("Modes", [
-      copy.server.optionLists.fieldOfType("Mode", copy.terms.organization),
-      copy.server.optionLists.fieldOfType("Work", copy.terms.contact),
-    ]),
+    copy.server.optionLists.listInUseError("Modes", [copy.server.optionLists.fieldOfType("Mode", copy.terms.organization), copy.server.optionLists.fieldOfType("Work", copy.terms.contact)]),
   );
 });
 

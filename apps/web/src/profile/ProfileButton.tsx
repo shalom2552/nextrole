@@ -24,11 +24,7 @@ export function ProfileButton({ allItems }: { allItems: readonly NavItem[] }) {
     <SidebarMenu className="border-t pt-nav-group-top">
       <SidebarMenuItem>
         <SidebarMenuButton asChild isActive={currentItem(allItems, pathname) === profileNavItem} tooltip={shown} className={buttonClasses}>
-          <Link
-            to={profileNavItem.path}
-            aria-label={name ? copy.app.nav.profileOf(name) : profileNavItem.label}
-            aria-describedby={headline ? headlineId : undefined}
-          >
+          <Link to={profileNavItem.path} aria-label={name ? copy.app.nav.profileOf(name) : profileNavItem.label} aria-describedby={headline ? headlineId : undefined}>
             {loading ? <Skeleton aria-hidden className="size-avatar shrink-0 rounded-full" /> : <Avatar name={name} icon={UserIcon} />}
             {!loading && (
               <span data-sidebar-fade className="flex min-w-0 flex-col group-data-[collapsible=icon]:opacity-0">

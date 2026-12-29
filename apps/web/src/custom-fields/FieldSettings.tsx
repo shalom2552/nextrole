@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { copy, customFieldSettingLabels, type CustomFieldDefinition } from "@nextrole/shared";
+import { canMarkDone, copy, customFieldSettingLabels, type CustomFieldDefinition, type OptionListDefinition } from "@nextrole/shared";
 import { numberBoxSize } from "../components/LineInput";
 import { NumberBox, parseNumber } from "../components/NumberBox";
 import { InlineField } from "../components/InlineField";
@@ -7,7 +7,8 @@ import { inputName, nativeInput } from "../components/native-input";
 import { SettingRow } from "../components/SettingRow";
 import { useDialogStack } from "../components/ResponsiveDialog";
 import { listEditView } from "../option-lists/ListEditView";
-import { useListDefinition } from "../option-lists/api";
+import { useListDefinition, useOptionList } from "../option-lists/api";
+import { OptionPicker } from "../option-lists/OptionPicker";
 import { LinksToRow } from "./KindFields";
 import { ListPicker } from "./ListPicker";
 import { SwitchRow } from "../components/SwitchRow";
@@ -99,6 +100,30 @@ function ListRows({ field, onSetting }: { field: CustomFieldDefinition & { kind:
         />
       </SettingRow>
       <SwitchRow label={customFieldSettingLabels.several} description={copy.fields.settingDescriptions.several} value={field.several} onSave={(several) => onSetting({ several })} />
+      {canMarkDone(field.entityType) && !field.several && <DoneRow field={field} definition={listDefinition} onSetting={onSetting} />}
     </>
+  );
+}
+
+function DoneRow({ field, definition, onSetting }: { field: CustomFieldDefinition & { kind: "list" }; definition: OptionListDefinition; onSetting: OnSetting }) {
+  const id = useId();
+  const descriptionId = `${id}-description`;
+  const options = useOptionList(definition);
+  const gone = options.data !== undefined && !options.data.some((option) => option.id === field.done);
+  return (
+    <SettingRow label={customFieldSettingLabels.done} htmlFor={id} description={copy.fields.settingDescriptions.done} descriptionId={descriptionId}>
+      <InlineField id={id} value={gone ? null : (field.done ?? null)} saveOn="change" onSave={(done) => onSetting({ done })}>
+        {(control) => (
+          <OptionPicker
+            definition={definition}
+            id={control.id}
+            label={customFieldSettingLabels.done}
+            describedBy={[descriptionId, control.describedBy].filter(Boolean).join(" ")}
+            value={control.value}
+            onChange={control.onChange}
+          />
+        )}
+      </InlineField>
+    </SettingRow>
   );
 }

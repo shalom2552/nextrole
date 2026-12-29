@@ -16,6 +16,8 @@ test("the default state sorts by title ascending and holds nothing else", () => 
     hiddenColumns: [],
     hideEmpty: false,
     cardFields: null,
+    calendarField: null,
+    calendarMode: "month",
     showArchived: false,
   });
 });
@@ -39,6 +41,8 @@ test("a full state reads back as itself", () => {
     hiddenColumns: [uuid(2), "~none"],
     hideEmpty: true,
     cardFields: ["location"],
+    calendarField: "occurredAt",
+    calendarMode: "week",
     showArchived: true,
   };
   expect(parseListState(state, organizationType)).toEqual({ ok: true, value: state });
@@ -60,14 +64,30 @@ test("search must be text and is made storable", () => {
   expect(listStateReaders.search(`a${String.fromCharCode(0)}b`)).toEqual({ ok: true, value: "ab" });
 });
 
-test("table and kanban are the view types; any other is refused", () => {
+test("table, kanban and calendar are the view types; any other is refused", () => {
   expect(listStateReaders.viewType("table")).toEqual({ ok: true, value: "table" });
   expect(listStateReaders.viewType("kanban")).toEqual({ ok: true, value: "kanban" });
-  expect(listStateReaders.viewType("calendar").ok).toBe(false);
+  expect(listStateReaders.viewType("calendar")).toEqual({ ok: true, value: "calendar" });
+  expect(listStateReaders.viewType("timeline").ok).toBe(false);
   expect(parseListState({ viewType: "kanban", group: "stage" }, applicationType)).toEqual({
     ok: true,
     value: { ...defaultListState(applicationType), viewType: "kanban", group: "stage" },
   });
+  expect(parseListState({ viewType: "calendar", calendarField: "followUp", calendarMode: "week" }, applicationType)).toEqual({
+    ok: true,
+    value: { ...defaultListState(applicationType), viewType: "calendar", calendarField: "followUp", calendarMode: "week" },
+  });
+});
+
+test("calendarField takes a field key or null, and calendarMode takes day, week or month", () => {
+  expect(listStateReaders.calendarField(null)).toEqual({ ok: true, value: null });
+  expect(listStateReaders.calendarField("occurredAt")).toEqual({ ok: true, value: "occurredAt" });
+  expect(listStateReaders.calendarField(4).ok).toBe(false);
+  expect(listStateReaders.calendarField("").ok).toBe(false);
+  expect(listStateReaders.calendarMode("day")).toEqual({ ok: true, value: "day" });
+  expect(listStateReaders.calendarMode("week")).toEqual({ ok: true, value: "week" });
+  expect(listStateReaders.calendarMode("month")).toEqual({ ok: true, value: "month" });
+  expect(listStateReaders.calendarMode("list").ok).toBe(false);
 });
 
 test("group and columns take a field key or empty", () => {
@@ -192,11 +212,11 @@ test("card fields take field keys, each once, or empty for the default set", () 
 });
 
 test("each list setting refuses with its own words", () => {
-  const words = (["columns", "hiddenColumns", "hideEmpty", "cardFields", "showArchived"] as const).map((key) => {
-    const read = listStateReaders[key]("x");
+  const words = (["columns", "hiddenColumns", "hideEmpty", "cardFields", "calendarField", "calendarMode", "showArchived"] as const).map((key) => {
+    const read = listStateReaders[key](4);
     return read.ok ? "" : read.message;
   });
-  expect(new Set(words).size).toBe(5);
+  expect(new Set(words).size).toBe(7);
 });
 
 test("a key list that is not a list and one with an entry that is not a key refuse with different words", () => {

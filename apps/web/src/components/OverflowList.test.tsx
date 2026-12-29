@@ -11,14 +11,7 @@ test.each([
 });
 
 test("before layout is known every item shows", () => {
-  render(
-    <OverflowList
-      items={["Employer", "Course", "Recruiter"]}
-      getKey={(item) => item}
-      renderItem={(item) => <span>{item}</span>}
-      renderMore={(hidden) => <span>+{hidden.length}</span>}
-    />,
-  );
+  render(<OverflowList items={["Employer", "Course", "Recruiter"]} getKey={(item) => item} renderItem={(item) => <span>{item}</span>} renderMore={(hidden) => <span>+{hidden.length}</span>} />);
 
   expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Employer", "Course", "Recruiter"]);
 });

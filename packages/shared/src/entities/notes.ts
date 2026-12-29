@@ -3,7 +3,7 @@ import { optionLists } from "../copy/option-lists.js";
 import { records } from "../copy/records.js";
 import { terms } from "../copy/terms.js";
 import { defineEntityType } from "../entity-types.js";
-import { readReminder } from "../fields/reminder.js";
+import { isRepeatingReminder, readReminder } from "../fields/reminder.js";
 import type { ReminderState } from "../fixed-lists.js";
 import { updatedKey } from "../lists/keys.js";
 
@@ -16,9 +16,9 @@ export const isDated = (values: Values): boolean => readReminder(values.reminder
 const open: ReminderState = "open";
 const done: ReminderState = "done";
 
-export const isRepeating = (values: Values): boolean => (readReminder(values.reminder)?.repeat ?? "never") !== "never";
+export const isRepeating = (values: Values): boolean => isRepeatingReminder(values.reminder);
 
-export const isDoneReminder = (values: Values): boolean => isDated(values) && !isRepeating(values) && values.state === done;
+export const isDoneReminder = (values: Values): boolean => isDated(values) && values.state === done;
 
 export const isPinned = (values: Values): boolean => values.pinned === true;
 
@@ -33,7 +33,7 @@ function implied(values: Values): Values {
 }
 
 function editLabel(written: Values, name: string, before: Values): string | undefined {
-  if (writesOnly(written, ["reminder", "state"]) && written.state === open) return words.markDone.done(name);
+  if (writesOnly(written, ["reminder", "state"])) return words.markDone.done(name);
   if (writesOnly(written, ["reminder"]) && written.reminder === null) return changes.removed(words.reminder, name);
   if (writesOnly(written, ["reminder"]) && !isDated(before)) return changes.partOf(words.reminder, name, "added");
   if (Object.keys(written).length !== 1) return undefined;
@@ -51,23 +51,24 @@ export const noteType = defineEntityType({
   fields: [
     { key: "title", label: words.title, kind: "text" },
     { key: "body", label: words.body, kind: "richText", placeholder: words.bodyPlaceholder },
-    { key: "reminder", label: words.reminder, kind: "reminder" },
+    { key: "reminder", label: words.reminder, kind: "reminder", role: "due", calendarNoun: terms.reminder, rings: "always" },
     { key: "state", label: words.state, kind: "fixedOption", fixedList: "reminder-states", required: true, internal: true },
     { key: "pinned", label: words.pinned, kind: "checkbox", internal: true },
     { key: "color", label: words.color, kind: "singleOption", list: "palette", internal: true, placeholder: optionLists.colors.none },
   ],
   searchable: ["title", "body"],
   recordPage: {
+    document: true,
     facts: ["color"],
     hidden: ["state", "pinned"],
     notes: "body",
-    tallNotes: true,
     notesTint: "color",
-    fieldCards: ["reminder"],
+    panelCards: ["reminder"],
   },
   subtitleField: "reminder",
   capabilities: { taggable: false, linkable: true, inNav: true, savedViews: false },
   list: { sort: { field: updatedKey, direction: "desc" } },
+  done: { reads: ["reminder", "state"], is: isDoneReminder },
   implies: implied,
   editLabel,
 });

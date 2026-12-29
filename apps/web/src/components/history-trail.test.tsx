@@ -3,9 +3,13 @@ import { act, render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { installTrail, leftAt, returnTo } from "./history-trail";
 
+function List() {
+  return <p>List</p>;
+}
+
 async function renderRoutes() {
   const root = createRootRoute({ component: Outlet });
-  const list = createRoute({ getParentRoute: () => root, path: "/people", component: () => <p>List</p> });
+  const list = createRoute({ getParentRoute: () => root, path: "/people", component: List });
   const record = createRoute({ getParentRoute: () => root, path: "/people/$id", component: () => <p>Record</p> });
   const router = createRouter({ routeTree: root.addChildren([list, record]), history: createMemoryHistory({ initialEntries: ["/people?view=a"] }) });
   installTrail(router);

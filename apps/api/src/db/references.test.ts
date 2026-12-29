@@ -82,7 +82,10 @@ beforeEach(async () => {
   await db.delete(jobs);
   await db.delete(otherList);
   await db.delete(modes);
-  const rows = await db.insert(modes).values([{ name: "Remote" }, { name: "Hybrid" }, { name: "Office" }]).returning();
+  const rows = await db
+    .insert(modes)
+    .values([{ name: "Remote" }, { name: "Hybrid" }, { name: "Office" }])
+    .returning();
   [remote, hybrid, office] = rows.map((row) => row.id) as [string, string, string];
 });
 
@@ -121,7 +124,10 @@ test("moving points every column at the replacement", async () => {
 });
 
 test("a record holding both options keeps one link after the move", async () => {
-  const [both, onlyRemote] = await db.insert(jobs).values([{ title: "Both" }, { title: "Only remote" }]).returning();
+  const [both, onlyRemote] = await db
+    .insert(jobs)
+    .values([{ title: "Both" }, { title: "Only remote" }])
+    .returning();
   const [person] = await db.insert(people).values({ name: "Noa" }).returning();
   if (!both || !onlyRemote || !person) throw new Error("no rows");
   await db.insert(jobModes).values([
@@ -195,7 +201,10 @@ test("clearing empties the columns that pointed at the option", async () => {
 
 test("rows that belong to a record count as that record, once, whether or not it also holds the option itself", async () => {
   const owned = createReferences([jobSteps, ...tables], [], [jobSteps.jobId]);
-  const [holding, past, unrelated] = await db.insert(jobs).values([{ title: "A", modeId: remote }, { title: "B", modeId: office }, { title: "C" }]).returning();
+  const [holding, past, unrelated] = await db
+    .insert(jobs)
+    .values([{ title: "A", modeId: remote }, { title: "B", modeId: office }, { title: "C" }])
+    .returning();
   if (!holding || !past || !unrelated) throw new Error("no rows");
   await db.insert(jobSteps).values([
     { jobId: holding.id, modeId: remote },

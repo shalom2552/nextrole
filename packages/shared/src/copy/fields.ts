@@ -9,12 +9,14 @@ const settings = {
   kind: terms.fieldType.title.one,
   showInTable: "Show in Table",
   showOnCards: "Show on Cards",
+  showOnCalendar: "Show on Calendar",
   list: list.title.one,
   target: "Links To",
   several: "Allow Multiple",
   time: "Include Time",
   min: "Min",
   max: "Max",
+  done: "Marks Done",
 } as const;
 
 export const fields = {
@@ -38,10 +40,13 @@ export const fields = {
   settingDescriptions: {
     showInTable: "Shows as a column unless a view hides it.",
     showOnCards: "Shows on board cards by default.",
+    showOnCalendar: "Shows its dates on the Calendar.",
     several: `Each ${record.sentence.one} can have more than one.`,
     min: "The lowest number allowed. Leave empty for no limit.",
     max: "The highest number allowed. Leave empty for no limit.",
+    done: `Choosing this ${option.sentence.one} marks the ${terms.task.sentence.one} done.`,
   },
+  doneTakenFrom: (label: string) => `${label} no longer marks done.`,
   kindWith: (kind: string, detail: string) => `${kind}: ${detail}`,
   automaticKind: (kind: string) => `${kind} (Automatic)`,
   yes: "Yes",
@@ -58,11 +63,17 @@ export const fields = {
     unknownField: (key: string) => `Unknown ${field.sentence.one} ${quote(key)}.`,
     showInTableOnOff: `${settings.showInTable} must be on or off.`,
     showOnCardsOnOff: `${settings.showOnCards} must be on or off.`,
+    showOnCalendarOnOff: `${settings.showOnCalendar} must be on or off.`,
     severalOnOff: `${settings.several} must be on or off.`,
     timeOnOff: `${settings.time} must be on or off.`,
     minNumber: `${settings.min} must be a number, or empty.`,
     maxNumber: `${settings.max} must be a number, or empty.`,
     maxBelowMin: `${settings.max} can’t be less than ${settings.min}.`,
+    doneOption: `${settings.done} must name ${article(option.sentence.one)} ${option.sentence.one}.`,
+    doneNewList: `${settings.done} needs a saved ${list.sentence.one}.`,
+    doneGone: `That ${option.sentence.one} doesn’t exist. ${common.reload}`,
+    doneSeveral: `Turn off ${settings.several} first.`,
+    doneTasksOnly: `${settings.done} is only for ${terms.task.title.many}.`,
   },
 
   value: {
@@ -105,9 +116,14 @@ export const fields = {
   reminder: {
     shape: (label: string) => `${label} must be a date, with an optional time and repeat.`,
     needsDate: (label: string) => `${label} needs a date for its repeat.`,
+    untilNeedsRepeat: (label: string) => `${label} needs a repeat to end.`,
+    untilBeforeDate: (label: string) => `${label} can’t end before its date.`,
     repeatLabel: (label: string) => `${label} Repeat`,
     daysLabel: (label: string) => `${label} Days`,
     anchorLabel: (label: string) => `${label} Day of the Month`,
+    untilLabel: (label: string) => `${label} Ends`,
+    everyLabel: (label: string) => `${label} Every`,
+    next: (when: string) => `Next on ${when}`,
   },
 
   followUp: {

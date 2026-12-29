@@ -315,9 +315,7 @@ test("a create linking an Application and its Organization waits for that Organi
   const acme = await organization("Acme");
   const application = await create("applications", { organization: acme });
 
-  const response = await heldByOrganizationDelete(acme, application.id, () =>
-    request("POST", "/api/entities/interactions", { applications: [application.id], organizations: [acme] }),
-  );
+  const response = await heldByOrganizationDelete(acme, application.id, () => request("POST", "/api/entities/interactions", { applications: [application.id], organizations: [acme] }));
 
   expect(response.statusCode, response.body).toBe(409);
 });
@@ -327,9 +325,7 @@ test("an edit linking an Application and its Organization waits for that Organiz
   const application = await create("applications", { organization: acme });
   const record = await interaction({ contacts: [await contact("Lena Hartmann")] });
 
-  const response = await heldByOrganizationDelete(acme, application.id, () =>
-    request("PATCH", `/api/entities/interactions/${record.id}`, { applications: [application.id], organizations: [acme] }),
-  );
+  const response = await heldByOrganizationDelete(acme, application.id, () => request("PATCH", `/api/entities/interactions/${record.id}`, { applications: [application.id], organizations: [acme] }));
 
   expect(response.statusCode, response.body).toBe(409);
   expect((await get(record.id)).json()).toEqual(record);

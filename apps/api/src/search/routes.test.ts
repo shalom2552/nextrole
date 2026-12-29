@@ -1,9 +1,9 @@
-import { copy, type EntityRecord } from "@nextrole/shared";
+import { blockValues, copy, type EntityRecord } from "@nextrole/shared";
 import { nameMatchExamples } from "@nextrole/shared/name-match-fixtures";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { contacts, customFieldDefinitions, organizations } from "../db/schema.js";
+import { blocks, contacts, customFieldDefinitions, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp } from "../test-app.js";
+import { countStatements, createTestApp, type TestApp } from "../test-app.js";
 
 let testApp: TestApp;
 let haifa: string;
@@ -22,6 +22,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await withoutJournal(testApp.database.db, async (tx) => {
+    await tx.delete(blocks);
     await tx.delete(contacts);
     await tx.delete(organizations);
     await tx.delete(customFieldDefinitions);
@@ -43,6 +44,7 @@ async function create(slug: string, values: object): Promise<EntityRecord> {
 interface Hit {
   type: string;
   record: EntityRecord;
+  named: boolean;
 }
 
 async function search(query: string): Promise<Hit[]> {
@@ -62,8 +64,8 @@ test("a hit carries the type and the same record the list endpoint returns", asy
   const orgs = (await request("GET", "/api/entities/organizations")).json();
   const people = (await request("GET", "/api/entities/contacts")).json();
   expect(hits).toEqual([
-    { type: "organizations", record: orgs[0] },
-    { type: "contacts", record: people[0] },
+    { type: "organizations", record: orgs[0], named: true },
+    { type: "contacts", record: people[0], named: true },
   ]);
 });
 
@@ -115,14 +117,9 @@ test("ranks exact title, then title prefix, then a word in the title, then title
   await create("contacts", { name: "rust" });
   await create("organizations", { name: "Rusty Belt" });
 
-  expect(titles(await search("?q=rust"))).toEqual([
-    "contacts:rust",
-    "contacts:Rustacean",
-    "organizations:Rusty Belt",
-    "contacts:Vintage Rust",
-    "organizations:Trust Co",
-    "organizations:Mozilla",
-  ]);
+  const hits = await search("?q=rust");
+  expect(titles(hits)).toEqual(["contacts:rust", "contacts:Rustacean", "organizations:Rusty Belt", "contacts:Vintage Rust", "organizations:Trust Co", "organizations:Mozilla"]);
+  expect(hits.map((hit) => hit.named)).toEqual([true, true, true, true, true, false]);
 });
 
 test("a term with regex characters like c++ or (a matches only itself, ranked as the shared examples say", async () => {
@@ -206,8 +203,7 @@ test("a limit that is not a positive whole number is refused", async () => {
 });
 
 test("a searchable custom field matches and ranks with the other fields; a number field does not match", async () => {
-  const addField = async (entityType: string, label: string, kind: string) =>
-    (await request("POST", "/api/custom-fields", { entityType, label, kind })).json().data.id;
+  const addField = async (entityType: string, label: string, kind: string) => (await request("POST", "/api/custom-fields", { entityType, label, kind })).json().data.id;
   const motto = await addField("organizations", "Motto", "text");
   const nickname = await addField("contacts", "Nickname", "text");
   const size = await addField("organizations", "Headcount", "number");
@@ -239,4 +235,37 @@ test("a NUL in the term is searched without it", async () => {
   await create("organizations", { name: "Acme" });
 
   expect(titles(await search("?q=ac%00me"))).toEqual(["organizations:Acme"]);
+});
+
+const morning = blockValues({ start: "2026-12-07T09:00:00.000Z", end: "2026-12-07T10:30:00.000Z" });
+
+test("a Block is found only when Blocks are named, and a deleted one is not", async () => {
+  const block = await create("blocks", { name: "Deep work", ...morning });
+  await create("organizations", { name: "Deep Labs" });
+
+  expect(titles(await search("?q=deep"))).toEqual(["organizations:Deep Labs"]);
+  expect(titles(await search("?q=deep&types=organizations,contacts,applications,notes"))).toEqual(["organizations:Deep Labs"]);
+  expect(titles(await search("?q=deep&types=organizations,blocks"))).toEqual(["organizations:Deep Labs", "blocks:Deep work"]);
+
+  expect((await testApp.app.inject({ method: "DELETE", url: `/api/entities/blocks/${block.id}` })).statusCode).toBe(200);
+  expect(await search("?q=deep&types=blocks")).toEqual([]);
+});
+
+test("a repeating Block is found once, by its series, not by the days changed or deleted in it", async () => {
+  const series = await create("blocks", { name: "Deep work", start: { ...morning.start, repeat: "daily" }, end: morning.end });
+  await create("blocks", { name: "Deep work", ...morning, series: series.id, seriesDay: "2026-12-08" });
+  await create("blocks", { name: "Deep work", ...morning, series: series.id, seriesDay: "2026-12-09", skipped: true });
+
+  expect(titles(await search("?q=deep&types=blocks"))).toEqual(["blocks:Deep work"]);
+  expect((await search("?types=blocks")).map((hit) => hit.record.id)).toEqual([series.id]);
+});
+
+test("a search with Blocks runs as many statements for many Blocks as for one", async () => {
+  await create("blocks", { name: "Focus 0", ...morning });
+  const read = () => request("GET", "/api/search?q=focus&types=organizations,blocks&limit=50");
+  const few = await countStatements(read);
+
+  for (let n = 1; n <= 30; n++) await create("blocks", { name: `Focus ${n}`, ...morning });
+  expect(await search("?q=focus&types=blocks&limit=50")).toHaveLength(31);
+  expect(await countStatements(read)).toBe(few);
 });

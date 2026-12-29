@@ -9,9 +9,7 @@ export function foreignKeyRanks(tables: readonly PgTable[]): Map<string, number>
     const known = ranks.get(name);
     if (known !== undefined) return known;
     if (path.includes(table)) throw new Error(`foreign key cycle through ${name}; its rows cannot be ordered`);
-    const parents = foreignKeys
-      .map((foreignKey) => foreignKey.reference().foreignTable)
-      .filter((parent) => parent !== table && tables.includes(parent));
+    const parents = foreignKeys.map((foreignKey) => foreignKey.reference().foreignTable).filter((parent) => parent !== table && tables.includes(parent));
     const value = Math.max(-1, ...parents.map((parent) => rank(parent, [...path, table]))) + 1;
     ranks.set(name, value);
     return value;
@@ -22,7 +20,11 @@ export function foreignKeyRanks(tables: readonly PgTable[]): Map<string, number>
 
 const storedOf = (table: PgTable) => getTableConfig(table).columns.filter((column) => !column.generated);
 
-const columnList = (names: readonly string[]): SQL => sql.join(names.map((name) => sql.identifier(name)), sql`, `);
+const columnList = (names: readonly string[]): SQL =>
+  sql.join(
+    names.map((name) => sql.identifier(name)),
+    sql`, `,
+  );
 
 export function storedColumns(table: PgTable) {
   const stored = storedOf(table);
@@ -42,9 +44,7 @@ async function insertColumns(tx: Executor, table: PgTable, columns: SQL, states:
     states,
     1,
     async (batch) => {
-      await tx.execute(
-        sql`INSERT INTO ${name} (${columns}) OVERRIDING SYSTEM VALUE SELECT ${columns} FROM jsonb_populate_recordset(NULL::${name}, ${JSON.stringify(batch)}::jsonb)`,
-      );
+      await tx.execute(sql`INSERT INTO ${name} (${columns}) OVERRIDING SYSTEM VALUE SELECT ${columns} FROM jsonb_populate_recordset(NULL::${name}, ${JSON.stringify(batch)}::jsonb)`);
     },
     most,
   );

@@ -48,7 +48,18 @@ async function renderRows(client = new QueryClient(), type: EntityType = organiz
 }
 
 const move = copy.common.components.sortable.move;
-const names = () => screen.getAllByRole("listitem").filter((item) => item.tagName === "LI" && !item.hasAttribute("data-sonner-toast")).map((item) => document.getElementById(within(item).getByRole("button", { name: new RegExp(`^(?!${move("")})`) }).getAttribute("aria-labelledby") ?? "")?.textContent);
+const names = () =>
+  screen
+    .getAllByRole("listitem")
+    .filter((item) => item.tagName === "LI" && !item.hasAttribute("data-sonner-toast"))
+    .map(
+      (item) =>
+        document.getElementById(
+          within(item)
+            .getByRole("button", { name: new RegExp(`^(?!${move("")})`) })
+            .getAttribute("aria-labelledby") ?? "",
+        )?.textContent,
+    );
 
 test("built-in fields come first, locked, then the custom ones in order, with no header row", async () => {
   await renderRows();
@@ -86,7 +97,9 @@ test("a row shows a card icon after the column icon when it is on cards by defau
   expect(items.map(onCards)).toEqual([true, true, true, false, false, false, true]);
   const [name, , , , , , workMode] = items;
   for (const item of [name, workMode] as HTMLElement[]) {
-    const marks = within(item).getAllByRole("img").map((mark) => mark.getAttribute("aria-label"));
+    const marks = within(item)
+      .getAllByRole("img")
+      .map((mark) => mark.getAttribute("aria-label"));
     expect(marks.slice(-2)).toEqual([copy.fields.rows.shownInTable, copy.fields.rows.shownOnCards]);
   }
 });

@@ -7,7 +7,7 @@ import { CommandItem } from "@/components/ui/command";
 import { IconButton } from "../components/IconButton";
 import { inputName } from "../components/native-input";
 import { PickerSearch } from "../components/picker/PickerSearch";
-import { PickerSurface, pickerStart } from "../components/picker/PickerSurface";
+import { fitMenu, PickerSurface, pickerStart } from "../components/picker/PickerSurface";
 import { matchesName, PickerCommand, PickerEmpty, PickerList, pickerItem } from "../components/picker/PickerMenu";
 import { dropFilter, type FilterEditorProps as FilterEditorPropsOf, filterFor, searchPast } from "./filter-editors/filter-change";
 import { filterCondition, filterUiOf } from "./filter-editors/filter-ui";
@@ -25,7 +25,11 @@ export function FilterButton({ touch, disabled, ...controls }: FilterButtonProps
   const [open, setOpen] = useState(false);
   const count = controls.state.filters.length;
   const name = count === 0 ? title : copy.lists.filter.active(title, count);
-  const badge = count > 0 && <span className="pointer-events-none absolute top-0 right-0 min-w-dot translate-x-1/2 -translate-y-1/2 rounded-chip bg-primary px-hairline text-center text-chip leading-(--spacing-dot) text-primary-foreground tabular-nums">{count}</span>;
+  const badge = count > 0 && (
+    <span className="pointer-events-none absolute top-0 right-0 min-w-dot translate-x-1/2 -translate-y-1/2 rounded-chip bg-primary px-hairline text-center text-chip leading-(--spacing-dot) text-primary-foreground tabular-nums">
+      {count}
+    </span>
+  );
   const trigger = touch ? (
     <IconButton label={name} tooltip={title} icon={FunnelIcon} variant="outline" size="icon" disabled={disabled} className="relative" badge={badge} />
   ) : (
@@ -36,7 +40,7 @@ export function FilterButton({ touch, disabled, ...controls }: FilterButtonProps
     </Button>
   );
   return (
-    <PickerSurface open={open && !disabled} onOpenChange={setOpen} title={title} trigger={trigger} slot="toolbar-menu" className="w-filter-menu">
+    <PickerSurface open={open && !disabled} onOpenChange={setOpen} title={title} trigger={trigger} slot="toolbar-menu" className={fitMenu}>
       {(inSheet) => <FilterBody {...controls} touch={inSheet} />}
     </PickerSurface>
   );

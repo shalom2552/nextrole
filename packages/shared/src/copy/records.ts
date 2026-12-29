@@ -1,8 +1,8 @@
 import { common } from "./common.js";
-import { article, capitalized, count, list, plural, quote } from "./format.js";
+import { article, capitalized, count, dayForms, list, plural, quote } from "./format.js";
 import type { InteractionDirection, InteractionKind, Repeat } from "../fixed-lists.js";
 import { optionLists } from "./option-lists.js";
-import { type Noun, terms } from "./terms.js";
+import { type Forms, type Noun, terms } from "./terms.js";
 
 const { application, stage, record, link, role, mention, field, contact, organization } = terms;
 
@@ -18,10 +18,9 @@ function interactionWords(kind: InteractionKind, way: string, names: readonly st
   return `${kindName} ${way} ${list(shown, "and")}`;
 }
 
-const interactionName = (kind: InteractionKind, direction: InteractionDirection, names: readonly string[]) =>
-  interactionWords(kind, kind === "message" ? toward(direction) : "with", names);
+const interactionName = (kind: InteractionKind, direction: InteractionDirection, names: readonly string[]) => interactionWords(kind, kind === "message" ? toward(direction) : "with", names);
 
-const followUpCount =(n: number) => (n === 1 ? capitalized(terms.followUp.sentence.one) : count(n, terms.followUp.sentence));
+const followUpCount = (n: number) => (n === 1 ? capitalized(terms.followUp.sentence.one) : count(n, terms.followUp.sentence));
 
 export const records = {
   fields: {
@@ -29,6 +28,7 @@ export const records = {
     email: common.email,
     phone: common.phone,
     notePlaceholder: "Add a note",
+    links: "Links",
     urlPlaceholder: "https://…",
     emailPlaceholder: "name@example.com",
     phonePlaceholder: "+1 555 123 4567",
@@ -51,6 +51,7 @@ export const records = {
     open: (name: string) => `Open ${name}`,
     remove: (name: string) => `Remove ${name}`,
     add: (target: Noun) => `Add ${target.title.one}`,
+    addLink: "Add Link",
   },
 
   page: {
@@ -113,7 +114,6 @@ export const records = {
     name: interactionName,
     upcoming,
     past: "Past",
-    logged: (kind: InteractionKind, direction: InteractionDirection, names: readonly string[]) => `${interactionName(kind, direction, names)} added`,
     logError: `Couldn’t log the ${terms.interaction.sentence.one}.`,
     sinceLastContact: (days: string) => `${days} since ${terms.lastContact.sentence}`,
     logButtons: `Log ${terms.interaction.title.one}`,
@@ -121,6 +121,12 @@ export const records = {
     you: "You",
     directionLine: (from: string, to: string) => `${from} to ${to}`,
     swapDirection: "Swap Direction",
+    followUpRow: {
+      label: "Follow Up",
+      ahead: { 1: "Tomorrow", 3: "3 Days", 7: "1 Week" },
+      choose: "Choose",
+      goesOn: (names: readonly string[], day: string) => `Sets a ${terms.followUp.sentence.one} on ${list(names.map(quote), "and")} for ${day}.`,
+    },
   },
 
   notes: {
@@ -134,6 +140,15 @@ export const records = {
     time: "Time",
     repeat: "Repeat",
     days: "Days",
+    ends: "Ends",
+    endsNever: "Never",
+    every: "Every",
+    starts: "Starts",
+    endings: { never: "Never", on: "On Date", after: "After" },
+    endDay: "End Date",
+    step: { fewer: (unit: Forms) => `Fewer ${capitalized(unit.many)}`, more: (unit: Forms) => `More ${capitalized(unit.many)}` },
+    times: { one: "time", many: "times" } satisfies Forms,
+    timesLabel: "Times",
     state: "State",
     pinned,
     color: terms.color.title.one,
@@ -148,8 +163,17 @@ export const records = {
       reminders: { title: `No ${terms.reminder.title.many}`, description: `${terms.note.title.many} with a date show here.` },
       noneOpen: `No open ${terms.reminder.sentence.many}.`,
     },
-    repeats: (repeat: Repeat) => `Repeats ${optionLists.fixed.repeats[repeat].toLowerCase()}`,
-    repeatsOn: (days: readonly string[]) => `Repeats on ${list(days, "and")}`,
+    rule: {
+      everyDay: "Every day",
+      everyWeekday: "Every weekday",
+      every: (n: number, unit: Forms) => (n === 1 ? `Every ${unit.one}` : `Every ${n} ${unit.many}`),
+      on: (rule: string, days: readonly string[]) => `${rule} on ${list(days, "and")}`,
+      onThe: (rule: string, date: string) => `${rule} on the ${date}`,
+      pick: "Choose how often it repeats.",
+      until: (rule: string, day: string) => `${rule}, until ${day}`,
+      dayList: (days: readonly string[]) => days.join(", "),
+      units: { daily: dayForms, weekly: { one: "week", many: "weeks" }, monthly: { one: "month", many: "months" } } satisfies Record<Exclude<Repeat, "never">, Forms>,
+    },
     doneMark: optionLists.fixed.reminderStates.done,
     groups: { pinned, others: "Others", overdue: "Overdue", today: "Today", upcoming, done: optionLists.fixed.reminderStates.done },
     markDone: {
@@ -158,7 +182,6 @@ export const records = {
       label: (title: string) => `Mark ${title} as Done`,
       error: `Couldn’t mark the ${terms.reminder.sentence.one} as done.`,
       done: (title: string) => `${terms.reminder.title.one} ${quote(title)} marked done`,
-      next: (when: string) => `Next on ${when}`,
     },
     markNotDone: {
       label: "Mark as Not Done",
@@ -174,11 +197,54 @@ export const records = {
       done: (title: string) => `${terms.note.title.one} ${quote(title)} pinned`,
       undone: (title: string) => `${terms.note.title.one} ${quote(title)} unpinned`,
     },
+    exportMarkdown: "Export .md",
+    exportError: `Couldn’t export the ${terms.note.sentence.one}.`,
+    importMarkdown: "Import .md",
+    imported: (n: number) => `${count(n, terms.note.title)} imported`,
+    importedSome: (n: number) => `${n} imported.`,
+    importError: (files: readonly string[]) => `Couldn’t import ${files.length === 1 ? quote(files[0] ?? "") : `${files.length} files`}.`,
+    untitled: terms.note.title.one,
     more: (title: string) => `${common.moreActions} for ${title}`,
   },
 
+  tasks: {
+    title: "Title",
+    day: "Due",
+    state: "Status",
+    add: `Add ${terms.task.title.one}`,
+    markDone: (title: string) => `${terms.task.title.one} ${quote(title)} marked done`,
+    markOpen: (title: string) => `${terms.task.title.one} ${quote(title)} reopened`,
+    markedDone: (n: number) => `${count(n, terms.task.title)} marked done`,
+    markedOpen: (n: number) => `${count(n, terms.task.title)} marked open`,
+    reopen: "Mark as Open",
+    tick: {
+      doneError: `Couldn’t mark the ${terms.task.sentence.one} as done.`,
+      openError: `Couldn’t mark the ${terms.task.sentence.one} as open.`,
+    },
+  },
+
+  blocks: {
+    name: common.name,
+    start: "Start",
+    end: "End",
+    time: "Time",
+    repeat: "Repeat",
+    color: terms.color.title.one,
+    series: "Series",
+    seriesDay: "Series Day",
+    skipped: "Skipped",
+    routine: terms.routine.title,
+    remind: "Remind",
+    notesCleared: `${terms.notes.title} Cleared`,
+    days: "Days",
+    moveError: (name: string) => `Couldn’t move ${quote(name)}.`,
+    timeError: (name: string) => `Couldn’t change the time of ${quote(name)}.`,
+    repeatError: (name: string) => `Couldn’t change the repeat of ${quote(name)}.`,
+    remindError: (name: string) => `Couldn’t change Remind of ${quote(name)}.`,
+  },
+
   waiting: {
-    none: "Not in Touch Yet",
+    none: "Nothing Needed",
   },
   followUps: {
     cleared: (n: number) => `${followUpCount(n)} cleared`,
@@ -189,7 +255,6 @@ export const records = {
   },
   applied: {
     none: `Not ${terms.applied.title} Yet`,
-    openHint: `Fills in at a later ${stage.sentence.one}.`,
     loadError: common.loadError("Date"),
     afterError: (label: string, stageName: string) => `${label} must be after ${quote(stageName)}.`,
     beforeError: (label: string, stageName: string) => `${label} must be before ${quote(stageName)}.`,
@@ -208,8 +273,7 @@ export const records = {
     adding: "Adding…",
     addError: "Couldn’t add the entry.",
     deleteError: "Couldn’t delete the entry.",
-    onlyEntry: `${article(application.sentence.one, { start: true })} ${application.sentence.one} always has ${article(stage.sentence.one)} ${stage.sentence.one}, so its only entry can’t be deleted.`,
-    currentStage: `This is the current ${stage.sentence.one}.`,
+    onlyEntry: "The only entry can’t be deleted.",
     futureError: (label: string) => `${label} can’t be in the future.`,
     notObjectError: "An entry must be a set of named values.",
   },

@@ -3,20 +3,26 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   archiveCountsPath,
+  blockValues,
   copy,
   type DataSummary,
   dataPath,
+  defaultDashboard,
   deleteRecordsPath,
   type EntityRecord,
   entityTypes,
   type ExportFile,
   exportApp,
+  reminderOf,
+  routineBlockPath,
+  routineQuery,
   exportFormat,
   exportPath,
   importLimitBytes,
   importPath,
   resetPath,
   type SavedView,
+  type ViewCut,
   starterFields,
 } from "@nextrole/shared";
 import { afterEach, expect, test, vi } from "vitest";
@@ -57,6 +63,14 @@ async function seeded(): Promise<TestApp> {
   await answer(app, "POST", "/api/links/contact-organizations", { contactId: dana.id, organizationId: acme.id, roleId: await optionNamed(app, "roles", "Recruiter") });
   await create(app, "applications", { organization: acme.id });
   await create(app, "notes", { title: "Call Dana" });
+  await create(app, "tasks", { title: "Thank Dana", day: { at: "2026-12-08T15:00:00.000Z", timed: true }, state: "done", links: [{ type: "contacts", id: dana.id }] });
+  await create(app, "blocks", {
+    name: "Outreach",
+    ...blockValues({ start: "2026-12-08T09:00:00.000Z", end: "2026-12-08T10:00:00.000Z" }),
+    color: await optionNamed(app, "palette", copy.starter.options.palette.teal),
+    links: [{ type: "contacts", id: dana.id }],
+    notes: { type: "doc", content: [{ type: "paragraph", content: [{ type: "mention", attrs: { type: "contacts", id: dana.id, label: "Dana Levi" } }] }] },
+  });
   await answer(app, "PATCH", "/api/settings", { quietDays: 9 });
   await answer(app, "PATCH", "/api/profile", { fullName: "Sam Okafor" });
   await answer(app, "POST", "/api/views", { entityType: "contacts", name: "Recruiters", state: {} });
@@ -83,8 +97,7 @@ function shapeOf(value: unknown): unknown {
   return value;
 }
 
-const shapes = (file: ExportFile) =>
-  Object.fromEntries(Object.entries(file.tables).map(([name, rows]) => [name, rows.map((row) => JSON.stringify(shapeOf(row))).toSorted()]));
+const shapes = (file: ExportFile) => Object.fromEntries(Object.entries(file.tables).map(([name, rows]) => [name, rows.map((row) => JSON.stringify(shapeOf(row))).toSorted()]));
 
 async function pagesAnswer(app: TestApp) {
   const today = "2026-12-04";
@@ -126,6 +139,26 @@ test("an export imported into another install gives the same tables and records,
   await pagesAnswer(target);
 });
 
+test("a Routine Block and its ended copy come back from an export the same, and the Planner reads them as before", async () => {
+  const source = await seeded();
+  const block = await create(source, "blocks", {
+    name: "Outreach",
+    start: reminderOf({ at: "2026-11-02T09:00:00.000Z", timed: true }, "weekly", { days: [1, 2, 3, 4, 5] }),
+    end: "2026-11-02T10:00:00.000Z",
+    routine: true,
+  });
+  await answer(source, "PATCH", routineBlockPath(block.id), { values: { start: "08:00" }, timeZone: "UTC" });
+  const file = await exported(source);
+  const routineRows = file.tables.blocks?.filter((row) => row.routine === true) ?? [];
+  expect(routineRows.map((row) => row.start_until !== null).toSorted()).toEqual([false, true]);
+  const target = await seeded();
+
+  expect((await importInto(target, file)).statusCode).toBe(200);
+  expect((await exported(target)).tables).toEqual(file.tables);
+  expect(await answer(target, "GET", routineQuery("UTC"))).toEqual(await answer(source, "GET", routineQuery("UTC")));
+  await pagesAnswer(target);
+});
+
 test("an import gives a column the file's rows do not carry its database default", async () => {
   const app = await seeded();
   const file = await exported(app);
@@ -149,6 +182,55 @@ test("an import of an export from before the Dashboard was one layout gives the 
   expect(await answer(app, "GET", "/api/dashboard")).toEqual(fresh);
 });
 
+test("an import of an export naming things since removed loads, and the pages drop what no longer exists", async () => {
+  const app = await seeded();
+  await answer(app, "POST", "/api/views", { entityType: "applications", name: "Old Waiting", state: {} });
+  const file = await exported(app);
+  const settingsRows = file.tables.settings?.map((row) => ({ ...row, notify_reply: false, reminder_lead: "30" }));
+  const waitingOnMe = { id: crypto.randomUUID(), kind: "waitingOnMe", options: { show: 5 }, width: 1, home: "main", stack: 0 };
+  const layout = { ...defaultDashboard, widgets: [...defaultDashboard.widgets, waitingOnMe] };
+
+  const waitingState = {
+    filters: [{ field: "waiting", type: "fixed", values: ["waitingOnMe"] }],
+    sort: { field: "waiting", direction: "desc" },
+    group: "waiting",
+    columns: ["email", "waiting"],
+    hiddenColumns: ["waitingOnMe"],
+  };
+  const applicationsState = {
+    filters: [{ field: "waiting", type: "fixed", values: ["waitingOnMe", "quiet", "waitingOnThem"] }],
+    sort: { field: "waiting", direction: "asc" },
+    group: "waiting",
+    hiddenColumns: ["waitingOnThem", "notStarted", "quiet"],
+    cardFields: ["waiting", "goneField", "applied"],
+  };
+  const stateOf = (name: unknown) => (name === "Recruiters" ? waitingState : name === "Old Waiting" ? applicationsState : null);
+  const views = file.tables.saved_views?.map((row) => ({ ...row, state: stateOf(row.name) ?? row.state }));
+
+  const response = await importInto(app, { ...file, tables: { ...file.tables, settings: settingsRows, dashboard: [{ id: crypto.randomUUID(), layout }], saved_views: views } });
+
+  expect(response.statusCode, response.body).toBe(200);
+  await pagesAnswer(app);
+  const contactViews = await answer<SavedView[]>(app, "GET", "/api/views?entityType=contacts");
+  const recruiters = contactViews.find((view) => view.name === "Recruiters");
+  const cut = await answer<ViewCut>(app, "GET", `/api/views/${recruiters?.id}/cut?${new URLSearchParams({ show: "5", today: "2026-12-04", timeZone: "UTC" })}`);
+  expect(cut.state).toMatchObject({ filters: [], sort: { field: "relevance" }, group: null, columns: ["email"], hiddenColumns: [] });
+  expect(cut.matched).toBe(1);
+  const applicationViews = await answer<SavedView[]>(app, "GET", "/api/views?entityType=applications");
+  const oldWaiting = applicationViews.find((view) => view.name === "Old Waiting");
+  const board = await answer<ViewCut>(app, "GET", `/api/views/${oldWaiting?.id}/cut?${new URLSearchParams({ show: "5", today: "2026-12-04", timeZone: "UTC" })}`);
+  expect(board.state).toMatchObject({
+    filters: [{ field: "waiting", type: "fixed", values: ["quiet"] }],
+    sort: { field: "waiting", direction: "asc" },
+    group: "waiting",
+    hiddenColumns: ["quiet"],
+    cardFields: ["applied", "waiting"],
+  });
+  expect(await answer(app, "GET", "/api/settings")).not.toHaveProperty("notifyReply");
+  expect(await answer(app, "GET", "/api/settings")).toMatchObject({ reminderLead: 30 });
+  expect(await answer(app, "GET", "/api/dashboard")).toEqual(layout);
+});
+
 test("the export names the file and holds readable records with text values, archived ones too", async () => {
   const app = await seeded();
 
@@ -161,6 +243,8 @@ test("the export names the file and holds readable records with text values, arc
   expect(file.records.contacts).toEqual([expect.objectContaining({ Name: "Dana Levi", Nickname: "Dee" })]);
   expect(file.records.applications).toEqual([expect.objectContaining({ Organization: "Acme" })]);
   expect(file.records["contact-organizations"]).toEqual([{ Contact: "Dana Levi", Organization: "Acme", Role: "Recruiter" }]);
+  expect(file.records.blocks).toEqual([expect.objectContaining({ Name: "Outreach", Color: copy.starter.options.palette.teal, Links: "Dana Levi", Notes: expect.stringContaining("Dana Levi") })]);
+  expect(file.tables.blocks).toHaveLength(1);
   expect(Object.keys(file.tables)).toContain("installed_starter_fields");
   expect(Object.keys(file.tables)).not.toContain("changes");
 });
@@ -240,7 +324,11 @@ test("delete all records keeps lists, fields, views, settings, profile and start
     "applications",
     "interactions",
     "notes",
+    "blocks",
+    "tasks",
     "mentions",
+    "record_links",
+    "task_ticks",
     "application_stage_history",
     "contact_organization_links",
     "contact_application_links",
@@ -257,7 +345,7 @@ test("data counts every record, archived too, and the database size, with no bac
 
   const summary = await answer<DataSummary>(app, "GET", dataPath);
 
-  expect(summary.counts).toEqual(entityTypes.map((type) => ({ type: type.slug, count: { organizations: 2, contacts: 1, applications: 1, notes: 1 }[type.slug as string] ?? 0 })));
+  expect(summary.counts).toEqual(entityTypes.map((type) => ({ type: type.slug, count: { organizations: 2, contacts: 1, applications: 1, notes: 1, blocks: 1, tasks: 1 }[type.slug as string] ?? 0 })));
   expect(summary.databaseBytes).toBeGreaterThan(0);
   expect(summary.backup).toEqual({ at: null, location: null });
 });

@@ -1,8 +1,10 @@
 import {
+  changeToast,
   contactType,
   copy,
   dayMs,
   dayOf,
+  dayOnlyAt,
   emptyEntityValues,
   type EntityRecord,
   interactionType,
@@ -11,6 +13,7 @@ import {
   type Notification,
   type NotificationList,
   optionLists,
+  taskType,
 } from "@nextrole/shared";
 import { focusManager, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
@@ -143,7 +146,7 @@ test("the inbox shows loading rows under tabs already in place, then a failed lo
 });
 
 test("the inbox reads again when its list says it changes", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["Date", "setTimeout", "clearTimeout"] });
   try {
     const reads = serveLists(listOf([], { next: new Date(Date.now() + 10 * 60_000).toISOString() }));
     await renderShell();
@@ -219,7 +222,7 @@ test("a planned Interaction shows before it starts, then asks whether it happene
 
 test("a Note's reminder shows when due with the Note's title and how overdue it is, opens the Note, and a done one does not show", async () => {
   const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, state: "open", ...values });
-  const dueAt = new Date(Date.now() - 2 * dayMs).toISOString();
+  const dueAt = dayOnlyAt(dayOf(new Date(Date.now() - 2 * dayMs)));
   const cv = note(20, "Update CV", { reminder: { at: dueAt, timed: false } });
   const sent = note(21, "Send the portfolio", { reminder: { at: dueAt, timed: false }, state: "done" });
   const later = note(22, "Plan the week", { reminder: { at: new Date(Date.now() + dayMs).toISOString(), timed: true } });
@@ -227,7 +230,7 @@ test("a Note's reminder shows when due with the Note's title and how overdue it 
   const panel = await openInboxOnContacts(1);
 
   const row = rowOf(panel, "Update CV");
-  expect(within(row).getByText(words.reminderDue.kind)).toBeDefined();
+  expect(within(row).getByText(copy.terms.reminder.title.one)).toBeDefined();
   expect(within(row).getByText(words.followUpDue.overdue(2))).toBeDefined();
   expect(within(panel).queryByText("Send the portfolio")).toBeNull();
   expect(within(panel).queryByText("Plan the week")).toBeNull();
@@ -253,11 +256,11 @@ test("a due Note's row has Done beside Dismiss and no read toggle: a one-time on
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { state: "done" } }));
   await waitFor(() => expect(within(panel).queryByText("Update CV")).toBeNull());
   expect(document.activeElement).toBe(within(rowOf(panel, "Weekly review")).getByRole("button", { name: done.label("Weekly review") }));
-  const toast = (await screen.findByText(done.done("Update CV"))).closest("[data-sonner-toast]") as HTMLElement;
+  const toast = (await screen.findByText(changeToast({ kind: "done", thing: copy.terms.reminder }) as string)).closest("[data-sonner-toast]") as HTMLElement;
   expect(within(toast).getByRole("button", { name: copy.app.undo.button })).toBeDefined();
 
   fireEvent.click(within(rowOf(panel, "Weekly review")).getByRole("button", { name: done.label("Weekly review") }));
-  const next = nextReminder({ at: dueAt, timed: true, repeat: "weekly", days: [], anchor: null }, dayOf(new Date()), browserTimeZone());
+  const next = nextReminder({ at: dueAt, timed: true, repeat: "weekly", days: [], anchor: null }, dayOf(new Date()), browserTimeZone(), "monday");
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${review.id}`, body: { reminder: next, state: "open" } }));
   await waitFor(() => expect(within(panel).queryByText("Weekly review")).toBeNull());
 });
@@ -280,6 +283,46 @@ test("a failed Done on a Note's row shows one error, and the row and the focus o
   await waitFor(() => expect(errors()).toHaveLength(1));
   expect(within(panel).getByText("Update CV")).toBeDefined();
   expect(document.activeElement).toBe(within(rowOf(panel, "Update CV")).getByRole("button", { name: done.label("Update CV") }));
+});
+
+test("an open Task with a time rings as a Task and opens it, a day-only one does not, and Done ticks the Task and the row leaves", async () => {
+  const task = (n: number, title: string, day: object) => testRecord(n, { ...emptyEntityValues(taskType), title, state: "open", day });
+  const portfolio = task(30, "Send the portfolio", { at: new Date(Date.now() - hourMs).toISOString(), timed: true, repeat: "never", days: [], anchor: null });
+  serveRecords({ tasks: [portfolio, task(31, "Read the brief", { at: dayOnlyAt(dayOf(new Date(Date.now() - dayMs))), timed: false, repeat: "never", days: [], anchor: null })] });
+  const panel = await openInboxOnContacts(1);
+
+  const row = rowOf(panel, "Send the portfolio");
+  expect(within(row).getByText(copy.terms.task.title.one)).toBeDefined();
+  expect(within(panel).queryByText("Read the brief")).toBeNull();
+  fireEvent.click(within(row).getByRole("button", { name: copy.records.notes.markDone.label("Send the portfolio") }));
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${portfolio.id}`, body: { state: "done" } }));
+  await waitFor(() => expect(within(panel).queryByText("Send the portfolio")).toBeNull());
+  expect(await screen.findByText(changeToast({ kind: "done", thing: copy.terms.task }) as string)).toBeDefined();
+});
+
+test("Done on a ringing repeating Task moves it to its next date and keeps it open, as on a Note", async () => {
+  const at = new Date(Date.now() - hourMs).toISOString();
+  const daily = testRecord(32, { ...emptyEntityValues(taskType), title: "Check the job boards", state: "open", day: { at, timed: true, repeat: "daily", days: [], anchor: null } });
+  serveRecords({ tasks: [daily] });
+  const panel = await openInboxOnContacts(1);
+
+  fireEvent.click(within(rowOf(panel, "Check the job boards")).getByRole("button", { name: copy.records.notes.markDone.label("Check the job boards") }));
+  const next = nextReminder({ at, timed: true, repeat: "daily", days: [], anchor: null }, dayOf(new Date()), browserTimeZone(), "monday");
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${daily.id}`, body: { day: next, state: "open" } }));
+  expect(await screen.findByText(changeToast({ kind: "done", thing: copy.terms.task }) as string)).toBeDefined();
+});
+
+test("a ringing Task's row opens the Task", async () => {
+  const portfolio = testRecord(30, {
+    ...emptyEntityValues(taskType),
+    title: "Send the portfolio",
+    state: "open",
+    day: { at: new Date(Date.now() - hourMs).toISOString(), timed: true, repeat: "never", days: [], anchor: null },
+  });
+  serveRecords({ tasks: [portfolio] });
+  const panel = await openInboxOnContacts(1);
+  fireEvent.click(within(panel).getByRole("link", { name: named("Send the portfolio") }));
+  expect(await screen.findByRole("heading", { level: 1, name: "Send the portfolio" })).toBeDefined();
 });
 
 const controlName = (control: Element) => (control.tagName === "A" ? "A" : (control.getAttribute("aria-label") ?? control.textContent));
@@ -313,6 +356,31 @@ test("a row's check marks it read and then unread again, and the bell and tabs f
   expect(within(panel).getByRole("radio", { name: words.unreadTab(2) })).toBeDefined();
   expect(stateWrites().at(-1)).toMatchObject({ read: false });
   expect(document.querySelector("[data-sonner-toast]")).toBeNull();
+});
+
+test("a row's check shows it read and counts it at once, before the server answers", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  const panel = await openInboxOnContacts(2);
+  const lena = words.followUpDue.title("Lena Hartmann");
+  await within(panel).findByText(lena);
+  const served = globalThis.fetch;
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === "/api/notifications/state") await answered;
+    return served(url, init);
+  });
+
+  fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.markRead }));
+
+  expect(await within(rowOf(panel, lena)).findByRole("button", { name: words.markUnread })).toBeDefined();
+  expect(within(panel).getByRole("radio", { name: words.unreadTab(1) })).toBeDefined();
+  expect(stateWrites()).toEqual([]);
+  await act(async () => answer());
+  await waitFor(() => expect(stateWrites()).toHaveLength(1));
+  expect(within(rowOf(panel, lena)).getByRole("button", { name: words.markUnread })).toBeDefined();
 });
 
 test("Mark All Read marks every Notification on the server, then waits for something unread", async () => {
@@ -683,7 +751,7 @@ test("the popover keeps the tallest height it reached while open", async () => {
     const panel = await openInboxOnContacts(2);
     await within(panel).findByText(words.followUpDue.title("Lena Hartmann"));
     let height = 420;
-    Object.defineProperty(panel, "offsetHeight", { configurable: true, get: () => height });
+    panel.getBoundingClientRect = () => new DOMRect(0, 0, 0, height);
     const resized = () => {
       for (const callback of observed) callback([]);
     };
@@ -861,4 +929,28 @@ test("Ctrl+Z while a dismiss's Undo toast shows runs that Undo and nothing else,
 
   await waitFor(() => expect(undone()).toBe(1));
   expect(stateWrites()).toHaveLength(2);
+});
+
+test("Dismiss hides the row and updates counts before the server answers, and puts it back if the write fails", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  let settle: (response: Response) => void = () => {};
+  const pending = new Promise<Response>((resolve) => {
+    settle = resolve;
+  });
+  const fetchRest = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (url === "/api/notifications/state" ? pending : fetchRest(url, init)));
+
+  const panel = await openInboxOnContacts(2);
+  const lena = words.followUpDue.title("Lena Hartmann");
+  await within(panel).findByText(lena);
+
+  fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.dismiss }));
+
+  await waitFor(() => expect(within(panel).queryByText(lena)).toBeNull());
+  expect(within(panel).getByRole("radio", { name: words.all(1) })).toBeDefined();
+  expect(within(panel).getByRole("radio", { name: words.unreadTab(1) })).toBeDefined();
+
+  settle(Response.json({ message: copy.common.unexpectedError }, { status: 500 }));
+  expect(await within(panel).findByText(lena)).toBeDefined();
+  expect(within(panel).getByRole("radio", { name: words.all(2) })).toBeDefined();
 });

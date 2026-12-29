@@ -1,19 +1,40 @@
-import { copy } from "@nextrole/shared";
+import { allViewKey, copy, inViewOrder } from "@nextrole/shared";
+import { closestCenter, DndContext, type DragEndEvent, type Modifier, useSensors } from "@dnd-kit/core";
+import { arrayMove, horizontalListSortingStrategy, SortableContext, useSortable } from "@dnd-kit/sortable";
+import { CSS as DndCSS } from "@dnd-kit/utilities";
 import { ChevronDownIcon, LoaderCircleIcon, PlusIcon } from "lucide-react";
-import { type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { isTransient } from "../api/client";
 import { loadFailure } from "../api/query-client";
 import { IconButton } from "../components/IconButton";
+import { usePressSensors } from "../components/press-sensors";
+import { useSortableAnnouncements } from "../components/SortableRows";
 import { LoadError } from "../components/LoadError";
 import { useBelow } from "../hooks/use-below";
 import { showErrorToast } from "../undo/undo";
-import { segmentedChoice, segmentedCurrent, segmentedTrack } from "../components/SegmentedControl";
+import { segmentedChoice, segmentedCurrent, segmentedHit, segmentedThumb, segmentedTrack } from "../components/SegmentedControl";
 import { SegmentedScroller, segmentedScrollChoice } from "../components/SegmentedScroller";
+import { thumbChoice, useSlidingThumb } from "../components/sliding-thumb";
 import type { ViewsHandle } from "./use-views";
-import { ViewMenu } from "./ViewMenu";
+import { AllMenu, ViewMenu } from "./ViewMenu";
 
 export interface ViewTabsParts {
   tabs: ReactNode;
@@ -22,19 +43,43 @@ export interface ViewTabsParts {
 
 const allKey = "";
 const keyOf = (id: string | null) => id ?? allKey;
+const idOf = (key: string) => (key === allKey ? null : key);
+const sidewaysOnly: Modifier = ({ transform }) => ({ ...transform, y: 0 });
+
+interface Tab {
+  id: string | null;
+  name: string;
+}
+
+export function tabsOf(loaded: readonly { id: string; key: string | null; name: string }[] | undefined): readonly Tab[] {
+  const all = { id: null, name: copy.lists.views.all };
+  const rows = loaded?.filter(inViewOrder) ?? [];
+  const tabs = rows.map((view) => (view.key === allViewKey ? all : { id: view.id, name: view.name }));
+  return rows.some((view) => view.key === allViewKey) ? tabs : [all, ...tabs];
+}
 function saveFailed(error: unknown, name: string | null) {
   const failed = name === null ? copy.lists.views.saveError : copy.lists.views.saveNamedError(name);
   showErrorToast(error, failed);
 }
 
-export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement | null>, listFailed = false): ViewTabsParts {
-  const { views, current, fixed, dirty, intoAll, switchTo: onSwitch, save: onSave, saveAsNew: onSaveAsNew, reset: onReset, rename: onRename, remove: onDelete } = handle;
+export interface ViewSlide {
+  shown: string | null;
+  pick: (id: string | null) => void;
+}
+
+export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement | null>, listFailed = false, slide?: ViewSlide): ViewTabsParts {
+  const { views, current, fixed, storable, loose, saving, switchTo: onSwitch, save: onSave, saveAsNew: onSaveAsNew, reset: onReset, rename: onRename, remove: onDelete, reorder: onReorder } = handle;
   const loaded = views.data;
   const saved = useMemo(() => loaded?.filter((view) => view.key === null), [loaded]);
   const failure = loadFailure(views);
   const saidBelow = listFailed && isTransient(failure);
   const selected = fixed || saved === undefined || saved.some((view) => view.id === current) ? current : null;
-  const tabs: readonly { id: string | null; name: string }[] = [{ id: null, name: copy.lists.views.all }, ...(saved ?? [])];
+  const ordered = useMemo(() => tabsOf(loaded), [loaded]);
+  const [order, setOrder] = useState<readonly string[] | null>(null);
+  const tabs = order ? order.flatMap((key) => ordered.filter((tab) => keyOf(tab.id) === key)) : ordered;
+  const tabKeys = tabs.map((tab) => keyOf(tab.id));
+  const sensors = useSensors(...usePressSensors());
+  const announcements = useSortableAnnouncements(tabKeys);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [toName, setToName] = useState<string | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
@@ -43,7 +88,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
   if (seenSelected !== selected) {
     setSeenSelected(selected);
     setFocusKey(null);
-    if (menuFor !== selected) setMenuFor(null);
+    if (menuFor !== keyOf(selected)) setMenuFor(null);
     if (toName !== selected) setToName(null);
   }
   const rovingKey = focusKey !== null && tabs.some((tab) => keyOf(tab.id) === focusKey) ? focusKey : keyOf(selected);
@@ -54,11 +99,11 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
   const trackBox = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const actionsBox = useRef<HTMLDivElement>(null);
+  const { root: tabList, thumbAt } = useSlidingThumb<HTMLDivElement>(tabs.findIndex((tab) => tab.id === (slide ? slide.shown : selected)));
   const changedId = useId();
   const optionsId = useId();
 
   const tabFor = (id: string | null) => scroller.current?.querySelector<HTMLElement>(`[data-view-tab="${CSS.escape(keyOf(id))}"]`) ?? null;
-
 
   function refocus(id: string | null) {
     const active = document.activeElement;
@@ -74,15 +119,41 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
     setMenuFor(toName);
   }, [toName, selected]);
 
+  const latest = useRef({ loaded, selected });
+  latest.current = { loaded, selected };
+
   async function saveInto(): Promise<boolean> {
+    const on = selected;
+    const name = on === null ? copy.lists.views.all : (loaded?.find((view) => view.id === on)?.name ?? null);
     try {
       await onSave();
       return true;
     } catch (error) {
-      saveFailed(error, selected === null ? copy.lists.views.all : (loaded?.find((view) => view.id === selected)?.name ?? null));
+      const now = latest.current;
+      const gone = on !== null && !now.loaded?.some((view) => view.id === on);
+      if (now.selected === on && !gone) saveFailed(error, name);
       return false;
     }
   }
+
+  const keepKey = storable ? JSON.stringify([current, saving]) : null;
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const failed = keepKey !== null && keepKey === failedKey;
+  const marked = loose || failed;
+  const [keeping, setKeeping] = useState(false);
+  const sent = useRef<string | null>(null);
+  const keep = useEffectEvent(async (key: string) => {
+    setKeeping(true);
+    sent.current = key;
+    const done = await saveInto();
+    setFailedKey(done ? null : key);
+    setKeeping(false);
+  });
+  useEffect(() => {
+    if (keepKey === null) sent.current = null;
+    if (keepKey === null || keeping || keepKey === sent.current) return;
+    void keep(keepKey);
+  }, [keepKey, keeping]);
 
   async function saveAsNew(): Promise<boolean> {
     try {
@@ -128,7 +199,31 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
   function choose(id: string | null) {
     if (id === selected) return;
     setMenuFor(null);
-    onSwitch(id);
+    (slide?.pick ?? onSwitch)(id);
+  }
+
+  async function arrange(keys: string[], name: string, madeDefault = false): Promise<boolean> {
+    setOrder(keys);
+    try {
+      await onReorder(keys.map(idOf), madeDefault);
+      return true;
+    } catch (error) {
+      showErrorToast(error, copy.lists.views.moveError(name));
+      return false;
+    } finally {
+      setOrder(null);
+    }
+  }
+
+  function makeDefault(tab: Tab) {
+    const key = keyOf(tab.id);
+    return arrange([key, ...tabKeys.filter((other) => other !== key)], tab.name, true);
+  }
+
+  function move({ active, over }: DragEndEvent) {
+    if (!over || active.id === over.id) return;
+    const name = tabs.find((tab) => keyOf(tab.id) === active.id)?.name ?? "";
+    void arrange(arrayMove(tabKeys, tabKeys.indexOf(String(active.id)), tabKeys.indexOf(String(over.id))), name);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -146,77 +241,96 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
   const track = (
     <div ref={trackBox} data-slot="view-tabs" className={cn(segmentedTrack, "min-w-0 items-center")}>
       <SegmentedScroller ref={scroller} over={trackBox} current={tabs.some((tab) => tab.id === selected) ? keyOf(selected) : null}>
-        <div role="tablist" aria-label={copy.lists.views.tabs} onKeyDown={onKeyDown} className="flex items-center gap-segment">
-          {tabs.map((tab) => {
-            const key = keyOf(tab.id);
-            const on = tab.id === selected;
-            const menu = on && tab.id !== null;
-            const open = menu && menuFor === tab.id;
-            const element = (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                data-slot="segmented-choice"
-                data-view-tab={key}
-                aria-selected={on}
-                tabIndex={key === rovingKey ? 0 : -1}
-                aria-describedby={[on && dirty && changedId, menu && optionsId].filter(Boolean).join(" ") || undefined}
-                aria-haspopup={menu ? "dialog" : undefined}
-                aria-expanded={menu ? open : undefined}
-                {...(menu ? {} : { "aria-controls": undefined })}
-                onClick={() => choose(tab.id)}
-                onPointerEnter={showCutName}
-                className={cn(
-                  segmentedChoice,
-                  segmentedScrollChoice,
-                  "max-w-view-tab gap-inline text-view-tab focus-visible:-outline-offset-(--spacing-focus-outline)!",
-                  on && segmentedCurrent,
-                )}
-              >
-                <span className="grid min-w-0">
-                  <span aria-hidden className="invisible col-start-1 row-start-1 truncate text-view-tab-current">
-                    {tab.name}
-                  </span>
-                  <span data-tab-name="" className={cn("col-start-1 row-start-1 truncate", on && "text-view-tab-current")}>
-                    {tab.name}
-                  </span>
-                </span>
-                {on && dirty && <span aria-hidden data-slot="unsaved-cue" className="size-cue shrink-0 rounded-chip bg-primary-ink" />}
-                {menu && <ChevronDownIcon aria-hidden className="size-icon shrink-0 text-faint" />}
-              </button>
-            );
-            if (tab.id === null) return element;
-            const id = tab.id;
-            return (
-              <ViewMenu
-                key={key}
-                view={{ id, name: tab.name }}
-                open={open}
-                onOpenChange={(next) => {
+        <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[sidewaysOnly]} accessibility={{ announcements }} onDragEnd={move}>
+          <SortableContext items={tabKeys} strategy={horizontalListSortingStrategy}>
+            <div ref={tabList} role="tablist" aria-label={copy.lists.views.tabs} onKeyDown={onKeyDown} className="isolate flex items-center gap-segment">
+              {tabs.map((tab, index) => {
+                const key = keyOf(tab.id);
+                const on = tab.id === selected;
+                const menu = on && (tab.id !== null || index > 0);
+                const open = menu && menuFor === key;
+                const element = (sortable: SortableParts) => (
+                  <button
+                    ref={sortable.ref}
+                    style={sortable.style}
+                    {...sortable.listeners}
+                    type="button"
+                    role="tab"
+                    {...thumbChoice}
+                    data-slot="segmented-choice"
+                    data-view-tab={key}
+                    aria-selected={on}
+                    tabIndex={key === rovingKey ? 0 : -1}
+                    aria-describedby={[on && marked && changedId, menu && optionsId].filter(Boolean).join(" ") || undefined}
+                    aria-haspopup={menu ? (tab.id === null ? "menu" : "dialog") : undefined}
+                    aria-expanded={menu ? open : undefined}
+                    {...(menu ? {} : { "aria-controls": undefined })}
+                    onClick={() => choose(tab.id)}
+                    onPointerEnter={showCutName}
+                    className={cn(
+                      segmentedChoice,
+                      segmentedHit,
+                      segmentedScrollChoice,
+                      "gap-inline text-view-tab [-webkit-touch-callout:none] focus-visible:-outline-offset-(--spacing-focus-outline)!",
+                      on ? cn(segmentedCurrent, "max-w-full") : "max-w-view-tab",
+                      sortable.dragging && "z-10",
+                    )}
+                  >
+                    {thumbAt(index, segmentedThumb)}
+                    <span data-slot="tab-name" className="grid min-w-0 transition-transform">
+                      <span aria-hidden className="invisible col-start-1 row-start-1 truncate text-view-tab-current">
+                        {tab.name}
+                      </span>
+                      <span data-tab-name="" className={cn("col-start-1 row-start-1 truncate", on && "text-view-tab-current")}>
+                        {tab.name}
+                      </span>
+                    </span>
+                    {on && marked && <span aria-hidden data-slot="unsaved-cue" className="size-cue shrink-0 rounded-chip bg-primary-ink transition-opacity" />}
+                    {menu && (
+                      <span aria-hidden data-slot="tab-chevron" className="pointer-events-none absolute inset-y-0 hidden items-center opacity-0 transition-opacity pointer-fine:flex">
+                        <ChevronDownIcon className="size-icon text-faint" />
+                      </span>
+                    )}
+                  </button>
+                );
+                const onOpenChange = (next: boolean) => {
                   if (next && !menu) return;
-                  setMenuFor(next ? id : null);
+                  setMenuFor(next ? key : null);
                   if (!next) setNaming(null);
-                }}
-                trigger={element}
-                naming={naming === id}
-                onSaveAsNew={saveAsNew}
-                onDelete={() => remove(id)}
-                onRename={(name) => onRename(id, name)}
-              />
-            );
-          })}
-        </div>
+                };
+                const onMakeDefault = index > 0 ? () => makeDefault(tab) : undefined;
+                const id = tab.id;
+                return (
+                  <SortableTab key={key} id={key} label={tab.name} disabled={saved === undefined || tabs.length < 2}>
+                    {(sortable) =>
+                      id === null ? (
+                        onMakeDefault ? (
+                          <AllMenu open={open} onOpenChange={onOpenChange} trigger={element(sortable)} onMakeDefault={onMakeDefault} />
+                        ) : (
+                          element(sortable)
+                        )
+                      ) : (
+                        <ViewMenu
+                          view={{ id, name: tab.name }}
+                          open={open}
+                          onOpenChange={onOpenChange}
+                          trigger={element(sortable)}
+                          naming={naming === id}
+                          onMakeDefault={onMakeDefault}
+                          onDelete={() => remove(id)}
+                          onRename={(name) => onRename(id, name)}
+                        />
+                      )
+                    }
+                  </SortableTab>
+                );
+              })}
+            </div>
+          </SortableContext>
+        </DndContext>
         {saved === undefined && !failure && <Skeleton className="mx-segment-x h-line w-loading-value shrink-0" />}
       </SegmentedScroller>
-      {saved !== undefined && (
-        <IconButton
-          label={copy.lists.views.new}
-          icon={PlusIcon}
-          aria-disabled={busy || undefined}
-          onClick={() => void create()}
-        />
-      )}
+      {saved !== undefined && <IconButton label={copy.lists.views.new} icon={PlusIcon} aria-disabled={busy || undefined} onClick={() => void create()} />}
     </div>
   );
 
@@ -233,18 +347,18 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
         </span>
       </div>
     ),
-    actions: dirty ? (
+    actions: marked ? (
       <div ref={actionsBox} className="flex shrink-0 items-center gap-buttons">
         <Button variant="ghost" size={actionSize} aria-label={copy.lists.views.resetChanges} data-edge={phone ? "start" : undefined} onClick={reset}>
           {copy.lists.views.reset}
         </Button>
-        {saved !== undefined && !fixed && selected === null && (
+        {saved !== undefined && !fixed && selected === null && loose && (
           <Button variant="outline" size={actionSize} aria-disabled={busy || undefined} onClick={() => void create()}>
             {busyOn === "new" && <LoaderCircleIcon aria-hidden className="animate-spin" />}
             {copy.lists.views.saveAs}
           </Button>
         )}
-        {saved !== undefined && (selected !== null || intoAll) && (
+        {saved !== undefined && failed && (
           <Button variant="outline" size={actionSize} aria-disabled={busy || undefined} aria-label={copy.lists.views.saveChanges} onClick={() => void save()}>
             {busyOn === "save" && <LoaderCircleIcon aria-hidden className="animate-spin" />}
             {copy.lists.views.save}
@@ -253,6 +367,18 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
       </div>
     ) : null,
   };
+}
+
+interface SortableParts {
+  ref: Ref<HTMLButtonElement>;
+  style: CSSProperties;
+  listeners: Record<string, unknown> | undefined;
+  dragging: boolean;
+}
+
+function SortableTab({ id, label, disabled, children }: { id: string; label: string; disabled: boolean; children: (sortable: SortableParts) => ReactElement }) {
+  const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({ id, disabled, data: { label } });
+  return children({ ref: setNodeRef, style: { transform: DndCSS.Transform.toString(transform), transition }, listeners, dragging: isDragging });
 }
 
 function showCutName(event: PointerEvent<HTMLButtonElement>) {

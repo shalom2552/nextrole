@@ -1,18 +1,7 @@
-import {
-  copy,
-  entityTitle,
-  type LinkDefinition,
-  type LinkedFrom,
-  type LinkRowOf,
-  type LinkSide,
-  linkSideType,
-  namedByText,
-  otherLinkSide,
-  type EntityType,
-  type Noun,
-} from "@nextrole/shared";
+import { copy, entityTitle, type LinkDefinition, type LinkedFrom, type LinkRowOf, type LinkSide, linkSideType, namedByText, otherLinkSide, type EntityType, type Noun } from "@nextrole/shared";
 import { PencilIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { useLast } from "../hooks/use-last";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "../components/IconButton";
 import { InlineField } from "../components/InlineField";
@@ -47,6 +36,7 @@ export function LinksSection<Side extends string>({ link, of, noun, detail = "ro
   const [editingId, setEditingId] = useState<string | null>(null);
   const rows = links.data ?? [];
   const editing = rows.find((row) => row.id === editingId);
+  const shown = useLast(editing);
 
   function add(picked: LinkSide, name: string) {
     create.mutate({ body: { [side]: { id }, [otherSide]: picked } as NewLink<Side>, name }, { onSuccess: ({ data }) => setEditingId(data.id) });
@@ -68,12 +58,7 @@ export function LinksSection<Side extends string>({ link, of, noun, detail = "ro
         />
       }
     >
-      <Loaded
-        query={links}
-        title={copy.common.loadError(names.title.many)}
-        inline
-        loading={<LoadingBlock size="row" />}
-      >
+      <Loaded query={links} title={copy.common.loadError(names.title.many)} inline loading={<LoadingBlock size="row" />}>
         {() =>
           rows.length > 0 ? (
             <ul className="flex flex-col">
@@ -86,8 +71,8 @@ export function LinksSection<Side extends string>({ link, of, noun, detail = "ro
           )
         }
       </Loaded>
-      <ResponsiveDialog open={editing !== undefined} onOpenChange={(open) => !open && setEditingId(null)} title={editing?.other.oneLine ?? ""} description={link.description}>
-        {editing && <EditLinkView link={link} row={editing} />}
+      <ResponsiveDialog open={editing !== undefined} onOpenChange={(open) => !open && setEditingId(null)} title={shown?.other.oneLine ?? ""} description={link.description}>
+        {shown && <EditLinkView link={link} row={shown} />}
       </ResponsiveDialog>
     </RecordSection>
   );
@@ -154,18 +139,9 @@ function EditLinkView({ link, row }: { link: LinkDefinition; row: LinkRowOf }) {
     >
       <RowsCard>
         <SettingRow label={list.labels.title.one} htmlFor={id}>
-        <InlineField id={id} value={row.role?.id ?? null} saveOn="change" onSave={saveRole}>
-          {(field) => (
-            <OptionPicker
-              definition={list}
-              id={field.id}
-              label={list.labels.title.one}
-              describedBy={field.describedBy}
-              value={field.value}
-              onChange={field.onChange}
-            />
-          )}
-        </InlineField>
+          <InlineField id={id} value={row.role?.id ?? null} saveOn="change" onSave={saveRole}>
+            {(field) => <OptionPicker definition={list} id={field.id} label={list.labels.title.one} describedBy={field.describedBy} value={field.value} onChange={field.onChange} />}
+          </InlineField>
         </SettingRow>
       </RowsCard>
     </DialogViewBody>

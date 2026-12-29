@@ -1,8 +1,9 @@
 import type { LucideIcon } from "lucide-react";
 import { RadioGroup, ToggleGroup } from "radix-ui";
-import { type ComponentProps, type KeyboardEvent, useLayoutEffect, useRef } from "react";
+import { type ComponentProps, type KeyboardEvent, useRef, useState } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { thumbChoice, useSlidingThumb } from "./sliding-thumb";
 
 interface SegmentedControlProps<V extends string> extends Pick<ComponentProps<"div">, "onPointerDown" | "onKeyDown"> {
   id?: string;
@@ -16,11 +17,14 @@ interface SegmentedControlProps<V extends string> extends Pick<ComponentProps<"d
   className?: string;
 }
 
-export const segmentedTrack = "inline-flex max-w-full gap-segment rounded-control border bg-panel-tint p-segment";
+export const segmentedTrack = "inline-flex max-w-full gap-segment rounded-control border bg-segment-track p-segment select-none";
 export const segmentedChoice =
-  "relative flex h-segment-choice min-w-0 items-center justify-center rounded-item px-segment-x text-button text-muted-foreground hover:text-foreground pointer-coarse:min-w-button-hit";
-export const segmentedCurrent = "bg-segment-thumb text-foreground";
-export const segmentedFill = "flex w-full shrink-0 *:flex-auto";
+  "relative flex h-segment-choice min-w-0 items-center justify-center rounded-item px-segment-x text-button text-muted-foreground transition-colors not-disabled:hover:text-foreground";
+export const segmentedHit = "pointer-coarse:min-w-button-hit";
+export const segmentedCurrent = "text-foreground";
+export const segmentedThumb = "bg-segment-thumb shadow-segment-thumb";
+export const segmentedGrid = "grid grid-flow-col auto-cols-[minmax(max-content,1fr)]";
+export const segmentedFill = "grid w-full shrink-0 grid-flow-col auto-cols-[minmax(max-content,1fr)]";
 
 const arrowSteps: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
 
@@ -39,27 +43,8 @@ export function chooseRadioByArrow<V>(event: KeyboardEvent<HTMLElement>, options
 }
 
 export function SegmentedControl<V extends string>({ id, label, options, value, onChange, disabled, invalid, describedBy, className, onPointerDown, onKeyDown }: SegmentedControlProps<V>) {
-  const root = useRef<HTMLDivElement>(null);
-  const thumb = useRef<HTMLSpanElement>(null);
   const chosen = options.findIndex((option) => option.value === value);
-  const shown = useRef(chosen);
-
-  useLayoutEffect(() => {
-    const from = shown.current;
-    shown.current = chosen;
-    const moving = thumb.current;
-    const choices = root.current?.querySelectorAll<HTMLElement>('[data-slot="segmented-choice"]');
-    const was = choices?.[from];
-    const now = choices?.[chosen];
-    if (from === chosen || !moving || !was || !now) return;
-    moving.style.transition = "none";
-    moving.style.left = `${was.offsetLeft - now.offsetLeft}px`;
-    moving.style.right = `${now.offsetLeft + now.offsetWidth - was.offsetLeft - was.offsetWidth}px`;
-    moving.getBoundingClientRect();
-    moving.style.transition = "";
-    moving.style.left = "";
-    moving.style.right = "";
-  }, [chosen]);
+  const { root, thumbAt } = useSlidingThumb<HTMLDivElement>(chosen);
 
   function chooseByArrow(event: KeyboardEvent<HTMLDivElement>) {
     if (!disabled && chooseRadioByArrow(event, options, value, onChange)) onKeyDown?.(event);
@@ -85,15 +70,13 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
       {options.map((option, index) => {
         const Icon = option.icon;
         const Leading = option.leading;
-        const thumbMark = index === chosen && (
-          <span
-            ref={thumb}
-            aria-hidden
-            data-slot="segmented-thumb"
-            className="absolute inset-0 -z-1 rounded-item border border-transparent bg-segment-thumb shadow-segment-thumb transition-[left,right]"
-          />
-        );
-        const choice = { value: option.value, "data-slot": "segmented-choice", className: cn(segmentedChoice, "data-[state=checked]:text-foreground disabled:opacity-disabled") };
+        const thumbMark = thumbAt(index, segmentedThumb);
+        const choice = {
+          value: option.value,
+          ...thumbChoice,
+          "data-slot": "segmented-choice",
+          className: cn(segmentedChoice, segmentedHit, "data-[state=checked]:text-foreground disabled:opacity-disabled"),
+        };
         if (!Icon && option.short === undefined)
           return (
             <RadioGroup.Item key={option.value} {...choice}>
@@ -138,23 +121,41 @@ export function SegmentedToggles<V extends string>({ id, label, options, value, 
       aria-label={label}
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
-      data-slot="segmented-control"
-      className={cn(segmentedTrack, "flex w-full")}
+      role="group"
+      data-slot="toggle-chips"
+      className="flex w-full min-w-0 gap-chips"
     >
       {options.map((option) => (
-        <Tooltip key={option.value}>
-          <ToggleGroup.Item
-            value={option.value}
-            aria-label={option.label}
-            data-slot="segmented-choice"
-            className={cn(segmentedChoice, "flex-1 basis-0 max-md:min-w-0 data-[state=on]:bg-segment-thumb data-[state=on]:text-foreground data-[state=on]:shadow-segment-thumb")}
-            asChild
-          >
-            <TooltipTrigger>{option.short}</TooltipTrigger>
-          </ToggleGroup.Item>
-          <TooltipContent>{option.label}</TooltipContent>
-        </Tooltip>
+        <ToggleChip key={option.value} value={option.value} label={option.label} short={option.short} />
       ))}
     </ToggleGroup.Root>
+  );
+}
+
+function ToggleChip({ value, label, short }: { value: string; label: string; short: string }) {
+  const [open, setOpen] = useState(false);
+  const over = useRef(false);
+  return (
+    <Tooltip open={open} onOpenChange={(next) => setOpen(next && over.current)}>
+      <ToggleGroup.Item
+        value={value}
+        aria-label={label}
+        data-slot="toggle-chip"
+        className="relative flex h-control min-w-0 flex-1 basis-0 items-center justify-center rounded-control bg-muted text-field-label text-muted-foreground transition-colors hover:text-foreground data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+        asChild
+      >
+        <TooltipTrigger
+          onPointerEnter={() => {
+            over.current = true;
+          }}
+          onPointerLeave={() => {
+            over.current = false;
+          }}
+        >
+          {short}
+        </TooltipTrigger>
+      </ToggleGroup.Item>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }

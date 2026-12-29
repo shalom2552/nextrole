@@ -14,7 +14,5 @@ export async function requireRecord(db: Db, { type, table }: Registered, id: str
 }
 
 export function recordRoute(app: FastifyInstance, db: Db, registration: Registered, path: string, answer: (id: string) => Promise<unknown>) {
-  app.get<{ Params: { id: string } }>(`/api/entities/${registration.type.slug}/:id/${path}`, async (request) =>
-    answer(await requireRecord(db, registration, request.params.id)),
-  );
+  app.get<{ Params: { id: string } }>(`/api/entities/${registration.type.slug}/:id/${path}`, async (request) => answer(await requireRecord(db, registration, request.params.id)));
 }

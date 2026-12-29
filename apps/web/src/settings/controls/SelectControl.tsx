@@ -40,7 +40,7 @@ export function SelectControl({ id, definition, value, invalid, describedBy, com
           aria-describedby={describedBy}
           text={definition.options.find((option) => option.value === value)?.label}
           placeholder={definition.label}
-          className={compact ? undefined : "w-input-choice max-md:w-input-number"}
+          className={compact ? undefined : "w-max max-md:w-input-number"}
         />
       )}
     />

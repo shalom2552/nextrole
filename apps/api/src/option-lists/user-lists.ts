@@ -1,13 +1,4 @@
-import {
-  copy,
-  entityTypeOf,
-  entityTypes,
-  listTitleTaken,
-  type UserOptionList,
-  type UserOptionListDraft,
-  type UserOptionListPatch,
-  userListDefinition,
-} from "@nextrole/shared";
+import { copy, entityTypeOf, entityTypes, listTitleTaken, type UserOptionList, type UserOptionListDraft, type UserOptionListPatch, userListDefinition } from "@nextrole/shared";
 import { asc, eq, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import { updateChanged } from "../db/update.js";
@@ -97,9 +88,7 @@ export function createUserListStore(context: StoreContext): UserListStore {
       const list = await lockRow(tx, id, "update");
       if (!list) throw gone();
       const rank = (slug: string) => entityTypes.findIndex((type) => type.slug === slug);
-      const users = (await readDefinitions(tx))
-        .filter((field) => field.kind === "list" && field.list === id)
-        .sort((a, b) => rank(a.entityType) - rank(b.entityType));
+      const users = (await readDefinitions(tx)).filter((field) => field.kind === "list" && field.list === id).sort((a, b) => rank(a.entityType) - rank(b.entityType));
       if (users.length > 0) {
         const names = users.map((field) => {
           const type = entityTypeOf(field.entityType);

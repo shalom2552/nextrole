@@ -1,7 +1,7 @@
 import { type Option, type OptionListDefinition, type OptionListRef, optionListColorKey } from "@nextrole/shared";
 import { useCallback } from "react";
 import { useUpdateSettings } from "../settings/api";
-import { type OptionListRead, useListDefinitionOf, usePalette, useUpdateList } from "./api";
+import { useListDefinitionOf, usePalette, useUpdateList } from "./api";
 
 export function isColored(definition: OptionListDefinition): boolean {
   return definition.color === "own" || definition.colored === true;
@@ -13,9 +13,9 @@ function hexOf(definition: OptionListDefinition, color: string, palette: readonl
   return palette?.find((entry) => entry.id === color)?.color;
 }
 
-export function useOptionHex(definition: OptionListDefinition, read: OptionListRead = {}): (color: string) => string | undefined {
-  const palette = usePalette(read);
-  return (color) => hexOf(definition, color, palette.data);
+export function useOptionHex(definition: OptionListDefinition): (color: string) => string | undefined {
+  const palette = usePalette().data;
+  return useCallback((color: string) => hexOf(definition, color, palette), [definition, palette]);
 }
 
 export function useOptionColors(): (list: OptionListRef, color: string) => string | undefined {

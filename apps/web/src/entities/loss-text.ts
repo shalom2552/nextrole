@@ -8,9 +8,6 @@ export function lossText({ removedFrom, deleted }: EntityReferences, count = 1):
       const labels = entityTypeOf(type)?.labels ?? copy.terms.record;
       return one && count === 1 ? labels.sentence.one : countOf(count, labels.sentence);
     });
-  const sentences = [
-    going.length > 0 && copy.records.delete.deletedToo(one, going),
-    removedFrom > 0 && (one ? copy.records.delete.removedFromOne(removedFrom) : copy.records.delete.removedFromMany),
-  ];
+  const sentences = [going.length > 0 && copy.records.delete.deletedToo(one, going), removedFrom > 0 && (one ? copy.records.delete.removedFromOne(removedFrom) : copy.records.delete.removedFromMany)];
   return sentences.filter(Boolean).join(" ") || null;
 }

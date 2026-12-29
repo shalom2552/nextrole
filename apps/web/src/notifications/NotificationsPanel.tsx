@@ -16,8 +16,8 @@ import { SegmentedControl } from "../components/SegmentedControl";
 import { useToday } from "../hooks/use-today";
 import { SubViewHeader } from "../lists/SubViews";
 import { settingsSections } from "../settings/layout";
-import { settingsSectionPath } from "../settings/SettingsPage";
-import { useMarkDone } from "../notes/use-mark-done";
+import { settingsSectionPath } from "../settings/paths";
+import { useDueDones } from "../entities/parts";
 import { refocusIfLost, showErrorToast, showMessageToast, showUndoToast } from "../undo/undo";
 import { useNotificationState, useUnreadNotifications } from "./api";
 import { NotificationRow } from "./NotificationRow";
@@ -54,8 +54,7 @@ function undoMarked(state: NotificationState, marked: readonly NotificationRef[]
     .mutateAsync({ items: marked, undo: true, ...undo })
     .then(({ data }) => {
       const restored = (ref: NotificationRef) =>
-        data.marked.some((done) => sameNotification(done, ref)) ||
-        data.list.notifications.some((listed) => sameNotification(listed, ref) && (undo.read === false ? !listed.read : true));
+        data.marked.some((done) => sameNotification(done, ref)) || data.list.notifications.some((listed) => sameNotification(listed, ref) && (undo.read === false ? !listed.read : true));
       const missed = marked.filter((ref) => !restored(ref)).length;
       if (missed === marked.length) return showMessageToast(copy.app.undo.error);
       if (missed > 0) return showMessageToast(partial(missed));
@@ -75,7 +74,7 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
   const filled = useDeferredValue(true, false);
   const today = useToday();
   const state = useNotificationState();
-  const markDone = useMarkDone();
+  const dueDones = useDueDones();
   const unreadQuery = useUnreadNotifications();
   const list = query.data;
   const shownQuery = tabs[tab].unreadOnly ? unreadQuery : query;
@@ -128,11 +127,14 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
 
   const done = (notification: Notification) => {
     if (notification.kind !== "reminderDue" || !notification.record) return;
-    focusNextOnLeave(notification, "done");
     const { title, ...reminder } = notification.facts;
-    markDone({ id: notification.record.id, title, reminder: { ...reminder, at: notification.at } }).catch((error: unknown) => {
+    const { type, id } = notification.record;
+    const dueDone = dueDones.get(type);
+    if (!dueDone) return;
+    focusNextOnLeave(notification, "done");
+    dueDone.run({ id, title, reminder: { ...reminder, at: notification.cause } }).catch((error: unknown) => {
       cancelLeave();
-      showErrorToast(error, copy.records.notes.markDone.error);
+      showErrorToast(error, dueDone.error);
     });
   };
 
@@ -203,14 +205,15 @@ export function NotificationsFooter({ query, touch, close }: NotificationsPanelP
   const noneUnread = !list || list.unread === 0;
   const none = !list || list.total === 0;
 
-  const actOnAll = (change: { read: true; dismissed?: never } | { dismissed: true; read?: never }, said: (n: number) => string, undo: UndoFlags, partial: (n: number) => string) => (pressed: HTMLElement) =>
-    state
-      .mutateAsync({ all: true, ...change })
-      .then(({ data: { marked } }) => {
-        if (marked.length === 0) return;
-        showUndoToast(said(marked.length), () => undoMarked(state, marked, undo, partial, () => pressed), { outsideJournal: true });
-      })
-      .catch(() => {});
+  const actOnAll =
+    (change: { read: true; dismissed?: never } | { dismissed: true; read?: never }, said: (n: number) => string, undo: UndoFlags, partial: (n: number) => string) => (pressed: HTMLElement) =>
+      state
+        .mutateAsync({ all: true, ...change })
+        .then(({ data: { marked } }) => {
+          if (marked.length === 0) return;
+          showUndoToast(said(marked.length), () => undoMarked(state, marked, undo, partial, () => pressed), { outsideJournal: true });
+        })
+        .catch(() => {});
   const markAllRead = actOnAll({ read: true }, words.markedAllRead, { read: false }, words.notMarkedUnread);
   const dismissAll = actOnAll({ dismissed: true }, words.dismissedAll, { dismissed: false }, words.notRestored);
   const action = cn("w-auto min-w-0 shrink", iconOnly, touch ? iconOnlyTouch : iconOnlyPointer);
@@ -219,7 +222,14 @@ export function NotificationsFooter({ query, touch, close }: NotificationsPanelP
     <div data-slot="notifications-footer" data-stacked={touch || undefined} className="@container/inbox-footer flex min-w-0 flex-1 items-center">
       <PickerAction label={words.markAllRead} icon={CheckCheckIcon} touch={touch} disabled={noneUnread} className={action} onSelect={markAllRead} />
       <PickerAction label={words.dismissAll} icon={ListXIcon} touch={touch} disabled={none} className={action} onSelect={dismissAll} />
-      <IconButton label={words.notificationSettings} icon={SettingsIcon} to={settingsPath} onClick={close} size={touch ? "icon" : "icon-sm"} className={cn("ms-auto me-(--notification-end)", touch && "size-button-hit")} />
+      <IconButton
+        label={words.notificationSettings}
+        icon={SettingsIcon}
+        to={settingsPath}
+        onClick={close}
+        size={touch ? "icon" : "icon-sm"}
+        className={cn("ms-auto me-(--notification-end)", touch && "size-button-hit")}
+      />
     </div>
   );
 }

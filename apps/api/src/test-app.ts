@@ -4,12 +4,14 @@ import type { PgTable } from "drizzle-orm/pg-core";
 import pg from "pg";
 import { inject, vi } from "vitest";
 import { appParts, buildApp } from "./app.js";
+import type { ExternalFetcher } from "./calendar/external-fetch.js";
 import { createDatabase, type Database } from "./db/database.js";
 import * as schema from "./db/schema.js";
 import { createSchemaTables, createTestDatabase } from "./db/test-database.js";
 import { installJournal } from "./journal/install.js";
 import { type JournalDb, type JournalTx, withoutJournal } from "./journal/journal.js";
 import type { LinkRegistration } from "./links/parts.js";
+import type { PushSender } from "./notifications/push-sender.js";
 import type { OptionListRegistration } from "./option-lists/store.js";
 
 export interface TestApp {
@@ -24,6 +26,8 @@ interface TestFixtures {
   links?: readonly LinkRegistration[];
   optionLinks?: readonly PgTable[];
   now?: () => Date;
+  pushSender?: PushSender;
+  externalFetcher?: ExternalFetcher;
 }
 
 export async function createTestApp(fixtures: TestFixtures = {}): Promise<TestApp> {
@@ -36,13 +40,20 @@ export async function createTestApp(fixtures: TestFixtures = {}): Promise<TestAp
     await installJournal(database.db, fixtureTables);
   }
 
-  const app = buildApp(database, {}, {
-    tables: [...appParts.tables, ...fixtureTables],
-    optionLists: [...appParts.optionLists, ...(fixtures.optionLists ?? [])],
-    entities: appParts.entities,
-    links: [...appParts.links, ...(fixtures.links ?? [])],
-    optionLinks: [...appParts.optionLinks, ...(fixtures.optionLinks ?? [])],
-  }, fixtures.now);
+  const app = buildApp(
+    database,
+    {},
+    {
+      tables: [...appParts.tables, ...fixtureTables],
+      optionLists: [...appParts.optionLists, ...(fixtures.optionLists ?? [])],
+      entities: appParts.entities,
+      links: [...appParts.links, ...(fixtures.links ?? [])],
+      optionLinks: [...appParts.optionLinks, ...(fixtures.optionLinks ?? [])],
+    },
+    fixtures.now,
+    fixtures.pushSender,
+    fixtures.externalFetcher,
+  );
 
   return {
     app,
@@ -54,20 +65,13 @@ export async function createTestApp(fixtures: TestFixtures = {}): Promise<TestAp
   };
 }
 
-export async function whileHeld<T>(
-  db: JournalDb,
-  hold: (tx: JournalTx) => Promise<unknown>,
-  racing: () => Promise<T>,
-  then?: (tx: JournalTx) => Promise<unknown>,
-): Promise<T> {
+export async function whileHeld<T>(db: JournalDb, hold: (tx: JournalTx) => Promise<unknown>, racing: () => Promise<T>, then?: (tx: JournalTx) => Promise<unknown>): Promise<T> {
   let pending: Promise<T> | undefined;
   await withoutJournal(db, async (tx) => {
     await hold(tx);
     pending = racing();
     for (let tries = 0; ; tries++) {
-      const result = await db.execute(
-        sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-      );
+      const result = await db.execute(sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`);
       if ((result.rows[0] as { waiting: number }).waiting > 0) break;
       if (tries > 200) throw new Error("the racing request never waited on the lock");
       await new Promise((resolve) => setTimeout(resolve, 10));

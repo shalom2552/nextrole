@@ -5,10 +5,9 @@ import { Kbd } from "../components/Kbd";
 import { SectionDescription } from "../components/page-parts";
 import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
-import { type Command, commandGroups } from "./commands";
+import { type Command, commandGroups, searchPrefixes } from "./commands";
 import { useCommands } from "./context";
-
-export const shortcutsPart = "keyboard-shortcuts";
+import { shortcutsPart } from "../settings/layout";
 
 const help = copy.app.settings.helpPage;
 
@@ -50,14 +49,16 @@ export function HelpSection() {
   return (
     <>
       <RowGroup title={copy.app.settings.search} description={help.searchAbout}>
-        {commandGroups.map(({ id, prefix, lists, example }) => (
+        {searchPrefixes.map(({ prefix, label, example }) => (
           <SettingRow
-            key={id}
-            label={lists}
+            key={prefix}
+            label={label}
             description={
-              <>
-                <Kbd typed={example.typed} /> {help.finds(example.finds)}
-              </>
+              example && (
+                <>
+                  <Kbd typed={example.typed} /> {help.finds(example.finds)}
+                </>
+              )
             }
           >
             <Kbd typed={prefix} />

@@ -1,26 +1,34 @@
 import { copy } from "@nextrole/shared";
 import { ArrowLeftIcon, XIcon } from "lucide-react";
 import { createPortal, flushSync } from "react-dom";
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type AnyRouter, type RouterHistory, useRouter } from "@tanstack/react-router";
+import { createContext, type ReactNode, type Ref, useCallback, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { focusLost } from "@/lib/focus-lost";
 import { cn } from "@/lib/utils";
+import { useLast } from "../hooks/use-last";
 import { useBelow } from "../hooks/use-below";
 import { useExit } from "../hooks/use-exit";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
-import { useBackCloses } from "./history-layers";
+import { layersAt, useBackCloses } from "./history-layers";
+import { TopLayer, useNestedLayer } from "./nested-layer";
 import { IconButton } from "./IconButton";
-import { type Turn, useHeldSheetHeight } from "./held-height";
-import { focusFirst, pressedOpener, useReturnFocus } from "./return-focus";
-import { ActionRow, SectionDescription, useSidePanelSlot } from "./page-parts";
+import { slideHeight } from "./height-motion";
+import { type Turn, type Unlock, useHeldSheetHeight } from "./held-height";
+import { durationOf } from "../settings/motion";
+import { focusFirst, openedByKey, pressedOpener, useReturnFocus } from "./return-focus";
+import { ActionRow, SectionDescription, useDockFrom, useSidePanelSlot } from "./page-parts";
 import { useUnsavedDraft } from "./UnsavedChangesGuard";
+import { useMarkSheetOpen } from "./open-sheets";
 
 interface DialogViewContent {
   title: string;
   description?: string;
   heading?: ReactNode;
+  titleIcon?: ReactNode;
+  label?: string;
   content: ReactNode;
   step?: true;
 }
@@ -38,16 +46,21 @@ interface DialogView {
 const StackContext = createContext<DialogStack | null>(null);
 const ViewContext = createContext<DialogView | null>(null);
 const TurnContext = createContext<Turn>((change) => change());
+const UnlockContext = createContext<Unlock | null>(null);
 
 export function useSheetTurn(): Turn {
   return useContext(TurnContext);
 }
 
+export function useSheetFlexible(active: boolean) {
+  const unlock = useContext(UnlockContext);
+  useLayoutEffect(() => (active ? unlock?.() : undefined), [active, unlock]);
+}
+
 export function useHeldWhileDocked<T>(value: T | undefined): T | undefined {
   const slot = useSidePanelSlot();
   const [shown, setShown] = useState(false);
-  const [last, setLast] = useState(value);
-  if (value !== undefined && value !== last) setLast(value);
+  const last = useLast(value);
   useEffect(() => {
     if (!slot) return;
     const update = () => setShown(slot.childElementCount > 0);
@@ -56,11 +69,12 @@ export function useHeldWhileDocked<T>(value: T | undefined): T | undefined {
     observer.observe(slot, { childList: true });
     return () => observer.disconnect();
   }, [slot]);
-  return value ?? (shown ? last : undefined);
+  return shown ? last : value;
 }
 
 export function useDialogStack(): DialogStack | null {
-  return useContext(StackContext);
+  const stack = useContext(StackContext);
+  return useNestedLayer() ? null : stack;
 }
 
 export function useDialogView(): DialogView {
@@ -88,12 +102,27 @@ export function DialogViewBody({ footer, note, children }: { footer?: ReactNode;
   );
 }
 
+export interface DialogDraft {
+  unsaved: boolean;
+  save: () => boolean;
+  discard: () => void;
+  sending: boolean;
+  sent: () => Promise<boolean>;
+}
+
+export interface DialogHandle {
+  leave: (go: () => void) => void;
+}
+
 interface ResponsiveDialogProps {
+  ref?: Ref<DialogHandle>;
+  draft?: DialogDraft;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
   heading?: ReactNode;
+  label?: string;
   side?: boolean;
   wide?: boolean;
   tall?: boolean;
@@ -116,14 +145,22 @@ interface StackedView extends DialogViewContent {
 
 type Leaving = "back" | "out";
 
+interface Leave {
+  kind: Leaving;
+  go: () => void;
+}
+
 const rootId = 0;
 
 export function ResponsiveDialog({
+  ref,
+  draft,
   open,
   onOpenChange,
   title,
   description,
   heading,
+  label,
   side = false,
   wide = false,
   tall = false,
@@ -139,14 +176,14 @@ export function ResponsiveDialog({
   children,
 }: ResponsiveDialogProps) {
   const mobile = useBelow("md");
-  const narrow = useBelow("xl");
+  const narrow = useBelow(useDockFrom());
   const slot = useSidePanelSlot();
   const dock = side && !narrow ? slot : null;
   const titleId = useId();
   const descriptionId = useId();
   const [pushed, setPushed] = useState<StackedView[]>([]);
   const [dirty, setDirty] = useState<ReadonlyMap<number, ReadonlySet<string>>>(new Map());
-  const [leaving, setLeaving] = useState<Leaving | null>(null);
+  const [leaving, setLeaving] = useState<Leave | null>(null);
   const nextId = useRef(rootId + 1);
   const [wasOpen, setWasOpen] = useState(open);
   const focus = useReturnFocus(open);
@@ -163,25 +200,38 @@ export function ResponsiveDialog({
     [exitRef, focus.ref],
   );
   const sheet = open && mobile && !dock ? surface : null;
-  const turn = useHeldSheetHeight(sheet);
+  const desktopDialog = open && !mobile && !dock && !tall ? surface : null;
+  useMarkSheetOpen(open && mobile && !dock);
+  const { turn, unlock } = useHeldSheetHeight(sheet);
+  const turnView = useCallback<Turn>(
+    (change) => {
+      if (sheet) turn(change);
+      else if (desktopDialog) slideHeight(desktopDialog, change);
+      else change();
+    },
+    [sheet, desktopDialog, turn],
+  );
   const onCloseAutoFocus = (event: Event) => {
     event.preventDefault();
+    if (open) return;
     focus.restore(backToField);
     afterClose?.();
   };
 
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (!open) {
+    if (open) {
       setPushed([]);
       setDirty(new Map());
     }
   }
 
-  const views: StackedView[] = [{ id: rootId, title, description, heading, content: children, opener: [] }, ...pushed];
+  const views: StackedView[] = [{ id: rootId, title, description, heading, titleIcon, label, content: children, opener: [] }, ...pushed];
   const top = views.at(-1) as StackedView;
   const isDirty = (id: number) => (dirty.get(id)?.size ?? 0) > 0;
-  const anyDirty = views.some((view) => isDirty(view.id));
+  const viewsDirty = views.some((view) => isDirty(view.id));
+  const unsaved = open && (viewsDirty || draft?.unsaved === true);
+  const saveToLeave = () => !viewsDirty && (!draft?.unsaved || draft.save());
 
   const markDirty = useCallback((id: number, key: string, value: boolean) => {
     setDirty((current) => {
@@ -194,7 +244,7 @@ export function ResponsiveDialog({
     });
   }, []);
 
-  useUnsavedDraft({ unsaved: () => open && anyDirty, save: async () => false });
+  useUnsavedDraft({ unsaved: () => unsaved || draft?.sending === true, save: async () => saveToLeave() && (!draft || (await draft.sent())), asks: true });
 
   const stack = useMemo<DialogStack>(
     () => ({
@@ -204,10 +254,10 @@ export function ResponsiveDialog({
         const opener = pressedOpener();
         const add = () => setPushed((current) => [...current, { ...view, id, opener }]);
         if (view.step) add();
-        else turn(add);
+        else turnView(add);
       },
     }),
-    [turn],
+    [turnView],
   );
 
   function leave(kind: Leaving) {
@@ -215,24 +265,59 @@ export function ResponsiveDialog({
       flushSync(() => setDirty(new Map()));
       return onOpenChange(false);
     }
-    turn(() =>
-      flushSync(() => {
-        setDirty((current) => {
-          const next = new Map(current);
-          next.delete(top.id);
-          return next;
-        });
-        setPushed((current) => current.slice(0, -1));
-      }),
-    );
+    const pop = () => {
+      setDirty((current) => {
+        const next = new Map(current);
+        next.delete(top.id);
+        return next;
+      });
+      setPushed((current) => current.slice(0, -1));
+    };
+    if (sheet || desktopDialog) turnView(pop);
+    else flushSync(pop);
     focusFirst([...top.opener, contentNode.current]);
   }
 
-  function request(kind: Leaving) {
-    const losing = kind === "back" ? isDirty(top.id) : anyDirty;
-    if (losing) setLeaving(kind);
-    else leave(kind);
+  function request(kind: Leaving, go = () => leave(kind)) {
+    const free = kind === "back" ? !isDirty(top.id) : saveToLeave();
+    if (free) go();
+    else setLeaving({ kind, go });
   }
+
+  function discard({ kind, go }: Leave) {
+    if (kind === "out") {
+      draft?.discard();
+      flushSync(() => setDirty(new Map()));
+    }
+    go();
+  }
+
+  useImperativeHandle(ref, () => ({ leave: (go) => request("out", go) }));
+
+  const history: RouterHistory | undefined = (useRouter({ warn: false }) as AnyRouter | undefined)?.history;
+  const [held, setHeld] = useState<((stay: boolean) => void) | null>(null);
+  const leaveSaved = useRef(saveToLeave);
+  leaveSaved.current = saveToLeave;
+  const asking = useRef<((stay: boolean) => void) | null>(null);
+  useEffect(() => () => asking.current?.(true), []);
+  useEffect(() => {
+    if (!history || !routed || !unsaved) return;
+    return history.block({
+      enableBeforeUnload: false,
+      blockerFn: ({ currentLocation, nextLocation, action }) => {
+        if (action === "PUSH" || action === "REPLACE" || currentLocation.pathname !== nextLocation.pathname || layersAt(nextLocation).length < layersAt(currentLocation).length || leaveSaved.current())
+          return false;
+        return new Promise<boolean>((resolve) => {
+          const answer = (stay: boolean) => {
+            asking.current = null;
+            resolve(stay);
+          };
+          asking.current = answer;
+          setHeld(() => answer);
+        });
+      },
+    });
+  }, [history, routed, unsaved]);
 
   const actions = useRef({ request, leave, depth: pushed.length });
   actions.current = { request, leave, depth: pushed.length };
@@ -267,42 +352,52 @@ export function ResponsiveDialog({
   useLayoutEffect(() => {
     if (!sheet) return;
     sheet.dataset.entering = "";
-    const timer = window.setTimeout(() => delete sheet.dataset.entering, Number.parseFloat(getComputedStyle(sheet).getPropertyValue("--duration-sheet")) || 0);
+    const timer = window.setTimeout(() => delete sheet.dataset.entering, durationOf(getComputedStyle(sheet), "--duration-sheet"));
     return () => {
       window.clearTimeout(timer);
       delete sheet.dataset.entering;
     };
   }, [sheet]);
 
-  const restoreFocus = focus.restore;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const active = document.activeElement;
+    if (!open && active instanceof HTMLElement && active.closest("[data-editing]") && contentNode.current?.contains(active)) active.blur();
+  }, [open, contentNode]);
+
+  const restoreFocus = focus.restore;
+  const dockClosed = useRef(afterClose);
+  dockClosed.current = afterClose;
+  const docked = useRef(false);
+  useEffect(() => {
+    const wasDocked = docked.current;
+    docked.current = open && dock !== null;
+    const active = document.activeElement;
+    if (open && dock && !wasDocked && openedByKey() && !contentNode.current?.contains(active)) contentNode.current?.focus();
     if (!open && dock && (focusLost(active) || contentNode.current?.contains(active))) restoreFocus();
+    if (!open && dock && wasDocked) dockClosed.current?.();
   }, [open, dock, restoreFocus, contentNode]);
 
   const back = pushed.length > 0 ? () => request("back") : onBack;
+  const drawer = mobile && !dock;
+  const labelled = top.label !== undefined;
   const header = (
     <div className="flex min-h-control min-w-0 flex-1 items-center gap-buttons">
       {back && (
         <TooltipProvider>
-          <IconButton
-            ref={focusOnMount}
-            label={copy.common.back}
-            icon={ArrowLeftIcon}
-            tone="default"
-            size="icon"
-            data-edge="start"
-            onFocus={(event) => event.preventDefault()}
-            onClick={back}
-          />
+          <IconButton ref={focusOnMount} label={copy.common.back} icon={ArrowLeftIcon} tone="default" size="icon" data-edge="start" onFocus={(event) => event.preventDefault()} onClick={back} />
         </TooltipProvider>
       )}
-      <ViewTitle id={titleId} kind={dock ? "side" : mobile ? "drawer" : "dialog"} className={top.heading ? "sr-only" : cn("min-w-0 text-start text-dialog-title", (onBack || headEnd) && !(mobile && !dock) ? "truncate" : "wrap-break-word")}>
+      <ViewTitle
+        id={titleId}
+        kind={dock ? "side" : mobile ? "drawer" : "dialog"}
+        className={top.heading || labelled ? "sr-only" : cn("min-w-0 text-start text-dialog-title", (onBack || headEnd) && !drawer ? "truncate" : "wrap-break-word")}
+      >
         {top.title}
       </ViewTitle>
       {top.heading}
-      {pushed.length === 0 && titleIcon}
-      {headEnd}
+      {labelled && <p className="min-w-0 truncate text-field-label text-faint">{top.label}</p>}
+      {top.titleIcon}
+      {headEnd && <div className="ms-auto flex shrink-0 items-center gap-buttons">{headEnd}</div>}
     </div>
   );
 
@@ -310,8 +405,8 @@ export function ResponsiveDialog({
   const described = (row: ReactNode) =>
     top.description ? (
       <>
-        <div className="flex min-h-dialog-head shrink-0 items-center justify-between gap-buttons">{row}</div>
-        <SectionDescription id={descriptionId} className="-mt-card-hint text-start">
+        <div className={cn("flex shrink-0 items-center justify-between gap-buttons", !drawer && "min-h-dialog-head")}>{row}</div>
+        <SectionDescription id={descriptionId} className={cn("text-start", !drawer && "-mt-card-hint")}>
           {top.description}
         </SectionDescription>
       </>
@@ -321,15 +416,19 @@ export function ResponsiveDialog({
 
   const content = (
     <StackContext.Provider value={stack}>
-      <TurnContext.Provider value={turn}>
-        {views.map((view) => (
-          <ViewScope key={view.id} id={view.id} markDirty={markDirty} action={viewAction}>
-            <div hidden={view !== top} className="flex min-h-0 flex-1 flex-col">
-              {view.content}
-            </div>
-          </ViewScope>
-        ))}
-      </TurnContext.Provider>
+      <TopLayer>
+        <TurnContext.Provider value={turnView}>
+          <UnlockContext.Provider value={unlock}>
+            {views.map((view) => (
+              <ViewScope key={view.id} id={view.id} markDirty={markDirty} action={viewAction}>
+                <div hidden={view !== top} className="flex min-h-0 flex-1 flex-col">
+                  {view.content}
+                </div>
+              </ViewScope>
+            ))}
+          </UnlockContext.Provider>
+        </TurnContext.Provider>
+      </TopLayer>
     </StackContext.Provider>
   );
 
@@ -352,10 +451,12 @@ export function ResponsiveDialog({
           <section
             {...exit.props}
             ref={contentRef}
+            tabIndex={-1}
+            role="dialog"
             data-slot="side-panel"
             aria-labelledby={titleId}
             aria-describedby={describedBy}
-            className="flex min-h-0 w-side-panel flex-1 flex-col"
+            className="flex min-h-0 w-side-panel flex-1 flex-col outline-none"
           >
             {top.description ? (
               <div className="flex shrink-0 flex-col border-b px-dialog-x pb-dialog-y">
@@ -367,7 +468,7 @@ export function ResponsiveDialog({
                 )}
               </div>
             ) : (
-              <div className="flex h-dialog-head shrink-0 items-center justify-between gap-buttons border-b px-dialog-x">
+              <div className={cn("flex shrink-0 items-center justify-between gap-buttons px-dialog-x", labelled ? "pt-panel-head-top" : "h-dialog-head border-b")}>
                 {header}
                 <IconButton label={copy.common.close} icon={XIcon} size="icon" data-edge="end" onClick={() => dismiss(false)} />
               </div>
@@ -377,9 +478,17 @@ export function ResponsiveDialog({
           dock,
         )
       ) : mobile ? (
-        <Drawer open={open} onOpenChange={dismiss} repositionInputs={false} autoFocus={focusFirstOnPhone}>
-          <DrawerContent ref={contentRef} aria-describedby={describedBy} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={escapeKeyDown} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus && focusFirstOnPhone ? undefined : focusDialog} onCloseAutoFocus={onCloseAutoFocus}>
-            <DrawerHeader className={top.description ? "shrink-0 gap-0 border-b px-dialog-x pt-0 pb-dialog-y text-start" : "min-h-dialog-head shrink-0 justify-center border-b px-dialog-x py-dialog-foot-y text-start"}>
+        <Drawer open={open} onOpenChange={dismiss} closeThreshold={1 / 8} scrollLockTimeout={0} repositionInputs={false} autoFocus={focusFirstOnPhone}>
+          <DrawerContent
+            ref={contentRef}
+            aria-describedby={describedBy}
+            className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0"
+            onEscapeKeyDown={escapeKeyDown}
+            onInteractOutside={keepForToast}
+            onOpenAutoFocus={autoFocus && focusFirstOnPhone ? undefined : focusDialog}
+            onCloseAutoFocus={onCloseAutoFocus}
+          >
+            <DrawerHeader className={cn("shrink-0 px-dialog-x pt-0 text-start", top.description ? "gap-0 pb-dialog-y" : "pb-grabber-bottom", !labelled && "border-b")}>
               {described(header)}
             </DrawerHeader>
             {content}
@@ -400,7 +509,7 @@ export function ResponsiveDialog({
             {bare ? (
               <DialogTitle className="sr-only">{top.title}</DialogTitle>
             ) : (
-              <DialogHeader className={top.description ? "shrink-0 gap-0 border-b pb-dialog-y pl-dialog-x pr-dialog-close" : "h-dialog-head shrink-0 justify-center border-b pl-dialog-x pr-dialog-close"}>
+              <DialogHeader className={cn("shrink-0 pl-dialog-x pr-dialog-close", top.description ? "gap-0 pb-dialog-y" : "h-dialog-head justify-center", !labelled && "border-b")}>
                 {described(header)}
               </DialogHeader>
             )}
@@ -409,11 +518,17 @@ export function ResponsiveDialog({
         </Dialog>
       )}
       <DiscardChangesDialog
-        open={leaving !== null}
-        onKeepEditing={() => setLeaving(null)}
-        onDiscard={() => {
-          if (leaving) leave(leaving);
+        open={leaving !== null || held !== null}
+        onKeepEditing={() => {
           setLeaving(null);
+          setHeld(null);
+          held?.(true);
+        }}
+        onDiscard={() => {
+          setLeaving(null);
+          setHeld(null);
+          if (leaving) discard(leaving);
+          else if (held) discard({ kind: "out", go: () => held(false) });
         }}
       />
     </>
@@ -424,8 +539,15 @@ function leaveEscapeToField(event: KeyboardEvent) {
   if (event.target instanceof Element && event.target.closest("[data-editing]")) event.preventDefault();
 }
 
+const pressedAt = (event: Event) => (event as CustomEvent<{ originalEvent?: Event }>).detail?.originalEvent?.target ?? event.target;
+
+export function pressedOn(event: Event, element: Element | null | undefined): boolean {
+  const target = pressedAt(event);
+  return target instanceof Node && element?.contains(target) === true;
+}
+
 export function keepForToast(event: Event) {
-  const target = (event as CustomEvent<{ originalEvent?: Event }>).detail?.originalEvent?.target ?? event.target;
+  const target = pressedAt(event);
   if (target instanceof Element && target.closest("[data-sonner-toast]")) event.preventDefault();
 }
 
@@ -454,9 +576,6 @@ interface ViewScopeProps {
 }
 
 function ViewScope({ id, markDirty, action, children }: ViewScopeProps) {
-  const view = useMemo<DialogView>(
-    () => ({ markDirty: (key, value) => markDirty(id, key, value), cancel: () => action("cancel"), close: () => action("close") }),
-    [id, markDirty, action],
-  );
+  const view = useMemo<DialogView>(() => ({ markDirty: (key, value) => markDirty(id, key, value), cancel: () => action("cancel"), close: () => action("close") }), [id, markDirty, action]);
   return <ViewContext.Provider value={view}>{children}</ViewContext.Provider>;
 }

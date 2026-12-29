@@ -172,6 +172,12 @@ test("an option as the name's second part ends the one-line name with the name t
   expect(recordIdentity(seconded, { values: { name: "Noa", color: null }, subtitleText: null }).oneLine).toBe("Noa");
 });
 
+test("a date as the name's second part stays off the one-line name, since only the reader can word it against their today", () => {
+  const seconded = { ...people, subtitleField: "metAt" as const };
+  expect(recordIdentity(seconded, { values: { name: "Noa", metAt: "2026-12-01T09:00:00.000Z" } }).oneLine).toBe("Noa");
+  expect(recordIdentity(seconded, { values: { name: "Noa", metAt: "2026-12-01T09:00:00.000Z" }, subtitleText: "2026-12-01T09:00:00.000Z" }).oneLine).toBe("Noa");
+});
+
 test("a title the caller already read names the record", () => {
   expect(recordIdentity(people, { values: {}, title: "Noa" }).title).toBe("Noa");
 });

@@ -1,4 +1,18 @@
-import { applicationType, copy, type EntityRecord, type EntityReferences, type EntityType, emptyEntityValues, entityTypeOf, type Option, optionLists, organizationType, type CustomFieldDefinition } from "@nextrole/shared";
+import {
+  applicationType,
+  copy,
+  type EntityRecord,
+  type EntityReferences,
+  type EntityType,
+  emptyEntityValues,
+  entityTypeOf,
+  hasStartingValue,
+  type Option,
+  optionLists,
+  organizationType,
+  type CustomFieldDefinition,
+  startingValue,
+} from "@nextrole/shared";
 import { focusManager, onlineManager } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, vi } from "vitest";
@@ -28,8 +42,7 @@ export const bootcamp = testRecord(2, { name: "Bootcamp", kind: course.id, locat
 
 export let api: ReturnType<typeof fakeEntitiesApi>;
 
-const organizationLists = () =>
-  fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "organization-kinds": structuredClone(kinds), locations: structuredClone(places) });
+const organizationLists = () => fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "organization-kinds": structuredClone(kinds), locations: structuredClone(places) });
 
 export function serve(options: Parameters<typeof fakeEntitiesApi>[0], customFields: CustomFieldDefinition[] = []) {
   api = fakeEntitiesApi(options);
@@ -43,30 +56,34 @@ export function setup(organizations: EntityRecord[] = [acme, bootcamp], referenc
   serve({ records: { organizations: structuredClone(organizations) }, fallback: fakeViewsApi([], lists.fetch).fetch, references }, [website, linkedinPage, ...customFields]);
 }
 
+export function watchUndo() {
+  const written: string[] = [];
+  const undone: string[] = [];
+  const rest = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    const asked = /^\/api\/changes\/([^/]+)\/undo$/.exec(url)?.[1];
+    if (asked) {
+      undone.push(asked);
+      return Response.json({ undone: { id: asked, label: "undone" } });
+    }
+    const answer: Response = await rest(url, init);
+    if (init?.method !== undefined && init.method !== "GET") {
+      const change = ((await answer.clone().json()) as { change?: { id: string } | null }).change;
+      if (change) written.push(change.id);
+    }
+    return answer;
+  });
+  return { written, undone };
+}
+
 export const serveAgain = () => vi.stubGlobal("fetch", fakeCustomFieldsApi([website, linkedinPage], api.fetch).fetch);
 
 export function resetPage() {
+  cleanup();
   onlineManager.setOnline(true);
   focusManager.setFocused(undefined);
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
-}
-
-export function panelBeside() {
-  document.documentElement.style.setProperty("--container-record-panel-beside", "37rem");
-  document.documentElement.style.fontSize = "16px";
-  Object.defineProperty(HTMLElement.prototype, "clientWidth", {
-    configurable: true,
-    get(this: HTMLElement) {
-      return this.tagName === "MAIN" ? 1200 : 0;
-    },
-  });
-}
-
-export function resetPanelBeside() {
-  document.documentElement.style.removeProperty("--container-record-panel-beside");
-  document.documentElement.style.removeProperty("font-size");
-  Reflect.deleteProperty(HTMLElement.prototype, "clientWidth");
 }
 
 export async function openAddress(path: string) {
@@ -150,12 +167,13 @@ export async function pickOption(label: string, name: string) {
 }
 
 export async function loadedRows() {
-  await waitFor(() => expect(screen.getAllByRole("row").length).toBeGreaterThan(1));
+  await waitFor(() => expect(screen.getAllByRole("row").some((row) => row.hasAttribute("data-row"))).toBe(true));
   return screen.getAllByRole("row");
 }
 
 export const titles = () =>
   screen.getAllByRole("row").flatMap((row) => {
+    if (!row.hasAttribute("data-row")) return [];
     const cell = within(row).queryAllByRole("cell")[0];
     return cell ? [cell.textContent] : [];
   });
@@ -170,7 +188,8 @@ export type TitledRow = readonly [n: number, title: string, values: Record<strin
 
 export function titledRecords(type: EntityType, rows: readonly TitledRow[]): Record<string, EntityRecord[]> {
   const title = type.fields.find((field) => field.key === type.titleField);
-  const own = (n: number, values: Record<string, unknown>) => testRecord(n, { ...emptyEntityValues(type), ...values });
+  const starting = Object.fromEntries(type.fields.filter(hasStartingValue).map((field) => [field.key, startingValue(field, new Date("2026-12-01T09:00:00.000Z"))]));
+  const own = (n: number, values: Record<string, unknown>) => testRecord(n, { ...emptyEntityValues(type), ...starting, ...values });
   if (title?.kind !== "relation") return { [type.slug]: rows.map(([n, name, values]) => own(n, { [type.titleField]: name, ...values })) };
   const target = entityTypeOf(title.target) as EntityType;
   const named = rows.map(([n, name]) => testRecord(n + 300, { ...emptyEntityValues(target), [target.titleField]: name }));
@@ -229,8 +248,7 @@ export function changeStored(values: Record<string, unknown>) {
   record.values = { ...record.values, ...values };
 }
 
-export const neverAnswerSaves = () =>
-  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method === "PATCH" ? new Promise(() => {}) : api.fetch(url, init)));
+export const neverAnswerSaves = () => vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method === "PATCH" ? new Promise(() => {}) : api.fetch(url, init)));
 
 export const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -253,7 +271,10 @@ export const elsewhere = testRecord(4, { ...emptyEntityValues(applicationType), 
 export const applicationLists = (more: Record<string, Option[]> = {}) =>
   fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), stages: structuredClone(stages), roles: structuredClone(roles), ...more });
 
-export function setupApplications(applications: EntityRecord[] = [backend], { organizations = plainOrganizations, more = {}, ...options }: { organizations?: EntityRecord[]; more?: Record<string, Option[]> } & Partial<Parameters<typeof fakeEntitiesApi>[0]> = {}) {
+export function setupApplications(
+  applications: EntityRecord[] = [backend],
+  { organizations = plainOrganizations, more = {}, ...options }: { organizations?: EntityRecord[]; more?: Record<string, Option[]> } & Partial<Parameters<typeof fakeEntitiesApi>[0]> = {},
+) {
   const lists = applicationLists(more);
   const { records, ...rest } = options;
   return serve(

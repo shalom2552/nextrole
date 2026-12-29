@@ -18,10 +18,7 @@ export const toEntry = ({ id, stageId, enteredAt }: EntryRow): StageHistoryEntry
 export function stageHistories(history: ReturnType<typeof stageHistoryTable>): SharedRead<StageHistories> {
   return async (db, ids) => {
     const rows = await inBatches(ids, 1, (batch) =>
-      db
-        .select({ id: history.id, applicationId: history.applicationId, stageId: history.stageId, enteredAt: history.enteredAt })
-        .from(history)
-        .where(inArray(history.applicationId, batch)),
+      db.select({ id: history.id, applicationId: history.applicationId, stageId: history.stageId, enteredAt: history.enteredAt }).from(history).where(inArray(history.applicationId, batch)),
     );
     const entries = new Map<string, StageHistoryEntry[]>();
     for (const row of rows) {

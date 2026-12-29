@@ -58,6 +58,8 @@ export const salaryPeriods = defineFixedList({
   values: [
     { value: "year", label: fixed.salaryPeriods.year },
     { value: "month", label: fixed.salaryPeriods.month },
+    { value: "week", label: fixed.salaryPeriods.week },
+    { value: "hour", label: fixed.salaryPeriods.hour },
   ],
 });
 
@@ -67,11 +69,7 @@ export const waitingStates = defineFixedList({
   why: fixed.waitingStates.why,
   values: [
     { value: "followUpDue", label: fixed.waitingStates.followUpDue },
-    { value: "waitingOnMe", label: fixed.waitingStates.waitingOnMe },
     { value: "quiet", label: fixed.waitingStates.quiet },
-    { value: "waitingOnThem", label: fixed.waitingStates.waitingOnThem },
-    { value: "notStarted", label: fixed.waitingStates.notStarted },
-    { value: "closed", label: fixed.waitingStates.closed },
   ],
 });
 
@@ -107,9 +105,8 @@ export function fixedListOf(slug: FixedListSlug): FixedList {
   return found;
 }
 
-export function fixedValuesOf(field: { fixedList: FixedListSlug; holds?: readonly string[] }): readonly FixedValue[] {
-  const { values } = fixedListOf(field.fixedList);
-  return field.holds ? values.filter((entry) => field.holds?.includes(entry.value)) : values;
+export function fixedValuesOf(field: { fixedList: FixedListSlug }): readonly FixedValue[] {
+  return fixedListOf(field.fixedList).values;
 }
 
 export function fixedValueOf<V extends string>(list: FixedList<V>, value: unknown): FixedValue<V> | undefined {

@@ -37,18 +37,18 @@ function renderCell(colored: boolean, plain?: boolean) {
 
 const dot = () => document.querySelector("[data-slot=color-dot]");
 
-test.each([
-  ["a list with its color off", false, undefined],
-  ["a colored list in plain mode", true, true],
-])("an option of %s shows as plain text, with no color dot", async (_case, colored, plain) => {
-  renderCell(colored, plain);
+test("an option of a list with its color off shows as plain text, with no color dot", async () => {
+  renderCell(false);
   await screen.findByText("Employer");
   expect(document.querySelector("[data-slot=color-option]")).toBeNull();
   expect(dot()).toBeNull();
 });
 
-test("an option of a colored list shows as its color's dot and its name", async () => {
-  renderCell(true);
+test.each([
+  ["in a table cell", undefined],
+  ["in plain mode, as a phone's stacked row shows it", true],
+])("an option of a colored list shows as its color's dot and its name %s", async (_case, plain) => {
+  renderCell(true, plain);
   const name = await screen.findByText("Employer");
   await waitFor(() => expect(name.closest("[data-slot=color-option]")?.querySelector("[data-slot=color-dot]")).not.toBeNull());
 });
@@ -120,11 +120,8 @@ test.each(waitingStates.values.map(({ value, label }) => [label, value] as const
   expect(container.querySelector("[aria-hidden]")).not.toBeNull();
 });
 
-test("only Follow-Up Due and Waiting on Me ask for attention; Not Started and Closed stay plain", () => {
-  const tones = Object.entries(fixedListMarks[waitingStates.slug]?.tones ?? {});
-
-  expect(tones.filter(([, tone]) => tone === "attention").map(([value]) => value)).toEqual(["followUpDue", "waitingOnMe"]);
-  expect(tones.filter(([value]) => value === "notStarted" || value === "closed").map(([, tone]) => tone)).not.toContain("attention");
+test("Follow-Up Due asks for attention and Quiet is a notice", () => {
+  expect(fixedListMarks[waitingStates.slug]?.tones).toEqual({ followUpDue: "attention", quiet: "notice" });
 });
 
 test("a record with no state shows nothing", () => {
@@ -138,6 +135,12 @@ test("a Follow-Up due days ago says how many", () => {
   render(<FixedOptionCell field={waitingField} value="followUpDue" values={{ followUp }} today="2026-11-23" />);
 
   expect(screen.getByText(stateLabels.followUpOverdue(3))).toBeDefined();
+});
+
+test("a dotless state shows its name alone", () => {
+  const { container } = render(<FixedOptionCell field={waitingField} value="quiet" dotless />);
+
+  expect(container.innerHTML).toBe(stateLabels.quiet);
 });
 
 test("a Follow-Up due today shows the state's name alone", () => {

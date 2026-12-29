@@ -111,7 +111,9 @@ test("a typed fact is marked so a dot parts it from the typed fact before; a cho
   render(
     <>
       <RecordFact label="Kind" htmlFor="kind">
-        <button type="button" id="kind">Employer</button>
+        <button type="button" id="kind">
+          Employer
+        </button>
       </RecordFact>
       <RecordFact label="Location" htmlFor="location" typed>
         <input id="location" />
@@ -176,9 +178,15 @@ test("a name taller than its rest height is marked cut, and not while it is bein
   expect(slot.hasAttribute("data-cut")).toBe(false);
 });
 
-test("a caption sits right under the notes, in one block with them", () => {
-  render(<RecordLayout icon={Building2} name={<p>Name</p>} notes={<p>Notes</p>} caption={<p>Edited</p>} />);
+test("a name held on one line and wider than its box stays marked cut", () => {
+  const { container } = render(<RecordLayout icon={Building2} name={<textarea data-slot="line-input" aria-label="Title" defaultValue="A long title" />} />);
+  const slot = container.querySelector("[data-slot=record-name]") as HTMLElement;
+  const box = screen.getByRole("textbox", { name: "Title" });
+  Object.defineProperty(box, "scrollHeight", { configurable: true, get: () => 87 });
+  Object.defineProperty(box, "clientHeight", { configurable: true, get: () => 87 });
+  Object.defineProperty(box, "scrollWidth", { configurable: true, get: () => 400 });
+  Object.defineProperty(box, "clientWidth", { configurable: true, get: () => 228 });
 
-  const notes = screen.getByText("Notes");
-  expect(notes.nextElementSibling).toBe(screen.getByText("Edited"));
+  act(() => box.dispatchEvent(new Event("input", { bubbles: true })));
+  expect(slot.hasAttribute("data-cut")).toBe(true);
 });

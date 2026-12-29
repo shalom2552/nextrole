@@ -1,14 +1,14 @@
 import { appParts, buildApp } from "../../apps/api/src/app.ts";
 import { createDatabase } from "../../apps/api/src/db/database.ts";
-import { copy, defaultDashboard } from "../../packages/shared/src/index.ts";
+import { copy, defaultDashboard, occurrenceDeletePath, occurrencePath, settingDefaults } from "../../packages/shared/src/index.ts";
 import { copyWorld } from "./copies.mjs";
 import { config, recreate, seedName, sizeArg, withClient } from "./db.mjs";
 
 const size = sizeArg(process.argv[2]);
 const plans = {
-  s: { organizations: 100, contacts: 200, applications: 300, interactions: 600, notes: 100, copies: 1 },
-  l: { organizations: 1000, contacts: 2000, applications: 3000, interactions: 6000, notes: 1000, copies: 1 },
-  xl: { organizations: 5000, contacts: 5000, applications: 5000, interactions: 5000, notes: 5000, copies: 10 },
+  s: { organizations: 100, contacts: 200, applications: 300, interactions: 600, notes: 100, blocks: 60, tasks: 300, copies: 1 },
+  l: { organizations: 1000, contacts: 2000, applications: 3000, interactions: 6000, notes: 1000, blocks: 600, tasks: 3000, copies: 1 },
+  xl: { organizations: 5000, contacts: 5000, applications: 5000, interactions: 5000, notes: 5000, blocks: 3000, tasks: 5000, copies: 10 },
 };
 const counts = plans[size];
 const name = seedName(size);
@@ -97,8 +97,70 @@ function note(mentionable) {
 
 const orgKinds = await optionIds("organization-kinds", ["Employer", "Agency", "Startup", "Community", "Course"]);
 const contactKinds = await optionIds("contact-kinds", ["Friend", "Recruiter", "HR", "Engineer", "Hiring Manager"]);
-const locations = await ids("locations", ["New York", "Toronto", "Amsterdam", "Berlin", "London", "Remote", "Paris", "Madrid", "Lisbon", "Dublin", "Austin", "Seattle", "Boston", "Chicago", "Denver", "Tel Aviv", "Singapore", "Sydney", "Zurich", "Stockholm"]);
-const roleNames = ["Recruiter", "Engineer", "Hiring manager", "Founder", "Team lead", "Software engineer", "Senior software engineer", "Staff engineer", "Backend engineer", "Frontend engineer", "Full stack engineer", "Platform engineer", "Data engineer", "ML engineer", "AI integration", "Embedded developer", "Mobile developer", "DevOps engineer", "Site reliability engineer", "Security engineer", "QA engineer", "Engineering manager", "Tech lead", "Solutions architect", "Developer advocate", "Product engineer", "Data scientist", "Analytics engineer", "Infrastructure engineer", "Game developer", "Firmware engineer", "Cloud engineer", "Database engineer", "Build engineer", "Release engineer", "Support engineer", "Research engineer", "Graphics engineer", "Compiler engineer", "Developer tooling and internal platform engineering for large distributed teams"];
+const locations = await ids("locations", [
+  "New York",
+  "Toronto",
+  "Amsterdam",
+  "Berlin",
+  "London",
+  "Remote",
+  "Paris",
+  "Madrid",
+  "Lisbon",
+  "Dublin",
+  "Austin",
+  "Seattle",
+  "Boston",
+  "Chicago",
+  "Denver",
+  "Tel Aviv",
+  "Singapore",
+  "Sydney",
+  "Zurich",
+  "Stockholm",
+]);
+const roleNames = [
+  "Recruiter",
+  "Engineer",
+  "Hiring manager",
+  "Founder",
+  "Team lead",
+  "Software engineer",
+  "Senior software engineer",
+  "Staff engineer",
+  "Backend engineer",
+  "Frontend engineer",
+  "Full stack engineer",
+  "Platform engineer",
+  "Data engineer",
+  "ML engineer",
+  "AI integration",
+  "Embedded developer",
+  "Mobile developer",
+  "DevOps engineer",
+  "Site reliability engineer",
+  "Security engineer",
+  "QA engineer",
+  "Engineering manager",
+  "Tech lead",
+  "Solutions architect",
+  "Developer advocate",
+  "Product engineer",
+  "Data scientist",
+  "Analytics engineer",
+  "Infrastructure engineer",
+  "Game developer",
+  "Firmware engineer",
+  "Cloud engineer",
+  "Database engineer",
+  "Build engineer",
+  "Release engineer",
+  "Support engineer",
+  "Research engineer",
+  "Graphics engineer",
+  "Compiler engineer",
+  "Developer tooling and internal platform engineering for large distributed teams",
+];
 const roles = await ids("roles", roleNames);
 const stages = await optionIds("stages", []);
 const hiringRoles = await ids("hiring-roles", ["Recruiter", "Hiring Manager", "Interviewer"]);
@@ -157,10 +219,31 @@ const channels = await ids(appFields.source.list);
 const employmentTypes = await ids(appFields.employmentType.list);
 const levels = await ids(appFields.level.list);
 
-const orgPrefixes = "Bright North Lumen Harbor Green Paper Cobalt Meridian Foxglove Open Tide Quartz Sparrow Nimbus Evergreen Silver Red Blue Iron Cedar Maple Granite Atlas Vertex Orbit Pixel Signal Summit Delta River Stone Falcon Aurora Beacon Copper Crystal Ember Frontier Horizon Juniper".split(" ");
-const orgCores = "Labs Software Analytics Systems Studio Robotics Health Logistics Cloud Payments Works Dynamics Networks Ventures Media Data Energy Bio Security Games Finance Mobility Learning Foods Retail".split(" ");
-const firstNames = "Maya Daniel Nora Liam Sofia Ethan Tara Oliver Yasmin Lena Omar Hannah Jonas Priya Evan Chloe Alex Grace Rachel Marcus Aisha Ben Clara David Elena Felix Gina Hugo Iris Jack Kira Leo Mila Noah Olga Paul Quinn Rosa Sam Tess Uma Victor Wren Xavi Yara Zane Ada Bruno Cleo Dmitri".split(" ");
-const lastNames = "Collins Ross Kent Becker Marino Brooks Abbott Grant Malik Fischer Haddad Weiss Keller Nair Shaw Dubois Lowe Turner Gold Lindqvist Novak Silva Rossi Kowalski Tanaka Okafor Larsen Moreau Costa Ivanova Park Nguyen Haas Berg Romano Duarte Walsh Byrne Kaur Mensah".split(" ");
+const orgPrefixes =
+  "Bright North Lumen Harbor Green Paper Cobalt Meridian Foxglove Open Tide Quartz Sparrow Nimbus Evergreen Silver Red Blue Iron Cedar Maple Granite Atlas Vertex Orbit Pixel Signal Summit Delta River Stone Falcon Aurora Beacon Copper Crystal Ember Frontier Horizon Juniper".split(
+    " ",
+  );
+const orgCores =
+  "Labs Software Analytics Systems Studio Robotics Health Logistics Cloud Payments Works Dynamics Networks Ventures Media Data Energy Bio Security Games Finance Mobility Learning Foods Retail".split(
+    " ",
+  );
+const firstNames =
+  "Maya Daniel Nora Liam Sofia Ethan Tara Oliver Yasmin Lena Omar Hannah Jonas Priya Evan Chloe Alex Grace Rachel Marcus Aisha Ben Clara David Elena Felix Gina Hugo Iris Jack Kira Leo Mila Noah Olga Paul Quinn Rosa Sam Tess Uma Victor Wren Xavi Yara Zane Ada Bruno Cleo Dmitri".split(
+    " ",
+  );
+const lastNames =
+  "Collins Ross Kent Becker Marino Brooks Abbott Grant Malik Fischer Haddad Weiss Keller Nair Shaw Dubois Lowe Turner Gold Lindqvist Novak Silva Rossi Kowalski Tanaka Okafor Larsen Moreau Costa Ivanova Park Nguyen Haas Berg Romano Duarte Walsh Byrne Kaur Mensah".split(
+    " ",
+  );
+
+const now = Date.now();
+const dayStart = (offset) => {
+  const date = new Date(now + offset * day);
+  date.setUTCHours(0, 0, 0, 0);
+  return date.toISOString();
+};
+const reminderOf = (offset) => (chance(0.5) ? { at: dayStart(offset), timed: false } : { at: new Date(Date.parse(dayStart(offset)) + int(8, 18) * 3_600_000).toISOString(), timed: true });
+const followUpOf = () => reminderOf(int(-14, 45));
 
 const started = Date.now();
 const orgs = [];
@@ -236,9 +319,21 @@ function stagePath() {
     return null;
   };
   const after = {
-    Applied: [["Rejected", 0.35], [null, 0.3], ["Interviewing", 0.35]],
-    Interviewing: [["Rejected", 0.45], [null, 0.15], ["Offer", 0.4]],
-    Offer: [["Accepted", 0.5], ["Rejected", 0.3], [null, 0.2]],
+    Applied: [
+      ["Rejected", 0.35],
+      [null, 0.3],
+      ["Interviewing", 0.35],
+    ],
+    Interviewing: [
+      ["Rejected", 0.45],
+      [null, 0.15],
+      ["Offer", 0.4],
+    ],
+    Offer: [
+      ["Accepted", 0.5],
+      ["Rejected", 0.3],
+      [null, 0.2],
+    ],
   };
   for (let next = step(after.Applied); next; next = after[next] ? step(after[next]) : null) path.push(next);
   return path;
@@ -261,11 +356,16 @@ for (let i = 0; i < counts.applications; i++) {
     ...(chance(0.1) && { [appFields.referrer.id]: one(people).id }),
     ...(chance(0.7) && { [appFields.posting.id]: `https://careers.example.com/jobs/${10000 + i}` }),
     ...(chance(0.8) && { [appFields.priority.id]: one(priorities) }),
-    ...(chance(0.5) && { [appFields.deadline.id]: `2026-${String(int(5, 12)).padStart(2, "0")}-${String(int(1, 28)).padStart(2, "0")}` }),
+    ...(chance(0.5) && { [appFields.deadline.id]: dayStart(int(-60, 180)).slice(0, 10) }),
     ...(chance(0.66) && { [appFields.employmentType.id]: one(employmentTypes) }),
     ...(chance(0.75) && { [appFields.level.id]: one(levels) }),
     ...(chance(0.25) && { [appFields.questions.id]: `${sentence()} ${sentence()}` }),
-    ...(chance(0.5) && { notes: note([["contacts", people], ["organizations", orgs]]) }),
+    ...(chance(0.5) && {
+      notes: note([
+        ["contacts", people],
+        ["organizations", orgs],
+      ]),
+    }),
   };
   const id = (await written("POST", "/api/entities/applications", values)).id;
   applications.push(id);
@@ -299,12 +399,27 @@ for (let i = 0; i < counts.interactions; i++) {
     direction: chance(0.4) ? "incoming" : "outgoing",
     occurredAt: new Date(Date.now() + (future ? int(1, 30) : -int(1, 400)) * day).toISOString(),
     ...(chance(0.7) && { medium: one(mediums) }),
-    ...(chance(0.4) && { notes: note([["contacts", people], ["organizations", orgs]]) }),
+    ...(chance(0.4) && {
+      notes: note([
+        ["contacts", people],
+        ["organizations", orgs],
+      ]),
+    }),
     ...links,
   });
 }
 
-const mentionable = [["contacts", people], ["organizations", orgs]];
+for (const [slug, list] of [
+  ["contacts", people.map((person) => person.id)],
+  ["applications", applications],
+]) {
+  for (let i = 0; i < list.length; i += 10) await call("PATCH", `/api/entities/${slug}/${list[i]}`, { followUp: followUpOf() });
+}
+
+const mentionable = [
+  ["contacts", people],
+  ["organizations", orgs],
+];
 function noteBody(mentions) {
   const paragraphs = Array.from({ length: Math.max(int(1, 4), mentions) }, () => [text(`${sentence()} `)]);
   for (let i = 0; i < mentions; i++) {
@@ -313,13 +428,6 @@ function noteBody(mentions) {
   }
   return { type: "doc", content: paragraphs.map(paragraph) };
 }
-const now = Date.now();
-const dayStart = (offset) => {
-  const date = new Date(now + offset * day);
-  date.setUTCHours(0, 0, 0, 0);
-  return date.toISOString();
-};
-const reminderOf = (offset) => (chance(0.5) ? { at: dayStart(offset), timed: false } : { at: new Date(Date.parse(dayStart(offset)) + int(8, 18) * 3_600_000).toISOString(), timed: true });
 const repeats = ["daily", "weekly", "monthly"];
 const mayRepeat = (reminder) => (chance(0.25) ? { ...reminder, repeat: one(repeats) } : reminder);
 for (let i = 0; i < counts.notes; i++) {
@@ -328,18 +436,71 @@ for (let i = 0; i < counts.notes; i++) {
   const turn = Math.floor(i / 5) % 3;
   const mentions = i % 3 === 0 ? int(1, 3) : 0;
   const values = {
-    title: sentence().slice(0, int(16, 60)).replace(/\s+\S*$/, ""),
+    title: sentence()
+      .slice(0, int(16, 60))
+      .replace(/\s+\S*$/, ""),
     ...((mentions > 0 || chance(0.75)) && { body: noteBody(mentions) }),
     ...(dated && turn === 0 && { reminder: reminderOf(-int(10, 120)), state: "done" }),
     ...(dated && turn === 1 && { reminder: mayRepeat(reminderOf(-int(1, 60))) }),
-    ...(dated && turn === 2 && { reminder: mayRepeat(reminderOf(int(7, 365))) }),
+    ...(dated && turn === 2 && { reminder: mayRepeat(reminderOf(int(0, 120))) }),
   };
   await call("POST", "/api/entities/notes", values);
+}
+const palette = await ids("palette");
+const weekdays = [];
+for (let offset = -70; offset <= 70; offset++) if (![0, 6].includes(new Date(dayStart(offset)).getUTCDay())) weekdays.push(offset);
+for (let i = 0; i < counts.blocks; i++) {
+  const minutes = int(2, 8) * 15;
+  const start = Date.parse(dayStart(one(weekdays))) + (8 * 60 + int(0, (600 - minutes) / 15) * 15) * 60_000;
+  const weekly = i % 20 === 0;
+  const block = await written("POST", "/api/entities/blocks", {
+    name: sentence().slice(0, int(12, 40)).trim(),
+    start: { at: new Date(start).toISOString(), timed: true, ...(weekly && { repeat: "weekly", days: [] }) },
+    end: new Date(start + minutes * 60_000).toISOString(),
+    color: chance(0.5) ? one(palette) : null,
+  });
+  if (!weekly) continue;
+  const later = (days, shift = 0) => new Date(start + days * day + shift).toISOString();
+  const moved = { start: { at: later(7, 3_600_000), timed: true }, end: later(7, 3_600_000 + minutes * 60_000) };
+  await call("PATCH", occurrencePath("blocks", block.id, later(7).slice(0, 10)), { scope: "day", values: moved, timeZone: "UTC" });
+  await call("DELETE", occurrenceDeletePath("blocks", block.id, later(14).slice(0, 10), "day", "UTC", settingDefaults.weekStart));
+}
+for (let i = 0; i < 10; i++) {
+  const days = some([1, 2, 3, 4, 5, 6], 1, 5).toSorted();
+  const first = Array.from({ length: 7 }, (_, by) => -70 + by).find((offset) => days.includes(new Date(dayStart(offset)).getUTCDay()));
+  const start = Date.parse(dayStart(first)) + (7 + i) * 3_600_000;
+  const routine = await written("POST", "/api/entities/blocks", {
+    name: `Routine ${sentence().slice(0, int(8, 24)).trim()}`,
+    start: { at: new Date(start).toISOString(), timed: true, repeat: "weekly", days },
+    end: new Date(start + 3_600_000).toISOString(),
+    color: chance(0.5) ? one(palette) : null,
+    routine: true,
+  });
+  await call("DELETE", occurrenceDeletePath("blocks", routine.id, dayStart(first + 7).slice(0, 10), "day", "UTC", settingDefaults.weekStart));
+}
+const repeatsAt = (i, when) => (i % 20 === 0 ? { ...when, repeat: i % 40 === 0 ? "daily" : "weekly" } : when);
+for (let i = 0; i < counts.tasks; i++) {
+  clock = new Date(Date.parse("2026-06-01T09:00:00Z") + i * ((150 * day) / counts.tasks));
+  const mentions = i % 4 === 0 ? int(1, 2) : 0;
+  await call("POST", "/api/entities/tasks", {
+    title: sentence()
+      .slice(0, int(16, 70))
+      .replace(/\s+\S*$/, ""),
+    ...(chance(0.7) && { day: repeatsAt(i, reminderOf(int(-30, 60))) }),
+    ...(chance(0.3) && { state: "done" }),
+    links: [...(chance(0.4) ? [{ type: "applications", id: one(applications) }] : []), ...(chance(0.3) ? [{ type: "contacts", id: one(people).id }] : [])],
+    ...((mentions > 0 || chance(0.2)) && { notes: noteBody(mentions) }),
+  });
 }
 clock = new Date(now);
 const stickyNote = (await written("POST", "/api/entities/notes", { title: "Questions for the onsite", body: noteBody(4) })).id;
 const pinned = { id: crypto.randomUUID(), kind: "stickyNote", options: { note: stickyNote }, width: 1, home: "left", stack: 0 };
-await call("PUT", "/api/dashboard", { ...defaultDashboard, sides: "both", widgets: [pinned, ...defaultDashboard.widgets] });
+const placed = (kind, home) => ({ id: crypto.randomUUID(), kind, options: {}, width: 1, home, stack: 0 });
+await call("PUT", "/api/dashboard", {
+  ...defaultDashboard,
+  sides: "both",
+  widgets: [pinned, placed("today", "left"), placed("tasks", "main"), placed("timeline", "right"), ...defaultDashboard.widgets],
+});
 
 const views = [
   ["organizations", "Top interest", { filters: [{ field: orgFields.interest.id, type: "options", ids: [priorities[0]] }] }],

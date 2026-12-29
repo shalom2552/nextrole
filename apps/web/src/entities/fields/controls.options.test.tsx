@@ -36,7 +36,15 @@ test("a single option field's label opens its picker and its error is linked", a
   renderInApp(() => (
     <>
       <label htmlFor="kind">Kind label</label>
-      <SingleOptionControl id="kind" name="kind" field={{ key: "kind", label: "Kind", kind: "singleOption", list: "organization-kinds" }} value={null} invalid describedBy="kind-error" onChange={noop} />
+      <SingleOptionControl
+        id="kind"
+        name="kind"
+        field={{ key: "kind", label: "Kind", kind: "singleOption", list: "organization-kinds" }}
+        value={null}
+        invalid
+        describedBy="kind-error"
+        onChange={noop}
+      />
       <p id="kind-error">Pick one.</p>
     </>
   ));
@@ -51,7 +59,15 @@ test("a single option field's label opens its picker and its error is linked", a
 
 test("a multi option field carries its id and error link too", async () => {
   renderInApp(() => (
-    <MultiOptionControl id="kinds" name="kinds" field={{ key: "kinds", label: "Kinds", kind: "multiOption", list: "organization-kinds" }} value={[]} invalid={false} describedBy="kinds-error" onChange={noop} />
+    <MultiOptionControl
+      id="kinds"
+      name="kinds"
+      field={{ key: "kinds", label: "Kinds", kind: "multiOption", list: "organization-kinds" }}
+      value={[]}
+      invalid={false}
+      describedBy="kinds-error"
+      onChange={noop}
+    />
   ));
 
   const trigger = await screen.findByRole("combobox", { name: "Kinds" });

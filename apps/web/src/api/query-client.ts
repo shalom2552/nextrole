@@ -1,13 +1,4 @@
-import {
-  hashKey,
-  notifyManager,
-  onlineManager,
-  QueryClient,
-  type QueryCacheNotifyEvent,
-  type QueryKey,
-  type UseQueryResult,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { hashKey, notifyManager, onlineManager, QueryClient, type QueryCacheNotifyEvent, type QueryKey, type UseQueryResult, useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { ApiError, isTransient } from "./client";
 
@@ -22,15 +13,13 @@ const isServerRead = (event: QueryCacheNotifyEvent) => event.type === "updated" 
 function reloadUnansweredOnAnswer(client: QueryClient) {
   client.getQueryCache().subscribe((event) => {
     if (!isServerRead(event)) return;
-    void client.refetchQueries(
-      { type: "active", predicate: ({ state }) => state.status === "error" && state.fetchStatus === "idle" && isTransient(state.error) },
-      { cancelRefetch: false },
-    );
+    void client.refetchQueries({ type: "active", predicate: ({ state }) => state.status === "error" && state.fetchStatus === "idle" && isTransient(state.error) }, { cancelRefetch: false });
   });
 }
 
 export function createQueryClient(): QueryClient {
   onlineManager.setOnline(navigator.onLine);
+  notifyManager.setScheduler(queueMicrotask);
   const client = new QueryClient({
     defaultOptions: {
       queries: { networkMode: "always", retry: shouldRetry, refetchOnReconnect: true },
@@ -62,6 +51,8 @@ export function loadFailure(query: Omit<LoadingQuery, "refetch">): Error | null 
   return query.error;
 }
 
+export const unlessGone = <T>(query: LoadingQuery<T>): LoadingQuery<T> => ({ ...query, error: isGone(query.error) ? null : query.error });
+
 export function bothLoaded<A, B>(main: LoadingQuery<A>, also: LoadingQuery<B>): LoadingQuery<readonly [A, B]> {
   return { ...allLoaded<unknown>([main, also]), data: main.data === undefined || also.data === undefined ? undefined : [main.data, also.data] };
 }
@@ -80,7 +71,10 @@ export function useRefreshFailed(): boolean {
   const cache = useQueryClient().getQueryCache();
   return useSyncExternalStore(
     (notify) => cache.subscribe(notify),
-    () => cache.findAll({ type: "active" }).some(({ state }) => state.data !== undefined && !isGone(state.error) && (state.status === "error" || (state.fetchFailureCount > 0 && isTransient(state.fetchFailureReason)))),
+    () =>
+      cache
+        .findAll({ type: "active" })
+        .some(({ state }) => state.data !== undefined && !isGone(state.error) && (state.status === "error" || (state.fetchFailureCount > 0 && isTransient(state.fetchFailureReason)))),
   );
 }
 

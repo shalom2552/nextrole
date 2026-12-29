@@ -1,16 +1,20 @@
 import {
   changeLabel,
   copy,
+  extrasDefaults,
   listName,
   listTitleTaken,
   nextColor,
   optionNameTaken,
+  parseOptionCreate,
   type Option,
   type OptionListDefinition,
   type OptionListSave,
   type OptionUsers,
   type SettingKey,
+  type Settings,
   settingDefinitions,
+  settingsPairErrors,
   type UserOptionList,
   userListDefinition,
 } from "@nextrole/shared";
@@ -59,6 +63,9 @@ export function fakeOptionListsApi(
     if (url === "/api/settings") {
       if (method !== "PATCH") return Response.json(settings);
       const patch = JSON.parse(String(init?.body));
+      const errors = settingsPairErrors({ ...settings, ...patch } as Settings, Object.keys(patch));
+      const [message] = Object.values(errors);
+      if (message) return Response.json({ message, errors }, { status: 400 });
       Object.assign(settings, patch);
       const labels = (Object.keys(patch) as SettingKey[]).map((key) => settingDefinitions[key].label);
       return Response.json({ data: settings, change: change(changeLabel.changedWhole({ text: labels.join(", "), user: false }, "changed")) });
@@ -101,16 +108,24 @@ export function fakeOptionListsApi(
 
     if (method === "GET") return Response.json(current.toSorted((a, b) => a.position - b.position));
     if (method === "POST") {
-      const { name } = JSON.parse(String(init?.body));
-      if (current.some((option) => option.name.toLowerCase() === String(name).toLowerCase())) {
+      const created = parseOptionCreate(definition, JSON.parse(String(init?.body)));
+      if (!created.ok) return Response.json({ message: created.message }, { status: 400 });
+      const { name, color, extras = extrasDefaults(definition) } = created.value;
+      if (current.some((option) => option.name.toLowerCase() === name.toLowerCase())) {
         return Response.json({ message: optionNameTaken(definition, name) }, { status: 409 });
       }
       const option: Option = {
         id: testId(nextId++),
         name,
         position: current.length,
-        color: nextColor((lists.palette ?? []).map((color) => color.id), current.map((one) => one.color)) ?? "",
-        extras: {},
+        color:
+          color ??
+          nextColor(
+            (lists.palette ?? []).map((one) => one.id),
+            current.map((one) => one.color),
+          ) ??
+          "",
+        extras,
       };
       lists[slug] = [...current, option];
       return Response.json({ data: option, change: change(changeLabel.addedTo(name, listName(definition))) });

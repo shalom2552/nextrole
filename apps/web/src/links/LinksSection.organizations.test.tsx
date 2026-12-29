@@ -123,9 +123,7 @@ test("creating a Contact inline from an Organization links it in one request", a
   await pick(copy.terms.contact, copy.common.components.relationPicker.searchOrCreate, "Linus", copy.common.components.relationPicker.create(copy.terms.contact.title.one, "Linus"));
 
   await screen.findByRole("dialog", { name: "Linus" });
-  expect(api.writes).toEqual([
-    { method: "POST", url: "/api/links/contact-organizations", body: { newContact: { name: "Linus" }, organizationId: globex.id } },
-  ]);
+  expect(api.writes).toEqual([{ method: "POST", url: "/api/links/contact-organizations", body: { newContact: { name: "Linus" }, organizationId: globex.id } }]);
 });
 
 test("records already linked are not offered", async () => {
@@ -160,9 +158,7 @@ test("Remove in the edit dialog unlinks the record and offers Undo", async () =>
 });
 
 function failWrites(method: string, message: string) {
-  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-    init?.method === method ? Response.json({ message }, { status: 409 }) : api.fetch(url, init),
-  );
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (init?.method === method ? Response.json({ message }, { status: 409 }) : api.fetch(url, init)));
 }
 
 test("a link that fails says why", async () => {
@@ -201,9 +197,7 @@ test("a Remove that fails says why, though its dialog has closed", async () => {
 test("links that fail to load say so with Retry, and Add waits for them, so nothing is linked twice", async () => {
   let fail = true;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-    fail && url.startsWith("/api/links") && (init?.method ?? "GET") === "GET"
-      ? Response.json({ message: copy.common.unexpectedError }, { status: 500 })
-      : api.fetch(url, init),
+    fail && url.startsWith("/api/links") && (init?.method ?? "GET") === "GET" ? Response.json({ message: copy.common.unexpectedError }, { status: 500 }) : api.fetch(url, init),
   );
   renderSection({ contact: ada.id });
   const region = await section(copy.terms.organization.title.many);

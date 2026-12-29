@@ -1,10 +1,11 @@
 import { copy } from "@nextrole/shared";
 import { Command as CommandPrimitive } from "cmdk";
 import { CheckIcon, ChevronsDownIcon, type LucideIcon, PlusIcon, RotateCwIcon } from "lucide-react";
-import { type ComponentProps, createContext, type KeyboardEvent, type ReactNode, type RefObject, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, type FormEvent, createContext, type KeyboardEvent, type ReactNode, type RefObject, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { errorReason } from "../../api/client";
+import { SegmentedControl, segmentedFill } from "../SegmentedControl";
 import { useScrollEdges } from "../scroll-edges";
 import { pickerValues } from "./picker-highlight";
 
@@ -43,12 +44,7 @@ function PickerLead({ className, children }: { className?: string; children?: Re
 
 export function PickerCheckBox({ checked }: { checked: boolean }) {
   return (
-    <span
-      aria-hidden
-      data-slot="checkbox"
-      data-state={checked ? "checked" : "unchecked"}
-      className="flex size-control-icon shrink-0 items-center justify-center text-primary-foreground"
-    >
+    <span aria-hidden data-slot="checkbox" data-state={checked ? "checked" : "unchecked"} className="flex size-control-icon shrink-0 items-center justify-center text-primary-foreground">
       {checked && (
         <span data-slot="checkbox-indicator" className="grid place-content-center">
           <CheckIcon />
@@ -58,16 +54,39 @@ export function PickerCheckBox({ checked }: { checked: boolean }) {
   );
 }
 
-export const pickerGroup =
-  "p-0 [:is([cmdk-group]:not([hidden]),[cmdk-item])~&]:mt-group-gap **:[[cmdk-group-heading]]:px-picker-item-x **:[[cmdk-group-heading]]:pt-picker-item-y **:[[cmdk-group-heading]]:pb-0 **:[[cmdk-group-heading]]:text-menu-note **:[[cmdk-group-heading]]:text-faint";
+const groupGap = "[:is([cmdk-group]:not([hidden]),[cmdk-item],[data-slot=picker-segment])~&]:mt-group-gap [[data-slot=menu-rule]+&]:mt-0!";
+
+export const pickerGroup = cn(
+  "p-0 **:[[cmdk-group-heading]]:px-picker-item-x **:[[cmdk-group-heading]]:pt-picker-item-y **:[[cmdk-group-heading]]:pb-0 **:[[cmdk-group-heading]]:text-menu-note **:[[cmdk-group-heading]]:text-faint",
+  groupGap,
+);
+
+interface PickerSegmentProps<V extends string> {
+  label: string;
+  options: readonly { value: V; label: string }[];
+  value: V;
+  onChange: (value: V) => void;
+}
+
+export function PickerSegment<V extends string>({ label, options, value, onChange }: PickerSegmentProps<V>) {
+  return (
+    <div data-slot="picker-segment" className={cn("flex flex-col gap-menu-pad px-picker-item-x pb-menu-pad", groupGap)}>
+      <span aria-hidden className="pt-picker-item-y text-menu-note text-faint">
+        {label}
+      </span>
+      <SegmentedControl label={label} options={options} value={value} onChange={onChange} className={segmentedFill} />
+    </div>
+  );
+}
 
 export function pickerRow(touch: boolean): string {
   return cn(pickerItem(touch), "flex w-full items-center text-start text-body outline-none hover:bg-muted focus-visible:bg-muted");
 }
 
-export function matchesName(_value: string, search: string, keywords?: string[]): number {
-  const term = search.trim().toLowerCase();
-  return keywords?.some((keyword) => keyword.toLowerCase().includes(term)) ? 1 : 0;
+export function matchesName(_value: string, search: string, keywords: readonly string[] = []): number {
+  const lower = keywords.map((keyword) => keyword.toLowerCase());
+  const words = search.trim().toLowerCase().split(/\s+/);
+  return words.every((word) => lower.some((keyword) => keyword.includes(word))) ? 1 : 0;
 }
 
 interface SearchBoxState {
@@ -100,7 +119,14 @@ function useHighlightedRow(root: RefObject<HTMLDivElement | null>, value: string
   });
 }
 
-export function PickerCommand({ className, onValueChange, ...props }: ComponentProps<typeof Command>) {
+const noRow = " ";
+
+function holdWidth({ currentTarget: root, target }: FormEvent<HTMLElement>) {
+  if (!(target as Element).matches("[cmdk-input]") || root.closest("[data-vaul-drawer]")) return;
+  root.style.minWidth = (target as HTMLTextAreaElement).value === "" ? "" : `${root.offsetWidth}px`;
+}
+
+export function PickerCommand({ className, onValueChange, unlit = false, ...props }: ComponentProps<typeof Command> & { unlit?: boolean }) {
   const [shown, setShown] = useState(false);
   const searchBox = useMemo(() => ({ shown, setShown }), [shown]);
   const root = useRef<HTMLDivElement>(null);
@@ -115,6 +141,8 @@ export function PickerCommand({ className, onValueChange, ...props }: ComponentP
           picked.current = value;
           onValueChange?.(value);
         }}
+        onInput={holdWidth}
+        {...(unlit && { defaultValue: noRow })}
         {...props}
       />
     </SearchBox.Provider>
@@ -146,7 +174,7 @@ export function PickerList({ label, touch, children }: PickerListProps) {
       label={label}
       data-more={more || undefined}
       onScroll={measure}
-      className={cn("min-h-0 scroll-py-scroll-fade edge-fade-y", uncapped ? "max-h-none" : !touch && "max-h-picker-list")}
+      className={cn(bleed, "min-h-0 scroll-py-scroll-fade edge-fade-y", uncapped ? "max-h-none" : !touch && "max-h-picker-list")}
     >
       {children}
     </CommandList>
@@ -157,7 +185,13 @@ export function MenuScroller({ className, children }: { className?: string; chil
   const box = useRef<HTMLDivElement>(null);
   const { more, measure } = useScrollEdges(box, "y");
   return (
-    <div ref={box} {...menuScroll} data-more={more || undefined} onScroll={measure} className={cn("flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto scroll-py-scroll-fade edge-fade-y", className)}>
+    <div
+      ref={box}
+      {...menuScroll}
+      data-more={more || undefined}
+      onScroll={measure}
+      className={cn("flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto scroll-py-scroll-fade edge-fade-y", className)}
+    >
       {children}
     </div>
   );
@@ -217,7 +251,9 @@ export function PickerMore({ touch, loading, onMore }: { touch: boolean; loading
       onSelect={() => {
         if (!loading) onMore();
       }}
-      aria-disabled={loading || undefined} className={pickerItem(touch)}>
+      aria-disabled={loading || undefined}
+      className={pickerItem(touch)}
+    >
       <ChevronsDownIcon className="size-icon opacity-menu-icon" />
       <span className="min-w-0 truncate">{loading ? copy.common.loading : copy.common.components.picker.showMore}</span>
     </CommandItem>
@@ -240,14 +276,7 @@ interface PickerChoiceItemProps {
 
 export function PickerChoiceItem({ value, checked, disabled, box = false, keywords, lead, name, touch, className, onSelect, children }: PickerChoiceItemProps) {
   return (
-    <CommandItem
-      value={value}
-      disabled={disabled}
-      keywords={keywords}
-      aria-checked={checked}
-      onSelect={onSelect}
-      className={cn(pickerItem(touch), className)}
-    >
+    <CommandItem value={value} disabled={disabled} keywords={keywords} aria-checked={checked} onSelect={onSelect} className={cn(pickerItem(touch), className)}>
       {box && <PickerCheckBox checked={checked === true} />}
       {lead !== undefined && <PickerLead>{lead}</PickerLead>}
       {name !== undefined && <PickerItemName name={name} />}
@@ -371,8 +400,8 @@ export function PickerAction({ label, icon, touch, disabled = false, destructive
   );
 }
 
-export function MenuRule() {
-  return <hr data-slot="menu-rule" className="-mx-menu-pad my-menu-pad h-px shrink-0 border-0 bg-border" />;
+export function MenuRule({ className }: { className?: string }) {
+  return <hr data-slot="menu-rule" className={cn("-mx-menu-pad my-menu-pad shrink-0 border-0 border-t", className)} />;
 }
 
 export function PickerFooterAction(props: PickerActionProps) {

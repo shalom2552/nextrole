@@ -1,4 +1,4 @@
-import { dayMs } from "../clock.js";
+import { dayNumber, dayParts, daysAfter, dayText } from "../days.js";
 import type { FieldDefinition } from "../entity-types.js";
 import { datePattern, idsOf, parseFieldValue } from "../fields/values.js";
 import { isUuid } from "../ids.js";
@@ -69,15 +69,10 @@ function within<T extends number | string>(value: T, from: T | null, to: T | nul
   return low <= value && value <= high;
 }
 
-const pad = (part: number, width = 2) => String(part).padStart(width, "0");
-
-const isoDay = (year: number, month: number, day: number) => `${pad(year, 4)}-${pad(month + 1)}-${pad(day)}`;
-
-export const dayOf = (date: Date, timeZone?: string) =>
-  timeZone === undefined ? isoDay(date.getFullYear(), date.getMonth(), date.getDate()) : zonedDay(date, timeZone);
+export const dayOf = (date: Date, timeZone?: string) => (timeZone === undefined ? dayText(date.getFullYear(), date.getMonth(), date.getDate()) : zonedDay(date, timeZone));
 
 export function localInstant(day: string, hours = 0, minutes = 0, seconds = 0, ms = 0): Date {
-  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+  const [year, month, date] = dayParts(day);
   const at = new Date(0);
   at.setFullYear(year, month - 1, date);
   at.setHours(hours, minutes, seconds, ms);
@@ -85,11 +80,7 @@ export function localInstant(day: string, hours = 0, minutes = 0, seconds = 0, m
 }
 
 export function resolveFilterDay(day: FilterDay, today: string): string {
-  if (typeof day === "string") return day;
-  const [year, month, date] = today.split("-").map(Number) as [number, number, number];
-  const at = new Date(0);
-  at.setUTCFullYear(year, month - 1, date + day.days);
-  return isoDay(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
+  return typeof day === "string" ? day : daysAfter(today, day.days);
 }
 
 export function localDay(value: unknown, timeZone?: string): string | null {
@@ -98,11 +89,6 @@ export function localDay(value: unknown, timeZone?: string): string | null {
   const time = Date.parse(value);
   return Number.isNaN(time) ? null : dayOf(new Date(time), timeZone);
 }
-
-export const dayNumber = (day: string) => {
-  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
-  return Date.UTC(year, month - 1, date) / dayMs;
-};
 
 export function daysSince(at: string, today: string): number {
   const day = localDay(at);
@@ -173,12 +159,7 @@ const filterKinds: { [T in FilterType]: FilterKind<T> } = {
     read: (input, field) => {
       const { ids, not, empty } = input;
       const flags = (["not", "empty"] as const).filter((flag) => Object.hasOwn(input, flag));
-      const valid =
-        Array.isArray(ids) &&
-        (ids.length > 0 || empty === true) &&
-        ids.every(isUuid) &&
-        new Set(ids).size === ids.length &&
-        flags.every((flag) => input[flag] === true);
+      const valid = Array.isArray(ids) && (ids.length > 0 || empty === true) && ids.every(isUuid) && new Set(ids).size === ids.length && flags.every((flag) => input[flag] === true);
       return holdsOnly(input, ["field", "type", "ids", ...flags]) && valid ? { field, type: "options", ids, ...(not === true && { not }), ...(empty === true && { empty }) } : null;
     },
     matcher: (filter) => {
@@ -199,8 +180,7 @@ const filterKinds: { [T in FilterType]: FilterKind<T> } = {
     matcher: (filter) => (value) => typeof value === "string" && filter.values.includes(value),
   },
   checkbox: {
-    read: (input, field) =>
-      holdsOnly(input, ["field", "type", "checked"]) && typeof input.checked === "boolean" ? { field, type: "checkbox", checked: input.checked } : null,
+    read: (input, field) => (holdsOnly(input, ["field", "type", "checked"]) && typeof input.checked === "boolean" ? { field, type: "checkbox", checked: input.checked } : null),
     matcher: (filter) => (value) => (value === true) === filter.checked,
   },
 };

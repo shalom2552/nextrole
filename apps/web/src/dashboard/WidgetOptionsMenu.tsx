@@ -1,31 +1,43 @@
-import { copy } from "@nextrole/shared";
-import { SettingsIcon } from "lucide-react";
-import type { ReactNode } from "react";
-import { CommandGroup } from "@/components/ui/command";
+import { copy, type Width, widthChoices } from "@nextrole/shared";
+import { SettingsIcon, Trash2Icon } from "lucide-react";
+import { type ReactNode, useRef } from "react";
+import { CommandGroup, CommandItem } from "@/components/ui/command";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
-import { PickerChoiceItem, PickerCommand, PickerItemName, PickerList, pickerGroup } from "../components/picker/PickerMenu";
+import { MenuRowIcon, MenuRule, PickerCommand, PickerItemName, PickerList, PickerSegment, pickerGroup, pickerItem } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { useDialogStack } from "../components/ResponsiveDialog";
+import type { CardMenu } from "./board/WidgetCard";
 import { isPickOption, isQueryOption, isWindowOption, type WidgetBodyProps, type WidgetOption, type WidgetOptionValues, type WidgetPickOption, type WidgetQueryOption } from "./kind";
 import type { ShownWidget } from "./kinds";
 import { SubViewItem } from "../lists/SubViews";
 import type { WindowPick } from "./WidgetFrame";
 import { WidgetPicker } from "./WidgetPicker";
 
+export interface HideEmpty {
+  on: boolean;
+  set: (on: boolean) => void;
+}
+
 interface WidgetOptionsMenuProps {
   shown: ShownWidget;
   parts: WidgetBodyProps;
   pick: WindowPick;
+  card: CardMenu;
+  hideEmpty: HideEmpty | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-const itemValue = (key: string, value: unknown) => `${key}:${String(value)}`;
+const words = copy.dashboard.edit;
 
 const queryValue = (key: string) => `query:${key}`;
 
-export function WidgetOptionsMenu({ shown, parts, pick, open, onOpenChange }: WidgetOptionsMenuProps) {
+export function WidgetOptionsMenu({ shown, parts, pick, card, hideEmpty, open, onOpenChange }: WidgetOptionsMenuProps) {
   const name = copy.dashboard.settings(parts.title);
+  const removing = useRef(false);
+  const close = () => onOpenChange(false);
   return (
     <PickerSurface
       open={open}
@@ -33,12 +45,74 @@ export function WidgetOptionsMenu({ shown, parts, pick, open, onOpenChange }: Wi
       title={name}
       slot="widget-options"
       align="end"
-      className="w-filter-menu"
-      afterClose={pick.afterClose}
-      trigger={<IconButton label={name} icon={SettingsIcon} />}
+      afterClose={() => {
+        pick.afterClose();
+        if (!removing.current) return false;
+        removing.current = false;
+        card.remove();
+        return true;
+      }}
+      trigger={<IconButton label={name} icon={SettingsIcon} data-edit-control="options" />}
     >
-      {(inSheet) => <OptionsBody shown={shown} parts={parts} pick={pick} inSheet={inSheet} close={() => onOpenChange(false)} />}
+      {(inSheet) => (
+        <OptionsBody
+          shown={shown}
+          parts={parts}
+          pick={pick}
+          inSheet={inSheet}
+          close={close}
+          cardItems={
+            <CardItems
+              card={card}
+              hideEmpty={hideEmpty}
+              touch={inSheet}
+              onRemove={() => {
+                removing.current = true;
+                close();
+              }}
+            />
+          }
+        />
+      )}
     </PickerSurface>
+  );
+}
+
+interface CardItemsProps {
+  card: CardMenu;
+  hideEmpty: HideEmpty | undefined;
+  touch: boolean;
+  onRemove: () => void;
+}
+
+function CardItems({ card, hideEmpty, touch, onRemove }: CardItemsProps) {
+  return (
+    <>
+      {card.columns > 1 && (
+        <>
+          <MenuRule />
+          <PickerSegment
+            label={words.width}
+            options={widthChoices.slice(0, card.columns).map((width) => ({ value: String(width), label: String(width) }))}
+            value={String(card.width)}
+            onChange={(width) => card.setWidth(Number(width) as Width)}
+          />
+        </>
+      )}
+      <MenuRule />
+      <CommandGroup className={pickerGroup}>
+        {hideEmpty && (
+          <CommandItem value="hideEmpty" aria-checked={hideEmpty.on} onSelect={() => hideEmpty.set(!hideEmpty.on)} className={pickerItem(touch)}>
+            <PickerItemName name={words.hideEmpty} />
+            <Switch checked={hideEmpty.on} tabIndex={-1} aria-hidden className="pointer-events-none ml-auto" />
+          </CommandItem>
+        )}
+        <CommandItem value="remove" onSelect={onRemove} className={cn(pickerItem(touch), "text-destructive")}>
+          <MenuRowIcon icon={Trash2Icon} />
+          <PickerItemName name={words.removeWidget} />
+        </CommandItem>
+      </CommandGroup>
+    </>
   );
 }
 
@@ -48,9 +122,10 @@ interface OptionsBodyProps {
   pick: WindowPick;
   inSheet: boolean;
   close: () => void;
+  cardItems: ReactNode;
 }
 
-function OptionsBody({ shown: { kind }, parts, pick, inSheet, close }: OptionsBodyProps) {
+function OptionsBody({ shown: { kind }, parts, pick, inSheet, close, cardItems }: OptionsBodyProps) {
   const { title, options, save, openMenu } = parts;
   const stack = useDialogStack();
   const name = copy.dashboard.settings(title);
@@ -77,9 +152,9 @@ function OptionsBody({ shown: { kind }, parts, pick, inSheet, close }: OptionsBo
   }
 
   return Menu ? (
-    <Menu {...parts} save={save} touch={inSheet} close={close} openOption={openOption} />
+    <Menu {...parts} save={save} touch={inSheet} close={close} openOption={openOption} cardItems={cardItems} />
   ) : (
-    <PickLists name={name} picks={picks} options={options} touch={inSheet} onPick={change} first={queries[0] && queryValue(queries[0][0])}>
+    <PickLists name={name} picks={picks} options={options} touch={inSheet} onPick={change} after={cardItems}>
       {queries.map(([key, option]) => (
         <QueryItem key={key} name={key} option={option} value={options[key]} touch={inSheet} onOpen={() => openOption(key)} />
       ))}
@@ -120,19 +195,19 @@ interface PickListsProps {
   options: Readonly<Record<string, unknown>>;
   touch: boolean;
   onPick: (key: string, value: unknown) => void;
-  first?: string | undefined;
+  after: ReactNode;
   children?: ReactNode;
 }
 
-function PickLists({ name, picks, options, touch, onPick, first, children }: PickListsProps) {
-  const [pick] = picks;
+function PickLists({ name, picks, options, touch, onPick, after, children }: PickListsProps) {
   return (
-    <PickerCommand defaultValue={first ?? (pick && itemValue(pick[0], options[pick[0]]))}>
+    <PickerCommand unlit>
       <PickerList label={name} touch={touch}>
         {children}
         {picks.map(([key, option]) => (
-          <PickGroup key={key} name={key} option={option} options={options} touch={touch} onPick={onPick} />
+          <PickGroup key={key} name={key} option={option} options={options} onPick={onPick} />
         ))}
+        {after}
       </PickerList>
     </PickerCommand>
   );
@@ -142,29 +217,15 @@ interface PickGroupProps {
   name: string;
   option: WidgetPickOption<unknown>;
   options: WidgetOptionValues;
-  touch: boolean;
   onPick: (key: string, value: unknown) => void;
 }
 
-const noWords = () => undefined;
-
-function PickGroup({ name, option, options, touch, onPick }: PickGroupProps) {
-  const useWords = option.useWords ?? noWords;
-  const wordOf = useWords(options);
+export function PickGroup({ name, option, options, onPick }: PickGroupProps) {
+  const choices = option.choices.map((choice) => ({ value: String(choice.value), label: choice.label }));
   return (
-    <CommandGroup heading={option.label} className={pickerGroup}>
-      {option.choices.map((choice) => {
-        return (
-          <PickerChoiceItem
-            key={itemValue(name, choice.value)}
-            value={itemValue(name, choice.value)}
-            checked={choice.value === options[name]}
-            name={wordOf ? wordOf(choice.value) : choice.label}
-            touch={touch}
-            onSelect={() => onPick(name, choice.value)}
-          />
-        );
-      })}
-    </CommandGroup>
+    <>
+      <MenuRule />
+      <PickerSegment label={option.label} options={choices} value={String(options[name])} onChange={(value) => onPick(name, option.choices.find((choice) => String(choice.value) === value)?.value)} />
+    </>
   );
 }

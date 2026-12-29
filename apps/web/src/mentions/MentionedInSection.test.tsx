@@ -13,9 +13,7 @@ let history: ReturnType<typeof createMemoryHistory>;
 let client: ReturnType<typeof createQueryClient>;
 
 function renderSection(hits: unknown[], status = 200) {
-  const fetch = vi.fn(async (url: string) =>
-    status === 200 ? Response.json(url.startsWith("/api/mentions?") ? hits : []) : Response.json({ message: "The server is busy." }, { status }),
-  );
+  const fetch = vi.fn(async (url: string) => (status === 200 ? Response.json(url.startsWith("/api/mentions?") ? hits : []) : Response.json({ message: "The server is busy." }, { status })));
   vi.stubGlobal("fetch", fetch);
   history = createMemoryHistory();
   client = createQueryClient();
@@ -93,4 +91,17 @@ test("an Interaction whose notes mention the record is listed too, with its date
   expect(row.textContent).toContain(copy.terms.interaction.title.one);
   expect(row.textContent).toContain(shown(at));
   expect(row.textContent).not.toContain(at);
+});
+
+test("a Block reads its start day and time as its second line, so two parts of one series tell apart", async () => {
+  const first = "2026-12-01T09:00:00.000Z";
+  const later = "2026-12-14T09:00:00.000Z";
+  renderSection([
+    { type: "blocks", id: testId(5), title: "Calls", subtitle: first, via: [] },
+    { type: "blocks", id: testId(6), title: "Calls", subtitle: later, via: [] },
+  ]);
+
+  const rows = await screen.findAllByRole("link", { name: /Calls/ });
+  expect(rows.map((row) => row.textContent?.includes(shown(first)))).toEqual([true, false]);
+  expect(rows[1]?.textContent).toContain(shown(later));
 });

@@ -4,6 +4,7 @@ import { DOMSerializer } from "@tiptap/pm/model";
 import { useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { directed, holders } from "./auto-direction";
+import { taskName } from "./task-name";
 
 const schema = getSchema(richTextExtensions);
 
@@ -20,6 +21,11 @@ function draw(box: HTMLElement, value: RichTextDoc) {
   for (const block of box.querySelectorAll(directedBlocks)) block.setAttribute("dir", "auto");
   for (const block of box.querySelectorAll(textblocks)) {
     if (block.lastChild === null || block.lastChild.nodeName === "BR") block.append(document.createElement("br"));
+  }
+  for (const checkbox of box.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) {
+    checkbox.disabled = true;
+    checkbox.tabIndex = -1;
+    checkbox.setAttribute("aria-label", taskName(checkbox.closest("li")?.querySelector(textblocks)?.textContent));
   }
 }
 

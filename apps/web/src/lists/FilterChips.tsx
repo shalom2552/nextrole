@@ -4,7 +4,7 @@ import { ArchiveIcon, XIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "../components/IconButton";
-import { follows, PickerSurface, tabStops } from "../components/picker/PickerSurface";
+import { fitMenu, follows, PickerSurface, tabStops } from "../components/picker/PickerSurface";
 import { useScrollEdges, useSidewaysWheel } from "../components/scroll-edges";
 import { focusFirst } from "../components/return-focus";
 import { colorStyle } from "../option-lists/OptionBadge";
@@ -30,6 +30,8 @@ function stopBefore(node: HTMLElement | null): HTMLElement | null {
 }
 
 const chipLook = "flex h-control-sm max-w-full shrink-0 items-center rounded-chip bg-option-tint text-foreground max-md:max-w-[calc(100%-var(--spacing-scroll-fade))]";
+
+const chipRemove = "rounded-s-none! rounded-e-chip! text-faint pointer-coarse:w-button-hit";
 
 export function FilterChips({ archived = 0, ...controls }: ListControls & { archived?: number }) {
   const { fields, state, onChange, context } = controls;
@@ -85,11 +87,7 @@ export function FilterChips({ archived = 0, ...controls }: ListControls & { arch
         const condition = chip.filter && filterCondition(chip.filter, chip.field, context);
         const text = copy.lists.filter.chip(chip.field.label, condition || null);
         return (
-          <li
-            key={chip.field.key}
-            style={colorStyle(undefined)}
-            className={chipLook}
-          >
+          <li key={chip.field.key} style={colorStyle(undefined)} className={chipLook}>
             <PickerSurface
               open={editing?.field === chip.field.key}
               onOpenChange={(open) => {
@@ -98,15 +96,9 @@ export function FilterChips({ archived = 0, ...controls }: ListControls & { arch
               }}
               title={copy.lists.filter.title}
               slot="toolbar-menu"
-              className="w-filter-menu"
+              className={fitMenu}
               trigger={
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  data-chip-edit=""
-                  title={text}
-                  className="h-full min-w-0 shrink rounded-s-chip! rounded-e-none! pe-inline ps-chip-x text-button text-foreground!"
-                >
+                <Button variant="ghost" size="sm" data-chip-edit="" title={text} className="h-full min-w-0 shrink rounded-s-chip! rounded-e-none! pe-inline ps-chip-x text-button text-foreground!">
                   <span className="truncate leading-(--spacing-stacked-line)">
                     {chip.field.label}
                     {condition && (
@@ -130,14 +122,7 @@ export function FilterChips({ archived = 0, ...controls }: ListControls & { arch
                 />
               )}
             </PickerSurface>
-            <IconButton
-              label={copy.lists.filter.removeChip(chip.field.label)}
-              tooltip={copy.lists.filter.remove}
-              icon={XIcon}
-              tone="default"
-              className="rounded-s-none! rounded-e-chip! text-faint"
-              onClick={() => remove(chip, at)}
-            />
+            <IconButton label={copy.lists.filter.removeChip(chip.field.label)} tooltip={copy.lists.filter.remove} icon={XIcon} tone="default" className={chipRemove} onClick={() => remove(chip, at)} />
           </li>
         );
       })}
@@ -145,15 +130,11 @@ export function FilterChips({ archived = 0, ...controls }: ListControls & { arch
         <li data-chip="archived" style={colorStyle(undefined)} className={chipLook}>
           <span className="flex min-w-0 items-center gap-icon-label pe-inline ps-chip-x text-button">
             <ArchiveIcon aria-hidden className="size-icon shrink-0 text-faint" />
-            <span className="truncate" title={copy.lists.display.showingArchived(archived)}>{copy.lists.display.showingArchived(archived)}</span>
+            <span className="truncate" title={copy.lists.display.showingArchived(archived)}>
+              {copy.lists.display.showingArchived(archived)}
+            </span>
           </span>
-          <IconButton
-            label={copy.lists.display.hideArchived}
-            icon={XIcon}
-            tone="default"
-            className="rounded-s-none! rounded-e-chip! text-faint"
-            onClick={hideArchived}
-          />
+          <IconButton label={copy.lists.display.hideArchived} icon={XIcon} tone="default" className={chipRemove} onClick={hideArchived} />
         </li>
       )}
     </ul>

@@ -41,7 +41,15 @@ const undo = async () => expect((await request("POST", "/api/changes/undo-latest
 
 const mentioning = (id: string, label: string) => ({
   type: "doc",
-  content: [{ type: "paragraph", content: [{ type: "text", text: "Ask " }, { type: "mention", attrs: { type: "contacts", id, label } }] }],
+  content: [
+    {
+      type: "paragraph",
+      content: [
+        { type: "text", text: "Ask " },
+        { type: "mention", attrs: { type: "contacts", id, label } },
+      ],
+    },
+  ],
 });
 
 const once = (at: string, timed = false) => ({ at, timed, repeat: "never", days: [], anchor: null });
@@ -62,6 +70,12 @@ test("a Reminder is a day with an optional time and repeat, kept as one value", 
   expect((await get(timed.id)).values.reminder).toEqual({ ...once("2026-12-01T14:30:00.000Z", true), repeat: "weekly", days: [1, 5] });
   const monthly = await create("notes", { title: "Rent", reminder: { at: "2027-02-28T00:00:00.000Z", repeat: "monthly", anchor: 31 } });
   expect((await get(monthly.id)).values.reminder).toEqual({ ...once("2027-02-28T00:00:00.000Z"), repeat: "monthly", anchor: 31 });
+  const ending = await create("notes", { title: "Stretch", reminder: { at: "2026-12-01T00:00:00.000Z", repeat: "daily", until: "2026-12-20" } });
+  expect((await get(ending.id)).values.reminder).toEqual({ ...once("2026-12-01T00:00:00.000Z"), repeat: "daily", until: "2026-12-20" });
+  const stepped = await create("notes", { title: "Review", reminder: { at: "2026-12-01T00:00:00.000Z", repeat: "monthly", every: 2, until: "2027-12-31" } });
+  expect((await get(stepped.id)).values.reminder).toEqual({ ...once("2026-12-01T00:00:00.000Z"), repeat: "monthly", every: 2, until: "2027-12-31" });
+  const single = await create("notes", { title: "Walk", reminder: { at: "2026-12-01T00:00:00.000Z", repeat: "daily", every: 1 } });
+  expect((await get(single.id)).values.reminder).toEqual({ ...once("2026-12-01T00:00:00.000Z"), repeat: "daily" });
   const cleared = await request("PATCH", `/api/entities/notes/${timed.id}`, { reminder: null });
   expect(cleared.json().data.values.reminder).toBeNull();
   expect(cleared.json().change.label).toBe(copy.changes.removed(copy.records.notes.reminder, "Call back"));
@@ -75,18 +89,29 @@ test("a bad repeat, day or day of the month is refused", async () => {
     { at: "2026-11-29T00:00:00.000Z", repeat: "weekly", days: [1, 1] },
     { at: "2026-11-29T00:00:00.000Z", repeat: "monthly", anchor: 32 },
     { at: null, repeat: "daily" },
+    { at: "2026-11-29T00:00:00.000Z", until: "2026-12-31" },
+    { at: "2026-11-29T00:00:00.000Z", repeat: "daily", until: "2026-11-28" },
+    { at: "2026-11-29T00:00:00.000Z", repeat: "daily", every: 0 },
+    { at: "2026-11-29T00:00:00.000Z", repeat: "daily", every: 100 },
   ]) {
     expect((await request("PATCH", `/api/entities/notes/${note.id}`, { reminder })).statusCode, JSON.stringify(reminder)).toBe(400);
   }
 });
 
-test("the table holds a Reminder whole: no time, repeat, days or day of the month without a date, and days only on Weekly", async () => {
-  const insert = (columns: string, values: string) => withoutJournal(testApp.database.db, (tx) => tx.execute(sql.raw(`INSERT INTO notes (title, state, ${columns}) VALUES ('Bad', 'open', ${values})`)));
+test("the table holds a Reminder whole: no time, repeat, days, day of the month, end day or every N without a date, days only on Weekly, an end day only on a repeat, every N from 1 to 99", async () => {
+  const insert = (columns: string, values: string) =>
+    withoutJournal(testApp.database.db, (tx) => tx.execute(sql.raw(`INSERT INTO notes (title, state, ${columns}) VALUES ('Bad', 'open', ${values})`)));
   await expect(insert("reminder_timed", "true")).rejects.toMatchObject({ cause: { constraint: "notes_reminder_date" } });
   await expect(insert("reminder_repeat", "'daily'")).rejects.toMatchObject({ cause: { constraint: "notes_reminder_date" } });
   await expect(insert("reminder_at, reminder_timed, reminder_repeat", "now(), false, 'yearly'")).rejects.toMatchObject({ cause: { constraint: "notes_reminder_repeat_known" } });
   await expect(insert("reminder_at, reminder_timed, reminder_repeat, reminder_days", "now(), false, 'daily', '{1}'")).rejects.toMatchObject({ cause: { constraint: "notes_reminder_days_known" } });
   await expect(insert("reminder_at, reminder_timed, reminder_repeat, reminder_anchor", "now(), false, 'weekly', 31")).rejects.toMatchObject({ cause: { constraint: "notes_reminder_anchor_known" } });
+  await expect(insert("reminder_at, reminder_timed, reminder_repeat, reminder_until", "now(), false, 'never', '2026-12-31'")).rejects.toMatchObject({
+    cause: { constraint: "notes_reminder_until_known" },
+  });
+  await expect(insert("reminder_until", "'2026-12-31'")).rejects.toMatchObject({ cause: { constraint: "notes_reminder_until_known" } });
+  await expect(insert("reminder_every", "1")).rejects.toMatchObject({ cause: { constraint: "notes_reminder_every_known" } });
+  await expect(insert("reminder_at, reminder_timed, reminder_repeat, reminder_every", "now(), false, 'daily', 100")).rejects.toMatchObject({ cause: { constraint: "notes_reminder_every_known" } });
 });
 
 test("create, edit, Done and delete are each one change, and undo takes each back", async () => {

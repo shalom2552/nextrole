@@ -1,16 +1,15 @@
-import { copy, type DayTime, dayOf, noteType, type OpenReminder, repeatWords, rescheduled } from "@nextrole/shared";
+import { copy, type DayTime, doneNoun, noteType, type OpenReminder, repeatWords, rescheduled, whenDay } from "@nextrole/shared";
 import { CheckIcon } from "lucide-react";
 import { useCallback } from "react";
 import { Loaded } from "../../components/LoadError";
 import { RowActionButton } from "../../components/RowActions";
 import { useUpdateEntity } from "../../entities/api";
-import { dayTimeText } from "../../entities/fields/cells";
 import { listPath } from "../../entities/paths";
 import { useMinuteClock } from "../../hooks/use-minute-clock";
 import { useToday } from "../../hooks/use-today";
 import { useLeavingReminder, useReminders } from "../../notes/api";
 import { openLine, segmentParam } from "../../notes/note-cards";
-import { type MarkableNote, useMarkDone } from "../../notes/use-mark-done";
+import { type Markable, useMarkDone } from "../../entities/use-mark-done";
 import { reminderIcon } from "../../notifications/look";
 import { DayMenu } from "../DayMenu";
 import { defineWidgetKind, type WidgetBodyProps } from "../kind";
@@ -23,17 +22,16 @@ const words = copy.dashboard.kinds.reminders;
 
 const rowKey = (reminder: OpenReminder) => reminder.id;
 
-const markable = ({ id, title, ...reminder }: OpenReminder): MarkableNote => ({ id, title, reminder });
+const markable = ({ id, title, type: _, ...reminder }: OpenReminder): Markable => ({ id, title, reminder });
 
 function usePushReminder() {
   const { mutateAsync } = useUpdateEntity(noteType);
-  const today = useToday();
   return useCallback(
-    async ({ id, title, ...reminder }: OpenReminder, at: DayTime) => {
-      const sameDay = dayOf(new Date(at.at)) === dayOf(new Date(reminder.at));
-      await mutateAsync({ id, values: { reminder: rescheduled(reminder, at, sameDay) }, said: { label: words.push.done(title, dayTimeText(at, today) ?? "") } });
+    async ({ id, title: _, ...reminder }: OpenReminder, at: DayTime) => {
+      const sameDay = whenDay(at) === whenDay(reminder);
+      await mutateAsync({ id, values: { reminder: rescheduled(reminder, at, sameDay) }, said: { kind: "pushed", thing: doneNoun(noteType) } });
     },
-    [mutateAsync, today],
+    [mutateAsync],
   );
 }
 
@@ -47,13 +45,15 @@ export default defineWidgetKind({
   words,
   width: 1,
   several: false,
-  options: { show: showOption(words.shown) },
+  rank: 7,
+  hidesWhenEmpty: true,
+  options: { show: showOption },
   Action: OpenReminders,
   Body: function Reminders({ options: { show } }) {
     const query = useReminders();
     const today = useToday();
     const now = useMinuteClock();
-    const markDone = useMarkDone();
+    const markDone = useMarkDone(noteType);
     const push = usePushReminder();
     const leaving = useLeavingReminder();
     return (
@@ -67,7 +67,7 @@ export default defineWidgetKind({
                   key={reminder.id}
                   record={{ type: noteType.slug, id: reminder.id }}
                   title={reminder.title}
-                  detail={repeatWords(reminder.repeat, reminder.days)}
+                  detail={repeatWords(reminder, whenDay(reminder))}
                   when={when.text}
                   tone={when.tone}
                   actions={(write) => (
@@ -88,7 +88,7 @@ export default defineWidgetKind({
                         error={words.push.error}
                         submit={words.push.submit}
                         kept={reminder}
-                        from={dayOf(new Date(reminder.at))}
+                        from={whenDay(reminder)}
                         onPick={(at) => push(reminder, at)}
                       />
                     </>

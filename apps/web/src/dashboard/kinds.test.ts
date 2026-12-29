@@ -14,9 +14,24 @@ const sample = defineWidgetKind({
   words: { title: "Sample Box", description: "Rows in a box." },
   width: 1,
   several: true,
+  rank: 1,
   options: {
-    rows: { label: "Row Count", choices: [{ value: 3, label: "Three Rows" }, { value: 6, label: "Six Rows" }], default: 3 },
-    shade: { label: "Shade", choices: [{ value: "plain", label: "Plain Shade" }, { value: "bold", label: "Bold Shade" }], default: "plain" },
+    rows: {
+      label: "Row Count",
+      choices: [
+        { value: 3, label: "Three Rows" },
+        { value: 6, label: "Six Rows" },
+      ],
+      default: 3,
+    },
+    shade: {
+      label: "Shade",
+      choices: [
+        { value: "plain", label: "Plain Shade" },
+        { value: "bold", label: "Bold Shade" },
+      ],
+      default: "plain",
+    },
   },
   Body: () => null,
 });
@@ -27,6 +42,7 @@ const noted = defineWidgetKind({
   words: { title: "Noted Box", description: "A line it keeps." },
   width: 1,
   several: true,
+  rank: 1,
   options: { note: { read: (stored: unknown) => (typeof stored === "string" ? stored : null) } },
   Body: () => null,
 });

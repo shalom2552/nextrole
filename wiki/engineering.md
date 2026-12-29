@@ -9,7 +9,6 @@ How all code here is built. How to run and check it: docs/agents/development.md.
 - Production-grade: single-user is no reason to cut corners. (user)
 - Each value, rule or schema is defined once and the rest derives from it. (user)
 - Fix the cause, not the symptom. A workaround for a cause out of reach gets a `tech-debt` entry in the same change. (user)
-- A fixed bug gets a test that fails without the fix.
 - A task deletes what it made for itself alone (scripts, data, plans) before it reports done. (user)
 - A script that stays has its usage in docs/agents/development.md. (user)
 
@@ -28,7 +27,6 @@ How all code here is built. How to run and check it: docs/agents/development.md.
 
 ## Conventions
 
-- Tests find controls by role and stable name, never by whole sentences of copy. (user)
 - US English spelling everywhere. (user)
 - Commit messages are a subject line only, plus `Closes #<n>` in the body of a ticket's last commit. (user)
 - Api stores throw a `Refusal`, which `answerErrors` answers: per-route catch blocks drifted and missed cases.
@@ -43,6 +41,7 @@ A count that grows with the number of records is a bug. How to measure: docs/age
 - A call does not wait on another it does not depend on.
 - A list cell never calls a query hook: the list reads once and hands the data down.
 - A write's refetch names only the query keys it can change.
+- Record views seed `initialData` from list caches, never `placeholderData`: that is dropped when the read fails, with what the user typed. Frequent actions (tick, dismiss, archive, delete) update optimistically, keeping interactions under 400 ms.
 - No runtime write to a CSS custom property on `:root` while a page is in use: it restyles every element.
 - Never `[data-slot=...]`, `[role=...]` or a per-row class right after `:has()`: one row's change restyles all.
 - A ticket that adds a list, route, write or dependency measures it at both data sizes and reports the counts.
@@ -51,7 +50,6 @@ A count that grows with the number of records is a bug. How to measure: docs/age
 
 - Subagent prompts include "finish the whole task". (user)
 - Plans set each agent's model and effort explicitly: Opus for most work, Sonnet or Haiku for mechanical work. (user)
-- Fable is usage-limited, so save it (as of 2026-11-15). (user)
 - Agents clean up before reporting (databases, test records, `.browser/` scratch, containers) and list what they could not. (user)
 - Each accepted study or decision item goes into the issue's acceptance list. (user)
 - Every UI step gets a separate reviewer on the live app at phone and desktop width. (user)

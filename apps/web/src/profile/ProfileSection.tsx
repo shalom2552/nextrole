@@ -46,11 +46,7 @@ export function ProfileSection() {
           {profileGroups.map((group) => (
             <RowGroup key={group.title} title={group.title}>
               {group.keys.map((key) =>
-                key === currencyKey ? (
-                  <CurrencyRow key={key} value={values.currency} saver={saver} />
-                ) : (
-                  <ProfileRow key={key} field={fieldOf[key]} value={values[key]} saver={saver} />
-                ),
+                key === currencyKey ? <CurrencyRow key={key} value={values.currency} saver={saver} /> : <ProfileRow key={key} field={fieldOf[key]} value={values[key]} saver={saver} />,
               )}
             </RowGroup>
           ))}

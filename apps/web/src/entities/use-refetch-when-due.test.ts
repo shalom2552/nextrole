@@ -5,7 +5,7 @@ import { testRecord } from "./fake-api";
 import { useRefetchWhenDue } from "./use-refetch-when-due";
 
 beforeEach(() => {
-  vi.useFakeTimers();
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   vi.setSystemTime(new Date("2026-11-23T12:00:00.000Z"));
 });
 

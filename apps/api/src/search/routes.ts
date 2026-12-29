@@ -1,4 +1,4 @@
-import { cleanText, copy } from "@nextrole/shared";
+import { cleanText, copy, linkableTypes } from "@nextrole/shared";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import { Refusal } from "../errors.js";
@@ -11,6 +11,8 @@ interface SearchParams {
   limit?: string;
   offset?: string;
 }
+
+const linkableSlugs = linkableTypes.map((type) => type.slug);
 
 export function searchRoutes(db: Db, store: SearchStore) {
   return async (app: FastifyInstance) => {
@@ -29,7 +31,7 @@ export function searchRoutes(db: Db, store: SearchStore) {
 
       return store.search(db, {
         term: cleanText(q),
-        types: named.length > 0 ? named : store.types,
+        types: named.length > 0 ? named : linkableSlugs,
         limit: count,
         offset: Math.min(Number(offset), Number.MAX_SAFE_INTEGER),
       });

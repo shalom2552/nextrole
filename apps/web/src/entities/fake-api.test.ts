@@ -1,4 +1,23 @@
-import { applicationType, contactType, copy, dayMs, emptyEntityValues, type EntityRecord, type FollowUpWritten, followUpsPath, interactionType, noteType, organizationType } from "@nextrole/shared";
+import {
+  applicationType,
+  blockType,
+  blockValues,
+  contactType,
+  copy,
+  type DatedAnswer,
+  datedQuery,
+  dayMs,
+  emptyEntityValues,
+  type EntityRecord,
+  type FollowUpWritten,
+  followUpsPath,
+  interactionType,
+  noteType,
+  occurrenceDeletePath,
+  occurrencePath,
+  organizationType,
+  reminderOf,
+} from "@nextrole/shared";
 import { expect, test } from "vitest";
 import { testId } from "../option-lists/fake-api";
 import { fakeEntitiesApi, testRecord } from "./fake-api";
@@ -117,7 +136,10 @@ test("a Follow-Up is answered as the api stores it, and one with a note but no d
 test("Follow-Ups set on a Contact and an Application at once are one change, and a bad set is refused as the api refuses it", async () => {
   const api = world();
   const followUp = { at: "2026-11-26T14:30:00.000Z", timed: true, note: "Ask" };
-  const records = [{ type: "applications", id: halcyon.id }, { type: "contacts", id: lena.id }];
+  const records = [
+    { type: "applications", id: halcyon.id },
+    { type: "contacts", id: lena.id },
+  ];
 
   const set = await send(api, "PATCH", followUpsPath, { records, followUp });
   const again = await send(api, "PATCH", followUpsPath, { records, followUp });
@@ -136,7 +158,7 @@ test("Follow-Ups set on a Contact and an Application at once are one change, and
   expect((await send(api, "GET", `/api/entities/applications/${halcyon.id}`)).body.values.followUp).toEqual(followUp);
 });
 
-test("Waiting is worked out by the shared rule, and a log clears the Follow-Ups of its records as the api does", async () => {
+test("Needs You is worked out by the shared rule, and a log clears the Follow-Ups of its records as the api does", async () => {
   const wishlist = testId(90);
   const daysAgo = (days: number) => new Date(Date.now() - days * dayMs).toISOString();
   const due = { at: daysAgo(1), timed: false, note: "Ask" };
@@ -151,52 +173,45 @@ test("Waiting is worked out by the shared rule, and a log clears the Follow-Ups 
     lists: { stages: [{ id: wishlist, name: "Wishlist", position: 0, color: "gray", extras: { category: "open" } }] },
   });
   const waiting = async (slug: string, id: string) => (await send(api, "GET", `/api/entities/${slug}/${id}`)).body.values.waiting;
-  expect([await waiting("contacts", lena.id), await waiting("contacts", amit.id), await waiting("applications", halcyon.id)]).toEqual([
-    "followUpDue",
-    "waitingOnMe",
-    "notStarted",
-  ]);
+  expect(Object.hasOwn((await send(api, "GET", `/api/entities/contacts/${lena.id}`)).body.values, "waiting")).toBe(false);
+  expect(await waiting("applications", halcyon.id)).toBeNull();
 
   const planned = await send(api, "POST", "/api/entities/interactions", { contacts: [lena.id], occurredAt: daysAgo(-2) });
   expect(planned.body.clearedFollowUps).toEqual([]);
 
   const logged = await send(api, "POST", "/api/entities/interactions", { contacts: [lena.id, amit.id], applications: [halcyon.id] });
   expect(logged.body.clearedFollowUps).toEqual([{ type: "contacts", id: lena.id, followUp: due }]);
-  expect([await waiting("contacts", lena.id), await waiting("contacts", amit.id), await waiting("applications", halcyon.id)]).toEqual([
-    "waitingOnThem",
-    "waitingOnThem",
-    "waitingOnThem",
-  ]);
+  expect(await waiting("applications", halcyon.id)).toBeNull();
 });
 
-test("Waiting in the fake reads its Quiet After setting, holds a thread with a planned Interaction at Waiting on Them, and a clear moves Updated", async () => {
+test("Quiet in the fake reads its Quiet After setting, a planned Interaction holds it off, and a clear moves Updated", async () => {
   const daysAgo = (days: number) => new Date(Date.now() - days * dayMs).toISOString();
   const settings: Record<string, unknown> = {};
   const api = fakeEntitiesApi({
     records: structuredClone({
-      contacts: [{ ...lena, values: { ...lena.values, followUp: { at: daysAgo(1), timed: false, note: null } } }, amit],
+      contacts: [{ ...lena, values: { ...lena.values, followUp: { at: daysAgo(1), timed: false, note: null } } }],
       organizations: [acme],
-      applications: [],
-      interactions: [interaction(13, { direction: "outgoing", contacts: [amit.id], occurredAt: daysAgo(10) })],
+      applications: [halcyon],
+      interactions: [interaction(13, { direction: "outgoing", applications: [halcyon.id], occurredAt: daysAgo(10) })],
     }),
     fallback: async () => Response.json({}, { status: 404 }),
     settings,
   });
-  const read = async (id: string) => (await send(api, "GET", `/api/entities/contacts/${id}`)).body;
-  expect((await read(amit.id)).values.waiting).toBe("quiet");
+  const read = async (slug: string, id: string) => (await send(api, "GET", `/api/entities/${slug}/${id}`)).body;
+  expect((await read("applications", halcyon.id)).values.waiting).toBe("quiet");
 
   settings.quietDays = 14;
-  expect((await read(amit.id)).values.waiting).toBe("waitingOnThem");
+  expect((await read("applications", halcyon.id)).values.waiting).toBeNull();
 
   settings.quietDays = 7;
-  await send(api, "POST", "/api/entities/interactions", { contacts: [amit.id], occurredAt: daysAgo(-2) });
-  expect((await read(amit.id)).values.waiting).toBe("waitingOnThem");
+  await send(api, "POST", "/api/entities/interactions", { applications: [halcyon.id], occurredAt: daysAgo(-2) });
+  expect((await read("applications", halcyon.id)).values.waiting).toBeNull();
 
   await send(api, "POST", "/api/entities/interactions", { contacts: [lena.id] });
-  expect((await read(lena.id)).updatedAt > lena.updatedAt).toBe(true);
+  expect((await read("contacts", lena.id)).updatedAt > lena.updatedAt).toBe(true);
 });
 
-test("the fake's Note Reminders follow the shared rules: a stored Done on a repeating one still notifies, and a written Reminder writes State Open", async () => {
+test("the fake's Note Reminders follow the shared rules: a stored Done on a repeating one is done, and a written Reminder writes State Open", async () => {
   const on = (repeat: string) => ({ at: "2026-11-01T00:00:00.000Z", timed: false, repeat, days: [], anchor: null });
   const api = fakeEntitiesApi({
     records: structuredClone({
@@ -207,10 +222,37 @@ test("the fake's Note Reminders follow the shared rules: a stored Done on a repe
     }),
     fallback: async () => Response.json({}, { status: 404 }),
   });
-  const titles = async () => ((await send(api, "GET", "/api/notifications?timeZone=UTC")).body.notifications as { kind: string; facts: { title: string } }[]).flatMap((found) => (found.kind === "reminderDue" ? [found.facts.title] : []));
-  expect(await titles()).toEqual(["Weekly review"]);
+  const titles = async () =>
+    ((await send(api, "GET", "/api/notifications?timeZone=UTC")).body.notifications as { kind: string; facts: { title: string } }[]).flatMap((found) =>
+      found.kind === "reminderDue" ? [found.facts.title] : [],
+    );
+  expect(await titles()).toEqual([]);
 
   const repeated = await send(api, "PATCH", `/api/entities/notes/${testId(21)}`, { reminder: on("daily") });
   expect(repeated.body.data.values).toMatchObject({ reminder: on("daily"), state: "open" });
-  expect((await titles()).toSorted()).toEqual(["Booked", "Weekly review"]);
+  expect(await titles()).toEqual(["Booked"]);
+});
+
+test("one day of a series changes and the days after it go as the api does it, and the dated read shows both", async () => {
+  const at = (day: string, time: string) => `${day}T${time}:00.000Z`;
+  const rule = reminderOf({ at: at("2030-01-07", "09:00"), timed: true }, "weekly", { days: [1, 2, 3, 4, 5] });
+  const series = testRecord(20, { ...emptyEntityValues(blockType), name: "Outreach", ...blockValues({ start: at("2030-01-07", "09:00"), end: at("2030-01-07", "10:00") }, rule) });
+  const api = fakeEntitiesApi({ records: structuredClone({ blocks: [series] }), fallback: async () => Response.json({}, { status: 404 }) });
+  const week = async () => {
+    const answer: DatedAnswer = await (await api.fetch(datedQuery({ from: "2030-01-07", to: "2030-01-13", timeZone: "UTC", weekStart: "monday" }))).json();
+    return answer.items.map((item) => `${item.day} ${item.at?.slice(11, 16)} ${item.title}`);
+  };
+
+  const moved = await send(api, "PATCH", occurrencePath("blocks", series.id, "2030-01-08"), {
+    scope: "day",
+    values: blockValues({ start: at("2030-01-08", "11:00"), end: at("2030-01-08", "12:00") }),
+    timeZone: "UTC",
+  });
+  expect(moved.body.change.label).toBe("Block “Outreach” on Jan 8 changed");
+  const ended = await send(api, "DELETE", occurrenceDeletePath("blocks", series.id, "2030-01-10", "after", "UTC", "monday"));
+  expect(ended.body.data.values.start.until).toBe("2030-01-09");
+  expect(await week()).toEqual(["2030-01-07 09:00 Outreach", "2030-01-08 11:00 Outreach", "2030-01-09 09:00 Outreach"]);
+
+  const sunday = await send(api, "PATCH", occurrencePath("blocks", series.id, "2030-01-06"), { scope: "day", values: { name: "Calls" }, timeZone: "UTC" });
+  expect(sunday).toEqual({ status: 400, body: { message: copy.server.occurrences.notOccurrenceError } });
 });

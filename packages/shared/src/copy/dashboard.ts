@@ -1,12 +1,12 @@
 import { app } from "./app.js";
 import { common } from "./common.js";
-import { showChoices } from "../dashboard/show.js";
+import { noteHeights, showChoices } from "../dashboard/show.js";
 import { capitalized, count, formatDays, list as joined, quote } from "./format.js";
 import { lists } from "./lists.js";
 import { records } from "./records.js";
 import { type Noun, terms } from "./terms.js";
 
-const { dashboard: place, widget, followUp, interaction, quiet, application, contact, thread, view, note, reminder } = terms;
+const { dashboard: place, widget, followUp, interaction, quiet, application, view, note, reminder, block, task } = terms;
 
 const followUpsDue = `${followUp.title.many} Due`;
 
@@ -14,13 +14,15 @@ const markDone = records.notes.markDone;
 
 const pushTooltip = "Push to a Later Day";
 
-const quietThreads = `${quiet.title} ${thread.title.many}`;
-
-const waitingThreads = `${thread.title.many} ${terms.waitingOnMe.title}`;
+const quietApplications = `${quiet.title} ${application.title.many}`;
 
 const stickyNote = "Sticky Note";
 
 const show = "Show";
+
+const height = "Height";
+
+const heights = { fit: "Fit Text", small: "Small", large: "Large" } as const;
 
 const countWords: Readonly<Record<number, string>> = { 1: "one", 2: "two", 3: "three" };
 
@@ -52,8 +54,7 @@ export const dashboard = {
   kinds: {
     followUpsDue: {
       title: followUpsDue,
-      description: `${capitalized(application.sentence.many)} and ${contact.sentence.many} with a ${followUp.sentence.one} due, most overdue first.`,
-      shown: (n: number) => count(n, followUp.title),
+      description: `${capitalized(followUp.sentence.many)} due, most overdue first.`,
       empty: { title: `No ${followUpsDue}`, description: `${capitalized(followUp.sentence.many)} show here on their date.` },
       loadError: common.loadError(followUp.title.many),
       done: {
@@ -69,8 +70,7 @@ export const dashboard = {
     },
     reminders: {
       title: reminder.title.many,
-      description: `${capitalized(note.sentence.many)} with a date, most overdue first, then the ones ahead.`,
-      shown: (n: number) => count(n, reminder.title),
+      description: `${capitalized(note.sentence.many)} with a date, most overdue first.`,
       empty: records.notes.empty.reminders,
       add: `New ${reminder.title.one}`,
       loadError: common.loadError(reminder.title.many),
@@ -81,51 +81,72 @@ export const dashboard = {
         label: (title: string) => `Push ${reminder.title.one} ${title}`,
         error: `Couldn’t push the ${reminder.sentence.one}.`,
         submit: `Push ${reminder.title.one}`,
-        done: (title: string, when: string) => `${reminder.title.one} ${quote(title)} pushed to ${when}`,
       },
     },
-    waitingOnMe: {
-      title: terms.waitingOnMe.title,
-      description: `${capitalized(thread.sentence.many)} where they wrote last, oldest reply first.`,
-      shown: (n: number) => count(n, thread.title),
-      since: since(terms.waiting.sentence),
-      empty: { title: `No ${waitingThreads}`, description: `${capitalized(thread.sentence.many)} waiting on your reply show here.` },
-      loadError: common.loadError(waitingThreads),
-      log: { tooltip: "Log Reply", label: (name: string) => `Log Reply to ${name}` },
-      later,
-    },
     quiet: {
-      title: quietThreads,
-      description: `${capitalized(thread.sentence.many)} ${terms.waitingOnThem.sentence} past ${app.settings.quietDays.label}, longest ${quiet.sentence} first.`,
-      shown: (n: number) => count(n, thread.title),
+      title: quietApplications,
+      description: `${capitalized(application.sentence.many)} gone ${quiet.sentence}, longest first.`,
       since: since(quiet.sentence),
-      empty: { title: `No ${quietThreads}`, description: `${capitalized(thread.sentence.many)} that go ${quiet.sentence} show here.` },
-      loadError: common.loadError(quietThreads),
+      empty: { title: `No ${quietApplications}`, description: `${capitalized(application.sentence.many)} that go ${quiet.sentence} show here.` },
+      loadError: common.loadError(quietApplications),
       log: { tooltip: "Log Nudge", label: (name: string) => `Log Nudge to ${name}` },
       later,
     },
     pipeline: {
       title: terms.pipeline.title,
-      description: `${capitalized(application.sentence.many)} in each ${terms.stage.sentence.one}, with how many need you.`,
+      description: `${capitalized(application.sentence.many)} in each ${terms.stage.sentence.one}.`,
       needYou: (n: number) => count(n, needYou),
-      tile: (stage: string, applications: number, needing: number) =>
-        [stage, count(applications, application.sentence), ...(needing > 0 ? [count(needing, needYou)] : [])].join(", "),
+      tile: (stage: string, applications: number, needing: number) => [stage, count(applications, application.sentence), ...(needing > 0 ? [count(needing, needYou)] : [])].join(", "),
       empty: { title: lists.empty.none(application.title.many), description: lists.empty.noneBody(application.title.many) },
       loadError: common.loadError(application.title.many),
       ...opens,
     },
     recentInteractions: {
       title: `Recent ${interaction.title.many}`,
-      description: `The latest ${interaction.sentence.many} that happened, newest first.`,
-      shown: (n: number) => count(n, interaction.title),
+      description: `Past ${interaction.sentence.many}, newest first.`,
       empty: { title: lists.empty.none(interaction.title.many), description: `${capitalized(interaction.sentence.many)} you log show here.` },
       loadError: common.loadError(interaction.title.many),
       ...opens,
     },
+    today: {
+      title: common.when.today,
+      description: `${capitalized(common.near.today)}’s ${block.sentence.many} in time order.`,
+      empty: { title: `No ${block.title.many} ${common.when.today}` },
+      openCalendar: `${common.open} ${app.nav.calendar}`,
+      loadError: common.loadError(block.title.many),
+      ...opens,
+    },
+    timeline: {
+      title: "Timeline",
+      description: `${capitalized(common.near.today)}’s hours, from the current one.`,
+      size: "Size",
+      sizes: { compact: "Compact", tall: "Tall", day: "Full Day" },
+      loadError: common.loadError(common.when.today),
+      ...opens,
+    },
+    tasks: {
+      title: task.title.many,
+      description: `Open ${task.sentence.many}, overdue first.`,
+      empty: { title: `No Open ${task.title.many}`, description: `${capitalized(task.sentence.many)} you add show here until they’re done.` },
+      loadError: common.loadError(task.title.many),
+      ...opens,
+    },
+    goals: {
+      title: terms.goal.title.many,
+      description: `Your ${terms.goal.sentence.many} for this week or last.`,
+      week: "Week",
+      thisWeek: "This Week",
+      lastWeek: "Last Week",
+      empty: { title: `No ${terms.goal.title.many} On`, description: `Switch ${terms.goal.sentence.many} on, or add your own, in the ${terms.planner.title}.` },
+      planner: `${common.open} ${terms.planner.title}`,
+      ...opens,
+    },
     stickyNote: {
       title: stickyNote,
-      description: `One of your ${note.sentence.many}, to read and edit here.`,
+      description: `A ${note.sentence.one} to read and edit here.`,
       titleLabel: (title: string) => `${title} Title`,
+      height,
+      heights,
       choose: `Choose a ${note.title.one}`,
       search: `Search ${note.title.many}`,
       noNotes: `No ${note.sentence.many} yet. Type a title to add one.`,
@@ -137,17 +158,20 @@ export const dashboard = {
       choicesError: common.loadError(note.title.many),
       changed: {
         note: (name: string) => `${name} ${note.sentence.one} changed`,
+        height: (name: string) => `${name} ${height.toLowerCase()} changed`,
       },
       errors: {
         note: `${note.title.one} must be a ${note.sentence.one}’s ID.`,
+        height: `${height} must be ${joined(
+          noteHeights.map((one) => heights[one]),
+          "or",
+        )}.`,
       },
     },
     savedView: {
       title: `Saved ${view.title.one}`,
-      description: `The first rows of a saved ${view.sentence.one}, filtered and sorted as on its list.`,
+      description: `The first rows of a saved ${view.sentence.one}.`,
       options: { view: view.title.one, show },
-      shown: (n: number) => count(n, { one: "Row", many: "Rows" }),
-      shownCards: (n: number) => count(n, { one: "Card", many: "Cards" }),
       choose: `Choose a ${view.title.one}`,
       chooseAnother: `Choose Another ${view.title.one}`,
       search: `Search ${view.title.many}`,
@@ -186,13 +210,11 @@ export const dashboard = {
   more: (shown: number, total: number) => `Showing ${shown} of ${total}.`,
 
   band: {
-    label: "Today",
+    label: "Summary",
     greeting: (part: string, name: string | undefined) => (name ? `Good ${part}, ${name}` : `Good ${part}`),
-    due: (n: string) => `${n} due`,
     noCount: "–",
-    waiting: (n: number) => `${n} waiting on you`,
-    nothingDue: "Nothing due",
-    numbers: { due: "Due", waitingOnMe: terms.waitingOnMe.title, active: `Active ${application.title.many}`, quiet: quietThreads },
+    next: (time: string, title: string) => `Next at ${time}: ${title}`,
+    numbers: { due: "Due", active: `Active ${application.title.many}`, applied: "Applied", quiet: quietApplications },
   },
 
   empty: { title: `No ${widget.title.many}`, description: `${capitalized(widget.sentence.many)} you add show here.` },
@@ -209,10 +231,12 @@ export const dashboard = {
     discarded: "Changes discarded",
     resetDone: "Layout reset",
     width: "Width",
-    widths: { 1: "One Column", 2: "Two Columns", 3: "Three Columns" },
     remove: "Remove",
+    removeWidget: `Remove ${widget.title.one}`,
+    hideEmpty: "Hide When Empty",
+    hidden: "Hidden",
+    hiddenNote: "It shows again when it has something.",
     named: {
-      width: (title: string) => `${title} Width`,
       remove: (title: string) => `Remove ${title}`,
       move: (title: string) => `Move ${title}`,
     },
@@ -277,6 +301,7 @@ export const dashboard = {
     oneChange: `Name one ${place.sentence} change.`,
     unknownChange: (name: string) => `Unknown ${place.sentence} change ${quote(name)}.`,
     options: `${widget.title.one} settings must be a set of named values.`,
+    hideEmpty: "Hide when empty must be on or off.",
     id: `Name the ${widget.sentence.one} by its ID.`,
     gone: `${gone} ${common.reload}`,
     full,

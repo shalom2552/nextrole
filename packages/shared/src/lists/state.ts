@@ -13,9 +13,13 @@ export interface ListSort {
   direction: SortDirection;
 }
 
-export const viewTypeIds = ["table", "kanban"] as const;
+export const viewTypeIds = ["table", "kanban", "calendar"] as const;
 
 export type ViewTypeId = (typeof viewTypeIds)[number];
+
+export const calendarModes = ["day", "week", "month"] as const;
+
+export type CalendarMode = (typeof calendarModes)[number];
 
 export interface ListState {
   search: string;
@@ -27,6 +31,8 @@ export interface ListState {
   hiddenColumns: readonly string[];
   hideEmpty: boolean;
   cardFields: readonly string[] | null;
+  calendarField: string | null;
+  calendarMode: CalendarMode;
   showArchived: boolean;
 }
 
@@ -41,6 +47,8 @@ export function defaultListState(type: EntityType): ListState {
     hiddenColumns: [],
     hideEmpty: false,
     cardFields: null,
+    calendarField: null,
+    calendarMode: "month",
     showArchived: false,
   };
 }
@@ -94,6 +102,8 @@ export const listStateReaders: { [K in keyof ListState]: (input: unknown) => Par
   hiddenColumns: readHiddenColumns,
   hideEmpty: (input) => (typeof input === "boolean" ? ok(input) : fail(lists.state.hideEmptyError)),
   cardFields: readCardFields,
+  calendarField: (input) => (input === null || isKey(input) ? ok(input) : fail(lists.state.calendarFieldError)),
+  calendarMode: (input) => (isOneOf(calendarModes, input) ? ok(input) : fail(lists.state.calendarModeError(calendarModes))),
   showArchived: (input) => (typeof input === "boolean" ? ok(input) : fail(lists.state.showArchivedError)),
 };
 
@@ -126,10 +136,7 @@ export function isSameSetting(a: unknown, b: unknown): boolean {
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;
   const keys = Object.keys(a);
-  return (
-    keys.length === Object.keys(b).length &&
-    keys.every((key) => Object.hasOwn(b, key) && isSameSetting((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]))
-  );
+  return keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && isSameSetting((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]));
 }
 
 export function parseListState(input: unknown, type: EntityType): ParseResult<ListState> {

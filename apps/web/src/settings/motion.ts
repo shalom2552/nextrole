@@ -16,6 +16,62 @@ export function motionReduced(choice: string, systemReduces: boolean) {
 
 export const motionIsReduced = () => document.documentElement.dataset.motion === "reduce";
 
+export const canMove = (element: Element) => typeof element.animate === "function" && !motionIsReduced();
+
+export function durationOf(root: CSSStyleDeclaration, name: string) {
+  const value = root.getPropertyValue(name).trim();
+  const amount = Number.parseFloat(value) || 0;
+  return value.endsWith("ms") || !value.endsWith("s") ? amount : amount * 1000;
+}
+
+export const easingOf = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "ease-out";
+
+export function timing() {
+  const root = getComputedStyle(document.documentElement);
+  return {
+    fade: durationOf(root, "--duration-quick"),
+    collapse: durationOf(root, "--duration-surface"),
+    easing: easingOf("--ease-out"),
+  };
+}
+
+export function startOnNextFrame(animation: Animation): Animation {
+  animation.pause();
+  const frame = requestAnimationFrame(() => {
+    animation.startTime = performance.now();
+  });
+  animation.addEventListener("cancel", () => cancelAnimationFrame(frame));
+  return animation;
+}
+
+const lateStart = 34;
+const keyframeMeta = new Set(["offset", "computedOffset", "easing", "composite"]);
+const onGpu = new Set(["opacity", "transform", "translate", "scale", "rotate", "filter", "backdropFilter"]);
+
+function runsOnGpu(effect: KeyframeEffect) {
+  return effect.getKeyframes().every((frame) => Object.keys(frame).every((name) => keyframeMeta.has(name) || onGpu.has(name)));
+}
+
+export function restartCssAnimationsOnTheirFrame() {
+  document.addEventListener(
+    "animationstart",
+    (event) => {
+      const target = event.target;
+      if (!(target instanceof Element) || typeof target.getAnimations !== "function") return;
+      const pseudo = event.pseudoElement || null;
+      for (const animation of target.getAnimations({ subtree: pseudo !== null })) {
+        const effect = animation.effect;
+        if (!(effect instanceof KeyframeEffect) || effect.target !== target || effect.pseudoElement !== pseudo) continue;
+        if (!("animationName" in animation) || animation.animationName !== event.animationName) continue;
+        const now = document.timeline.currentTime;
+        if (animation.playState !== "running" || effect.getTiming().delay !== 0 || typeof now !== "number" || typeof animation.startTime !== "number") continue;
+        if (now - animation.startTime > lateStart && !runsOnGpu(effect)) animation.startTime = now;
+      }
+    },
+    true,
+  );
+}
+
 function setMotion(choice: string, systemReduces: boolean) {
   const root = document.documentElement;
   if (motionReduced(choice, systemReduces)) root.dataset.motion = "reduce";

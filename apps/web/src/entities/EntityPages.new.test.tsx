@@ -1,4 +1,4 @@
-import { copy } from "@nextrole/shared";
+import { changeToast, copy } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
@@ -43,7 +43,7 @@ test("New organization opens a draft of the record's page; Save creates it and o
   save();
 
   expect(await screen.findByRole("heading", { level: 1, name: "Globex" })).toBeDefined();
-  expect(await screen.findByText(copy.changes.added(copy.terms.organization, "Globex"))).toBeDefined();
+  expect(await screen.findByText(changeToast({ kind: "added", thing: copy.terms.organization }) as string)).toBeDefined();
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(api.writes).toEqual([
     {
@@ -52,6 +52,25 @@ test("New organization opens a draft of the record's page; Save creates it and o
       body: { name: "Globex", kind: null, location: haifa.id, notes: null, [website.id]: "https://globex.com", [linkedinPage.id]: null },
     },
   ]);
+});
+
+test("Enter in the draft's name saves the record as Save does, once", async () => {
+  await openNewPage();
+  typeInto(nameLabel, "Globex");
+
+  fireEvent.keyDown(box(nameLabel), { key: "Enter" });
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Globex" })).toBeDefined();
+  expect(api.writes.filter((write) => write.method === "POST")).toEqual([expect.objectContaining({ url: "/api/entities/organizations", body: expect.objectContaining({ name: "Globex" }) })]);
+});
+
+test("Enter in the draft's name with no name shows the error there and sends nothing", async () => {
+  await openNewPage();
+
+  fireEvent.keyDown(box(nameLabel), { key: "Enter" });
+
+  expect(await screen.findByRole("alert")).toBeDefined();
+  expect(api.writes).toEqual([]);
 });
 
 test("Save puts the record in the New page's place, so Back returns to the list", async () => {
@@ -68,16 +87,20 @@ test("Save puts the record in the New page's place, so Back returns to the list"
   expect(await screen.findByRole("heading", { level: 1, name: organizationsTitle })).toBeDefined();
 });
 
-test("the New page keeps Save and Cancel in the record's header, not the page bar, whose breadcrumb links to the list", async () => {
+test("the New page ends with Cancel and Save, not in the page bar, whose breadcrumb links to the list", async () => {
   await openAddress("/organizations/new");
   await screen.findByRole("heading", { level: 1, name: newOrganizationLabel });
 
   const bar = screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement;
   expect(within(bar).queryByRole("button", { name: copy.common.save })).toBeNull();
   expect(within(bar).queryByRole("button", { name: copy.common.cancel })).toBeNull();
-  const header = document.querySelector("[data-slot=record-header]") as HTMLElement;
-  expect(within(header).getByRole("button", { name: copy.common.save })).toBeDefined();
-  expect(within(header).getByRole("button", { name: copy.common.cancel })).toBeDefined();
+  const end = document.querySelector("[data-slot=record-form-end]") as HTMLElement;
+  expect(
+    within(end)
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual([copy.common.cancel, copy.common.save]);
+  expect(end.nextElementSibling).toBeNull();
   const breadcrumb = within(screen.getByRole("navigation", { name: copy.common.components.breadcrumb.label }));
   expect(breadcrumb.getByRole("link", { name: organizationsTitle }).getAttribute("href")).toBe("/organizations");
 });
@@ -215,4 +238,13 @@ test("a name in the address fills the draft's name, a number as text, and Save s
   save();
 
   await waitFor(() => expect(api.writes.at(-1)?.body).toMatchObject({ name: "42" }));
+});
+
+test("a day in the address starts a follow-up on that day, as a board's day column asks", async () => {
+  await openAddress("/contacts/new?name=Ada&followUp=2024-02-03");
+
+  await waitFor(() => expect(box(nameLabel)).toHaveProperty("value", "Ada"));
+  save();
+
+  await waitFor(() => expect(api.writes.at(-1)?.body).toMatchObject({ name: "Ada", followUp: { at: "2024-02-03T00:00:00.000Z", timed: false } }));
 });

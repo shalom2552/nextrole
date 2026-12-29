@@ -1,24 +1,26 @@
-import { copy, type ViewTypeId, viewTypeIds } from "@nextrole/shared";
-import { Columns3Icon, type LucideIcon, Table2Icon } from "lucide-react";
+import { canBeBoard, canBeCalendar, copy, type ListField, type ViewTypeId, viewTypeIds } from "@nextrole/shared";
+import { CalendarDaysIcon, KanbanSquareIcon, type LucideIcon, Table2Icon } from "lucide-react";
 import { SegmentedControl } from "../components/SegmentedControl";
 import type { ListControls } from "./list-controls";
 
-const icons: Record<ViewTypeId, LucideIcon> = { table: Table2Icon, kanban: Columns3Icon };
+export const viewTypeIcons: Record<ViewTypeId, LucideIcon> = { table: Table2Icon, kanban: KanbanSquareIcon, calendar: CalendarDaysIcon };
 
-const options = viewTypeIds.map((id) => ({ value: id, label: copy.lists.viewType[id], icon: icons[id] }));
-
-const textOptions = viewTypeIds.map((id) => ({ value: id, label: copy.lists.viewType[id] }));
+export function availableViewTypes(fields: readonly ListField[]): readonly ViewTypeId[] {
+  return viewTypeIds.filter((id) => id === "table" || (id === "kanban" && canBeBoard(fields)) || (id === "calendar" && canBeCalendar(fields)));
+}
 
 interface ViewTypeSwitchProps extends Pick<ListControls, "state" | "onChange"> {
+  types: readonly ViewTypeId[];
   disabled: boolean;
   text?: boolean;
 }
 
-export function ViewTypeSwitch({ state, onChange, disabled, text = false }: ViewTypeSwitchProps) {
+export function ViewTypeSwitch({ types, state, onChange, disabled, text = false }: ViewTypeSwitchProps) {
+  const options = types.map((id) => ({ value: id, label: copy.lists.viewType[id], ...(text ? {} : { icon: viewTypeIcons[id] }) }));
   return (
     <SegmentedControl
       label={copy.lists.viewType.label}
-      options={text ? textOptions : options}
+      options={options}
       value={state.viewType}
       disabled={disabled}
       onChange={(viewType) => onChange({ viewType })}

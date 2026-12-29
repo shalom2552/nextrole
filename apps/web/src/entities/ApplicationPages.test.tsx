@@ -47,7 +47,9 @@ test("the list names each Application by its Organization, with its role, Stage 
 
   await waitFor(() => expect(screen.getAllByRole("row").length).toBeGreaterThan(1));
   const rows = screen.getAllByRole("row");
-  const headers = within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent);
+  const headers = within(rows[0] as HTMLElement)
+    .getAllByRole("columnheader")
+    .map((cell) => cell.textContent);
   expect(headers.slice(0, 3)).toEqual([copy.terms.organization.title.one, copy.terms.role.title.one, copy.terms.stage.title.one]);
   expect(headers).toContain(copy.starter.fields.salary);
   const row = within(rows[1] as HTMLElement);
@@ -216,7 +218,13 @@ test("an Organization's page reads only its own Applications, in their order, an
   await openAddress(`/organizations/${acme.id}`);
 
   const section = await screen.findByRole("region", { name: copy.terms.application.title.many });
-  await waitFor(() => expect(within(section).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([`/applications/${backend.id}`, `/applications/${second.id}`]));
+  await waitFor(() =>
+    expect(
+      within(section)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([`/applications/${backend.id}`, `/applications/${second.id}`]),
+  );
   const own = `/api/entities/organizations/${acme.id}/applications`;
   const reads = () => api.fetch.mock.calls.map(([url]) => url);
   expect(reads()).not.toContain("/api/entities/applications");
@@ -240,7 +248,10 @@ test("an Organization with more than 10 Applications shows the first 10 and Show
   await openAddress(`/organizations/${acme.id}`);
 
   const section = await screen.findByRole("region", { name: copy.terms.application.title.many });
-  const hrefs = () => within(section).getAllByRole("link").map((link) => link.getAttribute("href"));
+  const hrefs = () =>
+    within(section)
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"));
   await waitFor(() => expect(hrefs()).toEqual(many.slice(0, 10).map((record) => `/applications/${record.id}`)));
   expect(within(section).getByText("12")).toBeDefined();
 
@@ -297,10 +308,14 @@ test("the Stage menu groups Stages under their categories in order, the current 
   fireEvent.click(screen.getByRole("combobox", { name: copy.terms.stage.title.one }));
 
   await screen.findByRole("option", { name: "Wishlist" });
-  const groups = within(screen.getByRole("listbox")).getAllByRole("group").map((group) => [
-    group.getAttribute("aria-labelledby") && document.getElementById(group.getAttribute("aria-labelledby") as string)?.textContent,
-    within(group).getAllByRole("option").map((option) => option.textContent),
-  ]);
+  const groups = within(screen.getByRole("listbox"))
+    .getAllByRole("group")
+    .map((group) => [
+      group.getAttribute("aria-labelledby") && document.getElementById(group.getAttribute("aria-labelledby") as string)?.textContent,
+      within(group)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ]);
   expect(groups).toEqual([
     [copy.optionLists.fixed.stageCategories.open, ["Wishlist", "Saved"]],
     [copy.optionLists.fixed.stageCategories.active, ["Applied"]],
@@ -318,39 +333,41 @@ const phoneRowSides = async (name: string) => {
   return [...row.children].filter((part) => !part.matches("[data-select]") && !part.querySelector("[data-select]")) as HTMLElement[];
 };
 
-test("on a phone a row shows the role under the Organization and the Stage on the right", async () => {
+test("on a phone a row shows the role and its state under the Organization, and only the Stage on the right", async () => {
   window.innerWidth = 360;
   await openAddress("/applications");
 
   const [left, right] = await phoneRowSides("Acme");
-  expect(left?.textContent).toBe("AcmeBackend Engineer");
-  await waitFor(() => expect(right?.firstElementChild?.textContent).toBe("Applied"));
+  expect(left?.textContent).toBe(`AcmeBackend Engineer${copy.optionLists.fixed.waitingStates.quiet}`);
+  await waitFor(() => expect(right?.textContent).toBe("Applied"));
 });
 
-test("on a phone a row shows an active Waiting state under its Stage, and nothing for Not Started or Closed", async () => {
+test("on a phone a row shows Follow-Up Due after its role, and nothing for a Follow-Up still ahead or a closed one", async () => {
   window.innerWidth = 360;
+  const due = { at: new Date(Date.now() - 1000).toISOString(), timed: true, note: null };
   const ahead = { at: new Date(Date.now() + 3 * dayMs).toISOString(), timed: false, note: null };
-  const closed = testRecord(7, { ...emptyEntityValues(applicationType), organization: bootcamp.id, role: dataRole.id, stage: rejected.id });
-  setupApplications([{ ...backend, values: { ...backend.values, followUp: ahead } }, elsewhere, closed], { records: { interactions: [] } });
+  const closed = testRecord(7, { ...emptyEntityValues(applicationType), organization: bootcamp.id, role: dataRole.id, stage: rejected.id, followUp: due });
+  setupApplications([{ ...backend, values: { ...backend.values, followUp: due } }, { ...elsewhere, values: { ...elsewhere.values, followUp: ahead } }, closed], { records: { interactions: [] } });
   await openAddress("/applications");
 
   const states = copy.optionLists.fixed.waitingStates;
-  await waitFor(async () => expect((await phoneRowSides("Acme"))[1]?.textContent).toBe(`Applied${states.waitingOnThem}`));
+  await waitFor(async () => expect((await phoneRowSides("Acme"))[0]?.textContent).toBe(`AcmeBackend Engineer${states.followUpDue}`));
   const others = screen.getAllByRole("link", { name: "Bootcamp" }).map((link) => (link.closest("li") as HTMLElement).textContent);
   expect(others).toHaveLength(2);
-  expect(others.filter((text) => text?.includes(states.notStarted) || text?.includes(states.closed))).toEqual([]);
+  expect(others.filter((text) => text?.includes(states.followUpDue))).toEqual([]);
 });
 
-test("the list opens on Relevance: an Application waiting on someone before one not started, then the most recently active first", async () => {
-  const lateApplied = { ...backend, id: testId(9), updatedAt: "2026-11-01T09:00:00.000Z" };
-  setupApplications([lateApplied, backend, { ...elsewhere, updatedAt: "2026-11-12T09:00:00.000Z" }]);
+test("the list opens on Relevance: Follow-Up Due first, then open ones by newest activity, closed ones last", async () => {
+  const due = { at: new Date(Date.now() - 1000).toISOString(), timed: true, note: null };
+  const dueOne = { ...backend, updatedAt: "2026-10-01T09:00:00.000Z", values: { ...backend.values, followUp: due } };
+  const lateWish = { ...elsewhere, id: testId(9), updatedAt: "2026-11-01T09:00:00.000Z" };
+  const closed = { ...testRecord(7, { ...emptyEntityValues(applicationType), organization: bootcamp.id, role: dataRole.id, stage: rejected.id }), updatedAt: "2026-12-01T09:00:00.000Z" };
+  setupApplications([closed, lateWish, dueOne, { ...elsewhere, updatedAt: "2026-11-12T09:00:00.000Z" }], { records: { interactions: [] } });
   await openAddress("/applications");
 
-  await screen.findByRole("link", { name: "Bootcamp" });
+  await screen.findByRole("link", { name: "Acme" });
   const rows = screen.getAllByRole("row").slice(1);
-  expect(rows.map((row) => within(row).getAllByRole("link")[0]?.getAttribute("href"))).toEqual(
-    [backend.id, lateApplied.id, elsewhere.id].map((id) => `/applications/${id}`),
-  );
+  expect(rows.map((row) => within(row).getAllByRole("link")[0]?.getAttribute("href"))).toEqual([backend.id, elsewhere.id, lateWish.id, closed.id].map((id) => `/applications/${id}`));
 });
 
 test("the list groups and filters by Organization, offering the Organizations it links to and no No Organization", async () => {
@@ -437,9 +454,7 @@ test("a Contact's Application rows show their Stage from the link rows, so a fai
   const served = vi.mocked(fetch);
   vi.stubGlobal(
     "fetch",
-    vi.fn((url: string, init?: RequestInit) =>
-      url === "/api/entities/applications" ? Promise.resolve(Response.json({ message: "The server is busy." }, { status: 500 })) : served(url, init),
-    ),
+    vi.fn((url: string, init?: RequestInit) => (url === "/api/entities/applications" ? Promise.resolve(Response.json({ message: "The server is busy." }, { status: 500 })) : served(url, init))),
   );
   await openAddress(`/contacts/${lena.id}`);
 
@@ -473,13 +488,11 @@ test("Move to stage moves every picked Application in one write, each gets a Sta
   expect(screen.queryByRole("option", { name: copy.optionLists.picker.editList })).toBeNull();
   fireEvent.click(screen.getByRole("option", { name: "Rejected" }));
 
-  await waitFor(() =>
-    expect(api.writes).toEqual([{ method: "PATCH", url: "/api/entities/applications", body: { ids: [backend.id, elsewhere.id], values: { stage: rejected.id } } }]),
-  );
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: "/api/entities/applications", body: { ids: [backend.id, elsewhere.id], values: { stage: rejected.id } } }]));
   expect(api.stageHistory[backend.id]?.[0]?.stageId).toBe(rejected.id);
   expect(api.stageHistory[elsewhere.id]?.[0]?.stageId).toBe(rejected.id);
   const undo = await screen.findByRole("button", { name: copy.common.undo });
-  expect(undo.closest("li")?.textContent).toMatch(new RegExp(escapeRegExp(count(2, copy.terms.application.sentence))));
+  expect(undo.closest("li")?.textContent).toMatch(new RegExp(escapeRegExp(count(2, copy.terms.application.title))));
 });
 
 test("Set field on Applications offers the other single choices but not Stage, which has its own action", async () => {

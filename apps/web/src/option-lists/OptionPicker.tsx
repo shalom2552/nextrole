@@ -1,8 +1,7 @@
 import { copy, list as listOf, type Option, type OptionListDefinition, optionGroups } from "@nextrole/shared";
 import { SlidersHorizontalIcon } from "lucide-react";
-import { type ReactElement, useState } from "react";
+import { type ReactElement, type RefObject, useRef, useState } from "react";
 import { CommandGroup } from "@/components/ui/command";
-import { showErrorToast } from "../undo/undo";
 import { inputName } from "../components/native-input";
 import { PickerSearch } from "../components/picker/PickerSearch";
 import {
@@ -19,7 +18,7 @@ import {
   PickerLoading,
   PickerNoneItem,
 } from "../components/picker/PickerMenu";
-import { PickerSurface, usePickerSheet } from "../components/picker/PickerSurface";
+import { type PickerClose, PickerSurface, usePickerSheet } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
 import { ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
 import { loadFailure } from "../api/query-client";
@@ -80,21 +79,27 @@ export function OptionPicker(props: OptionPickerProps) {
             <ColorOption key={option.id} name={option.name} hex={hexOf(option.color)} className={index < chosen.length - 1 ? "shrink-0" : undefined} />
           ))}
         </span>
-        <span className="sr-only">{listOf(chosen.map((option) => option.name), "and")}</span>
+        <span className="sr-only">
+          {listOf(
+            chosen.map((option) => option.name),
+            "and",
+          )}
+        </span>
       </>
     ) : undefined;
 
-  const menu = (inSheet: boolean) => (
-    <PickerMenu {...props} options={options} list={list} touch={touch} close={() => setOpen(false)} onEdit={inSheet ? undefined : openEditor} />
-  );
-
-  function openEditor() {
-    setOpen(false);
-    if (stack) stack.push(listEditView(definition));
-    else setEditing(true);
-  }
-
+  const latest = useRef(props);
+  latest.current = props;
   const view = listEditView(definition);
+  const { content: listContent, ...listHead } = view;
+  const openEditor = () => (stack ? stack.push(view) : setEditing(true));
+  const menu = (inSheet: boolean, close: PickerClose) =>
+    inSheet && stack ? (
+      <PushedMenu latest={latest} close={close} />
+    ) : (
+      <PickerMenu {...props} options={options} list={list} touch={touch} close={close} onEdit={inSheet ? undefined : () => close(openEditor)} />
+    );
+
   const trigger = props.trigger ?? (
     <PickerTrigger
       role="combobox"
@@ -113,21 +118,33 @@ export function OptionPicker(props: OptionPickerProps) {
 
   return (
     <>
-      <PickerSurface open={open} onOpenChange={setOpen} title={label} trigger={trigger} slot="option-picker">
+      <PickerSurface open={open} onOpenChange={setOpen} title={label} trigger={trigger} slot="option-picker" dialogView="list">
         {menu}
       </PickerSurface>
       {!stack && !sheet && (
-        <ResponsiveDialog open={editing} onOpenChange={setEditing} title={view.title} description={view.description} heading={view.heading}>
-          {view.content}
+        <ResponsiveDialog open={editing} onOpenChange={setEditing} {...listHead}>
+          {listContent}
         </ResponsiveDialog>
       )}
     </>
   );
 }
 
-export function OptionPickerMenu(props: SinglePickerProps & { touch: boolean }) {
-  const list = useOptionList(props.definition);
+export function OptionPickerMenu({ refetchOnMount = true, ...props }: OptionPickerProps & { touch: boolean; close?: () => void; onEdit?: () => void; refetchOnMount?: boolean }) {
+  const list = useOptionList(props.definition, { refetchOnMount });
   return <PickerMenu {...props} options={list.data ?? []} list={list} />;
+}
+
+function PushedMenu({ latest, close }: { latest: RefObject<OptionPickerProps>; close: () => void }) {
+  const [props] = useState(latest.current);
+  const [values, setValues] = useState(props.multiple ? props.value : []);
+  if (!props.multiple) return <OptionPickerMenu {...props} touch close={close} />;
+
+  function change(next: string[]) {
+    setValues(next);
+    if (latest.current.multiple) latest.current.onChange(next);
+  }
+  return <OptionPickerMenu {...props} value={values} onChange={change} touch />;
 }
 
 type PickerMenuProps = OptionPickerProps & {
@@ -152,13 +169,13 @@ function PickerMenu(props: PickerMenuProps) {
   const groups = optionGroups(definition, options);
   const hexOf = useOptionHex(definition);
 
-  const optionItem = (option: Option) => {
+  const optionItem = (option: Option, group?: string) => {
     const hex = hexOf(option.color);
     return (
       <PickerChoiceItem
         key={option.id}
         value={option.id}
-        keywords={[option.name]}
+        keywords={group === undefined ? [option.name] : [option.name, group]}
         checked={selected.includes(option.id)}
         box={props.multiple}
         lead={hex ? <ColorDot hex={hex} className="size-option-dot" /> : undefined}
@@ -180,13 +197,14 @@ function PickerMenu(props: PickerMenuProps) {
   }
 
   async function create() {
-    try {
-      const { data } = await addOption.mutateAsync(typed);
-      setSearch("");
-      choose(data.id);
-    } catch (failure) {
-      showErrorToast(failure, text.addError(typed));
-    }
+    const { data } = await addOption.mutateAsync({ name: typed });
+    setSearch("");
+    choose(data.id);
+  }
+
+  function type(next: string) {
+    if (addOption.isError) addOption.reset();
+    setSearch(next);
   }
 
   function edit() {
@@ -196,31 +214,24 @@ function PickerMenu(props: PickerMenuProps) {
 
   return (
     <PickerCommand filter={matchesName} defaultValue={props.multiple ? undefined : (props.value ?? undefined)}>
-      <PickerSearch
-        value={search}
-        onValueChange={setSearch}
-        name={inputName(definition.slug, "search")}
-        label={text.searchLabel(label)}
-        placeholder={pickOnly ? text.search : text.searchOrCreate}
-      />
+      <PickerSearch value={search} onValueChange={type} name={inputName(definition.slug, "search")} label={text.searchLabel(label)} placeholder={pickOnly ? text.search : text.searchOrCreate} />
       {failure && <PickerError error={failure} title={text.loadError(definition.labels)} />}
+      {addOption.isError && <PickerError error={addOption.error} title={text.addError(addOption.variables.name)} />}
       <PickerList label={label} touch={touch}>
         {known && <PickerEmpty />}
         {!known && !failure && <PickerLoading label={text.loading} />}
         {failure && <PickerRetry touch={touch} onRetry={() => void list.refetch()} />}
-        {!props.multiple && !props.required && search === "" && (
-          <PickerNoneItem touch={touch} checked={props.value === null} onSelect={() => choose(null)} />
-        )}
+        {!props.multiple && !props.required && search === "" && <PickerNoneItem touch={touch} checked={props.value === null} onSelect={() => choose(null)} />}
         {groups
           ? groups
               .filter((group) => group.options.length > 0)
               .map((group) => (
                 <CommandGroup key={group.value} heading={group.label} className={pickerGroup}>
-                  {group.options.map(optionItem)}
+                  {group.options.map((option) => optionItem(option, group.label))}
                 </CommandGroup>
               ))
-          : options.map(optionItem)}
-        {canCreate && <PickerCreateItem label={text.create(typed)} touch={touch} disabled={addOption.isPending} onSelect={create} />}
+          : options.map((option) => optionItem(option))}
+        {canCreate && <PickerCreateItem label={text.create(typed)} touch={touch} disabled={addOption.isPending} onSelect={() => void create().catch(() => {})} />}
       </PickerList>
       {!pickOnly && <PickerFooterAction label={text.editList} icon={SlidersHorizontalIcon} touch={touch} onSelect={edit} />}
     </PickerCommand>

@@ -1,7 +1,20 @@
-import { copy, dayMs, type EntityRecord, isDoneReminder, type Notification, type NotificationList, type NotificationMarked } from "@nextrole/shared";
+import {
+  blockValues,
+  copy,
+  dayMs,
+  type EntityRecord,
+  isDoneReminder,
+  type Notification,
+  type NotificationList,
+  type NotificationMarked,
+  occurrencePath,
+  reminderOf,
+  routineBlockPath,
+  routinePath,
+} from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { changes, contacts, interactions, notes, notificationStates, organizations, settings } from "../db/schema.js";
+import { blocks, changes, contacts, interactions, notes, notificationStates, organizations, settings, tasks } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { countStatements, createTestApp, type TestApp } from "../test-app.js";
 
@@ -27,6 +40,8 @@ beforeEach(async () => {
     await tx.delete(organizations);
     await tx.delete(contacts);
     await tx.delete(notes);
+    await tx.delete(tasks);
+    await tx.delete(blocks);
     await tx.delete(settings);
     await tx.delete(notificationStates);
     await tx.insert(settings).values({ notifyDigest: false });
@@ -97,7 +112,6 @@ async function post(notifications: readonly Pick<Notification, "key" | "cause">[
   return written;
 }
 
-
 test("a Follow-Up shows once it comes due, with its note, and the answer says when to look again", async () => {
   const lena = await contact("Lena Hartmann", followUp(iso(23, 15), "Ask about the offer"));
   expect(await list()).toEqual({ notifications: [], total: 0, unread: 0, next: iso(23, 15) });
@@ -123,43 +137,19 @@ test("a dismissed Follow-Up stays gone until its date changes", async () => {
   expect(await only()).toMatchObject({ cause: iso(23, 9), read: false });
 });
 
-test("a reply a Contact and their Application share is one Notification naming the Contact and opening the Application", async () => {
-  const mia = await contact("Mia Schröder");
-  const halcyon = await application();
-  const message = await log("incoming", iso(21), { contacts: [mia], applications: [halcyon] });
-
-  expect(await only()).toMatchObject({
-    key: `reply:${message.id}`,
-    kind: "reply",
-    cause: iso(21),
-    record: { type: "applications", id: halcyon },
-    facts: { names: ["Mia Schröder"], message: message.values.title },
-  });
-});
-
-test("a dismissed reply returns with a new incoming message", async () => {
-  const mia = await contact("Mia Schröder");
-  await log("incoming", iso(20), { contacts: [mia] });
-  await post([await only()], { dismissed: true });
-  expect(await listed()).toEqual([]);
-
-  const newer = await log("incoming", iso(22), { contacts: [mia] });
-  expect(await only()).toMatchObject({ key: `reply:${newer.id}`, read: false });
-});
-
-test("a Quiet thread a Contact and their Application share is one Notification, and returns after a new outgoing touch goes Quiet", async () => {
+test("a Quiet Application is one Notification and a Contact on the same message none, and it returns after a new touch goes Quiet", async () => {
   const mia = await contact("Mia Schröder");
   const halcyon = await application();
   await log("outgoing", iso(10), { contacts: [mia], applications: [halcyon] });
-  expect(await only()).toMatchObject({ kind: "quiet", cause: iso(10), at: iso(17), record: { type: "applications", id: halcyon }, facts: { names: ["Mia Schröder"] } });
+  expect(await only()).toMatchObject({ kind: "quiet", cause: iso(10), at: iso(17), record: { type: "applications", id: halcyon }, facts: { names: ["Halcyon"] } });
   await post(await listed(), { dismissed: true });
 
-  const touch = await log("outgoing", iso(23, 11), { contacts: [mia] });
+  const touch = await log("incoming", iso(23, 11), { contacts: [mia], applications: [halcyon] });
   expect(await listed()).toEqual([]);
   expect((await list()).next).toBe(new Date(Date.parse(iso(30, 11)) + 1).toISOString());
 
   clock = new Date(iso(30, 12));
-  expect(await only()).toMatchObject({ key: `quiet:${touch.id}`, record: { type: "contacts", id: mia }, read: false });
+  expect(await only()).toMatchObject({ key: `quiet:${touch.id}`, record: { type: "applications", id: halcyon }, read: false });
 });
 
 test("read and unread are kept on the server for the cause they were set on", async () => {
@@ -186,9 +176,8 @@ test("a change sent for a cause that has changed since is skipped", async () => 
 });
 
 test("a kind turned off in Settings derives nothing", async () => {
-  const mia = await contact("Mia Schröder");
-  await log("incoming", iso(21), { contacts: [mia] });
-  expect((await request("PATCH", "/api/settings", { notifyReply: false })).statusCode).toBe(200);
+  await contact("Lena Hartmann", followUp(iso(22)));
+  expect((await request("PATCH", "/api/settings", { notifyFollowUpDue: false })).statusCode).toBe(200);
   expect(await listed()).toEqual([]);
 });
 
@@ -211,12 +200,10 @@ test("an unknown or missing time zone, a bad item list or no change to make is r
 const storedKeys = async () => (await testApp.database.db.select({ key: notificationStates.key }).from(notificationStates)).map(({ key }) => key).toSorted();
 
 test("a write sweeps the stored state of a Notification gone and never read or dismissed, or last read or dismissed over 30 days ago", async () => {
-  const mia = await contact("Mia Schröder");
-  const read = await log("incoming", iso(21), { contacts: [mia] });
+  const mia = await contact("Mia Schröder", followUp(iso(21)));
   await post([await only()], { read: true });
-  const noah = await contact("Noah Weber");
-  await log("incoming", iso(20), { contacts: [noah] });
-  const unread = (await listed()).filter((notification) => notification.key !== `reply:${read.id}`);
+  const noah = await contact("Noah Weber", followUp(iso(20)));
+  const unread = (await listed()).filter((notification) => notification.key !== `followUpDue:contacts:${mia}`);
   await post(unread, { read: true });
   await post(unread, { read: false });
   const lena = await contact("Lena Hartmann", followUp(iso(22)));
@@ -224,11 +211,11 @@ test("a write sweeps the stored state of a Notification gone and never read or d
   expect((await request("DELETE", `/api/entities/contacts/${noah}`)).statusCode).toBe(200);
 
   await post(await listed(), { read: true });
-  expect(await storedKeys()).toEqual([`followUpDue:contacts:${lena}`, `reply:${read.id}`].toSorted());
+  expect(await storedKeys()).toEqual([`followUpDue:contacts:${lena}`, `followUpDue:contacts:${mia}`].toSorted());
 
   clock = at(start.toISOString(), 30 * dayMs);
   await post(await listed(), { read: true });
-  expect(await storedKeys()).toEqual([`followUpDue:contacts:${lena}`, `reply:${read.id}`].toSorted());
+  expect(await storedKeys()).toEqual([`followUpDue:contacts:${lena}`, `followUpDue:contacts:${mia}`].toSorted());
 
   clock = at(start.toISOString(), 30 * dayMs + 1);
   await post(await listed(), { read: true });
@@ -245,15 +232,15 @@ test("undoing a dismiss keeps the digest dismissed that day", async () => {
   expect((await listed()).map((notification) => notification.kind)).toEqual(["followUpDue"]);
 });
 
-test("a dismissed reply stays dismissed while a Follow-Up hides it for a while", async () => {
-  const mia = await contact("Mia Schröder");
-  await log("incoming", iso(21), { contacts: [mia] });
+test("a dismissed Quiet Application stays dismissed while a Follow-Up hides it for a while", async () => {
+  const halcyon = await application();
+  await log("outgoing", iso(10), { applications: [halcyon] });
   await post([await only()], { dismissed: true });
-  expect((await request("PATCH", `/api/entities/contacts/${mia}`, followUp(iso(28)))).statusCode).toBe(200);
+  expect((await request("PATCH", `/api/entities/applications/${halcyon}`, followUp(iso(28)))).statusCode).toBe(200);
   await contact("Lena Hartmann", followUp(iso(22)));
   await post([await only()], { read: true });
 
-  expect((await request("PATCH", `/api/entities/contacts/${mia}`, { followUp: null })).statusCode).toBe(200);
+  expect((await request("PATCH", `/api/entities/applications/${halcyon}`, { followUp: null })).statusCode).toBe(200);
   expect(await only()).toMatchObject({ kind: "followUpDue", read: true });
 });
 
@@ -283,6 +270,8 @@ test("reading and marking take the same statements for one record of each kind a
     await call(await contact(`Later call ${n}`), iso(24));
     await note(`Due note ${n}`, { at: iso(22), timed: false });
     await note(`Later note ${n}`, { at: iso(28), timed: true });
+    await task(`Due task ${n}`, { at: iso(22, 9), timed: true });
+    await task(`Later task ${n}`, { at: iso(28, 9), timed: true });
   };
   expect((await request("PATCH", "/api/settings", { notifyDigest: true })).statusCode).toBe(200);
   const count = async () => {
@@ -299,7 +288,7 @@ test("reading and marking take the same statements for one record of each kind a
   expect(await count()).toEqual(one);
 });
 
-const note = (title: string, reminder: { at: string; timed: boolean; repeat?: string } | null = null, values: object = {}) => create("notes", { title, reminder, ...values });
+const note = (title: string, reminder: { at: string; timed: boolean; repeat?: string; until?: string } | null = null, values: object = {}) => create("notes", { title, reminder, ...values });
 
 test("a Note's reminder shows once its date arrives, opening the Note, and the answer says when to look again", async () => {
   const cv = await note("Update CV", { at: iso(23, 15), timed: true });
@@ -337,18 +326,63 @@ test("a dismissed Reminder stays gone until its date changes, as a repeat moves 
   expect(await only()).toMatchObject({ cause: iso(23, 9), read: false });
 });
 
-test("the loader's open Reminders are exactly the dated ones isDoneReminder calls not done, a stored Done on a repeating one included", async () => {
+test("a repeating Reminder rings on its date until the end day of its repeat, and not once that day has passed in the browser's zone", async () => {
+  await note("Stretch", { at: iso(20, 9), timed: true, repeat: "daily", until: "2026-11-22" });
+  clock = new Date("2026-11-22T22:30:00.000Z");
+  expect(await only()).toMatchObject({ cause: iso(20, 9), facts: { title: "Stretch", repeat: "daily" } });
+  clock = new Date("2026-11-22T23:30:00.000Z");
+  expect(await list()).toMatchObject({ notifications: [], total: 0 });
+});
+
+test("the loader's open Reminders are exactly the dated ones isDoneReminder calls not done, a stored Done on a repeating one left out", async () => {
   const rows = ["never", "daily", "weekly", "monthly"].flatMap((repeat) =>
     ["open", "done"].flatMap((state) => [true, false].map((dated) => ({ title: `${repeat} ${state} ${dated}`, repeat, state, dated }))),
   );
   await withoutJournal(testApp.database.db, (tx) =>
-    tx.insert(notes).values(rows.map(({ title, repeat, state, dated }) => ({ title, state, reminderAt: dated ? new Date(iso(22)) : null, reminderTimed: dated ? false : null, reminderRepeat: dated ? repeat : null }))),
+    tx
+      .insert(notes)
+      .values(
+        rows.map(({ title, repeat, state, dated }) => ({ title, state, reminderAt: dated ? new Date(iso(22)) : null, reminderTimed: dated ? false : null, reminderRepeat: dated ? repeat : null })),
+      ),
   );
   const shown = (await listed()).map((found) => (found.facts as { title: string }).title).toSorted();
   const expected = rows.filter(({ dated, repeat, state }) => dated && !isDoneReminder({ reminder: { at: iso(22), timed: false, repeat }, state })).map(({ title }) => title);
   expect(shown).toEqual(expected.toSorted());
-  expect(shown).toContain("weekly done true");
-  expect(shown).not.toContain("never done true");
+  expect(shown).toContain("weekly open true");
+  expect(shown).not.toContain("weekly done true");
+});
+
+const task = (title: string, day: { at: string; timed: boolean } | null = null) => create("tasks", { title, day });
+
+test("an open Task with a time rings at that time, opening the Task; a day-only, done or archived one never rings", async () => {
+  const portfolio = await task("Send the portfolio", { at: iso(23, 9), timed: true });
+  await task("Call back Nora", { at: iso(23, 15), timed: true });
+  await task("Read the brief", { at: iso(22), timed: false });
+  await task("No day");
+  const done = await task("Book the room", { at: iso(22, 9), timed: true });
+  expect((await request("PATCH", `/api/entities/tasks/${done.id}`, { state: "done" })).statusCode).toBe(200);
+  const archived = await task("Old errand", { at: iso(22, 9), timed: true });
+  expect((await request("POST", `/api/entities/tasks/${archived.id}/archive`, {})).statusCode).toBe(200);
+
+  expect(await list()).toEqual({
+    notifications: [
+      {
+        key: `reminderDue:${portfolio.id}`,
+        kind: "reminderDue",
+        cause: iso(23, 9),
+        at: iso(23, 9),
+        record: { type: "tasks", id: portfolio.id },
+        facts: { title: "Send the portfolio", timed: true, repeat: "never", days: [], anchor: null },
+        read: false,
+      },
+    ],
+    total: 1,
+    unread: 1,
+    next: iso(23, 15),
+  });
+
+  expect((await request("PATCH", `/api/entities/tasks/${portfolio.id}`, { state: "done" })).statusCode).toBe(200);
+  expect(await listed()).toEqual([]);
 });
 
 test("Note Reminders turned off in Settings derive nothing, and the digest counts the due ones", async () => {
@@ -431,7 +465,10 @@ test("a planned Interaction stops asking once dismissed, edited after its time, 
   const keys = async () => (await listed()).map((notification) => notification.key).toSorted();
   expect(await keys()).toEqual([dismissed, edited, moved, deleted, kept].map(({ id }) => `planned:${id}`).toSorted());
 
-  await post((await listed()).filter((notification) => notification.key === `planned:${dismissed.id}`), { dismissed: true });
+  await post(
+    (await listed()).filter((notification) => notification.key === `planned:${dismissed.id}`),
+    { dismissed: true },
+  );
   expect((await request("PATCH", `/api/entities/interactions/${edited.id}`, { contacts: [await contact("Mia Schröder")] })).statusCode).toBe(200);
   expect((await request("PATCH", `/api/entities/interactions/${moved.id}`, { occurredAt: iso(23, 8) })).statusCode).toBe(200);
   expect((await request("DELETE", `/api/entities/interactions/${deleted.id}`)).statusCode).toBe(200);
@@ -456,10 +493,10 @@ test("an Interaction logged after its time never asks whether it happened", asyn
 test("a shorter Remind Me Before holds a planned Interaction back, and moving a dismissed one brings it back", async () => {
   const planned = await call(await contact("Lena Hartmann"), iso(23, 14));
   clock = at(iso(23, 13), 30 * minute);
-  expect((await request("PATCH", "/api/settings", { reminderLead: "15" })).statusCode).toBe(200);
+  expect((await request("PATCH", "/api/settings", { reminderLead: 15 })).statusCode).toBe(200);
   expect(await list()).toMatchObject({ notifications: [], next: at(iso(23, 14), -15 * minute).toISOString() });
 
-  expect((await request("PATCH", "/api/settings", { reminderLead: "60" })).statusCode).toBe(200);
+  expect((await request("PATCH", "/api/settings", { reminderLead: 60 })).statusCode).toBe(200);
   await post([await only()], { dismissed: true });
   expect(await listed()).toEqual([]);
 
@@ -621,5 +658,61 @@ test("marked names only what a call changed, so Undo of Mark All Read makes the 
 
   const undone = await post(all.marked, { read: false });
   expect(undone.marked).toEqual(all.marked);
-  expect(undone.data.notifications.filter(({ read }) => !read).map(({ key }) => key).toSorted()).toEqual(unreadKeys.toSorted());
+  expect(
+    undone.data.notifications
+      .filter(({ read }) => !read)
+      .map(({ key }) => key)
+      .toSorted(),
+  ).toEqual(unreadKeys.toSorted());
+});
+
+const reminded = (from: string, to: string, repeat: "never" | "daily" = "never") => blockValues({ start: from, end: to }, reminderOf({ at: from, timed: true }, repeat));
+
+const blockStarts = async () => (await listed()).filter((found) => found.kind === "blockStart");
+
+test("a Block with Remind rings before it starts; its read mark holds until its next day", async () => {
+  await create("blocks", { name: "Quiet", ...reminded(iso(23, 13), iso(23, 14)) });
+  const series = await create("blocks", { name: "Outreach", remind: 90, ...reminded(iso(20, 13), iso(20, 14), "daily") });
+  const found = await only();
+  expect(found).toMatchObject({
+    kind: "blockStart",
+    at: "2026-11-23T11:30:00.000Z",
+    record: { type: "blocks", id: series.id },
+    facts: { name: "Outreach", started: false, on: "2026-11-23" },
+    read: false,
+  });
+
+  expect((await request("POST", "/api/notifications/state", { timeZone: zone, items: [{ key: found.key, cause: found.cause }], read: true })).statusCode).toBe(200);
+  expect((await only()).read).toBe(true);
+  clock = new Date("2026-11-24T11:30:00.000Z");
+  expect(await only()).toMatchObject({ cause: iso(24, 13), read: false });
+});
+
+test("Remind is set once for every day of a repeating Block; a changed day follows it at its own time and a deleted day stays quiet", async () => {
+  const series = await create("blocks", { name: "Outreach", ...reminded(iso(20, 13), iso(20, 14), "daily") });
+  const day = (date: string) => occurrencePath("blocks", series.id, date);
+  expect((await request("PATCH", day("2026-11-23"), { scope: "day", values: { remind: 60 }, timeZone: zone })).json().message).toBe(copy.server.occurrences.wholeError(copy.records.blocks.remind));
+  expect((await request("PATCH", day("2026-11-23"), { scope: "day", values: reminded(iso(23, 17), iso(23, 18)), whole: { remind: 60 }, timeZone: zone })).statusCode).toBe(200);
+  expect((await request("DELETE", `${day("2026-11-24")}?scope=day&timeZone=UTC&weekStart=monday`)).statusCode).toBe(200);
+
+  clock = new Date(iso(23, 13));
+  expect(await blockStarts()).toEqual([]);
+  clock = new Date(iso(23, 16));
+  expect(await blockStarts()).toMatchObject([{ cause: iso(23, 17), facts: { on: "2026-11-23" } }]);
+  clock = new Date(iso(24, 13));
+  expect(await blockStarts()).toEqual([]);
+  clock = new Date(iso(25, 12));
+  expect(await blockStarts()).toMatchObject([{ cause: iso(25, 13) }]);
+});
+
+test("a Routine Block rings too, set with one Planner change that leaves its past days in place", async () => {
+  const values = { name: "Outreach", color: null, start: "14:00", end: "15:00", days: [1, 2, 3, 4, 5] };
+  const made = await request("POST", routinePath, { values, timeZone: zone });
+  const { id, remind } = made.json().data;
+  expect(remind).toBeNull();
+  expect(await blockStarts()).toEqual([]);
+
+  const changed = await request("PATCH", routineBlockPath(id), { values: { remind: 60 }, timeZone: zone });
+  expect(changed.json()).toMatchObject({ data: { id, remind: 60 }, change: { label: "Remind of “Outreach” changed" } });
+  expect(await blockStarts()).toMatchObject([{ cause: iso(23, 13), facts: { name: "Outreach" } }]);
 });

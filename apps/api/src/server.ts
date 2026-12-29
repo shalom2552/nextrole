@@ -2,10 +2,11 @@ import { fileURLToPath } from "node:url";
 import { buildApp } from "./app.js";
 import { createDatabase, databaseConfigFromEnv } from "./db/database.js";
 import { requireEnv } from "./env.js";
+import { loggedError } from "./log.js";
 import { serveWebFiles } from "./web-files.js";
 
 const database = createDatabase(databaseConfigFromEnv());
-const app = buildApp(database, { logger: true });
+const app = buildApp(database, { logger: { serializers: { err: loggedError } } });
 serveWebFiles(app, fileURLToPath(new URL("../../web/dist", import.meta.url)));
 database.onConnectionError((error) => app.log.error({ err: error }, "database connection error"));
 app.addHook("onClose", database.close);

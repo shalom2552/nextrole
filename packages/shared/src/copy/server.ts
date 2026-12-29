@@ -33,11 +33,14 @@ export const server = {
     fieldGoneError: `${article(field.sentence.one, { start: true })} ${field.sentence.one} has changed. ${reload}`,
     relationGoneError: `A linked ${record.sentence.one} doesn’t exist. ${reload}`,
     requiredError: common.requiredError,
+    endAfterStartError: (end: string, start: string) => `${end} must be after ${start}.`,
+    seriesDayTaken: (type: Noun) => `This day of the series already has its own ${type.sentence.one}.`,
   },
 
   fields: {
     nameTakenError: fields.errors.nameTaken,
     timeZoneError: (zone: string) => `Unknown time zone ${quote(zone)}.`,
+    weekStartError: (start: string) => `Unknown week start ${quote(start)}.`,
     lostError: `The ${value.sentence.many} to clear must be the list the preview returned.`,
     pickListError: `The chosen ${list.sentence.one} doesn’t exist. ${reload}`,
     notFoundError: `${field.title.one} not found.`,
@@ -50,7 +53,12 @@ export const server = {
   links: {
     recordGoneError: `A chosen ${record.sentence.one} doesn’t exist. ${reload}`,
     alreadyLinkedError: "It’s already added.",
-    oneSideError: (sides: readonly string[]) => `Name either ${joined(sides.map((name) => `${article(name)} ${name}`), "or")}.`,
+    selfLinkError: (type: Noun) => `${article(type.sentence.one, { start: true })} ${type.sentence.one} can’t link to itself.`,
+    oneSideError: (sides: readonly string[]) =>
+      `Name either ${joined(
+        sides.map((name) => `${article(name)} ${name}`),
+        "or",
+      )}.`,
     noLinkError: `${link.title.one} not found.`,
   },
 
@@ -60,9 +68,69 @@ export const server = {
     noChangeError: "Say what to change.",
   },
 
+  push: {
+    bodyError: "Send a push subscription.",
+    endpointError: "Push endpoint must use HTTPS.",
+    endpointTooLongError: "Push endpoint is too long.",
+    keysError: "Push subscription keys are missing.",
+    p256dhError: "Push key “p256dh” is unreadable.",
+    authError: "Push key “auth” is unreadable.",
+  },
+
+  goals: {
+    dayError: "Name a day as a date (YYYY-MM-DD).",
+    goneError: `This ${terms.goal.sentence.one} doesn’t exist. ${reload}`,
+    noneThisWeekError: "Nothing counted this week to take off.",
+  },
   views: {
     todayError: "Name today as a date (YYYY-MM-DD).",
     showError: `Name show as ${joined(showChoices.map(String), "or")}.`,
+  },
+
+  dated: {
+    dayError: "Name from and to as dates (YYYY-MM-DD).",
+    orderError: "End the range on or after its first day.",
+    lengthError: (max: number) => `Ask for at most ${max} days at a time.`,
+  },
+
+  externalCalendar: {
+    bodyError: "Send a calendar address.",
+    urlRequiredError: "Paste an iCal address.",
+    urlFormatError: "Use an https or webcal address.",
+    urlTooLongError: "The calendar address is too long.",
+    urlPrivateError: "Use a public internet address.",
+    nameTypeError: "Name must be text.",
+    nameTooLongError: (max: number) => `Name can be at most ${max} characters.`,
+    notFoundError: "This calendar doesn’t exist.",
+    duplicateError: "That calendar is already connected.",
+    unreachableError: "Couldn’t reach that calendar.",
+    timeoutError: "The calendar took too long to reply.",
+    httpError: (status: number) => `The calendar server returned ${status}.`,
+    tooLargeError: "The calendar file is too large.",
+    parseError: "That address isn’t an iCal feed.",
+    redirectError: "Too many redirects from that address.",
+    redirectUrlError: "The calendar sent a broken redirect.",
+  },
+
+  occurrences: {
+    dayError: "Name the day as a date (YYYY-MM-DD).",
+    scopeError: "Name the scope as day, after or all.",
+    notOccurrenceError: "That day isn’t part of the series.",
+    deletedError: "That day was deleted.",
+    repeatError: `The repeat can’t change on one ${terms.block.sentence.one} alone.`,
+    pastError: "A past day can change only on its own.",
+    wholeError: (label: string) => `${label} can change only on every day of a repeating ${terms.block.sentence.one}, not on one day alone.`,
+    wholeOnlyError: (label: string) => `${label} can’t be sent as a series-wide change on one day.`,
+    routineError: `Change ${terms.routineBlock.sentence.many} in the ${terms.planner.sentence}.`,
+  },
+
+  routine: {
+    clockError: (label: string) => `${label} must be a time like 09:00.`,
+    daysError: (label: string) => `${label} must be weekdays from 0 to 6.`,
+    noDaysError: (label: string) => `${label} must include at least one weekday.`,
+    lengthError: "Start and end can’t be the same time.",
+    goneError: `This ${terms.routineBlock.sentence.one} doesn’t exist. ${reload}`,
+    endedError: `This ${terms.routineBlock.sentence.one} has ended. ${reload}`,
   },
 
   followUps: {

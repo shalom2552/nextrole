@@ -7,14 +7,7 @@ export function colorStyle(hex: string | undefined): CSSProperties {
 }
 
 export function ColorDot({ hex, className }: { hex: string | undefined; className?: string }) {
-  return (
-    <span
-      aria-hidden
-      data-slot="color-dot"
-      style={colorStyle(hex)}
-      className={cn("inline-block size-dot shrink-0 rounded-chip bg-(--option-color) inset-ring inset-ring-dot-ring", className)}
-    />
-  );
+  return <span aria-hidden data-slot="color-dot" style={colorStyle(hex)} className={cn("inline-block size-dot shrink-0 rounded-chip bg-(--option-color) inset-ring inset-ring-dot-ring", className)} />;
 }
 
 interface DotNameProps {
@@ -50,10 +43,7 @@ export function OptionBadge({ name, hex, className, style, ...props }: OptionBad
   return (
     <span
       style={{ ...colorStyle(hex), ...style }}
-      className={cn(
-        "inline-flex h-chip max-w-full shrink-0 items-center rounded-chip bg-option-tint px-chip-x text-chip text-option-ink",
-        className,
-      )}
+      className={cn("inline-flex h-chip max-w-full shrink-0 items-center rounded-chip bg-option-tint px-chip-x text-chip text-option-ink", className)}
       {...props}
     >
       <span className="truncate">{name}</span>
@@ -75,11 +65,7 @@ export function BadgeLine({ items, dots = false }: { items: readonly Badge[]; do
       renderItem={(item) => (dots ? <ColorOption name={item.name} hex={item.hex} className="shrink-0" /> : <OptionBadge name={item.name} hex={item.hex} />)}
       renderMore={(hidden) => (
         <HiddenNames names={hidden.map((item) => item.name)}>
-          {dots ? (
-            <span aria-hidden className="text-muted-foreground">{`+${hidden.length}`}</span>
-          ) : (
-            <OptionBadge name={`+${hidden.length}`} hex={undefined} aria-hidden />
-          )}
+          {dots ? <span aria-hidden className="text-muted-foreground">{`+${hidden.length}`}</span> : <OptionBadge name={`+${hidden.length}`} hex={undefined} aria-hidden />}
         </HiddenNames>
       )}
     />

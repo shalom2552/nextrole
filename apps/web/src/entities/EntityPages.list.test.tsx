@@ -5,6 +5,7 @@ import { App } from "../App";
 import { testCustomField } from "../custom-fields/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
+import { entityPageParts } from "./page-parts";
 import { webEntityParts } from "./parts";
 import {
   api,
@@ -43,14 +44,21 @@ test("Organizations opens from Records with every Organization and its main fiel
 
   const rows = await loadedRows();
   await within(rows[1] as HTMLElement).findAllByText("Employer");
-  expect(within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
-    nameLabel,
-    copy.terms.kind.title.one,
-    copy.terms.location.title.one,
-    "Website",
-  ]);
-  expect(within(rows[1] as HTMLElement).getAllByRole("cell").map(shownText)).toEqual(["Acme", "Employer", "Tel Aviv", "acme.com"]);
-  expect(within(rows[1] as HTMLElement).getByRole("link", { name: "acme.com" }).getAttribute("href")).toBe("https://acme.com");
+  expect(
+    within(rows[0] as HTMLElement)
+      .getAllByRole("columnheader")
+      .map((cell) => cell.textContent),
+  ).toEqual([nameLabel, copy.terms.kind.title.one, copy.terms.location.title.one, "Website"]);
+  expect(
+    within(rows[1] as HTMLElement)
+      .getAllByRole("cell")
+      .map(shownText),
+  ).toEqual(["Acme", "Employer", "Tel Aviv", "acme.com"]);
+  expect(
+    within(rows[1] as HTMLElement)
+      .getByRole("link", { name: "acme.com" })
+      .getAttribute("href"),
+  ).toBe("https://acme.com");
   expect(within(rows[2] as HTMLElement).getByText("Bootcamp")).toBeDefined();
   const urls = vi.mocked(globalThis.fetch).mock.calls.map(([url]) => String(url));
   expect(urls).toContain("/api/custom-fields?entityType=organizations");
@@ -67,7 +75,7 @@ test("an empty list says so", async () => {
 });
 
 test.each([
-  ["on a desktop", window.innerWidth, [copy.app.commands.title, copy.app.commands.title, copy.app.commands.title, copy.app.notifications.named(0)]],
+  ["on a desktop", window.innerWidth, [copy.app.commands.title, copy.app.commands.title, copy.app.notifications.named(0)]],
   ["on a phone", 400, [copy.app.commands.title, copy.app.notifications.named(0)]],
 ])("%s the list's title bar holds only its title, Search or Create, and the bell, and New sits in the list's toolbar", async (_case, width, buttons) => {
   const before = window.innerWidth;
@@ -78,7 +86,11 @@ test.each([
     const create = await screen.findByRole("link", { name: newOrganizationLabel });
 
     expect(within(bar).queryAllByRole("link")).toEqual([]);
-    expect(within(bar).queryAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(buttons);
+    expect(
+      within(bar)
+        .queryAllByRole("button")
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(buttons);
     expect(bar.contains(create)).toBe(false);
   } finally {
     window.innerWidth = before;
@@ -118,16 +130,18 @@ test("an unknown URL shows Page not found inside the shell, with a link to the f
 
 const jobRoles: Option[] = ["Analyst", "Writer"].map((name, index) => ({ id: testId(80 + index), name, position: index, color: testPalette[0]?.id as string, extras: {} }));
 
-const typedTitles = entityTypes.filter((type) => !titleFieldOf(type)?.computed && !webEntityParts[type.slug].list);
+const typedTitles = entityTypes.filter((type) => !titleFieldOf(type)?.computed && !entityPageParts[type.slug]?.list && !webEntityParts[type.slug].ownPages);
 
 describe.each(typedTitles.map((type) => [type.labels.title.many, type] as const))("%s list", (_plural, type: EntityType) => {
   const titleHeader = titleLabel(type);
   const opensOnTitle = type.list?.sort === undefined;
-  const records = titledRecords(type, [
+  const made = titledRecords(type, [
     [41, "Beta Labs", {}],
     [42, "Alpha Works", {}],
     [43, "Gamma Labs", {}],
   ]);
+  const madeAt = { [testId(41)]: "2026-11-11T09:02:00.000Z", [testId(42)]: "2026-11-11T09:01:00.000Z", [testId(43)]: "2026-11-11T09:03:00.000Z" };
+  const records = { ...made, [type.slug]: (made[type.slug] ?? []).map((record) => ({ ...record, createdAt: madeAt[record.id] ?? record.createdAt })) };
 
   beforeEach(() => {
     const lists = fakeOptionListsApi(optionLists, {
@@ -206,7 +220,10 @@ describe("Organizations list settings", () => {
   const count = (n: number) => countOf(n, type.labels.sentence);
   const param = (key: string) => JSON.parse(new URLSearchParams(window.location.search).get(key) ?? "null");
   const chips = () => within(screen.getByRole("list", { name: copy.lists.filter.filters }));
-  const chipTexts = () => chips().getAllByRole("button", { name: /:/ }).map((chip) => chip.textContent);
+  const chipTexts = () =>
+    chips()
+      .getAllByRole("button", { name: /:/ })
+      .map((chip) => chip.textContent);
   const openDisplay = () => fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${copy.lists.display.title}`) }));
 
   async function openFilterField(label: string) {
@@ -249,9 +266,9 @@ describe("Organizations list settings", () => {
     expect(param("sort")).toBeNull();
 
     openDisplay();
-    fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${copy.lists.display.sortedBy("").trim()}`) }));
-    fireEvent.click(await screen.findByRole("option", { name: "Score" }));
-    fireEvent.click(await screen.findByRole("button", { name: copy.common.components.sortDirection.ascending }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: new RegExp(`^${copy.lists.display.sortedBy("").trim()}`) }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Score" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: copy.common.components.sortDirection.ascending }));
 
     await waitFor(() => expect(titles()).toEqual(["Beta Labs", "Alpha Works", "Gamma Labs"]));
     expect(param("sort")).toEqual({ field: score.id, direction: "desc" });
@@ -275,7 +292,11 @@ describe("Organizations list settings", () => {
 
     expect(screen.getByText(count(1))).toBeDefined();
     expect(screen.getByRole("button", { name: copy.lists.filter.active(copy.lists.filter.title, 2) })).toBeDefined();
-    expect(chips().getAllByRole("button", { name: /^(Score|Funding):/ }).map((chip) => chip.textContent)).toEqual([`Score: ${copy.lists.filter.over("5")}`, "Funding: Series A"]);
+    expect(
+      chips()
+        .getAllByRole("button", { name: /^(Score|Funding):/ })
+        .map((chip) => chip.textContent),
+    ).toEqual([`Score: ${copy.lists.filter.over("5")}`, "Funding: Series A"]);
     expect(param("filters")).toEqual([
       { field: score.id, type: "number", op: "gt", value: 5 },
       { field: stage.id, type: "options", ids: [seriesA.id] },
@@ -334,8 +355,8 @@ describe("Organizations list settings", () => {
     await openTypeList();
 
     openDisplay();
-    fireEvent.click(screen.getByRole("button", { name: copy.lists.display.noGrouping }));
-    fireEvent.click(screen.getByRole("option", { name: "Funding" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: copy.lists.display.noGrouping }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Funding" }));
     fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
 
     await waitFor(() => expect(bands()).toEqual(["Seed1", "Series A1", `${copy.lists.state.noValue("Funding")}1`]));
@@ -345,16 +366,16 @@ describe("Organizations list settings", () => {
     expect(screen.getByText(count(3))).toBeDefined();
   });
 
-  test("grouping by a date bands the rows by month, newest first, keeps the date's column, and sort and filters work inside the months", async () => {
+  test("grouping by a date bands the rows by day, newest first, keeps the date's column, and sort and filters work inside the days", async () => {
     await openTypeList(`group=${json(founded.id)}&cols=${json([founded.id, score.id])}`);
 
-    await waitFor(() => expect(bands()).toEqual(["February 20241", "January 20241", `${copy.lists.state.noValue("Founded")}1`]));
+    await waitFor(() => expect(bands()).toEqual(["Feb 1, 20241", "Jan 10, 20241", `${copy.lists.state.noValue("Founded")}1`]));
     expect(headers()).toContain("Founded");
     expect(titles()).toEqual(["Beta Labs", "Alpha Works", "Gamma Labs"]);
 
     cleanup();
     await openTypeList(`group=${json(met.id)}&filters=${json([{ field: score.id, type: "number", op: "gt", value: 20 }])}`);
-    await waitFor(() => expect(bands()).toEqual(["March 20241"]));
+    await waitFor(() => expect(bands()).toEqual(["Mar 15, 20241"]));
     expect(titles()).toEqual(["Beta Labs"]);
   });
 
@@ -397,17 +418,18 @@ describe("Organizations list settings", () => {
     expect(headers()).toEqual(defaultHeaders);
 
     openDisplay();
-    const columns = within(await screen.findByRole("group", { name: copy.lists.columns.title }));
-    fireEvent.click(columns.getByRole("checkbox", { name: "Funding" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: new RegExp(`^${copy.lists.columns.title}, `) }));
+    const columns = within(await screen.findByRole("menu", { name: copy.lists.columns.title }));
+    fireEvent.click(columns.getByRole("menuitemcheckbox", { name: "Funding" }));
     await waitFor(() => expect(headers()).toEqual([...defaultHeaders, "Funding"]));
-    fireEvent.click(columns.getByRole("checkbox", { name: "Score" }));
+    fireEvent.click(columns.getByRole("menuitemcheckbox", { name: "Score" }));
 
     await waitFor(() => expect(headers()).toEqual([...builtIns.map((field) => field.label), "Funding"]));
     expect(param("cols")).toEqual([...builtInKeys, stage.id]);
     const shown = copy.lists.columns.shown(builtIns.length + 1, builtIns.length + customFields.length);
     expect(screen.getByRole("button", { name: `${copy.lists.display.title}, ${shown}` })).toBeDefined();
 
-    fireEvent.click(screen.getByRole("button", { name: copy.lists.columns.reset }));
+    fireEvent.click(screen.getByRole("menuitem", { name: copy.lists.columns.reset }));
     await waitFor(() => expect(headers()).toEqual(defaultHeaders));
     expect(param("cols")).toBeNull();
   });

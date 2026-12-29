@@ -1,4 +1,17 @@
-import { applicationType, contactType, copy, emptyEntityValues, type EntityRecord, followUpsPath, localInstant, organizationType, showMax, type Widget, defaultDashboard } from "@nextrole/shared";
+import {
+  changeToast,
+  applicationType,
+  contactType,
+  copy,
+  emptyEntityValues,
+  type EntityRecord,
+  followUpsPath,
+  localInstant,
+  organizationType,
+  showMax,
+  type Widget,
+  defaultDashboard,
+} from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -11,7 +24,7 @@ import { waitingPath } from "../../interactions/api";
 import { answerEmpty, noWaiting } from "../../notifications/fake-api";
 import { testId } from "../../option-lists/fake-api";
 import { UndoProvider } from "../../undo/undo";
-import { drawWidgetsWide } from "../fake-api";
+import { drawWidgetsWide, soleCard } from "../fake-api";
 import { widgetKinds } from "../kinds";
 import { WidgetFrame } from "../WidgetFrame";
 import followUpsDue from "./follow-ups-due";
@@ -69,7 +82,7 @@ function renderWidgets(records: Record<string, EntityRecord[]>, widgets: Widget[
   const component = () => (
     <>
       {widgets.map((one) => (
-        <WidgetFrame key={one.id} shown={{ widget: one, kind: followUpsDue, title: followUpsDue.words.title }} />
+        <WidgetFrame menu={soleCard} key={one.id} shown={{ widget: one, kind: followUpsDue, title: followUpsDue.words.title }} />
       ))}
     </>
   );
@@ -87,7 +100,10 @@ function renderWidgets(records: Record<string, EntityRecord[]>, widgets: Widget[
 }
 
 const region = () => screen.findByRole("region", { name: words.title });
-const rowTitles = (box: HTMLElement) => within(box).queryAllByText((_, element) => element?.getAttribute("data-slot") === "linked-row-title").map((title) => title.textContent);
+const rowTitles = (box: HTMLElement) =>
+  within(box)
+    .queryAllByText((_, element) => element?.getAttribute("data-slot") === "linked-row-title")
+    .map((title) => title.textContent);
 
 test("Follow-Ups Due is a known kind from its file alone, placed once", () => {
   expect(widgetKinds).toContain(followUpsDue);
@@ -121,16 +137,19 @@ test("it lists the Follow-Ups due, most overdue first, each saying how overdue, 
   expect(within(links[1] as HTMLElement).getByText(due.overdue(1))).toBeDefined();
   expect(within(links[2] as HTMLElement).getByText(due.dueToday)).toBeDefined();
   expect(within(links[3] as HTMLElement).getByText(due.dueToday)).toBeDefined();
-  expect(links.map((link) => within(link).getByText(/overdue|today/i).getAttribute("data-tone"))).toEqual(["overdue", "overdue", "due", "due"]);
+  expect(
+    links.map((link) =>
+      within(link)
+        .getByText(/overdue|today/i)
+        .getAttribute("data-tone"),
+    ),
+  ).toEqual(["overdue", "overdue", "due", "due"]);
   expect(box.textContent).not.toContain("Noa Cohen");
   expect(box.textContent).not.toContain(copy.dashboard.more(4, 4));
 });
 
 test("each row opens its record, and its second line is the Follow-Up's note when it has one", async () => {
-  renderWidgets(
-    { contacts: [contact(1, "Maya Collins", followUp(at(-5), "Send her the updated resume."))], applications: [application(2, followUp(at(-1)))] },
-    [widget(1)],
-  );
+  renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(at(-5), "Send her the updated resume."))], applications: [application(2, followUp(at(-1)))] }, [widget(1)]);
   const box = await region();
 
   const maya = await within(box).findByRole("link", { name: /Maya Collins/ });
@@ -225,7 +244,7 @@ test("picking a Show limit in the gear saves it as the Widget's option", async (
 
   fireEvent.click(await screen.findByRole("button", { name: copy.dashboard.settings(words.title) }));
   const menu = await screen.findByRole("dialog", { name: copy.dashboard.settings(words.title) });
-  fireEvent.click(within(within(menu).getByRole("group", { name: copy.dashboard.show })).getByRole("option", { name: words.shown(10) }));
+  fireEvent.click(within(within(menu).getByRole("radiogroup", { name: copy.dashboard.show })).getByRole("radio", { name: "10" }));
 
   await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { options: { id: testId(1), options: { show: 10 } } } }]));
 });
@@ -280,7 +299,10 @@ test("a Follow-Up shows once its time comes, with no reload", async () => {
 
 const doneButton = (box: HTMLElement, name: string) => within(box).getByRole("button", { name: words.done.label(name) });
 const pushButton = (box: HTMLElement, name: string) => within(box).getByRole("button", { name: words.push.label(name) });
-const rowOf = (box: HTMLElement, name: string) => within(box).getByRole("link", { name: new RegExp(name) }).closest("li") as HTMLElement;
+const rowOf = (box: HTMLElement, name: string) =>
+  within(box)
+    .getByRole("link", { name: new RegExp(name) })
+    .closest("li") as HTMLElement;
 const held = () => new Promise<Response>(() => {});
 
 test("each row has Done and Push after its link, so Tab reaches the link and then each button", async () => {
@@ -467,10 +489,10 @@ test("Done toasts what it did with Undo, a plain day as well as a time or note, 
   fireEvent.click(doneButton(box, "Daniel Ross"));
   await waitFor(() => expect(rowTitles(box)).toEqual(["Maya Collins"]));
   expect(await screen.findByRole("button", { name: copy.app.undo.button })).toBeDefined();
-  expect(screen.getByText(copy.changes.followUpWith(["Daniel Ross"], 0, "done"))).toBeDefined();
+  expect(screen.getByText(changeToast({ kind: "done", thing: copy.terms.followUp }) as string)).toBeDefined();
 
   fireEvent.click(doneButton(box, "Maya Collins"));
-  expect(await screen.findByText(copy.changes.followUpWith(["Maya Collins"], 0, "done"))).toBeDefined();
+  expect(await screen.findByText(changeToast({ kind: "done", thing: copy.terms.followUp }) as string)).toBeDefined();
   expect(api.writes).toHaveLength(2);
 });
 

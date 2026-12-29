@@ -1,5 +1,5 @@
 {
-  "id": "a226505b-58ca-4257-af78-f1074fb13d77",
+  "id": "16e35bee-ffb2-4f51-9284-a14f1b60dfa2",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -302,6 +302,254 @@
         "applications_follow_up_date": {
           "name": "applications_follow_up_date",
           "value": "CASE WHEN \"applications\".\"follow_up_at\" IS NULL THEN \"applications\".\"follow_up_timed\" IS NULL AND \"applications\".\"follow_up_note\" IS NULL ELSE \"applications\".\"follow_up_timed\" IS NOT NULL END"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.blocks": {
+      "name": "blocks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "custom": {
+          "name": "custom",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_at": {
+          "name": "start_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "start_timed": {
+          "name": "start_timed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "start_repeat": {
+          "name": "start_repeat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "start_days": {
+          "name": "start_days",
+          "type": "smallint[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "start_anchor": {
+          "name": "start_anchor",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "start_until": {
+          "name": "start_until",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "start_every": {
+          "name": "start_every",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "end": {
+          "name": "end",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "color_id": {
+          "name": "color_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notes_text": {
+          "name": "notes_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "remind": {
+          "name": "remind",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "series_id": {
+          "name": "series_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "series_day": {
+          "name": "series_day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "skipped": {
+          "name": "skipped",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "routine": {
+          "name": "routine",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "notes_cleared": {
+          "name": "notes_cleared",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {
+        "blocks_series_unique": {
+          "name": "blocks_series_unique",
+          "columns": [
+            {
+              "expression": "series_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "series_day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "blocks_color_id": {
+          "name": "blocks_color_id",
+          "columns": [
+            {
+              "expression": "color_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "blocks_color_id_palette_id_fk": {
+          "name": "blocks_color_id_palette_id_fk",
+          "tableFrom": "blocks",
+          "tableTo": "palette",
+          "columnsFrom": [
+            "color_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "blocks_series_id_blocks_id_fk": {
+          "name": "blocks_series_id_blocks_id_fk",
+          "tableFrom": "blocks",
+          "tableTo": "blocks",
+          "columnsFrom": [
+            "series_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "blocks_start_date": {
+          "name": "blocks_start_date",
+          "value": "CASE WHEN \"blocks\".\"start_at\" IS NULL THEN \"blocks\".\"start_timed\" IS NULL AND \"blocks\".\"start_repeat\" IS NULL AND \"blocks\".\"start_anchor\" IS NULL AND cardinality(\"blocks\".\"start_days\") = 0 ELSE \"blocks\".\"start_timed\" IS NOT NULL AND \"blocks\".\"start_repeat\" IS NOT NULL END"
+        },
+        "blocks_start_repeat_known": {
+          "name": "blocks_start_repeat_known",
+          "value": "\"blocks\".\"start_repeat\" IN ('never', 'daily', 'weekly', 'monthly')"
+        },
+        "blocks_start_days_known": {
+          "name": "blocks_start_days_known",
+          "value": "\"blocks\".\"start_days\" <@ '{0,1,2,3,4,5,6}'::smallint[] AND (\"blocks\".\"start_repeat\" = 'weekly' OR cardinality(\"blocks\".\"start_days\") = 0)"
+        },
+        "blocks_start_anchor_known": {
+          "name": "blocks_start_anchor_known",
+          "value": "\"blocks\".\"start_anchor\" IS NULL OR (\"blocks\".\"start_repeat\" = 'monthly' AND \"blocks\".\"start_anchor\" BETWEEN 1 AND 31)"
+        },
+        "blocks_start_until_known": {
+          "name": "blocks_start_until_known",
+          "value": "\"blocks\".\"start_until\" IS NULL OR (\"blocks\".\"start_repeat\" IS NOT NULL AND \"blocks\".\"start_repeat\" <> 'never')"
+        },
+        "blocks_start_every_known": {
+          "name": "blocks_start_every_known",
+          "value": "\"blocks\".\"start_every\" IS NULL OR (\"blocks\".\"start_at\" IS NOT NULL AND \"blocks\".\"start_every\" BETWEEN 1 AND 99)"
         }
       },
       "isRLSEnabled": false
@@ -1063,6 +1311,13 @@
           "notNull": true,
           "default": false
         },
+        "show_on_calendar": {
+          "name": "show_on_calendar",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "kind": {
           "name": "kind",
           "type": "text",
@@ -1142,7 +1397,7 @@
       "checkConstraints": {
         "custom_field_definitions_entity_type_known": {
           "name": "custom_field_definitions_entity_type_known",
-          "value": "\"custom_field_definitions\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes')"
+          "value": "\"custom_field_definitions\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks', 'tasks')"
         },
         "custom_field_definitions_kind_known": {
           "name": "custom_field_definitions_kind_known",
@@ -1189,6 +1444,395 @@
           "columns": [
             {
               "expression": "(true)",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.external_calendar_events": {
+      "name": "external_calendar_events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "calendar_id": {
+          "name": "calendar_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "uid": {
+          "name": "uid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_at": {
+          "name": "start_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_at": {
+          "name": "end_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "all_day": {
+          "name": "all_day",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "location": {
+          "name": "location",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "external_calendar_events_calendar": {
+          "name": "external_calendar_events_calendar",
+          "columns": [
+            {
+              "expression": "calendar_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "external_calendar_events_range": {
+          "name": "external_calendar_events_range",
+          "columns": [
+            {
+              "expression": "start_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "end_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "external_calendar_events_calendar_id_external_calendars_id_fk": {
+          "name": "external_calendar_events_calendar_id_external_calendars_id_fk",
+          "tableFrom": "external_calendar_events",
+          "tableTo": "external_calendars",
+          "columnsFrom": [
+            "calendar_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.external_calendars": {
+      "name": "external_calendars",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "host": {
+          "name": "host",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "etag": {
+          "name": "etag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_modified": {
+          "name": "last_modified",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_fetched_at": {
+          "name": "last_fetched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_synced_at": {
+          "name": "last_synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "external_calendars_url": {
+          "name": "external_calendars_url",
+          "columns": [
+            {
+              "expression": "url",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.goal_ticks": {
+      "name": "goal_ticks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "goal_id": {
+          "name": "goal_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "goal_ticks_goal_id": {
+          "name": "goal_ticks_goal_id",
+          "columns": [
+            {
+              "expression": "goal_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "goal_ticks_goal_id_goals_id_fk": {
+          "name": "goal_ticks_goal_id_goals_id_fk",
+          "tableFrom": "goal_ticks",
+          "tableTo": "goals",
+          "columnsFrom": [
+            "goal_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.goals": {
+      "name": "goals",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "on": {
+          "name": "on",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {
+        "goals_name_unique": {
+          "name": "goals_name_unique",
+          "columns": [
+            {
+              "expression": "lower(\"name\")",
               "asc": true,
               "isExpression": true,
               "nulls": "last"
@@ -1372,7 +2016,7 @@
       "checkConstraints": {
         "installed_starter_fields_entity_type_known": {
           "name": "installed_starter_fields_entity_type_known",
-          "value": "\"installed_starter_fields\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes')"
+          "value": "\"installed_starter_fields\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks', 'tasks')"
         }
       },
       "isRLSEnabled": false
@@ -2118,11 +2762,11 @@
       "checkConstraints": {
         "mentions_from_type_known": {
           "name": "mentions_from_type_known",
-          "value": "\"mentions\".\"from_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes')"
+          "value": "\"mentions\".\"from_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks', 'tasks')"
         },
         "mentions_to_type_known": {
           "name": "mentions_to_type_known",
-          "value": "\"mentions\".\"to_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes')"
+          "value": "\"mentions\".\"to_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks', 'tasks')"
         }
       },
       "isRLSEnabled": false
@@ -2214,6 +2858,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "reminder_until": {
+          "name": "reminder_until",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reminder_every": {
+          "name": "reminder_every",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "state": {
           "name": "state",
           "type": "text",
@@ -2285,6 +2941,14 @@
         "notes_reminder_anchor_known": {
           "name": "notes_reminder_anchor_known",
           "value": "\"notes\".\"reminder_anchor\" IS NULL OR (\"notes\".\"reminder_repeat\" = 'monthly' AND \"notes\".\"reminder_anchor\" BETWEEN 1 AND 31)"
+        },
+        "notes_reminder_until_known": {
+          "name": "notes_reminder_until_known",
+          "value": "\"notes\".\"reminder_until\" IS NULL OR (\"notes\".\"reminder_repeat\" IS NOT NULL AND \"notes\".\"reminder_repeat\" <> 'never')"
+        },
+        "notes_reminder_every_known": {
+          "name": "notes_reminder_every_known",
+          "value": "\"notes\".\"reminder_every\" IS NULL OR (\"notes\".\"reminder_at\" IS NOT NULL AND \"notes\".\"reminder_every\" BETWEEN 1 AND 99)"
         },
         "notes_state_known": {
           "name": "notes_state_known",
@@ -3072,6 +3736,398 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.push_config": {
+      "name": "push_config",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "public_key": {
+          "name": "public_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "private_key": {
+          "name": "private_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "push_config_single_row": {
+          "name": "push_config_single_row",
+          "columns": [
+            {
+              "expression": "(true)",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.push_deliveries": {
+      "name": "push_deliveries",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "subscription_id": {
+          "name": "subscription_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cause": {
+          "name": "cause",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "delivered_at": {
+          "name": "delivered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "push_deliveries_subscription_key_cause": {
+          "name": "push_deliveries_subscription_key_cause",
+          "columns": [
+            {
+              "expression": "subscription_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cause",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "push_deliveries_delivered_at": {
+          "name": "push_deliveries_delivered_at",
+          "columns": [
+            {
+              "expression": "delivered_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "push_deliveries_subscription_id_push_subscriptions_id_fk": {
+          "name": "push_deliveries_subscription_id_push_subscriptions_id_fk",
+          "tableFrom": "push_deliveries",
+          "tableTo": "push_subscriptions",
+          "columnsFrom": [
+            "subscription_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.push_subscriptions": {
+      "name": "push_subscriptions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "endpoint": {
+          "name": "endpoint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "p256dh": {
+          "name": "p256dh",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "auth": {
+          "name": "auth",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "time_zone": {
+          "name": "time_zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "failures": {
+          "name": "failures",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "last_failed_at": {
+          "name": "last_failed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "push_subscriptions_endpoint": {
+          "name": "push_subscriptions_endpoint",
+          "columns": [
+            {
+              "expression": "endpoint",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.record_links": {
+      "name": "record_links",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "holder_type": {
+          "name": "holder_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "holder_id": {
+          "name": "holder_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "field": {
+          "name": "field",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_type": {
+          "name": "target_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_id": {
+          "name": "target_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "record_links_unique": {
+          "name": "record_links_unique",
+          "columns": [
+            {
+              "expression": "holder_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "field",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "record_links_target_id": {
+          "name": "record_links_target_id",
+          "columns": [
+            {
+              "expression": "target_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "record_links_holder_type_known": {
+          "name": "record_links_holder_type_known",
+          "value": "\"record_links\".\"holder_type\" IN ('blocks', 'tasks')"
+        },
+        "record_links_target_type_known": {
+          "name": "record_links_target_type_known",
+          "value": "\"record_links\".\"target_type\" IN ('organizations', 'contacts', 'applications', 'notes', 'tasks')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.roles": {
       "name": "roles",
       "schema": "",
@@ -3212,6 +4268,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "state": {
           "name": "state",
           "type": "jsonb",
@@ -3271,7 +4334,7 @@
       "checkConstraints": {
         "saved_views_entity_type_known": {
           "name": "saved_views_entity_type_known",
-          "value": "\"saved_views\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes')"
+          "value": "\"saved_views\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks', 'tasks')"
         }
       },
       "isRLSEnabled": false
@@ -3399,13 +4462,6 @@
           "notNull": true,
           "default": true
         },
-        "notify_reply": {
-          "name": "notify_reply",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
         "notify_quiet": {
           "name": "notify_quiet",
           "type": "boolean",
@@ -3420,6 +4476,13 @@
           "notNull": true,
           "default": true
         },
+        "notify_block_start": {
+          "name": "notify_block_start",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
         "digest_time": {
           "name": "digest_time",
           "type": "text",
@@ -3427,12 +4490,138 @@
           "notNull": true,
           "default": "'08:30'"
         },
+        "digest_days": {
+          "name": "digest_days",
+          "type": "smallint[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{0,1,2,3,4,5,6}'"
+        },
         "reminder_lead": {
           "name": "reminder_lead",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 60
+        },
+        "calendar_view": {
+          "name": "calendar_view",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'60'"
+          "default": "'week'"
+        },
+        "week_start": {
+          "name": "week_start",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'monday'"
+        },
+        "calendar_from": {
+          "name": "calendar_from",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'08:00'"
+        },
+        "calendar_to": {
+          "name": "calendar_to",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'22:00'"
+        },
+        "calendar_snap": {
+          "name": "calendar_snap",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'15'"
+        },
+        "applied_goal_on": {
+          "name": "applied_goal_on",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "applied_goal": {
+          "name": "applied_goal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 10
+        },
+        "messages_sent_goal_on": {
+          "name": "messages_sent_goal_on",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "messages_sent_goal": {
+          "name": "messages_sent_goal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 20
+        },
+        "tasks_done_goal_on": {
+          "name": "tasks_done_goal_on",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "tasks_done_goal": {
+          "name": "tasks_done_goal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 10
+        },
+        "calls_held_goal_on": {
+          "name": "calls_held_goal_on",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "calls_held_goal": {
+          "name": "calls_held_goal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 3
+        },
+        "people_added_goal_on": {
+          "name": "people_added_goal_on",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "people_added_goal": {
+          "name": "people_added_goal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 5
+        },
+        "organizations_added_goal_on": {
+          "name": "organizations_added_goal_on",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "organizations_added_goal": {
+          "name": "organizations_added_goal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 5
         }
       },
       "indexes": {
@@ -3564,6 +4753,226 @@
         "stages_category_known": {
           "name": "stages_category_known",
           "value": "\"stages\".\"category\" IN ('open', 'active', 'won', 'lost')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.task_ticks": {
+      "name": "task_ticks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "task_id": {
+          "name": "task_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "task_ticks_task_id": {
+          "name": "task_ticks_task_id",
+          "columns": [
+            {
+              "expression": "task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "task_ticks_created_at": {
+          "name": "task_ticks_created_at",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.tasks": {
+      "name": "tasks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "custom": {
+          "name": "custom",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day_at": {
+          "name": "day_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "day_timed": {
+          "name": "day_timed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "day_repeat": {
+          "name": "day_repeat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "day_days": {
+          "name": "day_days",
+          "type": "smallint[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "day_anchor": {
+          "name": "day_anchor",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "day_until": {
+          "name": "day_until",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "day_every": {
+          "name": "day_every",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "notes": {
+          "name": "notes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notes_text": {
+          "name": "notes_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "tasks_day_date": {
+          "name": "tasks_day_date",
+          "value": "CASE WHEN \"tasks\".\"day_at\" IS NULL THEN \"tasks\".\"day_timed\" IS NULL AND \"tasks\".\"day_repeat\" IS NULL AND \"tasks\".\"day_anchor\" IS NULL AND cardinality(\"tasks\".\"day_days\") = 0 ELSE \"tasks\".\"day_timed\" IS NOT NULL AND \"tasks\".\"day_repeat\" IS NOT NULL END"
+        },
+        "tasks_day_repeat_known": {
+          "name": "tasks_day_repeat_known",
+          "value": "\"tasks\".\"day_repeat\" IN ('never', 'daily', 'weekly', 'monthly')"
+        },
+        "tasks_day_days_known": {
+          "name": "tasks_day_days_known",
+          "value": "\"tasks\".\"day_days\" <@ '{0,1,2,3,4,5,6}'::smallint[] AND (\"tasks\".\"day_repeat\" = 'weekly' OR cardinality(\"tasks\".\"day_days\") = 0)"
+        },
+        "tasks_day_anchor_known": {
+          "name": "tasks_day_anchor_known",
+          "value": "\"tasks\".\"day_anchor\" IS NULL OR (\"tasks\".\"day_repeat\" = 'monthly' AND \"tasks\".\"day_anchor\" BETWEEN 1 AND 31)"
+        },
+        "tasks_day_until_known": {
+          "name": "tasks_day_until_known",
+          "value": "\"tasks\".\"day_until\" IS NULL OR (\"tasks\".\"day_repeat\" IS NOT NULL AND \"tasks\".\"day_repeat\" <> 'never')"
+        },
+        "tasks_day_every_known": {
+          "name": "tasks_day_every_known",
+          "value": "\"tasks\".\"day_every\" IS NULL OR (\"tasks\".\"day_at\" IS NOT NULL AND \"tasks\".\"day_every\" BETWEEN 1 AND 99)"
+        },
+        "tasks_state_known": {
+          "name": "tasks_state_known",
+          "value": "\"tasks\".\"state\" IN ('open', 'done')"
         }
       },
       "isRLSEnabled": false

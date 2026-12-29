@@ -15,6 +15,7 @@ export const customFieldDefinitions = pgTable(
     position: integer("position").notNull(),
     showInTable: boolean("show_in_table").notNull().default(false),
     showOnCards: boolean("show_on_cards").notNull().default(false),
+    showOnCalendar: boolean("show_on_calendar").notNull().default(false),
     kind: text("kind").notNull(),
     settings: jsonb("settings").$type<Record<string, unknown>>().notNull().default({}),
     userListId: uuid("user_list_id").references(() => userLists.id),
@@ -22,7 +23,11 @@ export const customFieldDefinitions = pgTable(
   (table) => [
     uniqueIndex(fieldLabelUnique).on(table.entityType, sql`lower(${table.label})`),
     ...foreignKeyIndexes("custom_field_definitions", [table.userListId]),
-    oneOf("custom_field_definitions", table.entityType, entityTypes.map((type) => type.slug)),
+    oneOf(
+      "custom_field_definitions",
+      table.entityType,
+      entityTypes.map((type) => type.slug),
+    ),
     oneOf("custom_field_definitions", table.kind, customFieldKinds),
   ],
 );
@@ -36,6 +41,10 @@ export const installedStarterFields = pgTable(
   },
   (table) => [
     uniqueIndex("installed_starter_fields_key").on(table.entityType, table.key),
-    oneOf("installed_starter_fields", table.entityType, entityTypes.map((type) => type.slug)),
+    oneOf(
+      "installed_starter_fields",
+      table.entityType,
+      entityTypes.map((type) => type.slug),
+    ),
   ],
 );

@@ -1,15 +1,19 @@
-import { copy, type EntityType, linkableTypeOf, linkableTypes, type RecordHit, wordsRank } from "@nextrole/shared";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { copy, type EntityType, type RecordHit, optionLists, searchTypeOf, searchTypes, viewState, viewTitle, wordsRank } from "@nextrole/shared";
+import { ListIcon, type LucideIcon } from "lucide-react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { isComposingKey, layerOpen } from "@/lib/key-target";
 import { useSharedValue } from "@/lib/shared-value";
 import { Kbd } from "../components/Kbd";
 import { loadFailure } from "../api/query-client";
 import {
+  matchesName,
   MenuRowIcon,
   PickerCommand,
   PickerEmpty,
   PickerError,
+  PickerItemLines,
   PickerItemName,
   PickerList,
   PickerLoading,
@@ -19,16 +23,23 @@ import {
   pickerItem,
   pickerNote,
 } from "../components/picker/PickerMenu";
-import { usePickerHighlight } from "../components/picker/picker-highlight";
+import { pickerValues, usePickerHighlight } from "../components/picker/picker-highlight";
 import { PickerSearch } from "../components/picker/PickerSearch";
 import { SheetBody } from "../components/picker/PickerSurface";
 import { inputName } from "../components/native-input";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
+import { entityIcon } from "../entities/look";
 import { recordPath } from "../entities/paths";
+import { viewTypeIcons } from "../lists/ViewTypeSwitch";
+import { useListDefinitions } from "../option-lists/api";
+import { listEditPath } from "../option-lists/edit-list-action";
+import { useEverySavedView } from "../views/api";
+import { viewOpening } from "../views/opening";
 import { useBelow } from "../hooks/use-below";
+import { useScrollEdges } from "../components/scroll-edges";
 import { useRecordSearch } from "../search/api";
 import { HitRow, hitValue } from "../search/HitRow";
-import { type Command, type CommandGroup as Group, type CommandRun, commandGroups, readPrefix } from "./commands";
+import { type Command, type CommandGroup as Group, type CommandRun, commandGroups, readPrefix, type SearchScope, searchPrefixes, togglePrefix, typePrefixes } from "./commands";
 import { useCommands } from "./context";
 import { ariaKeys, matchesChord, onMac } from "@/lib/chord";
 import { menuChord, menuKeys } from "./keys";
@@ -78,8 +89,7 @@ function useMenuKey() {
     function onKeyDown(event: KeyboardEvent) {
       if (!matchesChord(event, menuChord) || event.repeat || isComposingKey(event)) return;
       event.preventDefault();
-      if (menuOpen.get()) menuOpen.set(false);
-      else if (!layerOpen()) menuOpen.set(true);
+      if (!menuOpen.get() && !layerOpen()) menuOpen.set(true);
     }
     window.addEventListener("keydown", onKeyDown);
     return () => {
@@ -111,43 +121,139 @@ export function CommandMenu() {
   return (
     <ResponsiveDialog open={open} onOpenChange={menuOpen.set} title={words.title} bare backToField focusFirstOnPhone afterClose={afterClose}>
       <div className="flex min-h-0 flex-1 flex-col md:h-command-menu md:flex-initial">
-        <SheetBody slot="command-menu" footer={<Hints touch={touch} />}>
-          <CommandRows touch={touch} onChoose={choose} />
-        </SheetBody>
+        <CommandBody touch={touch} onChoose={choose} />
       </div>
     </ResponsiveDialog>
   );
 }
 
-const typeOf = (hit: RecordHit) => linkableTypeOf(hit.type) as EntityType;
+const typeOf = (hit: RecordHit) => searchTypeOf(hit.type) as EntityType;
 
-function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (run: CommandRun) => void }) {
-  const commands = useCommands();
+interface FoundRow {
+  id: string;
+  label: string;
+  detail?: string;
+  icon: LucideIcon;
+  run: CommandRun;
+}
+
+function useListRows(scope: SearchScope | undefined, typed: string): FoundRow[] {
+  const { definitions } = useListDefinitions();
+  if (scope?.kind !== "lists" && (scope !== undefined || typed === "")) return [];
+  return [...optionLists.filter((list) => list.ownSection), ...definitions]
+    .filter((definition) => typed === "" || wordsRank(definition.title, typed) !== null)
+    .toSorted((a, b) => a.title.localeCompare(b.title))
+    .map((definition) => ({ id: `list:${definition.slug}`, label: definition.title, icon: ListIcon, run: { to: listEditPath(definition) } }));
+}
+
+function useViewRows(scope: SearchScope | undefined, typed: string): FoundRow[] {
+  const asks = scope?.kind === "views" || (scope === undefined && typed !== "");
+  const every = useEverySavedView(asks);
+  if (!asks) return [];
+  const scoped = scope !== undefined;
+  return (every.data ?? []).flatMap(({ type, views }) =>
+    views.flatMap((view): FoundRow[] => {
+      const label = viewTitle(view);
+      const group = type.labels.title.many;
+      const found = typed === "" || (scoped ? matchesName("", typed, [label, group]) > 0 : wordsRank(label, typed) !== null);
+      if (!found) return [];
+      const { to, search } = viewOpening({ view, type });
+      return [{ id: `view:${view.id}`, label, detail: group, icon: viewTypeIcons[viewState(view).viewType], run: { to, ...(search && { search: () => search }) } }];
+    }),
+  );
+}
+
+const onlyMin = 2;
+
+function onlyRows(scope: SearchScope | undefined, typed: string) {
+  const lower = typed.toLowerCase();
+  if (scope !== undefined || lower.length < onlyMin) return [];
+  return typePrefixes.filter(({ prefix, type }) => type.labels.title.many.toLowerCase().startsWith(lower) || prefix.startsWith(lower));
+}
+
+function FoundItem({ row, touch, onChoose }: { row: FoundRow; touch: boolean; onChoose: (run: CommandRun) => void }) {
+  return (
+    <CommandItem value={row.id} onSelect={() => onChoose(row.run)} className={pickerItem(touch)}>
+      <MenuRowIcon icon={row.icon} />
+      {row.detail ? <PickerItemLines name={row.label} detail={row.detail} /> : <PickerItemName name={row.label} />}
+    </CommandItem>
+  );
+}
+
+function CommandBody({ touch, onChoose }: { touch: boolean; onChoose: (run: CommandRun) => void }) {
   const [search, setSearch] = useState("");
-  const { group: only, term: typed } = readPrefix(search);
-  const found = useRecordSearch({ q: only ? "" : search, types: linkableTypes, needsTerm: true });
-  const searching = !only && typed !== "";
+  const box = useRef<HTMLTextAreaElement>(null);
+
+  function choosePrefix(prefix: string) {
+    const next = togglePrefix(search, prefix);
+    flushSync(() => setSearch(next));
+    box.current?.focus();
+    box.current?.setSelectionRange(next.length, next.length);
+  }
+
+  return (
+    <SheetBody slot="command-menu" footer={<Hints touch={touch} active={readPrefix(search).prefix} onPrefix={choosePrefix} />}>
+      <CommandRows touch={touch} search={search} setSearch={setSearch} box={box} onChoose={onChoose} />
+    </SheetBody>
+  );
+}
+
+interface CommandRowsProps {
+  touch: boolean;
+  search: string;
+  setSearch: (search: string) => void;
+  box: RefObject<HTMLTextAreaElement | null>;
+  onChoose: (run: CommandRun) => void;
+}
+
+function CommandRows({ touch, search, setSearch, box, onChoose }: CommandRowsProps) {
+  const commands = useCommands();
+  const { scope, term: typed } = readPrefix(search);
+  const typeScope = scope?.kind === "records" ? scope.type : undefined;
+  const searching = typeScope !== undefined || (scope === undefined && typed !== "");
+  const found = useRecordSearch({ q: searching ? typed : "", types: typeScope ? [typeScope] : searchTypes, needsTerm: typeScope === undefined });
   const hits = searching ? (found.data ?? []) : [];
   const failure = searching ? loadFailure(found) : null;
   const more = searching && found.current && found.hasNextPage;
   const waiting = searching && !found.current;
-  const groups = useMemo(() => shownGroups(commands, typed, only, !waiting), [commands, typed, only, waiting]);
-  const rest = groups.flatMap(({ rows }) => rows.map((command) => command.id));
+  const commandsShown = scope === undefined || scope.kind === "commands";
+  const only = scope?.kind === "commands" ? scope.group : undefined;
+  const groups = useMemo(() => (commandsShown ? shownGroups(commands, typed, only, !waiting) : []), [commandsShown, commands, typed, only, waiting]);
+  const lists = useListRows(scope, typed);
+  const views = useViewRows(scope, typed);
+  const narrows = onlyRows(scope, typed);
+  const named = hits.filter((hit) => hit.named);
+  const inText = hits.filter((hit) => !hit.named);
+  const moreInText = more && inText.length > 0;
+  const nothingElse = groups.length === 0 && lists.length === 0 && views.length === 0 && narrows.length === 0;
+  const recordsShown = searching && (named.length > 0 || !found.current || failure !== null || (hits.length === 0 && nothingElse) || (more && !moreInText));
+  const rest = [
+    ...lists.map((row) => row.id),
+    ...views.map((row) => row.id),
+    ...groups.flatMap(({ rows }) => rows.map((command) => command.id)),
+    ...narrows.map(({ prefix }) => prefix),
+    ...(waiting ? [] : inText.map(hitValue)),
+    ...(moreInText ? [pickerValues.more] : []),
+  ];
   const { highlighted, setActive } = usePickerHighlight({
-    ids: hits.map(hitValue),
+    ids: named.map(hitValue),
     waiting,
     current: undefined,
-    more,
+    more: more && !moreInText,
     canCreate: false,
     failure: failure !== null,
     rest,
-    rowsFor: `${typed}\n${found.current}`,
+    rowsFor: `${search}\n${found.current}`,
   });
   const mac = onMac();
+  const hitRow = (hit: RecordHit) => (
+    <HitRow key={hitValue(hit)} value={hitValue(hit)} type={typeOf(hit)} record={hit.record} old={waiting} touch={touch} onSelect={() => onChoose({ to: recordPath(typeOf(hit), hit.record.id) })} />
+  );
+  const moreRow = <PickerMore touch={touch} loading={found.isFetchingNextPage} onMore={() => void found.fetchNextPage()} />;
   return (
-    <PickerCommand label={words.title} shouldFilter={false} vimBindings={false} value={highlighted} onValueChange={setActive}>
+    <PickerCommand label={words.title} shouldFilter={false} value={highlighted} onValueChange={setActive}>
       <div data-slot="command-search" className="relative flex shrink-0 flex-col">
-        <PickerSearch value={search} onValueChange={setSearch} name={inputName("commands", "search")} label={words.title} placeholder={words.placeholder} />
+        <PickerSearch ref={box} value={search} onValueChange={setSearch} name={inputName("commands", "search")} label={words.title} placeholder={words.placeholder} />
         {!touch && (
           <span className="pointer-events-none absolute -top-menu-pad end-picker-item-x bottom-menu-pad flex items-center">
             <Kbd aria-hidden chord={menuKeys.close} />
@@ -157,27 +263,33 @@ function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (run: Comm
       {failure && <PickerError error={failure} title={copy.common.components.relationPicker.searchError} />}
       <PickerList label={words.title} touch={touch}>
         {!waiting && <PickerEmpty />}
-        {searching && (
+        {recordsShown && (
           <CommandGroup heading={words.groups.records} className={pickerGroup}>
             {waiting && !failure && <PickerLoading label={copy.common.components.relationPicker.searching} />}
             {hits.length === 0 && found.current && <p className={pickerNote}>{copy.common.noMatches}</p>}
             {failure && <PickerRetry touch={touch} onRetry={() => void found.refetch()} />}
-            {hits.map((hit) => (
-              <HitRow key={hitValue(hit)} value={hitValue(hit)} type={typeOf(hit)} record={hit.record} old={waiting} touch={touch} onSelect={() => onChoose({ to: recordPath(typeOf(hit), hit.record.id) })} />
+            {named.map(hitRow)}
+            {more && !moreInText && moreRow}
+          </CommandGroup>
+        )}
+        {lists.length > 0 && (
+          <CommandGroup heading={words.groups.lists} className={pickerGroup}>
+            {lists.map((row) => (
+              <FoundItem key={row.id} row={row} touch={touch} onChoose={onChoose} />
             ))}
-            {more && <PickerMore touch={touch} loading={found.isFetchingNextPage} onMore={() => void found.fetchNextPage()} />}
+          </CommandGroup>
+        )}
+        {views.length > 0 && (
+          <CommandGroup heading={words.groups.views} className={pickerGroup}>
+            {views.map((row) => (
+              <FoundItem key={row.id} row={row} touch={touch} onChoose={onChoose} />
+            ))}
           </CommandGroup>
         )}
         {groups.map(({ group, heading, rows }) => (
           <CommandGroup key={group} heading={heading} className={pickerGroup}>
             {rows.map((command) => (
-              <CommandItem
-                key={command.id}
-                value={command.id}
-                aria-keyshortcuts={command.chord && ariaKeys(command.chord, mac)}
-                onSelect={() => onChoose(command.run)}
-                className={pickerItem(touch)}
-              >
+              <CommandItem key={command.id} value={command.id} aria-keyshortcuts={command.chord && ariaKeys(command.chord, mac)} onSelect={() => onChoose(command.run)} className={pickerItem(touch)}>
                 <MenuRowIcon icon={command.icon} />
                 <PickerItemName name={command.label} />
                 {!touch && command.chord && <Kbd aria-hidden data-slot="command-shortcut" chord={command.chord} className="ms-auto" />}
@@ -185,12 +297,63 @@ function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (run: Comm
             ))}
           </CommandGroup>
         ))}
+        {narrows.length > 0 && (
+          <CommandGroup heading={words.groups.only} className={pickerGroup}>
+            {narrows.map(({ prefix, type }) => (
+              <CommandItem key={prefix} value={prefix} onSelect={() => setSearch(`${prefix} `)} className={pickerItem(touch)}>
+                <MenuRowIcon icon={entityIcon(type)} />
+                <PickerItemName name={words.only(type.labels.title.many)} />
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+        {searching && inText.length > 0 && (
+          <CommandGroup heading={words.groups.inText} className={pickerGroup}>
+            {inText.map(hitRow)}
+            {moreInText && moreRow}
+          </CommandGroup>
+        )}
       </PickerList>
     </PickerCommand>
   );
 }
 
-function Hints({ touch }: { touch: boolean }) {
+function PhonePrefixes({ active, onPrefix }: { active?: string; onPrefix: (prefix: string) => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  const { more, measure } = useScrollEdges(row);
+  return (
+    <div
+      ref={row}
+      data-slot="command-prefixes"
+      data-more={more}
+      onScroll={measure}
+      className="edge-fade flex min-w-0 gap-keys overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none]"
+    >
+      {searchPrefixes.map(({ prefix, label }) => (
+        <button
+          key={prefix}
+          type="button"
+          aria-label={label}
+          aria-pressed={prefix === active}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => onPrefix(prefix)}
+          className="group shrink-0 rounded-key"
+        >
+          <Kbd typed={prefix} className="group-aria-pressed:border-primary group-aria-pressed:bg-primary group-aria-pressed:text-primary-foreground" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Hints({ touch, active, onPrefix }: { touch: boolean; active?: string; onPrefix: (prefix: string) => void }) {
+  if (touch) {
+    return (
+      <div className="flex min-w-0 items-center text-menu-note text-muted-foreground">
+        <PhonePrefixes active={active} onPrefix={onPrefix} />
+      </div>
+    );
+  }
   return (
     <div className="flex items-center gap-command-hints text-menu-note text-muted-foreground">
       <span className="flex gap-keys">
@@ -198,25 +361,23 @@ function Hints({ touch }: { touch: boolean }) {
           <Kbd key={id} typed={prefix} />
         ))}
       </span>
-      {!touch && (
-        <>
-          <span className="flex items-center gap-icon-label">
-            <span className="flex gap-keys">
-              <Kbd chord={menuKeys.up} />
-              <Kbd chord={menuKeys.down} />
-            </span>
-            {words.hints.move}
-          </span>
-          <span className="flex items-center gap-icon-label">
-            <Kbd chord={menuKeys.run} />
-            {words.hints.run}
-          </span>
-          <span className="flex items-center gap-icon-label">
-            <Kbd chord={menuChord} />
-            {copy.common.close}
-          </span>
-        </>
-      )}
+      <span className="flex items-center gap-icon-label">
+        <span className="flex gap-keys">
+          <Kbd chord={menuKeys.up} />
+          <Kbd chord={menuKeys.down} />
+          <Kbd chord={menuKeys.ctrlUp} />
+          <Kbd chord={menuKeys.ctrlDown} />
+        </span>
+        {words.hints.move}
+      </span>
+      <span className="flex items-center gap-icon-label">
+        <Kbd chord={menuKeys.run} />
+        {words.hints.run}
+      </span>
+      <span className="flex items-center gap-icon-label">
+        <Kbd chord={menuKeys.close} />
+        {copy.common.close}
+      </span>
     </div>
   );
 }

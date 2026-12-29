@@ -9,10 +9,17 @@
     "includes": ["**", "!!docs/design"]
   },
   "formatter": {
-    "enabled": false
+    "includes": ["**", "!**/*.md", "!apps/web/src/components/ui"],
+    "indentStyle": "space",
+    "lineWidth": 200
   },
   "assist": {
     "enabled": false
+  },
+  "json": {
+    "formatter": {
+      "enabled": false
+    }
   },
   "css": {
     "parser": {

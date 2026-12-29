@@ -26,7 +26,7 @@ function sharedValue(records: readonly EntityRecord[], key: string): string | nu
 }
 
 function useSetOption({ type, records, done }: BulkActionProps) {
-  const update = useBulkUpdateEntities(type);
+  const update = useBulkUpdateEntities(type, "changed");
   return async (field: OptionField, value: string | null) => {
     try {
       await update.mutateAsync({ ids: records.map((record) => record.id), values: { [field.key]: value } });
@@ -69,8 +69,7 @@ function OneField({ field, label, icon, ...props }: OneFieldProps) {
   );
 }
 
-const stageField = (type: ResolvedEntityType) =>
-  type.slug === applicationType.slug ? optionFields(type).find((field) => field.key === applicationStageField.key) : undefined;
+const stageField = (type: ResolvedEntityType) => (type.slug === applicationType.slug ? optionFields(type).find((field) => field.key === applicationStageField.key) : undefined);
 
 function MoveToStage(props: BulkActionProps) {
   const field = stageField(props.type);

@@ -22,8 +22,7 @@ let haifa: string;
 beforeAll(async () => {
   testApp = await createTestApp({ schema: { badges } });
   kinds = (await testApp.app.inject({ method: "GET", url: "/api/option-lists/organization-kinds" })).json();
-  const addLocation = async (name: string) =>
-    (await testApp.app.inject({ method: "POST", url: "/api/option-lists/locations", payload: { name } })).json().data.id;
+  const addLocation = async (name: string) => (await testApp.app.inject({ method: "POST", url: "/api/option-lists/locations", payload: { name } })).json().data.id;
   telAviv = await addLocation("Tel Aviv");
   haifa = await addLocation("Haifa");
 });
@@ -338,8 +337,7 @@ async function deleteLocation(id: string) {
   expect(response.statusCode, response.body).toBe(200);
 }
 
-const addLocation = async (name: string): Promise<string> =>
-  (await request("POST", "/api/option-lists/locations", { name })).json().data.id;
+const addLocation = async (name: string): Promise<string> => (await request("POST", "/api/option-lists/locations", { name })).json().data.id;
 
 test("an undo that would point a record at an option deleted since says it was deleted", async () => {
   const acre = await addLocation("Acre");
@@ -384,7 +382,12 @@ test("deleting an option moves a value whose shape is not the field's to the rep
   const cities = await addField({ label: "Cities", kind: "list", list: "locations", several: true });
   const acre = await addLocation("Acre");
   const acme = await create({ name: "Acme" });
-  await withoutJournal(testApp.database.db, (tx) => tx.update(organizations).set({ custom: { [cities]: acre } }).where(eq(organizations.id, acme.id)));
+  await withoutJournal(testApp.database.db, (tx) =>
+    tx
+      .update(organizations)
+      .set({ custom: { [cities]: acre } })
+      .where(eq(organizations.id, acme.id)),
+  );
   expect((await get(acme.id)).json().values[cities]).toEqual([acre]);
 
   const all: Option[] = (await request("GET", "/api/option-lists/locations")).json();
@@ -451,7 +454,10 @@ test("deleting a record while a notes save on it drops a mention waits for the s
 });
 
 test("a write waiting on a custom field that is deleted meanwhile is refused for a value and goes through for a clear", async () => {
-  for (const [value, status] of [["Again", 409], ["", 200]] as const) {
+  for (const [value, status] of [
+    ["Again", 409],
+    ["", 200],
+  ] as const) {
     const motto = await addField({ label: "Motto", kind: "text" });
     const acme = await create({ name: "Acme" });
 

@@ -44,10 +44,18 @@ export function recentInteractionRoutes(db: Db, registrations: readonly EntityRe
   return async (app: FastifyInstance) => {
     app.get("/api/interactions/recent", async (): Promise<RecentInteractions> => {
       const at = now();
-            const newest = db.select({ id: table.id }).from(table).where(and(live(table), happened(occurredAt, at))).orderBy(desc(occurredAt), asc(table.id)).limit(showMax);
+      const newest = db
+        .select({ id: table.id })
+        .from(table)
+        .where(and(live(table), happened(occurredAt, at)))
+        .orderBy(desc(occurredAt), asc(table.id))
+        .limit(showMax);
       const [found, [soonest]] = await Promise.all([
         interactions.listWhere(db, inArray(table.id, newest)),
-        db.select({ at: min(occurredAt) }).from(table).where(and(live(table), gt(occurredAt, happenedBy(at)))),
+        db
+          .select({ at: min(occurredAt) })
+          .from(table)
+          .where(and(live(table), gt(occurredAt, happenedBy(at)))),
       ]);
       const planned = soonest?.at as Date | null | undefined;
       return { interactions: found, next: planned ? happensAt(planned.toISOString()) : null };

@@ -34,9 +34,10 @@ export function RelationPicker({ types, label, exclude = [], current, trigger, o
 interface RelationMenuProps extends Omit<RelationPickerProps, "trigger"> {
   touch: boolean;
   close: () => void;
+  closeOnPick?: boolean;
 }
 
-function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCreate, onClear, close }: RelationMenuProps) {
+export function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCreate, onClear, close, closeOnPick = true }: RelationMenuProps) {
   const [search, setSearch] = useState("");
   const found = useRecordSearch({ q: search, types });
 
@@ -57,11 +58,20 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
   const more = found.current && found.hasNextPage;
   const none = onClear !== undefined && search === "";
   const currentHit = hits.find((hit) => hit.record.id === current);
-  const { highlighted, setActive } = usePickerHighlight({ ids: hits.map(hitValue), waiting: !found.current, current: currentHit && hitValue(currentHit), none, more, canCreate, failure: failure !== null });
+  const { highlighted, setActive } = usePickerHighlight({
+    ids: hits.map(hitValue),
+    waiting: !found.current,
+    current: currentHit && hitValue(currentHit),
+    none,
+    more,
+    canCreate,
+    failure: failure !== null,
+  });
 
   function pick(hit: RecordHit) {
     onPick(hit);
-    close();
+    if (closeOnPick) close();
+    else setSearch("");
   }
 
   function clear() {
@@ -71,7 +81,8 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
 
   function create() {
     onCreate?.(typed);
-    close();
+    if (closeOnPick) close();
+    else setSearch("");
   }
 
   return (

@@ -5,12 +5,17 @@ import {
   type EntityValues,
   emptyEntityValues,
   entityTypeOf,
+  fixedListOf,
+  fixedValueOf,
   type FieldDefinition,
   type FieldErrors,
+  type RelatedRecord,
   hasStartingValue,
   isStoredField,
+  localInstant,
   initialListOf,
   isCalendarDay,
+  isIsoInstant,
   linkRuleErrors,
   initialOption,
   parseEntityValues,
@@ -20,7 +25,7 @@ import {
 } from "@nextrole/shared";
 import { useCanGoBack, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
-import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useEffectEvent, useId, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { useResolvedType } from "../custom-fields/api";
@@ -46,7 +51,29 @@ import { canHover } from "@/lib/can-hover";
 import { searchParam } from "@/lib/search-param";
 import { useBelow } from "../hooks/use-below";
 
-export function EntityNewPage({ type: builtIn, icon, caption = false }: { type: EntityType; icon: LucideIcon; caption?: boolean }) {
+type Extra = (values: EntityValues) => EntityValues;
+
+export interface NewRowProps {
+  id: string;
+  values: EntityValues;
+  related: EntityRecord["related"];
+  error?: string;
+  onExtra: (extra: Extra | null) => void;
+}
+
+export interface NewRow {
+  key: string;
+  Row: (props: NewRowProps) => ReactElement | null;
+}
+
+interface NewPageProps {
+  type: EntityType;
+  icon: LucideIcon;
+  caption?: boolean;
+  newRow?: NewRow;
+}
+
+export function EntityNewPage({ type: builtIn, icon, caption = false, newRow }: NewPageProps) {
   const { type, fields } = useResolvedType(builtIn);
   const failure = loadFailure(fields);
   if (failure) {
@@ -57,12 +84,15 @@ export function EntityNewPage({ type: builtIn, icon, caption = false }: { type: 
     );
   }
   if (!fields.data) return <EntityRecordSkeleton type={type} icon={icon} caption={caption} />;
-  return <NewRecordForm type={type} icon={icon} caption={caption} />;
+  return <NewRecordForm type={type} icon={icon} caption={caption} newRow={newRow} />;
 }
 
-function NewRecordForm({ type, icon, caption }: { type: ResolvedEntityType; icon: LucideIcon; caption: boolean }) {
+function NewRecordForm({ type, icon, caption, newRow }: Omit<NewPageProps, "type" | "caption"> & { type: ResolvedEntityType; caption: boolean }) {
   const start = useDraftStart(type);
   const draft = useEntityDraft(type, start.values);
+  const [picked, setPicked] = useState<Record<string, RelatedRecord>>({});
+  const [extra, setExtra] = useState<Extra | null>(null);
+  const related = { ...start.related, ...picked };
   const create = useCreateEntity(type);
   const navigate = useNavigate();
   const router = useRouter();
@@ -71,6 +101,7 @@ function NewRecordForm({ type, icon, caption }: { type: ResolvedEntityType; icon
   const name = recordPageFields(type).name;
   const nameId = name.computed ? null : fieldControlId(idPrefix, name);
   const phone = useBelow("md");
+  const rowId = `${idPrefix}-new-row`;
 
   useEffect(() => {
     const control = nameId ? document.getElementById(nameId) : null;
@@ -82,6 +113,7 @@ function NewRecordForm({ type, icon, caption }: { type: ResolvedEntityType; icon
     draft.refuse(errors);
     const refused = type.fields.find((field) => errors[field.key]);
     if (refused) focusControl(document.getElementById(fieldControlId(idPrefix, refused)));
+    else if (newRow && errors[newRow.key]) focusControl(document.getElementById(rowId));
   }
 
   const editField: SaveField = async (field, value) => {
@@ -93,7 +125,7 @@ function NewRecordForm({ type, icon, caption }: { type: ResolvedEntityType; icon
   async function save() {
     const parsed = parseEntityValues(type, draft.shown, "create");
     if (!parsed.ok) return refuse(parsed.errors);
-    const payload = Object.fromEntries(type.fields.filter(isStoredField).map((field) => [field.key, draft.shown[field.key]]));
+    const payload = { ...Object.fromEntries(type.fields.filter(isStoredField).map((field) => [field.key, draft.shown[field.key]])), ...extra?.(draft.shown) };
     let id: string;
     try {
       id = (await create.mutateAsync(payload)).data.id;
@@ -104,6 +136,14 @@ function NewRecordForm({ type, icon, caption }: { type: ResolvedEntityType; icon
     }
     await navigate({ to: recordPath(type, id), replace: true, ignoreBlocker: true });
   }
+
+  const [saveNext, setSaveNext] = useState(false);
+  const saveNow = useEffectEvent(() => void save());
+  useEffect(() => {
+    if (!saveNext) return;
+    setSaveNext(false);
+    saveNow();
+  }, [saveNext]);
 
   const buttons = (
     <>
@@ -125,11 +165,27 @@ function NewRecordForm({ type, icon, caption }: { type: ResolvedEntityType; icon
       values={draft.shown}
       errors={draft.errors}
       namePlaceholder={name.kind === "relation" ? undefined : newLabel(type)}
-      relatedRecords={start.related}
+      relatedRecords={related}
       fieldsPath={fieldsPagePath(type.slug)}
       notesCaption={caption && <p aria-hidden className="h-(--text-caption--line-height)" />}
-      headerAction={phone ? undefined : buttons}
+      formActions={phone ? undefined : buttons}
       onSave={editField}
+      onNameEnter={() => setSaveNext(true)}
+      onRelated={(record) => setPicked((current) => ({ ...current, [record.id]: record }))}
+      detailsEnd={
+        newRow && (
+          <newRow.Row
+            id={rowId}
+            values={draft.shown}
+            related={related}
+            error={draft.errors[newRow.key]}
+            onExtra={(next) => {
+              setExtra(() => next);
+              draft.refuse(({ [newRow.key]: _, ...rest }) => rest);
+            }}
+          />
+        )
+      }
     >
       {phone && createPortal(<FormBar>{buttons}</FormBar>, document.body)}
     </EntityRecordView>
@@ -161,10 +217,11 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
   const search: Record<string, unknown> = useSearch({ strict: false });
   const [now] = useState(() => new Date());
   const initials = useMemo(
-    () => type.fields.flatMap((field) => {
-      const definition = initialListOf(field);
-      return definition ? [{ key: field.key, definition }] : [];
-    }),
+    () =>
+      type.fields.flatMap((field) => {
+        const definition = initialListOf(field);
+        return definition ? [{ key: field.key, definition }] : [];
+      }),
     [type],
   );
   const lists = useOptionLists(useMemo(() => initials.map(({ definition }) => definition), [initials]));
@@ -194,9 +251,15 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
   for (const field of type.fields) {
     const value = search[field.key];
     if (field.kind === "checkbox" && typeof value === "boolean") values[field.key] = value;
+    if (field.kind === "fixedOption" && isStoredField(field) && fixedValueOf(fixedListOf(field.fixedList), value)) values[field.key] = value;
     const text = searchParam(value);
     if (field.kind === "text" && isStoredField(field) && typeof text === "string") values[field.key] = text;
     if (field.kind === "reminder" && isCalendarDay(value)) values[field.key] = reminderOf({ at: placed(value, null), timed: false }, "never");
+    else if (field.kind === "reminder" && isIsoInstant(value)) values[field.key] = reminderOf({ at: new Date(value).toISOString(), timed: true }, "never");
+    if (field.kind === "followUp" && isCalendarDay(value)) values[field.key] = { at: placed(value, null), timed: false };
+    else if (field.kind === "followUp" && isIsoInstant(value)) values[field.key] = { at: new Date(value).toISOString(), timed: true };
+    if (field.kind === "date" && isStoredField(field) && isCalendarDay(value)) values[field.key] = field.time ? localInstant(value, now.getHours(), now.getMinutes()).toISOString() : value;
+    else if (field.kind === "date" && isStoredField(field) && field.time && isIsoInstant(value)) values[field.key] = new Date(value).toISOString();
   }
   named.forEach(({ field, type: target }, index) => {
     const record = records[index]?.data;

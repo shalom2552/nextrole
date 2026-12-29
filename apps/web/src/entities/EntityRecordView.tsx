@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, type EntityType, type EntityValues, type FieldDefinition, isEmptyValue, isStoredField, linkRuleErrors } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType, type EntityValues, type FieldDefinition, isEmptyValue, isStoredField, linkRuleErrors, type RelatedRecord } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -6,8 +6,10 @@ import { cn } from "@/lib/utils";
 import { richTextSize } from "../components/rich-text/RichTextFrame";
 import { type Action, MoreMenu } from "../components/Actions";
 import { Page } from "../components/Page";
+import { ActionRow } from "../components/page-parts";
 import { RecordFact, RecordLayout, RecordProperties, RecordProperty, RecordSwitch } from "../components/RecordLayout";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
+import { useIsMobile } from "../hooks/use-mobile";
 import { useToday } from "../hooks/use-today";
 import { EntityInlineField, type SaveField } from "./EntityInlineField";
 import { webKindPart } from "./fields/kinds";
@@ -17,7 +19,6 @@ import { showsInitials } from "./look";
 import { usePaletteHex } from "../option-lists/colors";
 import { listParent } from "./paths";
 import { recordPageFields } from "./record-page";
-import { usePanelBeside } from "./use-panel-beside";
 
 export type ComputedControl = { control: (id: string) => ReactNode } | { shown: ReactNode };
 
@@ -32,18 +33,22 @@ interface EntityRecordViewProps {
   menu?: readonly Action[];
   fieldsPath?: string;
   onSave: SaveField;
+  onNameEnter?: () => void;
   errors?: Partial<Record<string, string>>;
   namePlaceholder?: string;
   related?: ReactNode;
   notesCaption?: ReactNode;
   headerAction?: ReactNode;
+  formActions?: ReactNode;
   recordId?: string;
   current?: boolean;
   relatedRecords?: EntityRecord["related"];
+  onRelated?: (record: RelatedRecord) => void;
   idPrefix?: string;
   draftDirty?: boolean;
   controls?: ComputedControls;
   banner?: ReactNode;
+  detailsEnd?: ReactNode;
   children?: ReactNode;
 }
 
@@ -63,9 +68,17 @@ export function EntityRecordSkeleton({
   action,
   caption = false,
   cards = false,
-}: { type: EntityType; icon: LucideIcon; saved?: boolean; menu?: boolean; action?: boolean; caption?: boolean; cards?: boolean }) {
-  const { facts, switches, notes, fieldCards, card } = recordPageFields(type);
-  const beside = usePanelBeside();
+}: {
+  type: EntityType;
+  icon: LucideIcon;
+  saved?: boolean;
+  menu?: boolean;
+  action?: boolean;
+  caption?: boolean;
+  cards?: boolean;
+}) {
+  const { facts, switches, notes, fieldCards, panelCards, card } = recordPageFields(type);
+  const isDocument = Boolean(type.recordPage.document);
   const switchRow =
     switches.length > 0 &&
     switches.map((field) => (
@@ -78,21 +91,27 @@ export function EntityRecordSkeleton({
       title={type.labels.title.one}
       documentTitle={[type.labels.title.many]}
       layout="record"
+      document={isDocument}
       parent={listParent(type)}
       panel={
-        <RecordProperties title={copy.records.page.detailsTitle} switches={beside && switchRow}>
-          {card.length > 0
-            ? card.map((field) => (
-                <RecordProperty key={field.key} label={field.label} wide={webKindPart(field).wide}>
-                  <Skeleton className="h-loading-line w-loading-value" />
-                </RecordProperty>
-              ))
-            : unknownRows.map((key) => (
-                <RecordProperty key={key} label={<Skeleton className="h-(--text-field-label--line-height) w-loading-short" />}>
-                  <Skeleton className="h-loading-line w-loading-value" />
-                </RecordProperty>
-              ))}
-        </RecordProperties>
+        <>
+          {panelCards.map((field) => (
+            <Skeleton key={field.key} className="box-content h-card-header w-full rounded-card border border-transparent" />
+          ))}
+          <RecordProperties title={copy.records.page.detailsTitle}>
+            {card.length > 0
+              ? card.map((field) => (
+                  <RecordProperty key={field.key} label={field.label} wide={webKindPart(field).wide}>
+                    <Skeleton className="h-loading-line w-loading-value" />
+                  </RecordProperty>
+                ))
+              : unknownRows.map((key) => (
+                  <RecordProperty key={key} label={<Skeleton className="h-(--text-field-label--line-height) w-loading-short" />}>
+                    <Skeleton className="h-loading-line w-loading-value" />
+                  </RecordProperty>
+                ))}
+          </RecordProperties>
+        </>
       }
     >
       <p role="status" className="sr-only">
@@ -100,6 +119,7 @@ export function EntityRecordSkeleton({
       </p>
       <RecordLayout
         icon={icon}
+        document={isDocument}
         initials={saved && showsInitials(type) ? "" : undefined}
         name={<Skeleton className="h-record-name w-loading-name max-w-full" />}
         facts={
@@ -113,8 +133,8 @@ export function EntityRecordSkeleton({
         }
         action={action && <Skeleton className="h-control w-loading-value max-sm:w-control" />}
         menu={menu && <Skeleton className="size-control" />}
-        switches={!beside && switchRow}
-        notes={notes && <Skeleton className={cn("box-content w-full rounded-card border border-transparent", type.recordPage.tallNotes ? "h-note-body" : "h-rich-text", richTextSize)} />}
+        switches={switchRow}
+        notes={notes && <Skeleton className={cn("box-content w-full rounded-frame border border-transparent", isDocument ? "h-note-skeleton" : "h-rich-text", richTextSize)} />}
         caption={caption && <Skeleton className="h-(--text-caption--line-height) w-loading-value" />}
       />
       {cards && <Skeleton className="h-loading-card w-full rounded-card" />}
@@ -134,25 +154,35 @@ export function EntityRecordView({
   menu,
   fieldsPath,
   onSave,
+  onNameEnter,
   errors = {},
   namePlaceholder,
   related,
   notesCaption,
   headerAction,
+  formActions,
   recordId,
   current,
   relatedRecords,
+  onRelated,
   idPrefix: givenPrefix,
   draftDirty,
   controls = {},
   banner,
+  detailsEnd,
   children,
 }: EntityRecordViewProps) {
   const ownPrefix = useId();
   const idPrefix = givenPrefix ?? ownPrefix;
-  const { name, facts, switches, notes, tint, fieldCards, card: all } = recordPageFields(type);
+  const placed = recordPageFields(type);
+  const shows = (field: FieldDefinition) => type.recordPage.shownWhen?.[field.key]?.(values) ?? true;
+  const { name, notes, tint, fieldCards, panelCards } = placed;
+  const isDocument = Boolean(type.recordPage.document);
+  const facts = placed.facts.filter(shows);
+  const switches = placed.switches.filter(shows);
+  const all = placed.card.filter(shows);
   const appliesRule = (field: FieldDefinition) => type.recordPage.appliesWhen?.[field.key];
-  const beside = usePanelBeside();
+  const beside = !useIsMobile();
   const draft = draftDirty !== undefined;
   const card = draft ? all.filter(isStoredField) : all;
   const notesTint = usePaletteHex()(tint === null ? null : (values[tint.key] as string | null));
@@ -167,7 +197,7 @@ export function EntityRecordView({
     const given = controlOf(field);
     return given && ("control" in given ? given.control(fieldControlId(idPrefix, field)) : given.shown);
   };
-  const editable = (field: FieldDefinition, placeholder?: string, tint?: string) => {
+  const editable = (field: FieldDefinition, placeholder?: string, tint?: string, document?: boolean) => {
     const rule = appliesRule(field);
     const applies = rule?.(values) ?? true;
     const control = (
@@ -177,6 +207,7 @@ export function EntityRecordView({
         recordId={recordId}
         current={current}
         related={relatedRecords}
+        onRelated={onRelated}
         field={field}
         value={applies ? values[field.key] : null}
         placeholder={placeholder}
@@ -184,7 +215,10 @@ export function EntityRecordView({
         required={holdsLastLink(field) || undefined}
         values={values}
         tint={tint}
+        document={document}
+        draft={draft || undefined}
         onSave={onSave}
+        onEnter={field === name ? onNameEnter : undefined}
       />
     );
     return rule ? (
@@ -195,13 +229,9 @@ export function EntityRecordView({
       control
     );
   };
-  const inline = (field: FieldDefinition, placeholder?: string, tint?: string) =>
+  const inline = (field: FieldDefinition, placeholder?: string, tint?: string, document?: boolean) =>
     shownOf(field) ??
-    (field.computed ? (
-      <ComputedValue field={field} value={values[field.key]} values={values} related={relatedRecords} placeholder={placeholder} />
-    ) : (
-      editable(field, placeholder, tint)
-    ));
+    (field.computed ? <ComputedValue field={field} value={values[field.key]} values={values} related={relatedRecords} placeholder={placeholder} /> : editable(field, placeholder, tint, document));
   const shownFacts = facts.filter((field) => !field.computed || controlOf(field) || !isEmptyValue(values[field.key]));
   const fact = (field: FieldDefinition, placeholder = field.placeholder ?? field.label) => {
     const { saveOn } = webKindPart(field);
@@ -213,12 +243,8 @@ export function EntityRecordView({
   };
 
   const switchRow = switches.length > 0 && switches.map((field) => <RecordSwitch key={field.key}>{inline(field)}</RecordSwitch>);
-  const details = (card.length > 0 || fieldsPath !== undefined || (beside && (all.length > 0 || switches.length > 0))) && (
-    <RecordProperties
-      title={copy.records.page.detailsTitle}
-      fieldsPath={fieldsPath}
-      switches={beside && switchRow}
-    >
+  const details = (card.length > 0 || fieldsPath !== undefined || (beside && all.length > 0)) && (
+    <RecordProperties title={copy.records.page.detailsTitle} fieldsPath={fieldsPath}>
       {card.map((field) => {
         const { placeholder = copy.common.none, wide } = webKindPart(field);
         return (
@@ -227,19 +253,30 @@ export function EntityRecordView({
           </RecordProperty>
         );
       })}
+      {detailsEnd}
     </RecordProperties>
   );
+
+  const panelCardNodes =
+    panelCards.length > 0 &&
+    panelCards.map((field) => (
+      <div key={field.key} data-slot="field-card">
+        {inline(field)}
+      </div>
+    ));
 
   const page = (
     <Page
       title={title}
       documentTitle={documentTitle}
       layout="record"
+      document={isDocument}
       parent={listParent(type)}
       banner={banner}
       panel={
-        (details || related) && (
+        (panelCardNodes || details || related) && (
           <>
+            {panelCardNodes}
             {details}
             {related}
           </>
@@ -248,20 +285,15 @@ export function EntityRecordView({
     >
       <RecordLayout
         icon={icon}
+        document={isDocument}
+        tint={isDocument ? notesTint : undefined}
         initials={showsInitials(type) && typeof values[name.key] === "string" ? initials(values[name.key] as string) || undefined : undefined}
         name={name.computed ? <ComputedName name={values[name.key]} placeholder={namePlaceholder} /> : fact(name, namePlaceholder)}
         facts={shownFacts.length > 0 ? shownFacts.map((field) => fact(field)) : undefined}
         action={headerAction}
-        menu={menu && <MoreMenu actions={menu} trigger={recordMenu} />}
-        switches={!beside && switchRow}
-        notes={
-          notes &&
-          (type.recordPage.tallNotes ? (
-            <div data-slot="tall-notes">{inline(notes, notes.placeholder ?? notes.label, notesTint)}</div>
-          ) : (
-            inline(notes, notes.placeholder ?? notes.label, notesTint)
-          ))
-        }
+        menu={menu && <MoreMenu actions={menu} look={isDocument ? "ghost" : "outline"} size={isDocument ? "icon" : undefined} trigger={recordMenu} />}
+        switches={switchRow}
+        notes={notes && inline(notes, notes.placeholder ?? notes.label, isDocument ? undefined : notesTint, isDocument)}
         caption={notesCaption}
       />
       {children}
@@ -270,6 +302,11 @@ export function EntityRecordView({
           {inline(field)}
         </div>
       ))}
+      {formActions && (
+        <ActionRow data-slot="record-form-end" className="justify-end">
+          {formActions}
+        </ActionRow>
+      )}
     </Page>
   );
   return draft ? <UnsavedChangesGuard when={draftDirty === true}>{page}</UnsavedChangesGuard> : page;
@@ -278,7 +315,7 @@ export function EntityRecordView({
 function ComputedName({ name, placeholder }: { name: unknown; placeholder?: string }) {
   const text = typeof name === "string" && name !== "" ? name : null;
   return (
-    <p data-slot="record-name-text" data-placeholder={text === null || undefined} className="py-hairline text-record-title wrap-break-word data-placeholder:text-faint">
+    <p data-placeholder={text === null || undefined} className="py-hairline text-record-title wrap-break-word data-placeholder:text-faint">
       {text ?? placeholder}
     </p>
   );

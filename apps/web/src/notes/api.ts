@@ -1,7 +1,7 @@
-import { type EntityRecord, entityTitle, type NoteChoices, noteType, type RemindersCut, remindersPath, type SourceNames } from "@nextrole/shared";
+import { type EntityRecord, entityTitle, isArchived, type NoteChoices, noteType, type RemindersCut, remindersPath, remindersQuery, type SourceNames } from "@nextrole/shared";
 import { keepPreviousData, type UseQueryResult, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
-import { apiRequest } from "../api/client";
+import { apiRequest, browserTimeZone } from "../api/client";
 import { entitiesKey } from "../api/keys";
 import { leavingWrite, settleRow, useLeftOut } from "../api/leaving-rows";
 import { recordQuery } from "../entities/api";
@@ -19,7 +19,7 @@ export function useNoteChoices(search: string) {
   return { ...query, current: isCurrent(query) };
 }
 
-const titlesOf = (results: UseQueryResult<EntityRecord>[]): string => JSON.stringify(results.flatMap(({ data }) => (data ? [[data.id, entityTitle(noteType, data)]] : [])));
+const titlesOf = (results: UseQueryResult<EntityRecord>[]): string => JSON.stringify(results.flatMap(({ data }) => (data && !isArchived(data) ? [[data.id, entityTitle(noteType, data)]] : [])));
 
 export function useNoteTitles(ids: readonly string[]): SourceNames {
   const titles = useQueries({ queries: ids.map((id) => recordQuery(noteType, id)), combine: titlesOf });
@@ -36,7 +36,7 @@ function withoutLeaving(data: RemindersCut, keys: ReadonlySet<string>): Reminder
 }
 
 export function useReminders() {
-  return useQuery({ queryKey: remindersKey, queryFn: () => apiRequest<RemindersCut>(remindersPath), select: useLeftOut(withoutLeaving) });
+  return useQuery({ queryKey: remindersKey, queryFn: () => apiRequest<RemindersCut>(remindersQuery(browserTimeZone())), select: useLeftOut(withoutLeaving) });
 }
 
 export function useLeavingReminder(): (id: string, leaves: boolean, write: () => Promise<unknown>) => Promise<void> {

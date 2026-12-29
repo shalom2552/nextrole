@@ -7,7 +7,7 @@ export interface Salary {
   period: SalaryPeriod;
 }
 
-const perYear: Record<SalaryPeriod, number> = { year: 1, month: 12 };
+const perYear: Record<SalaryPeriod, number> = { year: 1, month: 12, week: 52, hour: 2080 };
 
 export const isSalaryPeriod = (value: unknown): value is SalaryPeriod => salaryPeriods.values.some((entry) => entry.value === value);
 

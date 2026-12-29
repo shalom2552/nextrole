@@ -21,7 +21,11 @@ test("a batch holds fewer items when each takes several parameters, or when capp
     sizes.push(batch.length);
   };
 
-  await inBatches(Array.from({ length: 20_000 }, (_, index) => index), 7, record);
+  await inBatches(
+    Array.from({ length: 20_000 }, (_, index) => index),
+    7,
+    record,
+  );
   expect(Math.max(...sizes) * 7).toBeLessThan(65_535);
 
   sizes.length = 0;

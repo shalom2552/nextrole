@@ -13,13 +13,14 @@ import { useDeleteConfirm } from "../entities/use-delete-confirm";
 import { colorStyle } from "../option-lists/OptionBadge";
 import { notePreview, whenLine } from "./note-cards";
 import type { ChooseColor } from "./note-color";
-import { type MarkableNote, markableNote } from "./use-mark-done";
+import type { Markable } from "../entities/use-mark-done";
+import { markableNote } from "./use-mark-done";
 import { WhenText } from "./WhenText";
 
 const words = copy.records.notes;
 
 export interface CardActions {
-  done: (record: EntityRecord, note: MarkableNote, write: RowWrite) => void;
+  done: (record: EntityRecord, note: Markable, write: RowWrite) => void;
   pin: (record: EntityRecord, write: RowWrite) => void;
   chooseColor: ChooseColor;
   reopen: (record: EntityRecord, write: RowWrite) => void;
@@ -77,32 +78,23 @@ export const NoteCard = memo(function NoteCard({ record, index, measure, positio
       style={tint === undefined ? undefined : colorStyle(tint)}
       className={cn(cardFrame, "relative h-full min-w-0 hover:border-rule-strong hover:[--tint-edge:var(--rule-strong)]")}
     >
-      <Link
-        to={recordPath(noteType, record.id)}
-        aria-labelledby={titleId}
-        aria-describedby={line ? whenId : undefined}
-        data-slot="note-card-link"
-        className="absolute inset-0 rounded-frame"
-      />
+      <Link to={recordPath(noteType, record.id)} aria-labelledby={titleId} aria-describedby={line ? whenId : undefined} data-slot="note-card-link" className="absolute inset-0 rounded-frame" />
       <div className="flex min-w-0 items-center gap-buttons">
         <p id={titleId} dir="auto" className="min-w-0 flex-1 truncate text-row-title">
           {title}
         </p>
         {pinned && <IconMark label={words.pin.pinned} icon={PinIcon} className="relative z-10" />}
       </div>
-      {preview && <p dir="auto" className="line-clamp-3 h-note-preview wrap-break-word whitespace-pre-line text-body text-muted-foreground">{preview}</p>}
+      {preview && (
+        <p dir="auto" className="line-clamp-3 h-note-preview wrap-break-word whitespace-pre-line text-body text-muted-foreground">
+          {preview}
+        </p>
+      )}
       <div className="mt-auto flex items-center gap-buttons">
         {line && <WhenText line={line} id={whenId} className="flex-1" />}
         <div data-slot="note-card-actions" className="relative ml-auto flex shrink-0 items-center">
           {open && (
-            <RowActionButton
-              write={write}
-              action="done"
-              icon={CheckIcon}
-              tooltip={words.markDone.tooltip}
-              label={words.markDone.label(title)}
-              onPress={() => actions.done(record, open, write)}
-            />
+            <RowActionButton write={write} action="done" icon={CheckIcon} tooltip={words.markDone.tooltip} label={words.markDone.label(title)} onPress={() => actions.done(record, open, write)} />
           )}
           <MoreMenu actions={menu} look="ghost" label={words.more(title)} trigger={{ "data-row-action": "more" }} />
         </div>

@@ -1,4 +1,18 @@
-import { copy, dayOf, emptyEntityValues, type EntityRecord, formatDayDate, localInstant, nextReminder, noteType, remindersPath, showMax, type Widget, defaultDashboard } from "@nextrole/shared";
+import {
+  changeToast,
+  copy,
+  dayOf,
+  emptyEntityValues,
+  type EntityRecord,
+  formatDayDate,
+  localInstant,
+  nextReminder,
+  noteType,
+  remindersPath,
+  showMax,
+  type Widget,
+  defaultDashboard,
+} from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -11,7 +25,7 @@ import { answerEmpty } from "../../notifications/fake-api";
 import { reminderIcon } from "../../notifications/look";
 import { testId } from "../../option-lists/fake-api";
 import { UndoProvider } from "../../undo/undo";
-import { drawWidgetsWide } from "../fake-api";
+import { drawWidgetsWide, soleCard } from "../fake-api";
 import { widgetKinds } from "../kinds";
 import { WidgetFrame } from "../WidgetFrame";
 import reminders from "./reminders";
@@ -51,13 +65,13 @@ function renderWidgets(records: EntityRecord[], widgets: Widget[], answer?: Answ
   api = fakeEntitiesApi({ records: { notes: records }, fallback: answerEmpty, dashboard: { ...defaultDashboard, widgets } });
   const fetch = vi.fn(
     async (url: string, init?: RequestInit) =>
-      (url === remindersPath ? answer?.(url) : init?.method === "PATCH" && url.startsWith("/api/entities/notes/") ? write?.(url, init) : undefined) ?? api.fetch(url, init),
+      (url.startsWith(`${remindersPath}?`) ? answer?.(url) : init?.method === "PATCH" && url.startsWith("/api/entities/notes/") ? write?.(url, init) : undefined) ?? api.fetch(url, init),
   );
   vi.stubGlobal("fetch", fetch);
   const component = () => (
     <>
       {widgets.map((one) => (
-        <WidgetFrame key={one.id} shown={{ widget: one, kind: reminders, title: words.title }} />
+        <WidgetFrame menu={soleCard} key={one.id} shown={{ widget: one, kind: reminders, title: words.title }} />
       ))}
     </>
   );
@@ -71,11 +85,14 @@ function renderWidgets(records: EntityRecord[], widgets: Widget[], answer?: Answ
       </UndoProvider>
     </QueryClientProvider>,
   );
-  return () => fetch.mock.calls.filter(([url]) => url === remindersPath).length;
+  return () => fetch.mock.calls.filter(([url]) => url.startsWith(`${remindersPath}?`)).length;
 }
 
 const region = () => screen.findByRole("region", { name: words.title });
-const rowTitles = (box: HTMLElement) => within(box).queryAllByText((_, element) => element?.getAttribute("data-slot") === "linked-row-title").map((title) => title.textContent);
+const rowTitles = (box: HTMLElement) =>
+  within(box)
+    .queryAllByText((_, element) => element?.getAttribute("data-slot") === "linked-row-title")
+    .map((title) => title.textContent);
 const doneButton = (box: HTMLElement, title: string) => within(box).getByRole("button", { name: words.done.label(title) });
 const pushButton = (box: HTMLElement, title: string) => within(box).getByRole("button", { name: words.push.label(title) });
 const dayMenu = (title: string) => screen.findByRole("dialog", { name: words.push.label(title) });
@@ -129,15 +146,17 @@ test("it lists the open Reminders, the due ones oldest first in the overdue and 
   const box = await region();
 
   await waitFor(() => expect(rowTitles(box)).toEqual(["Update CV", "Weekly review", "Pay rent", "Send thank-you notes", "Renew the domain", "Practice system design"]));
-  const links = within(box).getAllByRole("link").filter((link) => link.closest("li"));
+  const links = within(box)
+    .getAllByRole("link")
+    .filter((link) => link.closest("li"));
   expect(links.map((link) => link.getAttribute("href"))).toEqual([1, 4, 2, 3, 6, 5].map((n) => `/notes/${testId(n)}`));
   const whens = links.map((link) => link.querySelector("[data-tone]") as HTMLElement);
   expect(whens.map((when) => when.getAttribute("data-tone"))).toEqual(["overdue", "overdue", "overdue", "due", "ahead", "ahead"]);
   expect(whens.slice(0, 4).map((when) => when.textContent)).toEqual([due.overdue(2), due.overdue(1), due.overdue(1), due.dueToday]);
   expect(whens[4]?.textContent).toBe(new Date(midnight(2)).toLocaleDateString(undefined, { weekday: "long" }));
   expect(whens[5]?.textContent).toBe(new Date(localInstant("2026-12-04", 9, 0)).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }));
-  expect(within(links[1] as HTMLElement).getByText(notes.repeats("weekly"))).toBeDefined();
-  expect(links[0]?.textContent).not.toContain("Repeats");
+  expect(within(links[1] as HTMLElement).getByText(notes.rule.every(1, notes.rule.units.weekly), { exact: false })).toBeDefined();
+  expect(links[0]?.textContent).not.toContain(notes.rule.every(1, notes.rule.units.weekly));
   expect(box.textContent).not.toContain(copy.dashboard.more(6, 6));
 });
 
@@ -197,7 +216,9 @@ test("each row has Done and Push after its link, so Tab reaches the link and the
   const box = await region();
   await within(box).findByText("Update CV");
 
-  const row = within(box).getByRole("link", { name: /Update CV/ }).closest("li") as HTMLElement;
+  const row = within(box)
+    .getByRole("link", { name: /Update CV/ })
+    .closest("li") as HTMLElement;
   expect([...row.querySelectorAll("a, button, [tabindex]")]).toEqual([within(row).getByRole("link"), doneButton(box, "Update CV"), pushButton(box, "Update CV")]);
 });
 
@@ -229,7 +250,7 @@ test("Done writes Done and its toast offers Undo, which undoes that change", asy
 
   await waitFor(() => expect(rowTitles(box)).toEqual(["Update CV", "Send thank-you notes"]));
   expect(noteWrites()).toEqual([{ method: "PATCH", url: `/api/entities/notes/${testId(2)}`, body: { state: "done" } }]);
-  const toast = (await screen.findByText(notes.markDone.done("Pay rent"))).closest("li") as HTMLElement;
+  const toast = (await screen.findByText(changeToast({ kind: "done", thing: copy.terms.reminder }) as string)).closest("li") as HTMLElement;
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(api.fetch).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/changes\/.+\/undo$/), expect.objectContaining({ method: "POST" })));
 });
@@ -245,9 +266,9 @@ test("Done on a repeating Reminder moves it to its next date, and the row moves 
   fireEvent.click(doneButton(box, "Weekly review"));
 
   await waitFor(() => expect(rowTitles(box)).toEqual(["Update CV", "Renew the domain", "Weekly review"]));
-  const next = nextReminder({ at: midnight(-1), timed: false, repeat: "weekly", days: [], anchor: null }, dayOf(now), browserTimeZone());
+  const next = nextReminder({ at: midnight(-1), timed: false, repeat: "weekly", days: [], anchor: null }, dayOf(now), browserTimeZone(), "monday");
   expect(noteWrites()).toEqual([{ method: "PATCH", url: `/api/entities/notes/${testId(1)}`, body: { reminder: next, state: "open" } }]);
-  expect(await screen.findByText(notes.markDone.done("Weekly review"))).toBeDefined();
+  expect(await screen.findByText(changeToast({ kind: "done", thing: copy.terms.reminder }) as string)).toBeDefined();
   expect(document.activeElement).toBe(doneButton(box, "Weekly review"));
 });
 
@@ -264,8 +285,10 @@ test("Push opens the day menu, and a day moves the Reminder there in one write, 
 
   await waitFor(() => expect(rowTitles(box)).toEqual(["Pay rent", "Update CV", "Renew the domain"]));
   await waitFor(() => expect(document.activeElement).toBe(pushButton(box, "Update CV")));
-  expect(noteWrites()).toEqual([{ method: "PATCH", url: `/api/entities/notes/${testId(1)}`, body: { reminder: { at: localInstant("2026-11-28", 15, 45).toISOString(), timed: true, repeat: "never", days: [], anchor: null } } }]);
-  const toast = (await screen.findByText(new RegExp(`^${copy.terms.reminder.title.one} “Update CV” pushed to`))).closest("li") as HTMLElement;
+  expect(noteWrites()).toEqual([
+    { method: "PATCH", url: `/api/entities/notes/${testId(1)}`, body: { reminder: { at: localInstant("2026-11-28", 15, 45).toISOString(), timed: true, repeat: "never", days: [], anchor: null } } },
+  ]);
+  const toast = (await screen.findByText(changeToast({ kind: "pushed", thing: copy.terms.reminder }) as string)).closest("li") as HTMLElement;
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(api.fetch).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/changes\/.+\/undo$/), expect.objectContaining({ method: "POST" })));
 });
@@ -279,7 +302,11 @@ test("Push on a Reminder ahead offers only days after its own, so it never lands
   fireEvent.click(pushButton(box, "Practice system design"));
   const menu = await dayMenu("Practice system design");
   const days = copy.dashboard.days;
-  expect(within(menu).getAllByRole("option").map((option) => option.textContent)).toEqual([
+  expect(
+    within(menu)
+      .getAllByRole("option")
+      .map((option) => option.textContent),
+  ).toEqual([
     `${days.dayLater}${formatDayDate(localInstant("2026-12-07").toISOString())}`,
     `${days.daysLater(3)}${formatDayDate(localInstant("2026-12-09").toISOString())}`,
     `${days.weekLater}${formatDayDate(localInstant("2026-12-13").toISOString())}`,
@@ -289,7 +316,11 @@ test("Push on a Reminder ahead offers only days after its own, so it never lands
   expect((within(menu).getByLabelText(days.day) as HTMLInputElement).value).toBe("2026-12-07");
   fireEvent.click(within(menu).getByRole("button", { name: words.push.submit }));
 
-  await waitFor(() => expect(noteWrites()).toEqual([{ method: "PATCH", url: `/api/entities/notes/${testId(1)}`, body: { reminder: { at: localInstant("2026-12-07", 9, 3).toISOString(), timed: true, repeat: "never", days: [], anchor: null } } }]));
+  await waitFor(() =>
+    expect(noteWrites()).toEqual([
+      { method: "PATCH", url: `/api/entities/notes/${testId(1)}`, body: { reminder: { at: localInstant("2026-12-07", 9, 3).toISOString(), timed: true, repeat: "never", days: [], anchor: null } } },
+    ]),
+  );
 });
 
 test("Choose Day takes the day entered, and a day already come keeps the row", async () => {
@@ -337,7 +368,7 @@ test("after Undo brings a row back with focus on its Done, the toasts closing mo
       if (!/^\/api\/changes\/.+\/undo$/.test(url)) return served(url, init);
       undone = true;
       api.records.notes = (api.records.notes ?? []).map((record) => (record.id === testId(2) ? { ...record, values: { ...record.values, state: "open" } } : record));
-      return Response.json({ undone: { id: "change-1", label: notes.markDone.done("Pay rent") } });
+      return Response.json({ undone: { id: "change-1", label: changeToast({ kind: "done", thing: copy.terms.reminder }) as string } });
     }),
   );
   const box = await region();
@@ -346,7 +377,7 @@ test("after Undo brings a row back with focus on its Done, the toasts closing mo
   act(() => doneButton(box, "Pay rent").focus());
   fireEvent.click(doneButton(box, "Pay rent"));
   await waitFor(() => expect(document.activeElement).toBe(doneButton(box, "Send thank-you notes")));
-  const toast = (await screen.findByText(notes.markDone.done("Pay rent"))).closest("li") as HTMLElement;
+  const toast = (await screen.findByText(changeToast({ kind: "done", thing: copy.terms.reminder }) as string)).closest("li") as HTMLElement;
   const undo = within(toast).getByRole("button", { name: copy.common.undo });
   act(() => undo.focus());
   fireEvent.click(undo);

@@ -1,37 +1,43 @@
 import { copy } from "@nextrole/shared";
 import { Link, useLocation } from "@tanstack/react-router";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Separator } from "@/components/ui/separator";
+import { MenuOpener } from "../commands/MenuOpener";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
-import { currentItem, isCurrent, type Nav, type NavItem, navLink, phoneNav } from "./nav";
+import { watchKeyboard } from "./keyboard";
+import { currentItem, type Nav, type NavItem, navItems, navLink, phoneNav } from "./nav";
 
 const tabClasses =
-  "group flex h-tab-bar min-w-0 flex-1 flex-col items-center justify-center gap-tab-gap rounded-tab text-tab text-muted-foreground outline-none aria-[current=page]:text-foreground aria-[expanded=true]:text-foreground [&_svg]:size-tab-icon";
+  "flex h-tab-bar min-w-0 flex-1 flex-col items-center justify-center gap-tab-gap rounded-tab text-tab text-muted-foreground outline-none transition-colors aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-foreground aria-[expanded=true]:bg-sidebar-accent aria-[expanded=true]:text-foreground [&_svg]:size-tab-icon";
 
 export function PhoneNav({ nav }: { nav: Nav }) {
   const { pathname } = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
   const { tabs, more } = phoneNav(nav);
-  const currentInSheet = currentItem(more.flat(), pathname);
+  const current = currentItem(navItems(nav), pathname);
+  const currentInSheet = current && more.flat().includes(current) ? current : undefined;
   const close = () => setMoreOpen(false);
+  useEffect(() => watchKeyboard(window, document.documentElement), []);
+  const half = Math.floor((tabs.length + 1) / 2);
+  const tab = (item: NavItem) => (
+    <Link key={item.path} {...navLink(item, pathname)} aria-current={item === current ? "page" : undefined} className={tabClasses}>
+      <TabLabel icon={item.icon} label={item.label} />
+    </Link>
+  );
 
   return (
     <>
-      <nav aria-label={copy.app.nav.main} data-slot="tab-bar" data-tab-bar="" className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-sidebar pr-tab-bar-right pl-tab-bar-left pt-tab-bar-y pb-tab-bar-bottom">
-        {tabs.map((item) => (
-          <Link key={item.path} {...navLink(item, pathname)} aria-current={isCurrent(item, pathname) ? "page" : undefined} className={tabClasses}>
-            <TabLabel icon={item.icon} label={item.label} />
-          </Link>
-        ))}
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          aria-expanded={moreOpen}
-          aria-current={currentInSheet ? "page" : undefined}
-          className={tabClasses}
-          onClick={() => setMoreOpen(true)}
-        >
+      <nav
+        aria-label={copy.app.nav.main}
+        data-slot="tab-bar"
+        data-tab-bar=""
+        className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-sidebar pr-tab-bar-right pl-tab-bar-left pt-tab-bar-y pb-tab-bar-bottom"
+      >
+        {tabs.slice(0, half).map(tab)}
+        <MenuOpener look="tab" className={tabClasses} />
+        {tabs.slice(half).map(tab)}
+        <button type="button" aria-haspopup="dialog" aria-expanded={moreOpen} aria-current={currentInSheet ? "page" : undefined} className={tabClasses} onClick={() => setMoreOpen(true)}>
           <TabLabel icon={EllipsisIcon} label={copy.app.nav.more} />
         </button>
       </nav>
@@ -49,7 +55,7 @@ export function PhoneNav({ nav }: { nav: Nav }) {
 function TabLabel({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
   return (
     <>
-      <span className="rounded-full px-tab-pill-x py-tab-pill-y group-aria-[current=page]:bg-sidebar-accent group-aria-[expanded=true]:bg-sidebar-accent">
+      <span className="py-tab-pill-y">
         <Icon aria-hidden />
       </span>
       <span className="max-w-full truncate">{label}</span>

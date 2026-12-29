@@ -14,7 +14,8 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0
 const [employer, agency, staffing, health, fin] = [1, 2, 3, 11, 12].map(uuid) as [string, string, string, string, string];
 
 const definitions: CustomFieldDefinition[] = [
-  { id: "sectors", entityType: "organizations", label: "Sectors", position: 0, showInTable: false, showOnCards: false, kind: "list", list: "sectors", several: true },
+  { id: "founded", entityType: "organizations", label: "Founded", position: 1, showInTable: false, showOnCards: false, showOnCalendar: false, kind: "date", time: false },
+  { id: "sectors", entityType: "organizations", label: "Sectors", position: 0, showInTable: false, showOnCards: false, showOnCalendar: false, kind: "list", list: "sectors", several: true },
 ];
 const fields = listFieldsOf(resolveEntityType(organizationType, definitions));
 
@@ -41,7 +42,8 @@ const records = [
 ];
 
 const state = (patch: Partial<ListState>): ListState => ({ ...defaultListState(organizationType), ...patch });
-const cut = (patch: Partial<ListState>, show: number) => cutListResult(applyListState(records, state(patch), fields, context, "2024-02-01"), state(patch), show);
+const today = "2024-02-01";
+const cut = (patch: Partial<ListState>, show: number) => cutListResult(applyListState(records, state(patch), fields, context, today), { state: state(patch), fields, context, today }, show);
 const named = (rows: readonly EntityRecord[]) => rows.map((row) => row.values.name);
 const summary = (patch: Partial<ListState>, show: number) => {
   const { groups, ...counts } = cut(patch, show);
@@ -104,4 +106,19 @@ test("a board column the view hides keeps its count and sends no cards", () => {
 
 test("nothing matched is no band at all on a table", () => {
   expect(summary({ filters: [{ field: "kind", type: "options", ids: [staffing] }] }, 5)).toEqual({ matched: 0, total: 6, groups: [] });
+});
+
+test("a calendar starts at today, then the days after, then the most recent past, and undated last", () => {
+  const dated = [
+    record("Old", { founded: "2024-01-01" }),
+    record("Recent", { founded: "2024-01-31" }),
+    record("None"),
+    record("Later", { founded: "2024-03-01" }),
+    record("Today", { founded: today }),
+  ];
+  const calendar = state({ viewType: "calendar", calendarField: "founded" });
+  const parts = { state: calendar, fields, context, today };
+  const rowsOf = (show: number) => named(cutListResult(applyListState(dated, calendar, fields, context, today), parts, show).groups[0]?.rows ?? []);
+  expect(rowsOf(5)).toEqual(["Today", "Later", "Recent", "Old", "None"]);
+  expect(rowsOf(3)).toEqual(["Today", "Later", "Recent"]);
 });

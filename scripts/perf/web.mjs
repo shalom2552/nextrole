@@ -1,7 +1,8 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, devices } from "playwright";
+import { chromium } from "playwright";
+import { phone, phoneThrottling, throttle } from "./phone.mjs";
 import { waitForApi } from "./wait.mjs";
 
 const [size, out, only = ""] = process.argv.slice(2);
@@ -12,10 +13,8 @@ const RUNS = Number(process.env.PERF_RUNS || 5);
 const profileName = process.env.PERF_PROFILE || "phone";
 if (!["phone", "desktop"].includes(profileName)) throw new Error(`PERF_PROFILE must be phone or desktop, got ${profileName}`);
 const desktop = profileName === "desktop";
-const profile = desktop
-  ? { viewport: { width: 1440, height: 900 } }
-  : { viewport: { width: 412, height: 915 }, deviceScaleFactor: devices["Pixel 7"].deviceScaleFactor, isMobile: true, hasTouch: true, userAgent: devices["Pixel 7"].userAgent };
-const throttling = desktop || process.env.PERF_THROTTLE === "0" ? null : { cpu: 6, latency: 150, down: (1.6 * 1e6) / 8, up: (750 * 1e3) / 8 };
+const profile = desktop ? { viewport: { width: 1440, height: 900 } } : phone;
+const throttling = desktop || process.env.PERF_THROTTLE === "0" ? null : phoneThrottling;
 
 function instrument() {
   const perf = { longtasks: [], events: [], loafs: [], fetches: [], readyAt: null, flow: null, probe: null };
@@ -25,7 +24,12 @@ function instrument() {
   } catch {}
   try {
     new PerformanceObserver((list) =>
-      perf.events.push(...list.getEntries().filter((e) => e.interactionId).map((e) => ({ name: e.name, start: e.startTime, duration: e.duration, interaction: e.interactionId }))),
+      perf.events.push(
+        ...list
+          .getEntries()
+          .filter((e) => e.interactionId)
+          .map((e) => ({ name: e.name, start: e.startTime, duration: e.duration, interaction: e.interactionId })),
+      ),
     ).observe({ type: "event", durationThreshold: 16, buffered: true });
   } catch {}
   try {
@@ -35,13 +39,17 @@ function instrument() {
           start: e.startTime,
           duration: e.duration,
           blocking: e.blockingDuration,
-          scripts: e.scripts.map((s) => ({ duration: s.duration, invoker: s.invoker, source: `${s.sourceFunctionName || "?"} ${(s.sourceURL || "").replace(location.origin, "")}:${s.sourceCharPosition}` })),
+          scripts: e.scripts.map((s) => ({
+            duration: s.duration,
+            invoker: s.invoker,
+            source: `${s.sourceFunctionName || "?"} ${(s.sourceURL || "").replace(location.origin, "")}:${s.sourceCharPosition}`,
+          })),
         })),
       ),
     ).observe({ type: "long-animation-frame", buffered: true });
   } catch {}
-  const lists = /^\/(applications|contacts|organizations|interactions)$/;
-  const record = /^\/(applications|contacts|organizations|interactions)\/(?!new$)[^/]+$/;
+  const lists = /^\/(applications|contacts|organizations|interactions|tasks)$/;
+  const record = /^\/(applications|contacts|organizations|interactions|tasks)\/(?!new$)[^/]+$/;
   perf.ready = () => {
     const main = document.querySelector("main");
     if (!main) return false;
@@ -49,6 +57,8 @@ function instrument() {
     const path = location.pathname;
     if (path === "/pipeline" || (lists.test(path) && main.querySelector("[data-slot=kanban]"))) return !!main.querySelector("[data-slot=kanban-card], [data-slot=kanban-column]");
     if (lists.test(path)) return !!main.querySelector("[data-slot=stacked-row], [data-slot=table-frame] tbody tr");
+    if (path === "/calendar" && new URLSearchParams(location.search).get("view") === "month") return !!main.querySelector("[data-slot=calendar]:not([aria-busy=true]) [data-slot=calendar-month-cell]");
+    if (path === "/planner") return !!main.querySelector("[data-slot=calendar]:not([aria-busy=true]) [data-slot=calendar-day]");
     if (path === "/notes") return !!main.querySelector("[data-note-card]");
     if (/^\/fields\/[^/]+\/[^/]+$/.test(path)) return !!document.querySelector("[role=dialog], [data-slot=side-panel]");
     if (/^\/notes\/(?!new$)[^/]+$/.test(path)) return !!main.querySelector("[data-slot=record-header]") && !!main.querySelector(".ProseMirror");
@@ -160,7 +170,12 @@ function instrument() {
       loafCount: loafs.length,
       loafBlockingMs: loafs.reduce((total, l) => total + l.blocking, 0),
       loafWorstMs: worst?.duration ?? 0,
-      worstScript: worst?.scripts.toSorted((a, b) => b.duration - a.duration).slice(0, 2).map((s) => `${Math.round(s.duration)} ms ${s.invoker} ${s.source}`).join("; ") ?? null,
+      worstScript:
+        worst?.scripts
+          .toSorted((a, b) => b.duration - a.duration)
+          .slice(0, 2)
+          .map((s) => `${Math.round(s.duration)} ms ${s.invoker} ${s.source}`)
+          .join("; ") ?? null,
       longTaskMs: perf.longtasks.filter(inWindow).reduce((total, t) => total + t.duration, 0),
       apiCalls: perf.fetches.filter((f) => f.start >= probe.from && f.url.includes("/api/")).length,
     };
@@ -216,10 +231,7 @@ async function open({ probes = false } = {}) {
 async function watchNetwork(context, page) {
   const cdp = await context.newCDPSession(page);
   await cdp.send("Network.enable");
-  if (throttling) {
-    await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: throttling.latency, downloadThroughput: throttling.down, uploadThroughput: throttling.up });
-    await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttling.cpu });
-  }
+  if (throttling) await throttle(cdp, throttling);
   const net = { cdp, requests: [], inflight: new Map(), lastActivity: Date.now() };
   cdp.on("Network.requestWillBeSent", (e) => {
     if (e.request.url.startsWith("data:")) return;
@@ -265,7 +277,10 @@ async function watchNetwork(context, page) {
       fromCache: net.requests.filter((r) => r.from === "disk").length,
       notModified: net.requests.filter((r) => r.status === 304).length,
       api: api.map((r) => `${r.method} ${new URL(r.url).pathname}${new URL(r.url).search}`),
-      largest: wire.toSorted((a, b) => b.bytes - a.bytes).slice(0, 5).map((r) => `${Math.round(r.bytes / 1024)} KiB ${new URL(r.url).pathname}`),
+      largest: wire
+        .toSorted((a, b) => b.bytes - a.bytes)
+        .slice(0, 5)
+        .map((r) => `${Math.round(r.bytes / 1024)} KiB ${new URL(r.url).pathname}`),
     };
   };
   return net;
@@ -302,7 +317,23 @@ async function loadScreen(session, path) {
 function summarize(all) {
   const samples = all.filter((s) => !s.failed);
   const failed = all.filter((s) => s.failed);
-  const keys = ["readyMs", "longTaskMs", "blockingMs", "requests", "overWire", "bytes", "statements", "notModified", "fromServiceWorker", "fromCache", "domNodes", "ms", "settledMs", "inpMs", "apiCalls"];
+  const keys = [
+    "readyMs",
+    "longTaskMs",
+    "blockingMs",
+    "requests",
+    "overWire",
+    "bytes",
+    "statements",
+    "notModified",
+    "fromServiceWorker",
+    "fromCache",
+    "domNodes",
+    "ms",
+    "settledMs",
+    "inpMs",
+    "apiCalls",
+  ];
   const result = { n: samples.length };
   if (failed.length) Object.assign(result, { failed: failed.length, failedAfterMs: Math.max(...failed.map((s) => s.failedAfterMs)), failure: failed[0].failed });
   for (const key of keys) if (samples.some((s) => typeof s[key] === "number")) result[key] = round(median(samples.map((s) => s[key])));
@@ -359,12 +390,27 @@ async function screens() {
   const { bigOrg, app, contact, busyContact } = await picks();
   const listId = (await getJson("/api/option-lists"))[0]?.id;
   const field = (await getJson("/api/custom-fields"))[0];
+  const task = (await getJson("/api/entities/tasks"))[0];
   const stickyNote = (await getJson("/api/dashboard")).widgets.find((widget) => widget.kind === "stickyNote")?.options.note;
   const settingsSections = [...readFileSync("/app/apps/web/src/settings/layout.ts", "utf8").matchAll(/id: "([a-z-]+)"/g)].map((m) => `/settings/${m[1]}`);
-  const fieldsSections = ["/fields/organizations", "/fields/contacts", "/fields/applications", "/fields/interactions", "/fields/notes", "/fields/stages", "/fields/lists", "/fields/colors", "/fields/built-in"];
+  const fieldsSections = [
+    "/fields/organizations",
+    "/fields/contacts",
+    "/fields/applications",
+    "/fields/interactions",
+    "/fields/notes",
+    "/fields/stages",
+    "/fields/lists",
+    "/fields/colors",
+    "/fields/built-in",
+  ];
   return [
     { path: "/", label: "/ (startup, Dashboard)" },
     { path: "/calendar" },
+    { path: "/calendar?view=day" },
+    { path: "/calendar?view=week" },
+    { path: "/calendar?view=month" },
+    { path: "/planner" },
     { path: "/pipeline" },
     { path: "/organizations" },
     { path: `/organizations/${bigOrg}`, label: "/organizations/:id (most applications)" },
@@ -379,6 +425,9 @@ async function screens() {
     { path: "/applications?type=kanban" },
     { path: `/applications/${app.id}`, label: "/applications/:id" },
     { path: "/applications/new" },
+    { path: "/tasks" },
+    ...(task ? [{ path: `/tasks/${task.id}`, label: "/tasks/:id" }] : []),
+    { path: "/tasks/new" },
     { path: "/notes" },
     { path: "/notes?show=notes" },
     { path: "/notes?show=reminders" },
@@ -391,7 +440,17 @@ async function screens() {
   ];
 }
 
-const results = { measure: "web", size, profile: desktop ? "desktop 1440x900, no throttling" : throttling ? "phone 412x915, CPU 6x, Slow 4G" : "phone 412x915, no throttling", base: BASE, runs: RUNS, screens: [], flows: [], probes: [], errors: [] };
+const results = {
+  measure: "web",
+  size,
+  profile: desktop ? "desktop 1440x900, no throttling" : throttling ? "phone 412x915, CPU 6x, Slow 4G" : "phone 412x915, no throttling",
+  base: BASE,
+  runs: RUNS,
+  screens: [],
+  flows: [],
+  probes: [],
+  errors: [],
+};
 const load = () => readFileSync("/proc/loadavg", "utf8").trim();
 results.loadAtStart = load();
 const mode = (await (await fetch(`${BASE}/`)).text()).includes("/@vite/client") ? "dev" : "prod";
@@ -528,7 +587,9 @@ async function flow(session, name, { setup, act, done, watch, runs = RUNS, settl
   const firstDone = samples.find((s) => !s.failed);
   const entry = { flow: name, ...summarize(samples), first: firstDone ? round(firstDone.ms) : null, load: load() };
   results.flows.push(entry);
-  console.log(`${name.padEnd(52)} ${String(entry.ms ?? (entry.failed ? "fail" : "-")).padStart(6)} ms (first ${String(entry.first).padStart(5)})  settled ${String(entry.settledMs).padStart(6)} ms  INP ${String(entry.inpMs).padStart(4)} ms  api ${entry.apiCalls}`);
+  console.log(
+    `${name.padEnd(52)} ${String(entry.ms ?? (entry.failed ? "fail" : "-")).padStart(6)} ms (first ${String(entry.first).padStart(5)})  settled ${String(entry.settledMs).padStart(6)} ms  INP ${String(entry.inpMs).padStart(4)} ms  api ${entry.apiCalls}`,
+  );
   writeFileSync(out, JSON.stringify(results, null, 2));
 }
 
@@ -536,6 +597,31 @@ async function goto(session, path) {
   await session.page.goto(BASE + path, { waitUntil: "commit" });
   await session.page.waitForFunction(() => window.__perf?.readyAt > 0, null, { timeout: readyLimit, polling: 100 });
   await session.net.idle(500);
+}
+
+const displayButton = (page) => page.getByRole("button", { name: /^Display\b/ });
+
+const displayBoxes = { sort: /^Sort\b/, group: /^(Group\b|No Grouping$)/ };
+const displayBox = (page, row) => page.locator("[role=dialog] button, [data-slot=side-menu] [role=menuitem]").and(page.getByLabel(displayBoxes[row]));
+const displayChoice = (page, name) => page.getByRole("option", { name, exact: true }).or(page.getByRole("menuitemradio", { name, exact: true }));
+
+const unpicked = { sort: "Relevance", group: "No Grouping" };
+
+async function display(session, path, row, option) {
+  const { page, net } = session;
+  const opener = displayBox(page, row);
+  await goto(session, path);
+  await displayButton(page).click();
+  if ((await opener.textContent()).endsWith(option)) {
+    await opener.click();
+    await displayChoice(page, unpicked[row]).click();
+    await net.idle(500, 30000);
+    await goto(session, path);
+    await displayButton(page).click();
+  }
+  await opener.click();
+  await displayChoice(page, option).waitFor();
+  await page.waitForTimeout(400);
 }
 
 if (flowsWanted) {
@@ -684,23 +770,16 @@ if (flowsWanted) {
     watch: "[role=dialog]",
     settle: true,
   });
-  const display = async (trigger, option, path = "/contacts") => {
-    await goto(session, path);
-    await tap(page.getByRole("button", { name: "Display", exact: true }));
-    await tap(page.locator(`[data-sub-view-row=${trigger}]`));
-    await page.getByRole("option", { name: option, exact: true }).waitFor();
-    await page.waitForTimeout(400);
-  };
   await flow(session, "sort (Contacts by Email)", {
-    setup: () => display("sort", "Email"),
-    act: () => tap(page.getByRole("option", { name: "Email", exact: true })),
+    setup: () => display(session, "/contacts", "sort", "Email"),
+    act: () => tap(displayChoice(page, "Email")),
     done: settled,
     watch: "[data-slot=table-frame]",
     settle: true,
   });
   await flow(session, "group (Contacts by Kind)", {
-    setup: () => display("group", "Kind"),
-    act: () => tap(page.getByRole("option", { name: "Kind", exact: true })),
+    setup: () => display(session, "/contacts", "group", "Kind"),
+    act: () => tap(displayChoice(page, "Kind")),
     done: settled,
     watch: "[data-slot=table-frame]",
     settle: true,
@@ -719,8 +798,8 @@ if (flowsWanted) {
     settle: true,
   });
   await flow(session, "group (Interactions by Contacts)", {
-    setup: () => display("group", "Contacts", "/interactions"),
-    act: () => tap(page.getByRole("option", { name: "Contacts", exact: true })),
+    setup: () => display(session, "/interactions", "group", "Contacts"),
+    act: () => tap(displayChoice(page, "Contacts")),
     done: settled,
     watch: "[data-slot=table-frame]",
     settle: true,
@@ -739,8 +818,8 @@ if (flowsWanted) {
     settle: true,
   });
   await flow(session, "group (Applications by Organization)", {
-    setup: () => display("group", "Organization", "/applications"),
-    act: () => tap(page.getByRole("option", { name: "Organization", exact: true })),
+    setup: () => display(session, "/applications", "group", "Organization"),
+    act: () => tap(displayChoice(page, "Organization")),
     done: settled,
     watch: "[data-slot=table-frame]",
     settle: true,
@@ -806,10 +885,62 @@ if (flowsWanted) {
     act: () => tap(page.locator("main a[href='/fields/applications']").first()),
     done: readyAt("/fields/applications"),
   });
+  const now = Date.now();
+  const block = (await getJson("/api/entities/blocks")).sort((a, b) => Math.abs(Date.parse(a.values.start.at) - now) - Math.abs(Date.parse(b.values.start.at) - now))[0];
+  if (block) await visit(`/calendar?day=${block.values.start.at.slice(0, 10)}&block=${block.id}`);
+  await flow(session, "calendar: move a Block (start time, Enter)", {
+    setup: () =>
+      page.locator("input[name=blocks-start]").evaluate((input) => {
+        const clock = input.value === "07:00" ? "07:30" : "07:00";
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, clock);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.focus();
+      }),
+    act: () => page.keyboard.press("Enter"),
+    done: answered("PATCH", "/api/entities/blocks/"),
+  });
+  const series = (await getJson("/api/entities/blocks")).find((each) => each.values.series === null && each.values.start.repeat === "weekly");
+  if (series) {
+    const first = Date.parse(series.values.start.at);
+    const weeks = Math.max(3, Math.ceil((now - first) / (7 * 86_400_000)));
+    const on = new Date(first + weeks * 7 * 86_400_000).toISOString().slice(0, 10);
+    await visit(`/calendar?day=${on}&block=${series.id}&on=${on}`);
+    await flow(session, "calendar: move one day of a repeating Block (start time, Enter)", {
+      setup: () =>
+        page.locator("input[name=blocks-start]").evaluate((input) => {
+          const clock = input.value === "07:00" ? "07:30" : "07:00";
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, clock);
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          input.focus();
+        }),
+      act: () => page.keyboard.press("Enter"),
+      done: answered("PATCH", "/days/"),
+    });
+  }
   await session.close();
 }
 
-const probeKeys = ["scrolledPx", "frameMedian", "frameP95", "frameWorst", "over16", "over50", "frames", "keyMedian", "keyP95", "keyWorst", "keys", "inpMs", "answerMs", "loafCount", "loafBlockingMs", "loafWorstMs", "longTaskMs", "apiCalls", "windowMs"];
+const probeKeys = [
+  "scrolledPx",
+  "frameMedian",
+  "frameP95",
+  "frameWorst",
+  "over16",
+  "over50",
+  "frames",
+  "keyMedian",
+  "keyP95",
+  "keyWorst",
+  "keys",
+  "inpMs",
+  "answerMs",
+  "loafCount",
+  "loafBlockingMs",
+  "loafWorstMs",
+  "longTaskMs",
+  "apiCalls",
+  "windowMs",
+];
 
 function summarizeProbe(all) {
   const samples = all.filter((s) => !s.failed);
@@ -896,17 +1027,20 @@ if (probesWanted) {
         }),
     );
   const scroll = async (selector, distance, wholePage = false) => {
-    const target = await page.evaluate(([selector, wholePage]) => {
-      const root = document.querySelector(selector);
-      if (!root) throw new Error(`nothing matches ${selector}`);
-      const room = (el) => el.scrollHeight - el.clientHeight - el.scrollTop;
-      const scrolls = (el) => /(auto|scroll)/.test(getComputedStyle(el).overflowY) && room(el) > 10;
-      const el = (!wholePage && [root, ...root.querySelectorAll("*")].filter(scrolls).sort((a, b) => room(b) - room(a))[0]) || document.scrollingElement;
-      window.__perfScroller = el;
-      const box = (el === document.scrollingElement ? root : el).getBoundingClientRect();
-      const [left, right, top, bottom] = [Math.max(box.left, 0), Math.min(box.right, innerWidth), Math.max(box.top, 0), Math.min(box.bottom, innerHeight)];
-      return { x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), top: Math.round(top), bottom: Math.round(bottom), room: room(el), from: el.scrollTop };
-    }, [selector, wholePage]);
+    const target = await page.evaluate(
+      ([selector, wholePage]) => {
+        const root = document.querySelector(selector);
+        if (!root) throw new Error(`nothing matches ${selector}`);
+        const room = (el) => el.scrollHeight - el.clientHeight - el.scrollTop;
+        const scrolls = (el) => /(auto|scroll)/.test(getComputedStyle(el).overflowY) && room(el) > 10;
+        const el = (!wholePage && [root, ...root.querySelectorAll("*")].filter(scrolls).sort((a, b) => room(b) - room(a))[0]) || document.scrollingElement;
+        window.__perfScroller = el;
+        const box = (el === document.scrollingElement ? root : el).getBoundingClientRect();
+        const [left, right, top, bottom] = [Math.max(box.left, 0), Math.min(box.right, innerWidth), Math.max(box.top, 0), Math.min(box.bottom, innerHeight)];
+        return { x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), top: Math.round(top), bottom: Math.round(bottom), room: room(el), from: el.scrollTop };
+      },
+      [selector, wholePage],
+    );
     const wanted = Math.min(distance, target.room);
     if (desktop) {
       await net.cdp.send("Input.synthesizeScrollGesture", { x: target.x, y: target.y, yDistance: -wanted, speed: 1500, gestureSourceType: "mouse" });
@@ -960,11 +1094,11 @@ if (probesWanted) {
   await probe(session, "list: open and close the Display menu (Applications)", {
     setup: () => at("/applications"),
     act: async () => {
-      await tap(page.getByRole("button", { name: "Display", exact: true }));
-      await page.locator("[data-sub-view-row=sort]").waitFor();
+      await tap(displayButton(page));
+      await displayBox(page, "sort").waitFor();
       await calm();
       await page.keyboard.press("Escape");
-      await page.locator("[data-sub-view-row=sort]").waitFor({ state: "hidden" });
+      await displayBox(page, "sort").waitFor({ state: "hidden" });
       await calm();
     },
   });
@@ -980,14 +1114,8 @@ if (probesWanted) {
     answer: "main",
   });
   await probe(session, "list: sort (Applications by Organization)", {
-    setup: async () => {
-      await goto(session, "/applications");
-      await tap(page.getByRole("button", { name: "Display", exact: true }));
-      await tap(page.locator("[data-sub-view-row=sort]"));
-      await page.getByRole("option", { name: "Organization", exact: true }).waitFor();
-      await page.waitForTimeout(400);
-    },
-    act: () => tap(page.getByRole("option", { name: "Organization", exact: true })),
+    setup: () => display(session, "/applications", "sort", "Organization"),
+    act: () => tap(displayChoice(page, "Organization")),
     answer: "main",
   });
   await probe(session, "board: scroll the longest column (Pipeline)", {

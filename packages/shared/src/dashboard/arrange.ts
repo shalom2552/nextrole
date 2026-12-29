@@ -13,9 +13,7 @@ export interface DrawnMain {
   cards: DrawnCard[];
 }
 
-export type DrawnLayout =
-  | { phone: true; cards: DrawnCard[] }
-  | { phone: false; left: DrawnCard[] | null; right: DrawnCard[] | null; main: DrawnMain };
+export type DrawnLayout = { phone: true; cards: DrawnCard[] } | { phone: false; left: DrawnCard[] | null; right: DrawnCard[] | null; main: DrawnMain };
 
 const mainWidgets = (dashboard: Dashboard): Widget[] => dashboard.widgets.filter((widget) => !sideShown(dashboard.sides, widget.home));
 
@@ -76,7 +74,7 @@ function desktop(dashboard: Dashboard, columns: Columns): Extract<DrawnLayout, {
 
 const sideCount = (sides: Sides): number => ({ none: 0, left: 1, right: 1, both: 2 })[sides];
 
-const drawnSides = (dashboard: Dashboard, fit: number): Dashboard => (fit >= 2 && fit - sideCount(dashboard.sides) < 1 ?{ ...dashboard, sides: "left" } : dashboard);
+const drawnSides = (dashboard: Dashboard, fit: number): Dashboard => (fit >= 2 && fit - sideCount(dashboard.sides) < 1 ? { ...dashboard, sides: "left" } : dashboard);
 
 export function drawnLayout(dashboard: Dashboard, fit: number): DrawnLayout {
   if (fit < 2) return { phone: true, cards: columnCards(phoneOrder(dashboard)) };
@@ -214,8 +212,7 @@ export interface DropPlace {
 
 export const samePlace = (a: DropPlace, b: DropPlace): boolean => a.home === b.home && a.column === b.column && a.before === b.before && a.joins === b.joins;
 
-export const zoneAt = (zones: readonly DrawnZone[], at: { home: string; column: number }): DrawnZone | undefined =>
-  zones.find((zone) => zone.home === at.home && zone.column === at.column);
+export const zoneAt = (zones: readonly DrawnZone[], at: { home: string; column: number }): DrawnZone | undefined => zones.find((zone) => zone.home === at.home && zone.column === at.column);
 
 const sameLane = (a: Widget | undefined, b: Widget): boolean => a !== undefined && a.home === b.home && a.stack === b.stack;
 
@@ -249,6 +246,13 @@ export function dropCard(dashboard: Dashboard, id: string, place: DropPlace, fit
   const index = beside === undefined ? dashboard.widgets.indexOf(own) : rest.indexOf(beside) + (beside === next ? 0 : 1);
   const moved = { ...dashboard, widgets: rest.toSpliced(index, 0, placed) };
   const landed = zoneAt(zonesOf(drawnLayout(moved, fit)), place)?.cards.map((card) => card.widget.id) ?? [];
-  if (landed.join() !== others.map((widget) => widget.id).toSpliced(at, 0, id).join()) return null;
+  if (
+    landed.join() !==
+    others
+      .map((widget) => widget.id)
+      .toSpliced(at, 0, id)
+      .join()
+  )
+    return null;
   return sameDashboard(moved, dashboard) ? dashboard : moved;
 }

@@ -22,7 +22,7 @@ const optionsContext: ListContext = {
 };
 
 function customFields(entityType: (typeof entityTypes)[number]["slug"]): CustomFieldDefinition[] {
-  const base = { entityType, position: 0, showInTable: true, showOnCards: false };
+  const base = { entityType, position: 0, showInTable: true, showOnCards: false, showOnCalendar: false };
   return customFieldKinds.flatMap((kind, index): CustomFieldDefinition[] => {
     const field = { ...base, id: uuid(index * 2 + 1), label: `Custom ${kind}` };
     const other = { ...base, id: uuid(index * 2 + 2), label: `Custom ${kind} 2` };
@@ -63,13 +63,23 @@ const sampleValues: Record<string, [unknown, unknown]> = {
   singleOption: [uuid(901), uuid(902)],
   multiOption: [[uuid(901)], [uuid(902), uuid(901)]],
   relation: [uuid(801), uuid(802)],
-  salary: [{ amount: 1, period: "year" }, { amount: 1, period: "month" }],
+  recordLinks: [
+    [{ type: "contacts", id: uuid(801) }],
+    [
+      { type: "contacts", id: uuid(802) },
+      { type: "contacts", id: uuid(801) },
+    ],
+  ],
+  salary: [
+    { amount: 1, period: "year" },
+    { amount: 1, period: "month" },
+  ],
   followUp: [
-    { at: "2024-01-01T12:00:00.000Z", timed: false, note: null },
+    { at: "2024-01-01T00:00:00.000Z", timed: false, note: null },
     { at: "2024-01-02T12:00:00.000Z", timed: true, note: "b" },
   ],
   reminder: [
-    { at: "2024-01-01T12:00:00.000Z", timed: false, repeat: "never", days: [], anchor: null },
+    { at: "2024-01-01T00:00:00.000Z", timed: false, repeat: "never", days: [], anchor: null },
     { at: "2024-01-02T12:00:00.000Z", timed: true, repeat: "weekly", days: [0, 3], anchor: null },
   ],
   fixedOption: ["", ""],
@@ -133,7 +143,12 @@ describe.each(entityTypes)("$slug", (entityType) => {
       for (const direction of ["asc", "desc"] as const) {
         const result = applyListState(records, { ...state, sort: { field: field.key, direction } }, fields, context, today);
         expect(result.records, field.key).toHaveLength(3);
-        expect(result.records.at(-1)?.id, `${field.key} ${direction}: empty last`).toBe(uuid(702));
+        const afloat = result.records.filter((record) => !field.sinks?.(record));
+        expect(afloat.at(-1)?.id, `${field.key} ${direction}: empty last`).toBe(uuid(702));
+        expect(
+          result.records.slice(afloat.length).every((record) => field.sinks?.(record)),
+          `${field.key} ${direction}: done last`,
+        ).toBe(true);
       }
     }
   });
@@ -144,8 +159,14 @@ describe.each(entityTypes)("$slug", (entityType) => {
     for (const field of filterable) {
       const filters = [sampleFilter[field.filter](field.key)];
       const result = applyListState(records, { ...defaultListState(type), filters }, fields, context, today);
-      expect(result.records.map((found) => found.id), field.key).toContain(uuid(700));
-      expect(result.records.map((found) => found.id), field.key).not.toContain(uuid(702));
+      expect(
+        result.records.map((found) => found.id),
+        field.key,
+      ).toContain(uuid(700));
+      expect(
+        result.records.map((found) => found.id),
+        field.key,
+      ).not.toContain(uuid(702));
     }
   });
 
@@ -161,7 +182,10 @@ describe.each(entityTypes)("$slug", (entityType) => {
       expect(new Set(groups.flatMap((group) => group.rows.map((row) => row.id))), field.key).toEqual(new Set(records.map((record) => record.id)));
       expect(shown, field.key).toHaveLength(3);
       expect(groups.at(-1)?.key, field.key).toBeNull();
-      expect(groups.at(-1)?.rows.map((row) => row.id), field.key).toContain(uuid(702));
+      expect(
+        groups.at(-1)?.rows.map((row) => row.id),
+        field.key,
+      ).toContain(uuid(702));
     }
   });
 });

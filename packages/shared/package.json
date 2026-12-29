@@ -4,6 +4,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./copy": "./src/copy/index.ts",
+    "./markdown": "./src/rich-text/markdown.ts",
+    "./parse": "./src/parse.ts",
     "./name-match-fixtures": "./src/name-match-fixtures.ts"
   },
   "scripts": {
@@ -18,7 +21,9 @@
   "dependencies": {
     "@tiptap/core": "^3.33.1",
     "@tiptap/extension-link": "^3.33.1",
+    "@tiptap/extension-list": "^3.33.1",
     "@tiptap/extension-mention": "^3.33.1",
+    "@tiptap/markdown": "^3.33.1",
     "@tiptap/pm": "^3.33.1",
     "@tiptap/starter-kit": "^3.33.1"
   }

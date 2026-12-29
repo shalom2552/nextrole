@@ -1,13 +1,17 @@
 import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "../entity-types.js";
 import { copy } from "../copy/index.js";
+import { calendarDate, isCalendarDay } from "../days.js";
 import { fixedListOf, fixedValueOf, repeats } from "../fixed-lists.js";
 import { isUuid } from "../ids.js";
 import { cleanText, fail, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
 import { parseRichText } from "../rich-text/rich-text.js";
 import type { DayTime } from "./day-time.js";
 import type { FollowUp } from "./follow-up.js";
-import { isMonthDay, isRepeat, isWeekday, type Reminder, reminderOf } from "./reminder.js";
+import { endsInTime, everyMax, isEvery, isMonthDay, isRepeat, isWeekday, type Reminder, reminderOf } from "./reminder.js";
+import { isRecordLink, readRecordLinks } from "./record-links.js";
 import { parseSalary } from "./salary.js";
+
+export { datePattern, isCalendarDay } from "../days.js";
 
 export const emptyValues: readonly unknown[] = [null, "", false, []];
 
@@ -15,7 +19,9 @@ export function isEmptyValue(value: unknown): boolean {
   return value === undefined || emptyValues.some((empty) => (Array.isArray(empty) ? Array.isArray(value) && value.length === 0 : value === empty));
 }
 
-export const idsOf = (value: unknown): string[] => (isEmptyValue(value) ? [] : Array.isArray(value) ? value : [value]).filter((id) => typeof id === "string");
+const idOf = (held: unknown) => (isRecord(held) ? held.id : held);
+
+export const idsOf = (value: unknown): string[] => (isEmptyValue(value) ? [] : Array.isArray(value) ? value : [value]).map(idOf).filter((id) => typeof id === "string");
 
 export const fieldTextLimits = { text: 500, longText: 20000, richText: 50000, url: 2000, email: 254, phone: 40 } as const;
 
@@ -31,13 +37,7 @@ export function parseString(label: string, input: unknown, max: number): ParseRe
   return ok(value);
 }
 
-function parseChecked(
-  field: FieldDefinition,
-  input: unknown,
-  max: number,
-  check: (value: string) => string | null,
-  message: (label: string) => string,
-): ParseResult<string | null> {
+function parseChecked(field: FieldDefinition, input: unknown, max: number, check: (value: string) => string | null, message: (label: string) => string): ParseResult<string | null> {
   const parsed = parseString(field.label, input, max);
   if (!parsed.ok || parsed.value === null) return parsed;
   const value = check(parsed.value);
@@ -57,18 +57,7 @@ export function webAddress(value: string): string | null {
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phonePattern = /^\+?[\d\s().-]+$/;
-export const datePattern = /^(\d{4})-(\d{2})-(\d{2})$/;
 const dateTimePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
-
-function calendarDate(value: string): string | null {
-  const match = datePattern.exec(value);
-  if (!match) return null;
-  const [, year, month, day] = match.map(Number) as [number, number, number, number];
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? value : null;
-}
-
-export const isCalendarDay = (value: unknown): value is string => typeof value === "string" && calendarDate(value) !== null;
 
 function instant(value: string): string | null {
   const time = Date.parse(value);
@@ -76,7 +65,7 @@ function instant(value: string): string | null {
 }
 
 const followUpKeys = new Set(["at", "timed", "note"]);
-const reminderKeys = new Set(["at", "timed", "repeat", "days", "anchor"]);
+const reminderKeys = new Set(["at", "timed", "repeat", "days", "anchor", "until", "every"]);
 
 const hasOnly = (input: Record<string, unknown>, keys: ReadonlySet<string>) => Object.keys(input).every((key) => keys.has(key));
 
@@ -101,13 +90,25 @@ function parseReminder(label: string, input: unknown): ParseResult<Reminder | nu
   const when = parseWhen(label, input);
   if (!when.ok) return when;
   const repeat = input.repeat ?? "never";
-  if (!isRepeat(repeat)) return fail(copy.fields.value.fixedChoice(words.repeatLabel(label), repeats.values.map((entry) => entry.label)));
+  if (!isRepeat(repeat))
+    return fail(
+      copy.fields.value.fixedChoice(
+        words.repeatLabel(label),
+        repeats.values.map((entry) => entry.label),
+      ),
+    );
   const days = parseDays(words.daysLabel(label), input.days);
   if (!days.ok) return days;
   const anchor = input.anchor ?? null;
   if (anchor !== null && !isMonthDay(anchor)) return fail(copy.fields.value.between(words.anchorLabel(label), 1, 31));
-  if (when.value === null) return repeat === "never" && days.value.length === 0 && anchor === null ? ok(null) : fail(words.needsDate(label));
-  return ok(reminderOf(when.value, repeat, days.value, anchor));
+  const until = input.until ?? null;
+  if (until !== null && !isCalendarDay(until)) return fail(copy.fields.value.date(words.untilLabel(label)));
+  const every = input.every ?? 1;
+  if (!isEvery(every)) return fail(copy.fields.value.between(words.everyLabel(label), 1, everyMax));
+  if (when.value === null) return repeat === "never" && days.value.length === 0 && anchor === null && until === null && every === 1 ? ok(null) : fail(words.needsDate(label));
+  if (until !== null && repeat === "never") return fail(words.untilNeedsRepeat(label));
+  if (until !== null && !endsInTime(when.value, until)) return fail(words.untilBeforeDate(label));
+  return ok(reminderOf(when.value, repeat, { days: days.value, anchor, until, every }));
 }
 
 function parseFollowUp(label: string, input: unknown): ParseResult<FollowUp | null> {
@@ -142,25 +143,14 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
     return below ? fail(copy.fields.value.atLeast(field.label, min)) : fail(copy.fields.value.atMost(field.label, max));
   },
   date: (field, input) =>
-    field.time
-      ? parseChecked(field, input, fieldTextLimits.text, instant, copy.fields.value.dateTime)
-      : parseChecked(field, input, fieldTextLimits.text, calendarDate, copy.fields.value.date),
+    field.time ? parseChecked(field, input, fieldTextLimits.text, instant, copy.fields.value.dateTime) : parseChecked(field, input, fieldTextLimits.text, calendarDate, copy.fields.value.date),
   checkbox: (field, input) => {
     if (input === undefined || input === null) return ok(false);
     return typeof input === "boolean" ? ok(input) : fail(copy.fields.value.checked(field.label));
   },
-  url: (field, input) =>
-    parseChecked(field, input, fieldTextLimits.url, webAddress, copy.fields.value.url),
-  email: (field, input) =>
-    parseChecked(field, input, fieldTextLimits.email, (value) => (emailPattern.test(value) ? value : null), copy.fields.value.email),
-  phone: (field, input) =>
-    parseChecked(
-      field,
-      input,
-      fieldTextLimits.phone,
-      (value) => (phonePattern.test(value) && /\d.*\d.*\d/.test(value) ? value : null),
-      copy.fields.value.phone,
-    ),
+  url: (field, input) => parseChecked(field, input, fieldTextLimits.url, webAddress, copy.fields.value.url),
+  email: (field, input) => parseChecked(field, input, fieldTextLimits.email, (value) => (emailPattern.test(value) ? value : null), copy.fields.value.email),
+  phone: (field, input) => parseChecked(field, input, fieldTextLimits.phone, (value) => (phonePattern.test(value) && /\d.*\d.*\d/.test(value) ? value : null), copy.fields.value.phone),
   singleOption: (field, input) => {
     if (isBlank(input)) return ok(null);
     return isUuid(input) ? ok(input) : fail(copy.fields.value.oneOption(field.label));
@@ -182,6 +172,13 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
     if (new Set(input).size !== input.length) return fail(copy.fields.value.recordTwice(field.label));
     return ok(input);
   },
+  recordLinks: (field, input) => {
+    if (input === undefined || input === null) return ok([]);
+    if (!Array.isArray(input) || !input.every(isRecordLink)) return fail(copy.fields.value.recordList(field.label));
+    const links = readRecordLinks(input);
+    if (new Set(links.map((link) => link.id)).size !== links.length) return fail(copy.fields.value.recordTwice(field.label));
+    return ok(links);
+  },
   salary: (field, input) => parseSalary(field.label, input),
   followUp: (field, input) => parseFollowUp(field.label, input),
   reminder: (field, input) => parseReminder(field.label, input),
@@ -189,7 +186,14 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
     if (isBlank(input)) return ok(null);
     const list = fixedListOf(field.fixedList);
     const known = fixedValueOf(list, input);
-    return known ? ok(known.value) : fail(copy.fields.value.fixedChoice(field.label, list.values.map((entry) => entry.label)));
+    return known
+      ? ok(known.value)
+      : fail(
+          copy.fields.value.fixedChoice(
+            field.label,
+            list.values.map((entry) => entry.label),
+          ),
+        );
   },
 };
 

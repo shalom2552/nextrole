@@ -1,15 +1,4 @@
-import {
-  applicationType,
-  builtInViews,
-  defaultListState,
-  type EntityType,
-  type ListFilter,
-  type ListState,
-  listFieldsOf,
-  organizationType,
-  resolveEntityType,
-  type SavedView,
-} from "@nextrole/shared";
+import { applicationType, builtInViews, defaultListState, type EntityType, type ListFilter, type ListState, listFieldsOf, organizationType, resolveEntityType, type SavedView } from "@nextrole/shared";
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, type RouterHistory, RouterProvider } from "@tanstack/react-router";
 import { act, render, screen, waitFor } from "@testing-library/react";

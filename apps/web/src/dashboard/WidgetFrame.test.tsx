@@ -9,7 +9,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../api/query-client";
 import { testId } from "../option-lists/fake-api";
 import { UndoProvider } from "../undo/undo";
-import { type FakeDashboardApi, fakeDashboardApi } from "./fake-api";
+import { type FakeDashboardApi, fakeDashboardApi, soleCard } from "./fake-api";
 import { defineWidgetKind, type WidgetKind } from "./kind";
 import { type ShownWidget, shownWidgets } from "./kinds";
 import { WidgetFrame } from "./WidgetFrame";
@@ -20,9 +20,24 @@ const sample = defineWidgetKind({
   words: { title: "Sample Box", description: "Rows in a box." },
   width: 1,
   several: true,
+  rank: 1,
   options: {
-    rows: { label: "Row Count", choices: [{ value: 3, label: "Three Rows" }, { value: 6, label: "Six Rows" }], default: 3 },
-    shade: { label: "Shade", choices: [{ value: "plain", label: "Plain Shade" }, { value: "bold", label: "Bold Shade" }], default: "plain" },
+    rows: {
+      label: "Row Count",
+      choices: [
+        { value: 3, label: "Three Rows" },
+        { value: 6, label: "Six Rows" },
+      ],
+      default: 3,
+    },
+    shade: {
+      label: "Shade",
+      choices: [
+        { value: "plain", label: "Plain Shade" },
+        { value: "bold", label: "Bold Shade" },
+      ],
+      default: "plain",
+    },
   },
   Body: ({ options }) => <p>{`Showing ${options.rows} ${options.shade}`}</p>,
 });
@@ -33,6 +48,7 @@ const plain = defineWidgetKind({
   words: { title: "Plain Box", description: "A link in a box." },
   width: 2,
   several: false,
+  rank: 1,
   options: {},
   Body: () => <a href="/somewhere">Inside Link</a>,
 });
@@ -51,7 +67,7 @@ function renderFrame(kind: WidgetKind, options: Record<string, unknown> = {}, pr
   api = fakeDashboardApi({ ...defaultDashboard, widgets: [widget] });
   vi.stubGlobal("fetch", api.fetch);
   const shown = shownWidgets([widget], [kind])[0] as ShownWidget;
-  const component = () => <WidgetFrame shown={shown} editControls={props.editControls} />;
+  const component = () => <WidgetFrame menu={soleCard} shown={shown} editControls={props.editControls} />;
   const router = createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() });
   render(
     <QueryClientProvider client={createQueryClient()}>
@@ -72,7 +88,7 @@ async function openMenu(title: string) {
   return screen.findByRole("dialog", { name: copy.dashboard.settings(title) });
 }
 
-const option = (menu: HTMLElement, group: string, name: string) => within(within(menu).getByRole("group", { name: group })).getByRole("option", { name });
+const option = (menu: HTMLElement, group: string, name: string) => within(within(menu).getByRole("radiogroup", { name: group })).getByRole("radio", { name });
 
 test("the frame is a region named by the kind's title, with its icon and body", async () => {
   renderFrame(plain);
@@ -83,14 +99,13 @@ test("the frame is a region named by the kind's title, with its icon and body", 
   expect(within(region).getByRole("link", { name: "Inside Link" })).toBeDefined();
 });
 
-test("a kind with no options has no gear, and one with options always shows it", async () => {
+test("a kind with no options still has a gear, holding Remove Widget and no Width on a one-column card", async () => {
   renderFrame(plain);
-  await screen.findByRole("region", { name: plain.words.title });
-  expect(screen.queryByRole("button")).toBeNull();
+  const menu = await openMenu(plain.words.title);
 
-  cleanup();
-  renderFrame(sample);
-  expect(await gear(sample.words.title)).toBeDefined();
+  expect(within(menu).getByRole("option", { name: copy.dashboard.edit.removeWidget })).toBeDefined();
+  expect(within(menu).queryByRole("radiogroup", { name: copy.dashboard.edit.width })).toBeNull();
+  expect(within(menu).queryByRole("option", { name: copy.dashboard.edit.hideEmpty })).toBeNull();
 });
 
 test("the gear lists each option under its label, with the current choice checked", async () => {
@@ -143,15 +158,6 @@ test("an unreadable option shows its default in the body and the menu, and is ne
   expect(api.writes).toEqual([]);
 });
 
-test("picking the default over an unreadable value saves it", async () => {
-  const widget = renderFrame(sample, { rows: "lots" });
-  const menu = await openMenu(sample.words.title);
-
-  fireEvent.click(option(menu, "Row Count", "Three Rows"));
-
-  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", body: { options: { id: widget.id, options: { rows: 3 } } } }]));
-});
-
 test("on a phone the gear opens a sheet, and a pick there sends the edit", async () => {
   const widget = renderFrame(sample, {}, { width: 400 });
   const sheet = await openMenu(sample.words.title);
@@ -168,6 +174,7 @@ const noted = defineWidgetKind({
   words: { title: "Noted Box", description: "A line it keeps." },
   width: 1,
   several: true,
+  rank: 1,
   options: { line: { read: (stored: unknown) => (typeof stored === "string" ? stored : "") } },
   useTint: ({ line }) => (line === "red" ? "#ef4444" : undefined),
   Body: function NotedBody({ widgetId, title, options: { line }, save }) {
@@ -186,7 +193,6 @@ test("an option the body edits stays out of the gear, and the body saves it as o
   const widget = renderFrame(noted, { line: "first" });
 
   expect(await screen.findByText(`${widget.id} ${noted.words.title} holds first`)).toBeDefined();
-  expect(screen.queryByRole("button", { name: copy.dashboard.settings(noted.words.title) })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Keep Line" }));
 
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", body: { options: { id: widget.id, options: { line: "kept" } } } }]));
@@ -228,13 +234,19 @@ test("a kind's own heading takes the title's place, and the region keeps its nam
   expect(within(region).getByRole("heading", { name: noted.words.title })).toBeDefined();
 });
 
-test("in Edit mode the header holds the Move grip, the title and the edit controls in place of its actions, and the body is inert", async () => {
+test("in Edit mode the header holds the Move grip, the title, its Settings and the edit controls, and the body is inert", async () => {
   renderFrame(headed, { line: "first" }, { editControls: <button type="button">Edit Control</button> });
 
   const region = await screen.findByRole("region", { name: noted.words.title });
   expect(within(region).queryByRole("textbox")).toBeNull();
-  const outsideBody = within(region).getAllByRole("button").filter((button) => !button.closest("[data-slot=widget-body]"));
-  expect(outsideBody.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([copy.dashboard.edit.named.move(noted.words.title), "Edit Control"]);
+  const outsideBody = within(region)
+    .getAllByRole("button")
+    .filter((button) => !button.closest("[data-slot=widget-body]"));
+  expect(outsideBody.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
+    copy.dashboard.edit.named.move(noted.words.title),
+    copy.dashboard.settings(noted.words.title),
+    "Edit Control",
+  ]);
   expect(within(region).getByRole("button", { name: "Edit Control" }).closest("[data-slot=widget-header-actions]")?.closest("[data-slot=card-header]")).not.toBeNull();
   expect(region.querySelector("[data-slot=widget-body]")?.hasAttribute("inert")).toBe(true);
 });

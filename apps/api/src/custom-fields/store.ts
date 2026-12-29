@@ -16,13 +16,13 @@ import {
   seedOptionNames,
   switchesOf,
 } from "@nextrole/shared";
-import { and, asc, eq, max, sql } from "drizzle-orm";
+import { and, asc, eq, max, ne, type SQL, sql } from "drizzle-orm";
 import { compareKeys, inIdOrder } from "../db/lock-order.js";
 import { updateChanged } from "../db/update.js";
 import { Refusal } from "../errors.js";
 import { type EntityRegistration, recordsTable, registrationOf, relatedRecords } from "../entities/registration.js";
 import type { JournalReader, JournalTx } from "../journal/journal.js";
-import { type ApiOptionListPart, optionSource } from "../option-lists/parts.js";
+import { type ApiOptionListPart, holdOptions, optionSource } from "../option-lists/parts.js";
 import { customFieldDefinitions as table } from "./table.js";
 import { hasValue, isFilled, type KnownIds, storedValue, withValue, without } from "./values-sql.js";
 
@@ -51,6 +51,12 @@ class LossesChanged extends Refusal {
   }
 }
 
+class DoneOptionGone extends Refusal {
+  constructor() {
+    super(400, copy.fields.errors.doneGone, { done: copy.fields.errors.doneGone });
+  }
+}
+
 export type ExpectedLoss = Pick<CustomFieldLoss, "id" | "value">;
 
 export interface CustomFieldStore {
@@ -58,18 +64,8 @@ export interface CustomFieldStore {
   get: (db: JournalReader, id: string) => Promise<CustomFieldDefinition | undefined>;
   lock: (tx: JournalTx, id: string) => Promise<CustomFieldDefinition | undefined>;
   filled: (db: JournalReader, entityType: EntitySlug) => Promise<Record<string, number>>;
-  create: <List extends ListChoice>(
-    tx: JournalTx,
-    entityType: EntitySlug,
-    draft: CustomFieldDraft<List>,
-    listRef: (list: List) => Promise<OptionListRef>,
-  ) => Promise<CustomFieldDefinition>;
-  losses: (
-    db: JournalReader,
-    current: CustomFieldDefinition,
-    next: CustomFieldDefinition<ListChoice>,
-    timeZone: string,
-  ) => Promise<CustomFieldLoss[]>;
+  create: <List extends ListChoice>(tx: JournalTx, entityType: EntitySlug, draft: CustomFieldDraft<List>, listRef: (list: List) => Promise<OptionListRef>) => Promise<CustomFieldDefinition>;
+  losses: (db: JournalReader, current: CustomFieldDefinition, next: CustomFieldDefinition<ListChoice>, timeZone: string) => Promise<CustomFieldLoss[]>;
   update: (
     tx: JournalTx,
     current: CustomFieldDefinition,
@@ -97,11 +93,7 @@ function toRow(definition: CustomFieldDefinition<ListChoice>) {
   return { entityType, label, position, ...switchesOf(definition), kind, settings, userListId };
 }
 
-export async function readDefinitions(
-  db: JournalReader,
-  entityType?: EntitySlug,
-  { lock = false }: { lock?: boolean } = {},
-): Promise<CustomFieldDefinition[]> {
+export async function readDefinitions(db: JournalReader, entityType?: EntitySlug, { lock = false }: { lock?: boolean } = {}): Promise<CustomFieldDefinition[]> {
   const query = db
     .select()
     .from(table)
@@ -114,7 +106,7 @@ export async function readDefinitions(
 function sameSettings(a: CustomFieldDefinition, b: CustomFieldDefinition<ListChoice>): boolean {
   const left = toRow(a).settings;
   const right = toRow(b).settings;
-  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)].filter((key) => key !== "done"));
   return a.kind === b.kind && [...keys].every((key) => Object.is(left[key], right[key]));
 }
 
@@ -125,10 +117,7 @@ function sameLosses(actual: readonly ExpectedLoss[], expected: readonly Expected
   return actual.length === want.size && actual.every((loss) => want.has(lossKey(loss)));
 }
 
-export function createCustomFieldStore(
-  entities: readonly EntityRegistration[],
-  lists: OptionListParts<ApiOptionListPart>,
-): CustomFieldStore {
+export function createCustomFieldStore(entities: readonly EntityRegistration[], lists: OptionListParts<ApiOptionListPart>): CustomFieldStore {
   const registration = (entityType: string) => registrationOf(entities, entityType);
   const recordTable = (entityType: string) => recordsTable(registration(entityType));
 
@@ -138,11 +127,7 @@ export function createCustomFieldStore(
     }
     if (settings.kind !== "list" || isNewList(settings.list)) return [];
     const { table: options, scope } = optionSource(lists, settings.list);
-    return db
-      .select({ id: options.id, name: options.name })
-      .from(options)
-      .where(scope)
-      .orderBy(asc(options.position), asc(options.name)) as Promise<ConvertOption[]>;
+    return db.select({ id: options.id, name: options.name }).from(options).where(scope).orderBy(asc(options.position), asc(options.name)) as Promise<ConvertOption[]>;
   }
 
   function knownIds(field: CustomFieldDefinition): KnownIds | undefined {
@@ -176,15 +161,27 @@ export function createCustomFieldStore(
     );
 
   async function plan(db: JournalReader, read: Stored, current: CustomFieldDefinition, next: CustomFieldDefinition<ListChoice>, timeZone: string) {
-    const to =
-      next.kind === "list" && isNewList(next.list)
-        ? seedNames(read, current, next.several, timeZone).map((name, index) => ({ id: `new:${index}`, name }))
-        : await optionsOf(db, next);
+    const to = next.kind === "list" && isNewList(next.list) ? seedNames(read, current, next.several, timeZone).map((name, index) => ({ id: `new:${index}`, name })) : await optionsOf(db, next);
     const context = { from: read.from, to, timeZone };
     return read.rows.map(({ id, title, value }) => ({ id, title, stored: value, ...convertValue(value, current, next, context) }));
   }
 
   const list = (db: JournalReader, entityType?: EntitySlug) => readDefinitions(db, entityType);
+
+  const newDone = (next: CustomFieldSettings<ListChoice>, was?: CustomFieldDefinition) =>
+    next.kind === "list" && next.done !== undefined && !(was?.kind === "list" && was.done === next.done) ? next.done : undefined;
+
+  async function unlinkOthers(tx: JournalTx, entityType: EntitySlug, ownId?: string) {
+    const others = and(eq(table.entityType, entityType), ownId === undefined ? undefined : ne(table.id, ownId), sql`${table.settings} ? 'done'`) as SQL;
+    await tx
+      .update(table)
+      .set({ settings: sql`${table.settings} - 'done'`, updatedAt: sql`now()` })
+      .where(inIdOrder(table, others));
+  }
+
+  async function holdDone(tx: JournalTx, list: OptionListRef, done: string) {
+    if (!(await holdOptions(tx, lists, list, [done]))) throw new DoneOptionGone();
+  }
 
   async function get(db: JournalReader, id: string) {
     const [row] = await db.select().from(table).where(eq(table.id, id));
@@ -204,9 +201,7 @@ export function createCustomFieldStore(
       const fields = await list(db, entityType);
       if (fields.length === 0) return {};
       const owner = sql`${sql.identifier("owner")}`;
-      const counts = fields.map(
-        (field, index) => sql`count(*) FILTER (WHERE ${isFilled(owner, field.id, knownIds(field))})::int AS ${sql.identifier(`f${index}`)}`,
-      );
+      const counts = fields.map((field, index) => sql`count(*) FILTER (WHERE ${isFilled(owner, field.id, knownIds(field))})::int AS ${sql.identifier(`f${index}`)}`);
       const result = await db.execute(sql`SELECT ${sql.join(counts, sql`, `)} FROM ${recordTable(entityType)} AS ${owner}`);
       const row = result.rows[0] as Record<string, number>;
       return Object.fromEntries(fields.map((field, index) => [field.id, row[`f${index}`] ?? 0]));
@@ -214,8 +209,14 @@ export function createCustomFieldStore(
 
     async create(tx, entityType, draft, listRef) {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`custom_field_definitions:${entityType}`}))`);
+      const done = newDone(draft);
+      if (done !== undefined) await unlinkOthers(tx, entityType);
       const resolved: CustomFieldDraft = draft.kind === "list" ? { ...draft, list: await listRef(draft.list) } : draft;
-      const [last] = await tx.select({ position: max(table.position) }).from(table).where(eq(table.entityType, entityType));
+      if (done !== undefined && resolved.kind === "list") await holdDone(tx, resolved.list, done);
+      const [last] = await tx
+        .select({ position: max(table.position) })
+        .from(table)
+        .where(eq(table.entityType, entityType));
       const position = (last?.position ?? -1) + 1;
       const [row] = await tx
         .insert(table)
@@ -226,16 +227,16 @@ export function createCustomFieldStore(
 
     async losses(db, current, next, timeZone) {
       if (sameSettings(current, next)) return [];
-      return (await plan(db, await stored(db, current), current, next, timeZone)).flatMap(({ id, title, lost }) =>
-        lost === null ? [] : [{ id, title, value: lost }],
-      );
+      return (await plan(db, await stored(db, current), current, next, timeZone)).flatMap(({ id, title, lost }) => (lost === null ? [] : [{ id, title, value: lost }]));
     },
 
     async update(tx, current, value, timeZone, expected, listRef) {
+      const done = newDone(value, current);
+      if (done !== undefined) await unlinkOthers(tx, current.entityType, current.id);
       const converts = !sameSettings(current, value);
       const read = converts ? await stored(tx, current) : { rows: [], from: [] };
-      const next: CustomFieldDefinition =
-        value.kind === "list" ? { ...value, list: await listRef(value.list, async () => seedNames(read, current, value.several, timeZone)) } : value;
+      const next: CustomFieldDefinition = value.kind === "list" ? { ...value, list: await listRef(value.list, async () => seedNames(read, current, value.several, timeZone)) } : value;
+      if (done !== undefined && next.kind === "list") await holdDone(tx, next.list, done);
       await updateChanged(tx, table, next.id, toRow(next));
       const updated = await get(tx, next.id);
       if (!updated) throw new CustomFieldGone();
@@ -263,7 +264,10 @@ export function createCustomFieldStore(
       const positions = new Map(current.map((row) => [row.id, row.position]));
       for (const [position, id] of ids.entries()) {
         if (positions.get(id) !== position) {
-          await tx.update(table).set({ position }).where(and(eq(table.id, id), eq(table.entityType, entityType)));
+          await tx
+            .update(table)
+            .set({ position })
+            .where(and(eq(table.id, id), eq(table.entityType, entityType)));
         }
       }
       return list(tx, entityType);

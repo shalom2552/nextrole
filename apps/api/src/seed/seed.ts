@@ -1,24 +1,45 @@
 import {
+  goalNumberKey,
+  goalOnKey,
+  goalTicksPath,
+  type HandGoal,
+  handGoalPath,
+  handGoalsPath,
+  allViewKey,
   applicationAppliedField,
+  blockValues,
   copy,
   type CustomFieldDefinition,
   dayMs,
   dayOf,
+  dayParts,
+  daysAfter,
   defaultDashboard,
+  type EntitySlug,
   type FollowUp,
-  type InteractionDirection,
-  needingStates,
-  resolveFilterDay,
+  inViewOrder,
+  lastDateOf,
+  monthDay,
+  occurrenceDeletePath,
+  occurrencePath,
+  routineBlockPath,
   type SalaryPeriod,
+  type SavedView,
+  settingDefaults,
+  viewOrderPath,
   type WaitingState,
   waitingField,
+  waitingStates,
+  wallInstant,
+  weekdayOf,
+  weekStartOf,
 } from "@nextrole/shared";
 
 const names = copy.starter.fields;
 
 const base = process.env.SEED_API_URL ?? "http://api:3000";
 
-const daysFromNow = (days: number) => resolveFilterDay({ days }, dayOf(new Date()));
+const daysFromNow = (days: number) => daysAfter(dayOf(new Date()), days);
 
 type Json = Record<string, unknown>;
 
@@ -33,8 +54,7 @@ async function call<T = Json>(method: string, path: string, body?: unknown): Pro
   return JSON.parse(text) as T;
 }
 
-const written = async <T = Json>(method: string, path: string, body?: unknown) =>
-  (await call<{ data: T }>(method, path, body)).data;
+const written = async <T = Json>(method: string, path: string, body?: unknown) => (await call<{ data: T }>(method, path, body)).data;
 
 interface Option {
   id: string;
@@ -61,7 +81,7 @@ const pick = (map: Map<string, string>, name: string): string => {
 
 const organizationKindNames = ["Employer", "Agency", "Startup", "Community", "Course"];
 const locationNames = ["New York", "Toronto", "Amsterdam", "Berlin", "London", "Remote"];
-const contactKindNames =["Friend", "Recruiter", "HR", "Engineer", "Hiring Manager"];
+const contactKindNames = ["Friend", "Recruiter", "HR", "Engineer", "Hiring Manager"];
 const roleNames = ["Recruiter", "Engineer", "Hiring Manager", "Founder", "Team Lead"];
 
 const organizations: [name: string, kind: string, location: string, slug: string][] = [
@@ -106,10 +126,25 @@ const contacts: [name: string, kind: string, location: string, handle: string][]
 ];
 
 const links: [number, number, string][] = [
-  [0, 3, "Recruiter"], [1, 0, "Hiring Manager"], [2, 1, "Engineer"], [3, 8, "Recruiter"], [4, 4, "Team Lead"],
-  [5, 13, "Engineer"], [6, 6, "Hiring Manager"], [7, 3, "Recruiter"], [9, 4, "Team Lead"], [10, 5, "Engineer"],
-  [11, 4, "Hiring Manager"], [12, 13, "Engineer"], [13, 8, "Recruiter"], [16, 11, "Hiring Manager"], [17, 1, "Engineer"],
-  [18, 2, "Recruiter"], [19, 7, "Engineer"], [1, 6, "Founder"], [15, 10, "Team Lead"],
+  [0, 3, "Recruiter"],
+  [1, 0, "Hiring Manager"],
+  [2, 1, "Engineer"],
+  [3, 8, "Recruiter"],
+  [4, 4, "Team Lead"],
+  [5, 13, "Engineer"],
+  [6, 6, "Hiring Manager"],
+  [7, 3, "Recruiter"],
+  [9, 4, "Team Lead"],
+  [10, 5, "Engineer"],
+  [11, 4, "Hiring Manager"],
+  [12, 13, "Engineer"],
+  [13, 8, "Recruiter"],
+  [16, 11, "Hiring Manager"],
+  [17, 1, "Engineer"],
+  [18, 2, "Recruiter"],
+  [19, 7, "Engineer"],
+  [1, 6, "Founder"],
+  [15, 10, "Team Lead"],
 ];
 
 const [onsite, hybrid, remote] = copy.starter.lists.workModes.options;
@@ -131,12 +166,12 @@ const applications: [
   [0, "Software Development", "Interviewing", 21, "New York", hybrid, [165000, "year"], referral, 1],
   [1, "Software Development", "Offer", 38, "Toronto", remote, [210000, "year"], linkedIn],
   [1, "Platform Engineering", "Applied", 3, "Toronto", onsite, null, direct],
-  [2, "Data Engineering", "Interviewing", 16, "Amsterdam", hybrid, [6800, "month"], agency],
+  [2, "Data Engineering", "Interviewing", 16, "Amsterdam", hybrid, [1600, "week"], agency],
   [4, "Platform Engineering", "Rejected", 30, "Berlin", onsite, [7200, "month"], linkedIn],
   [5, "Software Development", "Wishlist", null, "Remote", remote, null, referral, 4],
   [6, "Embedded Development", "Applied", 5, "New York", onsite, [150000, "year"], academy],
   [7, "Software Development", "Accepted", 40, "Remote", remote, [175000, "year"], meetup],
-  [11, "AI Integration", "Interviewing", 18, "New York", hybrid, [14000, "month"], referral, 2],
+  [11, "AI Integration", "Interviewing", 18, "New York", hybrid, [80, "hour"], referral, 2],
   [11, null, "Wishlist", null, null, null, null],
   [12, "Software Development", "Rejected", 26, "Toronto", hybrid, null, linkedIn],
   [13, "Platform Engineering", "Rejected", 33, "Berlin", remote, [95000, "year"], direct],
@@ -147,7 +182,20 @@ const applications: [
   [7, "Platform Engineering", "Applied", 12, "Remote", remote, [160000, "year"], referral, 9],
   [12, "AI Integration", "Offer", 35, "Toronto", hybrid, [11500, "month"], direct],
   [13, "Data Engineering", "Interviewing", 14, "Berlin", hybrid, [120000, "year"], referral],
-  [5, "Developer Tooling and Internal Platform Engineering for Large Distributed Teams", "Applied", [["Wishlist", 35], ["Applied", 28], ["Wishlist", 20], ["Applied", 2]], "London", remote, [8000, "month"]],
+  [
+    5,
+    "Developer Tooling and Internal Platform Engineering for Large Distributed Teams",
+    "Applied",
+    [
+      ["Wishlist", 35],
+      ["Applied", 28],
+      ["Wishlist", 20],
+      ["Applied", 2],
+    ],
+    "London",
+    remote,
+    [8000, "month"],
+  ],
 ];
 
 const afterApplied: Record<string, (index: number) => string[]> = {
@@ -159,11 +207,15 @@ const afterApplied: Record<string, (index: number) => string[]> = {
 
 const paragraph = (...content: Json[]) => ({ type: "paragraph", content });
 const text = (value: string) => ({ type: "text", text: value });
-const mention = (type: "contacts" | "organizations", id: string, label: string) => ({
+const mention = (type: EntitySlug, id: string, label: string) => ({
   type: "mention",
   attrs: { type, id, label },
 });
-const note = (...paragraphs: Json[]) => ({ type: "doc", content: paragraphs });
+const checklist = (...items: [task: string, checked: boolean][]) => ({
+  type: "taskList",
+  content: items.map(([task, checked]) => ({ type: "taskItem", attrs: { checked }, content: [paragraph(text(task))] })),
+});
+const note = (...blocks: Json[]) => ({ type: "doc", content: blocks });
 
 async function main() {
   for (const slug of ["organizations", "contacts", "applications"]) {
@@ -193,10 +245,10 @@ async function main() {
   const orgStarter = await starter("organizations");
   const contactStarter = await starter("contacts");
   const appStarter = await starter("applications");
+  const taskStarter = await starter("tasks");
   const listOptions = async (list: string) => [...(await optionIds(list, [])).values()];
 
-  const field = (entityType: string, definition: Json) =>
-    written<Record_ & { list?: string }>("POST", "/api/custom-fields", { entityType, ...definition });
+  const field = (entityType: string, definition: Json) => written<Record_ & { list?: string }>("POST", "/api/custom-fields", { entityType, ...definition });
 
   const orgFields = {
     industry: orgStarter.list(names.industry),
@@ -217,8 +269,13 @@ async function main() {
   const industries = await listOptions(orgFields.industry.list);
   const sizes = await listOptions(orgFields.size.list);
   const priorities = await optionIds(orgFields.interest.list, []);
-  await call("PATCH", `/api/option-lists/${orgFields.interest.list}`, { colored: true });
-  await call("PATCH", "/api/settings", { organizationKindsColor: true });
+  await call("PATCH", "/api/settings", { organizationKindsColor: true, digestDays: [0, 1, 2, 3, 4], [goalOnKey("callsHeld")]: true, [goalNumberKey("callsHeld")]: 4 });
+  const gym = await written<HandGoal>("POST", handGoalsPath, { name: "Gym" });
+  await call("PATCH", handGoalPath(gym.id), { number: 3 });
+  await call("POST", goalTicksPath(gym.id), {});
+  await call("POST", goalTicksPath(gym.id), {});
+  const reading = await written<HandGoal>("POST", handGoalsPath, { name: "Read an Industry Article" });
+  await call("PATCH", handGoalPath(reading.id), { on: false });
   const priorityNames = copy.starter.lists.priorities.options;
   const techs = await listOptions(orgFields.techStack.list);
   const contactFields = {
@@ -230,7 +287,7 @@ async function main() {
     introducedBy: contactStarter.field(names.introducedBy),
     rating: await field("contacts", { label: "Closeness", kind: "number", min: 1, max: 5, showOnCards: true }),
     wouldRefer: await field("contacts", { label: "Would Refer Me", kind: "checkbox" }),
-    coffeeChat: await field("contacts", { label: "Coffee Chat", kind: "date", time: true }),
+    coffeeChat: await field("contacts", { label: "Coffee Chat", kind: "date", time: true, showOnCalendar: true }),
   };
   const meetings = await listOptions(contactFields.howWeMet.list);
 
@@ -247,7 +304,7 @@ async function main() {
     };
     if (index % 2 === 0) values[orgFields.careers.id] = `https://careers.${slug}.example.com`;
     if (index % 2 === 1) values[orgFields.glassdoor.id] = `https://www.glassdoor.com/Overview/Working-at-${slug}-example`;
-    if (index % 4 !== 3) values[orgFields.interest.id] = pick(priorities, priorityNames[index % 3] as string);
+    if (index % 5 !== 4) values[orgFields.interest.id] = pick(priorities, priorityNames[index % 4] as string);
     if (kind !== "Community" && kind !== "Course") values[orgFields.techStack.id] = techs.filter((_, tech) => (tech + index) % 5 === 0);
     if (index % 3 === 0) {
       values[orgFields.hr.id] = `hr@${slug}.example.com`;
@@ -273,7 +330,7 @@ async function main() {
     if (index % 3 !== 2) values[contactFields.howWeMet.id] = meetings[index % meetings.length];
     if (index % 2 === 0) values[contactFields.rating.id] = (index % 5) + 1;
     if (index % 3 === 0) values[contactFields.wouldRefer.id] = index % 2 === 0;
-    if (index % 4 === 1) values[contactFields.coffeeChat.id] = `2026-11-${10 + index}T15:00:00.000Z`;
+    if (index % 4 === 1) values[contactFields.coffeeChat.id] = `${daysFromNow(index - 9)}T15:00:00.000Z`;
     contactIds.push((await written<Record_>("POST", "/api/entities/contacts", values)).id);
   }
 
@@ -286,7 +343,13 @@ async function main() {
   }
 
   const organizationLinks: [organization: number, parent: number | null, keyContacts: number[]][] = [
-    [7, 2, [19]], [13, 11, [5, 12]], [12, 1, []], [0, null, [1]], [3, null, [0, 7]], [4, null, [4, 9, 11]], [8, null, [3, 13]],
+    [7, 2, [19]],
+    [13, 11, [5, 12]],
+    [12, 1, []],
+    [0, null, [1]],
+    [3, null, [0, 7]],
+    [4, null, [4, 9, 11]],
+    [8, null, [3, 13]],
   ];
   for (const [organization, parent, keyContacts] of organizationLinks) {
     await call("PATCH", `/api/entities/organizations/${orgIds[organization]}`, {
@@ -294,7 +357,14 @@ async function main() {
       [orgFields.keyContacts.id]: keyContacts.map((i) => contactIds[i]),
     });
   }
-  const introductions: [contact: number, introducedBy: number][] = [[2, 5], [6, 1], [12, 5], [14, 8], [17, 2], [10, 14]];
+  const introductions: [contact: number, introducedBy: number][] = [
+    [2, 5],
+    [6, 1],
+    [12, 5],
+    [14, 8],
+    [17, 2],
+    [10, 14],
+  ];
   for (const [contact, introducedBy] of introductions) {
     await call("PATCH", `/api/entities/contacts/${contactIds[contact]}`, { [contactFields.introducedBy.id]: contactIds[introducedBy] });
   }
@@ -313,6 +383,8 @@ async function main() {
     level: appStarter.list(names.level),
     questions: await field("applications", { label: "Questions to Ask", kind: "longText" }),
   };
+  const roundField = await field("interactions", { label: "Interview Round", kind: "list", list: { new: "Interview Rounds" }, several: false, showInTable: true });
+  const rounds = await optionIds(roundField.list as string, ["Phone Screen", "Technical", "System Design", "Final"]);
   const historyPath = (index: number, stage: string, applied: number | HistoryPath | null): HistoryPath => {
     if (applied === null) return [[stage, 6 + index]];
     if (Array.isArray(applied)) return applied;
@@ -350,7 +422,7 @@ async function main() {
       ...(source !== undefined && { [appFields.source.id]: pick(channels, source) }),
       ...(referrer !== undefined && { [appFields.referrer.id]: contactIds[referrer] }),
       ...(index % 3 !== 2 && { [appFields.posting.id]: `https://careers.${slug}.example.com/jobs/${1000 + index}` }),
-      ...(index % 5 !== 4 && { [appFields.priority.id]: pick(priorities, priorityNames[index % 3] as string) }),
+      ...(index % 5 !== 4 && { [appFields.priority.id]: pick(priorities, priorityNames[index % 4] as string) }),
       ...(index % 2 === 0 && { [appFields.deadline.id]: daysFromNow(index - 4) }),
       ...(index % 3 !== 1 && { [appFields.employmentType.id]: pick(employmentTypes, index % 6 === 0 ? employmentNames[2] : employmentNames[0]) }),
       ...(index % 4 !== 3 && { [appFields.level.id]: levels[index % levels.length] }),
@@ -404,25 +476,33 @@ async function main() {
     return pick(mediums, names[index % names.length] as string);
   };
   let interactionCount = 0;
+  let oldestInteraction = { id: "", at: "" };
   for (let index = 0; index < 36; index++) {
     const kind = interactionKinds[index % 3] as string;
     const link: Json =
       index % 6 === 5
-        ? { contacts: [contactIds[index % contactIds.length], contactIds[(index + 3) % contactIds.length]], applications: [applicationIds[index % applicationIds.length]], organizations: [orgIds[index % orgIds.length]] }
+        ? {
+            contacts: [contactIds[index % contactIds.length], contactIds[(index + 3) % contactIds.length]],
+            applications: [applicationIds[index % applicationIds.length]],
+            organizations: [orgIds[index % orgIds.length]],
+          }
         : index % 6 === 4
           ? { applications: [applicationIds[index % applicationIds.length]] }
           : index % 6 === 3
             ? { organizations: [orgIds[index % orgIds.length]], contacts: [contactIds[index % contactIds.length]] }
             : { contacts: [contactIds[index % contactIds.length]] };
     const medium = mediumFor(index, kind);
-    await call("POST", "/api/entities/interactions", {
+    const occurredAt = stamp(-1 - index * 2, 9 + (index % 8));
+    const { id } = await written<Record_>("POST", "/api/entities/interactions", {
       kind,
       direction: index % 3 === 1 || index % 4 === 0 ? "incoming" : "outgoing",
-      occurredAt: stamp(-1 - index * 2, 9 + (index % 8)),
+      occurredAt,
       ...(medium && { medium }),
       ...(index % 3 !== 2 && { notes: about(index) }),
+      ...(index % 6 === 4 && { [roundField.id]: pick(rounds, "Technical") }),
       ...link,
     });
+    if (oldestInteraction.id === "" || occurredAt < oldestInteraction.at) oldestInteraction = { id, at: occurredAt };
     interactionCount++;
   }
   const planned: [kind: string, days: number, contact: number, application?: number][] = [
@@ -439,7 +519,7 @@ async function main() {
       occurredAt: stamp(days, 14),
       ...(medium && { medium }),
       contacts: [contactIds[contact]],
-      ...(application !== undefined && { applications: [applicationIds[application]] }),
+      ...(application !== undefined && { applications: [applicationIds[application]], [roundField.id]: pick(rounds, kind === "call" ? "Phone Screen" : "Final") }),
     });
     interactionCount++;
   }
@@ -455,23 +535,15 @@ async function main() {
   interactionCount++;
 
   const contactNamed = (name: string) => contactIds[contacts.findIndex(([contact]) => contact === name)] as string;
-  const applicationNamed = (organization: string, role: string) =>
-    applicationIds[applications.findIndex(([org, appRole]) => organizations[org]?.[0] === organization && appRole === role)] as string;
-  const threads: [direction: InteractionDirection, kind: string, daysAgo: number, contact: string, application?: [organization: string, role: string]][] = [
-    ["incoming", "message", 1, "Jonas Keller", ["Nimbus Cloud Works", "Data Engineering"]],
-    ["outgoing", "message", 10, "Priya Nair"],
-    ["outgoing", "call", 2, "Rachel Gold"],
-  ];
-  for (const [direction, kind, daysAgo, contact, application] of threads) {
-    await call("POST", "/api/entities/interactions", {
-      kind,
-      direction,
-      occurredAt: stamp(-daysAgo, 11),
-      contacts: [contactNamed(contact)],
-      ...(application && { applications: [applicationNamed(...application)] }),
-    });
-    interactionCount++;
-  }
+  const applicationNamed = (organization: string, role: string) => applicationIds[applications.findIndex(([org, appRole]) => organizations[org]?.[0] === organization && appRole === role)] as string;
+  await call("POST", "/api/entities/interactions", {
+    kind: "message",
+    direction: "incoming",
+    occurredAt: stamp(-12, 11),
+    contacts: [contactNamed("Jonas Keller")],
+    applications: [applicationNamed("Nimbus Cloud Works", "Data Engineering")],
+  });
+  interactionCount++;
 
   const dayStart = (days: number) => `${daysFromNow(days)}T00:00:00.000Z`;
   const followUps: [type: "applications" | "contacts", id: string, followUp: FollowUp][] = [
@@ -494,58 +566,283 @@ async function main() {
       body: note(paragraph(text("Ask "), c(1), text(" how on-call works at "), o(1), text(".")), paragraph(text("Bring the payments migration story."))),
     },
     { title: "Salary research", pinned: true, body: note(paragraph(text("Senior backend in Berlin: 85K to 110K. Remote roles from the US pay more but want overlap until 6 PM."))) },
-    { title: "Update CV with the payments project", reminder: reminder(new Date(Date.now() - 60 * 60_000).toISOString(), true), body: note(paragraph(text("Lead with the ledger rewrite and the 40% latency cut."))) },
+    {
+      title: "Update CV with the payments project",
+      reminder: reminder(new Date(Date.now() - 60 * 60_000).toISOString(), true),
+      body: note(
+        paragraph(text("Lead with the ledger rewrite and the 40% latency cut.")),
+        checklist(["Rewrite the summary", true], ["Add the latency numbers", false], ["Cut it to two pages", false]),
+      ),
+    },
     { title: "Send thank-you notes", reminder: reminder(dayStart(0), false), body: note(paragraph(text("Thank "), c(16), text(" for the intro call."))) },
     { title: "Renew the portfolio domain", reminder: reminder(dayStart(-3), false) },
-    { title: "Practice system design", color: pick(palette, colorNames.violet), reminder: reminder(stamp(7, 9), true), body: note(paragraph(text("Rate limiter, then a job queue. Time each to 45 minutes."))) },
+    {
+      title: "Practice system design",
+      color: pick(palette, colorNames.violet),
+      reminder: reminder(stamp(7, 9), true),
+      body: note(paragraph(text("Rate limiter, then a job queue. Time each to 45 minutes."))),
+    },
     {
       title: "Weekly review",
       color: pick(palette, colorNames.teal),
       reminder: reminder(dayStart(0), false, "weekly", [todayWeekday, (todayWeekday + 3) % 7]),
-      body: note(paragraph(text("Check every open application and plan next week's outreach."))) },
+      body: note(paragraph(text("Check every open application and plan next week's outreach."))),
+    },
     { title: "Review saved job searches", reminder: reminder(dayStart(12), false, "monthly") },
+    { title: "Check the pension statement", reminder: { ...reminder(dayStart(9), false, "monthly"), every: 2 } },
+    { title: "Stretch before the interviews", reminder: { ...reminder(dayStart(0), false, "daily"), until: daysFromNow(10) } },
     { title: "Book a mock interview", reminder: reminder(dayStart(-2), false), state: "done" },
+    {
+      title: "Check new postings",
+      reminder: reminder(`${daysFromNow(-5)}T08:30:00.000Z`, true, "daily"),
+      body: note(paragraph(text("LinkedIn, the agency boards, then the careers pages on the shortlist."))),
+    },
+    { title: "Cover letter draft for Paperplane", body: note(paragraph(text("Replaced by the shorter version in the application."))) },
   ];
   const ownNoteIds: string[] = [];
   for (const values of ownNotes) ownNoteIds.push((await written<Record_>("POST", "/api/entities/notes", values)).id);
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const monday = weekStartOf(daysFromNow(0), "monday");
+  const wall = (time: string) => {
+    const [hours, minutes] = time.split(":").map(Number) as [number, number];
+    return hours * 60 + minutes;
+  };
+  const today = daysFromNow(0);
+  const blockColors = { outreach: pick(palette, colorNames.teal), prep: pick(palette, colorNames.violet), followUps: pick(palette, colorNames.amber) };
+  const ownBlocks: [day: number, name: string, from: string, to: string, color: string | null][] = [
+    [2, "Mock interview with Priya", "13:30", "14:30", null],
+    [3, "Inbox sweep", "12:00", "12:15", null],
+    [4, "Research the platform teams at Northpeak, Quartz and Nimbus for Monday", "14:00", "15:30", null],
+  ];
+  const blockTimes = (day: string, from: string, to: string) => ({ start: wallInstant(day, wall(from), zone), end: wallInstant(to < from ? daysAfter(day, 1) : day, wall(to), zone) });
+  for (const [offset, name, from, to, color] of ownBlocks) {
+    await call("POST", "/api/entities/blocks", { name, ...blockValues(blockTimes(daysAfter(monday, offset), from, to)), color });
+  }
+  const repeating = (day: string, from: string, to: string, repeat: string, days: number[] = [], until?: string, every = 1) => {
+    const { start, end } = blockTimes(day, from, to);
+    return { start: { at: start, timed: true, repeat, days, ...(until && { until }), every }, end };
+  };
+  const addBlock = (values: Json) => written<Record_>("POST", "/api/entities/blocks", values);
+  const [thisYear, thisMonth] = dayParts(today);
+  const thirtyFirst = (back: number) => monthDay(thisYear, thisMonth - 1 - back, 31);
+  let monthsBack = 0;
+  while (lastDateOf(thisYear, thisMonth - 1 - monthsBack) !== 31 || thirtyFirst(monthsBack) > today) monthsBack++;
+  const routineFrom = daysAfter(monday, -21);
+  const routineBlocks: [name: string, from: string, to: string, days: number[], color: string | null, remind?: number, notes?: Json][] = [
+    ["Outreach", "09:00", "10:00", [1, 2, 3, 4, 5], blockColors.outreach, 15],
+    ["Applications", "10:00", "12:00", [1, 2, 3, 4, 5], null],
+    [
+      "Interview Prep",
+      "13:00",
+      "14:00",
+      [1, 2, 3, 4, 5],
+      blockColors.prep,
+      undefined,
+      note(paragraph(text("One story out loud, then one question from "), mention("contacts", contactIds[0] as string, contacts[0]?.[0] as string), text("."))),
+    ],
+    ["Follow-Ups", "16:00", "17:00", [1, 2, 3, 4], blockColors.followUps],
+    ["Weekly Review", "16:00", "17:00", [5], null],
+    ["Side Project", "10:00", "11:30", [6], null],
+  ];
+  const routine: Record<string, Record_> = {};
+  for (const [name, from, to, days, color, remind = null, notes = null] of routineBlocks) {
+    const first = daysAfter(routineFrom, ((((days[0] as number) - weekdayOf(routineFrom)) % 7) + 7) % 7);
+    routine[name] = await addBlock({ name, ...repeating(first, from, to, "weekly", days), color, remind, notes, routine: true });
+  }
+  const outreach = await addBlock({
+    name: "Job Board Scan",
+    ...repeating(daysAfter(monday, -21), "08:00", "08:45", "weekly", [1, 2, 3, 4, 5]),
+    color: null,
+    remind: 0,
+    links: [{ type: "notes", id: ownNoteIds[1] }],
+    notes: note(paragraph(text("New postings first, then the careers pages on the shortlist."))),
+  });
+  await addBlock({
+    name: "Brightwave Prep",
+    ...blockValues(blockTimes(daysAfter(monday, 1), "15:00", "16:00")),
+    color: blockColors.prep,
+    links: [
+      { type: "applications", id: applicationIds[0] },
+      { type: "contacts", id: contactIds[0] },
+      { type: "organizations", id: orgIds[0] },
+    ],
+    notes: note(paragraph(text("Questions for "), mention("contacts", contactIds[0] as string, contacts[0]?.[0] as string), text(": team size, on-call, the platform roadmap."))),
+  });
+  await addBlock({ name: "Portfolio Walkthrough", ...blockValues(blockTimes(daysFromNow(1), "17:30", "18:00")), remind: 2 * 1440 });
+  await addBlock({ name: "Monthly Review", ...repeating(thirtyFirst(monthsBack), "17:00", "18:00", "monthly") });
+  await addBlock({ name: "Late Reading", ...repeating(daysAfter(monday, -7), "23:00", "00:30", "daily") });
+  await addBlock({ name: "Networking Calls", ...repeating(daysAfter(monday, -21), "14:00", "15:00", "weekly", [2, 4], daysAfter(monday, -3)), color: blockColors.prep });
+  await addBlock({ name: "Portfolio Review", ...repeating(daysAfter(monday, -13), "15:00", "16:00", "weekly", [2], undefined, 2), color: blockColors.prep });
+  const morning = await addBlock({ name: "Morning Reading", ...repeating(daysAfter(monday, -14), "07:00", "07:45", "daily") });
+  await call("PATCH", occurrencePath("blocks", morning.id, today), { scope: "after", values: repeating(today, "07:15", "08:00", "daily"), timeZone: zone });
+  const [changedDay, skippedDay] = [1, 2, 3, 4, 5, 6, 7].map((days) => daysAfter(today, days)).filter((day) => ![0, 6].includes(weekdayOf(day)));
+  await call("PATCH", occurrencePath("blocks", outreach.id, changedDay as string), {
+    scope: "day",
+    values: { name: "Recruiter Calls", ...blockValues(blockTimes(changedDay as string, "12:00", "12:45")) },
+    timeZone: zone,
+  });
+  await call("DELETE", occurrenceDeletePath("blocks", outreach.id, skippedDay as string, "day", zone, settingDefaults.weekStart));
+  await call("PATCH", occurrencePath("blocks", outreach.id, changedDay as string), { scope: "all", values: { color: blockColors.outreach }, timeZone: zone });
+  const routineId = (name: string) => (routine[name] as Record_).id;
+  await call("PATCH", routineBlockPath(routineId("Interview Prep")), { values: { end: "14:30" }, timeZone: zone });
+  await call("PATCH", occurrencePath("blocks", routineId("Outreach"), changedDay as string), { scope: "day", values: { name: "Alumni Outreach" }, timeZone: zone });
+  await call("DELETE", occurrenceDeletePath("blocks", routineId("Applications"), skippedDay as string, "day", zone, settingDefaults.weekStart));
+  const blockCount = (await call<Json[]>("GET", "/api/entities/blocks")).length;
 
-  const needsMe = { field: waitingField.key, type: "fixed", values: [...needingStates] };
+  const ownNoteNamed = (title: string) => ownNoteIds[ownNotes.findIndex((values) => values.title === title)] as string;
+  const warmUp = "Practice system design";
+  const prep = await written<Record_>("POST", "/api/entities/notes", {
+    title: "Brightwave system design prep",
+    body: note(
+      paragraph(
+        text("For the second round at "),
+        mention("applications", applicationIds[0] as string, organizations[0]?.[0] as string),
+        text(". Warm up with "),
+        mention("notes", ownNoteNamed(warmUp), warmUp),
+        text(" first."),
+      ),
+    ),
+  });
+  ownNoteIds.push(prep.id);
+
+  const todayAt = (minutes: number) => Date.parse(wallInstant(today, minutes, zone));
+  const todayTimed = (at: number) => ({ at: new Date(Math.min(Math.max(at, todayAt(0)), todayAt(23 * 60 + 59))).toISOString(), timed: true });
+  const taskDay = (days: number) => ({ at: dayStart(days), timed: false });
+  const friday = [0, 1, 2, 3, 4, 5, 6].map((days) => daysAfter(today, days)).find((day) => weekdayOf(day) === 5) as string;
+  let monthsAhead = 0;
+  while (lastDateOf(thisYear, thisMonth - 1 + monthsAhead) !== 31 || monthDay(thisYear, thisMonth - 1 + monthsAhead, 31) < today) monthsAhead++;
+  const taskPriority = taskStarter.list(names.priority);
+  const ranked = (at: number) => ({ [taskPriority.id]: pick(priorities, priorityNames[at] as string) });
+  const taskProgress = taskStarter.list(names.progress);
+  const progressOptions = await optionIds(taskProgress.list, []);
+  const [toDo, inProgress, waiting] = copy.starter.lists.taskStatuses.options;
+  const progress = (name: string) => ({ [taskProgress.id]: pick(progressOptions, name) });
+  const ownTasks: Json[] = [
+    { title: "Sort the bookmarks folder", ...ranked(3) },
+    { title: "Read the Cobalt engineering blog", links: [{ type: "applications", id: applicationNamed("Cobalt Robotics", "Embedded Development") }] },
+    { title: "Update the LinkedIn headline", day: taskDay(0), ...progress(inProgress), links: [{ type: "notes", id: ownNoteIds[2] }] },
+    { title: "Prepare questions for the Brightwave call", day: todayTimed(Date.now() + 2 * 60 * 60_000), ...ranked(0), links: [{ type: "applications", id: applicationIds[0] }] },
+    { title: "Reply to the recruiter", day: todayTimed(Date.now() - 60 * 60_000), ...progress(waiting), links: [{ type: "contacts", id: contactNamed("Maya Collins") }] },
+    { title: "Renew the portfolio certificate", day: taskDay(-3), ...ranked(1) },
+    {
+      title: "Send the take-home to Northpeak",
+      day: { at: wallInstant(daysFromNow(-2), 15 * 60, zone), timed: true },
+      links: [{ type: "applications", id: applicationNamed("Northpeak Software", "Platform Engineering") }],
+    },
+    { title: "Plan next week's outreach", day: taskDay(7), ...ranked(2), ...progress(toDo), links: [{ type: "organizations", id: orgIds[1] }] },
+    { title: "Check the job boards", day: { ...taskDay(-2), repeat: "daily", every: 3 } },
+    { title: "Scan the new job alerts", day: { ...taskDay(0), repeat: "daily" } },
+    { title: "Practice a coding problem", day: { ...taskDay(-3), repeat: "daily" } },
+    { title: "Log the week's applications", day: { at: wallInstant(friday, 17 * 60, zone), timed: true, repeat: "weekly", days: [5] } },
+    { title: "Update the salary research sheet", day: { at: `${monthDay(thisYear, thisMonth - 1 + monthsAhead, 31)}T00:00:00.000Z`, timed: false, repeat: "monthly" } },
+    { title: "Send Priya the weekly update", day: { ...taskDay(0), repeat: "weekly", until: daysFromNow(7) } },
+    { title: "Thank Daniel for the referral", day: taskDay(-1), state: "done", links: [{ type: "contacts", id: contactNamed("Daniel Ross") }] },
+    { title: "Print the interview notes", day: taskDay(0), state: "done" },
+    {
+      title: "Ask Nora about the platform team before the onsite, and bring the notes on the payments migration",
+      day: taskDay(2),
+      links: [
+        { type: "applications", id: applicationIds[0] },
+        { type: "contacts", id: contactNamed("Nora Kent") },
+      ],
+      notes: note(paragraph(text("Check with "), c(2), text(" what "), o(0), text(" asks in round two."))),
+    },
+    { title: "Old: order business cards", day: taskDay(-20) },
+  ];
+  const ownTaskIds: string[] = [];
+  for (const values of ownTasks) ownTaskIds.push((await written<Record_>("POST", "/api/entities/tasks", values)).id);
+  const ownTaskNamed = (title: string) => ownTaskIds[ownTasks.findIndex((values) => values.title === title)] as string;
+
+  const needsMe = { field: waitingField.key, type: "fixed", values: waitingStates.values.map(({ value }) => value) };
+  const [year, month] = dayParts(daysFromNow(0));
+  const monthStart = monthDay(year, month - 1, 1);
+  const monthEnd = monthDay(year, month - 1, lastDateOf(year, month - 1));
+  const monthName = new Date(`${monthStart}T00:00:00.000Z`).toLocaleString("en-US", { month: "long", timeZone: "UTC" });
+  const stageList = await call<(Option & { extras: { category: string } })[]>("GET", "/api/option-lists/stages");
+  const lostStages = stageList.filter((stage) => stage.extras.category === "lost").map((stage) => stage.id);
 
   const views: [entityType: string, name: string, state: Json][] = [
-    ["organizations", "Top Interest", { filters: [{ field: orgFields.interest.id, type: "options", ids: [pick(priorities, priorityNames[0])] }] }],
+    ["organizations", "Top Interest", { filters: [{ field: orgFields.interest.id, type: "options", ids: [pick(priorities, priorityNames[0]), pick(priorities, priorityNames[1])] }] }],
     ["organizations", "By Industry", { group: orgFields.industry.id, columns: [orgFields.industry.id, orgFields.size.id, orgFields.interest.id, "location"] }],
     ["organizations", "Startups", { filters: [{ field: "kind", type: "options", ids: [pick(orgKinds, "Startup")] }], sort: { field: orgFields.size.id, direction: "desc" } }],
     ["organizations", "Big Companies", { filters: [{ field: orgFields.size.id, type: "options", ids: sizes.slice(-3) }], sort: { field: orgFields.size.id, direction: "desc" } }],
+    ["organizations", "In Berlin", { filters: [{ field: "location", type: "options", ids: [pick(locations, "Berlin")] }], columns: ["kind", orgFields.industry.id, orgFields.techStack.id] }],
     ["contacts", "Recruiters", { filters: [{ field: "kind", type: "options", ids: [pick(contactKinds, "Recruiter")] }], sort: { field: contactFields.rating.id, direction: "desc" } }],
     ["contacts", "Would Refer Me", { filters: [{ field: contactFields.wouldRefer.id, type: "checkbox", checked: true }], sort: { field: contactFields.rating.id, direction: "desc" } }],
     ["contacts", "By Kind", { group: "kind", columns: ["email", contactFields.role.id, contactFields.location.id] }],
     ["contacts", "Board by Kind", { viewType: "kanban", group: "kind" }],
     ["contacts", "By How You Met", { group: contactFields.howWeMet.id, columns: [contactFields.howWeMet.id, contactFields.role.id] }],
-    ["contacts", "Coffee Chats in November", { filters: [{ field: contactFields.coffeeChat.id, type: "date", op: "between", from: "2026-11-01", to: "2026-11-30" }] }],
+    ["contacts", `Coffee Chats in ${monthName}`, { filters: [{ field: contactFields.coffeeChat.id, type: "date", op: "between", from: monthStart, to: monthEnd }] }],
     ["contacts", "Recently Contacted", { filters: [{ field: "lastContact", type: "date", op: "between", from: { days: -7 }, to: { days: 0 } }], sort: { field: "lastContact", direction: "desc" } }],
-    ["contacts", copy.terms.waitingOnMe.title, { filters: [needsMe] }],
     ["contacts", "Close Network", { filters: [{ field: contactFields.rating.id, type: "number", op: "between", from: 4, to: 5 }], search: "" }],
-    ["applications", copy.terms.waitingOnMe.title, { filters: [needsMe] }],
+    ["contacts", "Everyone, Archived Too", { showArchived: true, sort: { field: "name", direction: "asc" } }],
+    ["applications", copy.terms.waiting.title, { filters: [needsMe] }],
     ["applications", copy.terms.quiet.title, { filters: [{ field: waitingField.key, type: "fixed", values: ["quiet"] satisfies WaitingState[] }] }],
     ["applications", "By Priority", { group: appFields.priority.id }],
     ["applications", "Board by Priority", { viewType: "kanban", group: appFields.priority.id }],
+    [
+      "applications",
+      "Open Pipeline",
+      { viewType: "kanban", group: "stage", hiddenColumns: lostStages, hideEmpty: true, cardFields: [appFields.salary.id, appFields.deadline.id, applicationAppliedField.key] },
+    ],
     ["applications", "Overdue", { filters: [{ field: appFields.deadline.id, type: "date", op: "before", date: { days: 0 } }], sort: { field: appFields.deadline.id, direction: "asc" } }],
-    ["applications", "Deadline in 2 Weeks", { filters: [{ field: appFields.deadline.id, type: "date", op: "between", from: { days: 0 }, to: { days: 14 } }], sort: { field: appFields.deadline.id, direction: "asc" } }],
-    ["applications", "Applied in the Past 7 Days", { filters: [{ field: applicationAppliedField.key, type: "date", op: "between", from: { days: -7 }, to: { days: 0 } }], sort: { field: applicationAppliedField.key, direction: "desc" } }],
+    [
+      "applications",
+      "Deadline in 2 Weeks",
+      { filters: [{ field: appFields.deadline.id, type: "date", op: "between", from: { days: 0 }, to: { days: 14 } }], sort: { field: appFields.deadline.id, direction: "asc" } },
+    ],
+    [
+      "applications",
+      "Applied in the Past 7 Days",
+      { filters: [{ field: applicationAppliedField.key, type: "date", op: "between", from: { days: -7 }, to: { days: 0 } }], sort: { field: applicationAppliedField.key, direction: "desc" } },
+    ],
     ["applications", "Over 150K a Year", { filters: [{ field: appFields.salary.id, type: "number", op: "gt", value: 150000 }], sort: { field: appFields.salary.id, direction: "desc" } }],
     ["interactions", "Upcoming", { filters: [{ field: "occurredAt", type: "date", op: "after", date: { days: 0 } }], sort: { field: "occurredAt", direction: "asc" } }],
+    ["interactions", "Calendar", { viewType: "calendar", calendarField: "occurredAt", calendarMode: "week" }],
+    [
+      "interactions",
+      "Interview Rounds",
+      { filters: [{ field: roundField.id, type: "options", ids: [], empty: true, not: true }], group: roundField.id, sort: { field: "occurredAt", direction: "desc" } },
+    ],
     ["interactions", "About an Application, by Contact", { filters: [{ field: "applications", type: "options", ids: [], empty: true, not: true }], group: "contacts" }],
   ];
-  for (const [entityType, name, state] of views) await written("POST", "/api/views", { entityType, name, state });
+  const viewIds = new Map<string, string>();
+  for (const [entityType, name, state] of views) viewIds.set(name, (await written<Record_>("POST", "/api/views", { entityType, name, state })).id);
+
+  const tabPlace = ({ key, name }: SavedView) => (key === allViewKey ? 0 : name === "Open Pipeline" ? 1 : 2);
+  const tabs = (await call<SavedView[]>("GET", "/api/views?entityType=applications")).filter(inViewOrder).toSorted((a, b) => tabPlace(a) - tabPlace(b));
+  await call("PUT", viewOrderPath, { entityType: "applications", ids: tabs.map(({ id }) => id) });
 
   const archived: [type: string, id: string][] = [
     ["applications", applicationIds[applications.findIndex(([, , stage]) => stage === "Rejected")] as string],
     ["contacts", contactNamed("Marcus Lindqvist")],
+    ["organizations", orgIds[organizations.findIndex(([name]) => name === "Evergreen Careers Club")] as string],
+    ["interactions", oldestInteraction.id],
+    ["notes", ownNoteNamed("Cover letter draft for Paperplane")],
+    ["tasks", ownTaskNamed("Old: order business cards")],
   ];
   for (const [type, id] of archived) await call("POST", `/api/entities/${type}/${id}/archive`);
 
   const pinned = { id: crypto.randomUUID(), kind: "stickyNote", options: { note: ownNoteIds[0] }, width: 1, home: "left", stack: 0 };
-  await call("PUT", "/api/dashboard", { ...defaultDashboard, sides: "both", widgets: [pinned, ...defaultDashboard.widgets] });
+  const viewWidget = (name: string, show: number, width: number) => ({ id: crypto.randomUUID(), kind: "savedView", options: { view: viewIds.get(name), show }, width, home: "main", stack: 0 });
+  const viewWidgets = [viewWidget("Deadline in 2 Weeks", 5, 1), viewWidget("Open Pipeline", 10, 2)];
+  const placed = (kind: string, home: string) => ({ id: crypto.randomUUID(), kind, options: {}, width: 1, home, stack: 0 });
+  await call("PUT", "/api/dashboard", {
+    ...defaultDashboard,
+    sides: "both",
+    widgets: [pinned, placed("today", "left"), placed("tasks", "main"), placed("timeline", "right"), ...defaultDashboard.widgets, ...viewWidgets],
+  });
+
+  const { notifications } = await call<{ notifications: { key: string; cause: string; kind: string }[] }>("GET", "/api/notifications?timeZone=UTC");
+  const marks: [kind: string, change: Json][] = [
+    ["followUpDue", { read: true }],
+    ["quiet", { dismissed: true }],
+  ];
+  for (const [kind, change] of marks) {
+    const found = notifications.find((notification) => notification.kind === kind);
+    if (!found) throw new Error(`no ${kind} notification`);
+    await call("POST", "/api/notifications/state", { timeZone: "UTC", items: [{ key: found.key, cause: found.cause }], ...change });
+  }
 
   await call("PATCH", "/api/profile", {
     fullName: "Sam Okafor",
@@ -567,7 +864,10 @@ async function main() {
     workAuthorization: "EU citizen",
   });
 
-  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} record notes, ${ownNotes.length} notes of your own, ${interactionCount} interactions, ${Object.keys(orgFields).length + Object.keys(contactFields).length + Object.keys(appFields).length} custom fields, ${views.length} views, ${archived.length} archived records, a Dashboard layout, a Profile.`);
+  const customFields = await call<unknown[]>("GET", "/api/custom-fields");
+  console.log(
+    `Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} record notes, ${ownNoteIds.length} notes of your own, ${interactionCount} interactions, ${blockCount} blocks, ${ownTaskIds.length} tasks, ${customFields.length} custom fields, ${views.length} views, ${archived.length} archived records, a Dashboard layout, a Profile.`,
+  );
 }
 
 main().catch((error) => {

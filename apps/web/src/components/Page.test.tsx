@@ -18,6 +18,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   window.innerWidth = desktopWidth;
   onlineManager.setOnline(true);
+  localStorage.clear();
 });
 
 const setupNav = {
@@ -30,10 +31,17 @@ const setupNav = {
 
 function renderPages(path: string) {
   const entityPages = [
-    { path: "/things", page: () => <Page title="Things" layout="collection">list</Page> },
+    {
+      path: "/things",
+      load: async () => () => (
+        <Page title="Things" layout="collection">
+          list
+        </Page>
+      ),
+    },
     {
       path: "/setup",
-      page: () => (
+      load: async () => () => (
         <Page title="Setup" layout="config" nav={setupNav}>
           config
         </Page>
@@ -41,7 +49,7 @@ function renderPages(path: string) {
     },
     {
       path: "/setup-two",
-      page: () => (
+      load: async () => () => (
         <Page title="Setup" layout="config" nav={setupNav}>
           config two
         </Page>
@@ -49,7 +57,7 @@ function renderPages(path: string) {
     },
     {
       path: "/things/1",
-      page: () => (
+      load: async () => () => (
         <Page title="Thing one" layout="record" parent={{ to: "/things", label: "Things" }}>
           record
         </Page>
@@ -229,4 +237,106 @@ test("the bar says a refresh failed after the first try with no answer, while th
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(screen.getByText("Loaded thing")).toBeDefined();
   await act(() => client.cancelQueries());
+});
+
+function renderRecordWithPanel() {
+  const entityPages = [
+    {
+      path: "/things/1",
+      load: async () => () => (
+        <Page title="Thing one" layout="record" parent={{ to: "/things", label: "Things" }} panel={<div>Side details</div>}>
+          Main body
+        </Page>
+      ),
+    },
+  ];
+  const router = createAppRouter({ entityNav: { records: [], library: [] }, entityPages, history: createMemoryHistory({ initialEntries: ["/things/1"] }) });
+  return render(
+    <QueryClientProvider client={createQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+}
+
+test("on wide screens the record side panel collapses and reopens from the panel divider and remembers its state", async () => {
+  window.innerWidth = desktopWidth;
+  const view = renderRecordWithPanel();
+
+  expect(await screen.findByText("Side details")).toBeDefined();
+  const hide = screen.getByRole("button", { name: copy.common.components.record.hidePanel });
+  expect(hide.closest("header")).toBeNull();
+  expect(hide.closest('[data-slot="record-divider"]')).not.toBeNull();
+  expect(hide.getAttribute("aria-expanded")).toBe("true");
+
+  fireEvent.click(hide);
+  expect(screen.queryByText("Side details")).toBeNull();
+  const show = screen.getByRole("button", { name: copy.common.components.record.showPanel });
+  expect(show.getAttribute("aria-expanded")).toBe("false");
+
+  view.unmount();
+  renderRecordWithPanel();
+  await screen.findByText("Main body");
+  expect(screen.queryByText("Side details")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: copy.common.components.record.showPanel }));
+  expect(await screen.findByText("Side details")).toBeDefined();
+});
+
+test("on a phone the record side panel stays visible below the body with no divider toggle", async () => {
+  renderRecordWithPanel();
+
+  expect(await screen.findByText("Side details")).toBeDefined();
+  expect(screen.queryByRole("button", { name: copy.common.components.record.hidePanel })).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.common.components.record.showPanel })).toBeNull();
+});
+
+test("on wide screens toggling the record side panel fades out until its transition ends and fades back in, without sliding on initial load", async () => {
+  window.innerWidth = desktopWidth;
+  Object.defineProperty(HTMLElement.prototype, "getAnimations", { configurable: true, value: () => [{} as Animation] });
+  try {
+    renderRecordWithPanel();
+    await screen.findByText("Side details");
+    const panel = document.querySelector<HTMLElement>('[data-slot="record-panel"]');
+    expect(panel?.hasAttribute("data-animated")).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: copy.common.components.record.hidePanel }));
+    const closing = document.querySelector<HTMLElement>('[data-slot="record-panel"]');
+    expect(closing?.dataset.state).toBe("closed");
+    expect(closing?.hasAttribute("inert")).toBe(true);
+
+    Object.defineProperty(HTMLElement.prototype, "getAnimations", { configurable: true, value: () => [] });
+    fireEvent.transitionEnd(closing as HTMLElement);
+    expect(document.querySelector('[data-slot="record-panel"]')).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: copy.common.components.record.showPanel }));
+    const reopened = document.querySelector<HTMLElement>('[data-slot="record-panel"]');
+    expect(reopened?.dataset.state).toBe("open");
+    expect(reopened?.hasAttribute("data-animated")).toBe(true);
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, "getAnimations");
+  }
+});
+
+test("a record opened with its side panel closed never draws the panel, even where a leaving one would fade", async () => {
+  window.innerWidth = desktopWidth;
+  localStorage.setItem("nextrole:record-panel", "closed");
+  Object.defineProperty(HTMLElement.prototype, "getAnimations", { configurable: true, value: () => [{} as Animation] });
+  try {
+    renderRecordWithPanel();
+    await screen.findByRole("button", { name: copy.common.components.record.showPanel });
+    expect(document.querySelector('[data-slot="record-panel"]')).toBeNull();
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, "getAnimations");
+  }
+});
+
+test("a mouse press on the side panel's toggle leaves focus on it", async () => {
+  window.innerWidth = desktopWidth;
+  renderRecordWithPanel();
+  const toggle = await screen.findByRole("button", { name: copy.common.components.record.hidePanel });
+
+  act(() => toggle.focus());
+  fireEvent.click(toggle, { detail: 1 });
+
+  expect(document.activeElement).toBe(await screen.findByRole("button", { name: copy.common.components.record.showPanel }));
 });

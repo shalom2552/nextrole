@@ -8,8 +8,10 @@ The host has only Docker. Node, npm and every dependency live in the containers.
 
 On a fresh clone, copy `.env.example` to `.env` and change `POSTGRES_PASSWORD` before the first start: Postgres sets it only when the volume is new.
 
-- `./start`: the built app. It creates the external volumes if missing, builds the image and the web app, stops the dev pair, runs `docker compose up -d` and restarts `api` so it serves the current code. Run it again after a change. It prints the Tailscale login link while the node needs one (a human step, once per state volume), then the app's tailnet address.
-- `./start dev`: the same, plus `web-dev` (Vite, hot reload) at `http://127.0.0.1:5173` and `api-dev` (`tsx watch`) behind it. Both modes use the one database. The tailnet keeps showing the built app.
+- `./start`: the built app. It creates the external volumes if missing, builds the image and the web app, runs `docker compose up -d` and restarts `app` so it serves the current code. It is the user's command: it puts the current code on their own app. When the checkout's baseline differs from the one their database was built from, it changes nothing and prints the steps to move their data. It prints the Tailscale login link while the node needs one (a human step, once per state volume), then the app's tailnet address.
+- `./start dev`: starts only `db`, `api` (the built app on the dev database, serving the web app `./start` last built), `web-dev` (Vite, hot reload) at `http://127.0.0.1:5173` and `api-dev` (`tsx watch`) behind it. It never builds the web app or starts, restarts or recreates `app`, `tailscale` or `backup`, even when they are stopped, so it skips the baseline check. Run it again after a change. The tailnet keeps showing `app`.
+
+Two databases on the one server: `POSTGRES_DB` is the dev database, and every service, command and script here uses it. `APP_DB` in `.env` is the user's own database with their real records; only `app` and `backup` open it, and it is `POSTGRES_DB` when unset. Leave `app`, its database and the dumps in `BACKUP_DIR` alone.
 
 ## Services
 
@@ -18,11 +20,12 @@ Defined in `compose.yaml`, where ports and hosts are set once.
 - `db`: PostgreSQL, not published to the host. Credentials come from `.env`.
 - `deps`: runs `npm install` into the `node_modules` volume, then exits. Commands run through it reach the database.
 - `web-build`: builds `apps/web/dist`. Only `./start` runs it, so a check never replaces the files the live app serves.
-- `api`: Fastify with no watcher; also serves the built web app. Not published to the host. Health: `/api/health`. It and `api-dev` mount `BACKUP_DIR` read-only to show the last backup's time.
+- `app`: Fastify with no watcher on the user's database; also serves the built web app. Not published to the host. Health: `/api/health`. The tailnet address serves it, and it is the only one of the three that plain `./start` runs.
+- `api`: `app` again, on the dev database, profiles `dev` and `tools`: it runs under `./start dev` and whenever `browser` runs. The three mount `BACKUP_DIR` read-only to show the last backup's time.
 - `api-dev`, `web-dev`: the dev pair, profile `dev`. `web-dev` is published on port 5173 of every host interface with no login: anyone on the network can read and change the data. Another hostname must be added to `ALLOWED_HOSTS`.
-- `tailscale`: serves the tailnet HTTPS address to `api`. Check: `docker compose exec tailscale tailscale serve status`.
+- `tailscale`: serves the tailnet HTTPS address to `app`. Check: `docker compose exec tailscale tailscale serve status`.
 - `browser`: Playwright's image, on demand only (profile `tools`). See "Browser checks".
-- `backup`: scheduled dumps to `BACKUP_DIR`. Run one now: `docker compose exec backup /backup.sh`. Restore: README "Restore".
+- `backup`: scheduled dumps of the user's database to `BACKUP_DIR`. Run one now: `docker compose exec backup /backup.sh`. Restore: README "Restore".
 
 ## Commands
 
@@ -38,7 +41,7 @@ docker compose run --rm deps npm install -D <pkg> -w @nextrole/web
 docker compose run --rm deps npx shadcn@latest add <component> -c apps/web
 ```
 
-- `check` runs lint (Biome, where a warning fails too), typecheck and all tests, and exits non-zero on any failure. GitHub runs it on pushes to `main` and on pull requests against a throwaway Postgres, so a test that needs more than the `PG*` env vars fails there.
+- `check` runs Biome (lint, where a warning fails too, and formatting), typecheck and all tests, and exits non-zero on any failure. Format before a commit with `docker compose run --rm deps npx biome format --write .`. GitHub runs it on pushes to `main` and on pull requests against a throwaway Postgres, so a test that needs more than the `PG*` env vars fails there.
 - `lint`, `typecheck` and `test` also run alone. `coverage` is not part of `check`.
 - Database tests run on their own databases (`nextrole_test_<run>_<id>`) and never touch app data.
 - One test file running for minutes usually means a render loop, not a slow test. Stop it with `docker ps -q --filter name=deps-run | xargs -r docker stop`, then check the page in the live app.
@@ -70,7 +73,7 @@ To click through the app yourself, use the Playwright MCP servers in `.mcp.json`
 
 ### ui-check
 
-`scripts/ui-check.mjs` measures layout, wrapping, cut controls, menus, the page bar and text contrast on every page kind at 360, 412, 768, 1024 and 1440 wide, in both themes. One line per issue, exit 1 on any. It blocks every api write, so it changes no data. A full run takes about 20 minutes.
+`scripts/ui-check.mjs` measures layout, wrapping, cut controls, menus, the page bar and text contrast on every page kind at 360, 412, 768, 1024 and 1440 wide, in both themes. At 360 and 412 it also measures each page under a mouse and flags a text box that is shorter or cut on touch (`touch-text`), and a container that grows more than 8 px on touch beyond what the pieces inside it grow (`touch-grow`); rows that grow to the finger height are expected, except in Calendar day cells, where nothing may grow. At every width it flags a line of text cut by the box that clips it (`text-cut`). A page still loading 3 s after its last request ended, or animating after 3 s, is reported as not checked. It opens each type's longest-named record with its names lengthened. One line per issue, exit 1 on any. It blocks every api write, so it changes no data. A full run takes about 12 minutes.
 
 ```sh
 docker compose run --rm browser node scripts/ui-check.mjs
@@ -79,10 +82,39 @@ docker compose run --rm -e UI_CHECK_THEME=light browser node scripts/ui-check.mj
 docker compose run --rm -e UI_CHECK_BASE=http://web-dev:5173 browser node scripts/ui-check.mjs /applications
 ```
 
-- Arguments: a path part, then widths. `UI_CHECK_THEME` is `dark`, `light` or `both` (default). `UI_CHECK_BASE` points it at the dev server for work not yet built.
+- Arguments: a path, which checks that page and the pages under it (`/` is the Dashboard alone), then widths. `UI_CHECK_THEME` is `dark`, `light` or `both` (default). By default it checks the web app `./start` last built; `./start dev` builds nothing, so check your own work with `UI_CHECK_BASE=http://web-dev:5173`. `UI_CHECK_LONG=1` lengthens every record and option name it loads, without changing data.
 - Contrast does not see placeholders, `::before` and `::after` text, a segmented control's chosen label, icons or a hovered row: measure those by hand.
 - On `/` it checks only the Widgets on the Dashboard it opens: add a Saved View of a table and of a board before running it after a change there.
-- A UI builder runs it as the last step, and also checks by hand: zero rows, one row, Tab order, keyboard reorder, and a 70-character name with a 70-character second line at 360 wide on every place that shows it.
+- Run it after any UI change on the pages you touched, and on every page after a change to a shared piece (a component, token or rule others use).
+- A UI builder also checks by hand: zero rows, one row, Tab order, keyboard reorder, and a 70-character name with a 70-character second line at 360 wide where ui-check does not show one (it covers record pages).
+
+### ui-flows
+
+`scripts/ui-flows.mjs` uses the dev app on the phone profile (412 wide, touch, CPU 6x slower), or 1440 wide for a flow marked `desktop`, and records each state from the press until the page settles. It checks that an option picked in a phone sheet shows once, with late timers; that a card held on the next column of a day board and a status board lands there; that a Task tick in the Calendar day sheet and in the Tasks list changes once; that a held Block shows its handle ring on its bottom edge, leaves nothing behind after release and opens on a tap on its lower half, and after a hold and drag a tap on another Block opens it at once; that Enter in a new Block's name and in a record name sends one save and takes focus out of the box; that a new Block closed by Back, Escape or a tap outside saves once when named and asks when it holds only a Link; that Links in a Block's sheet take two types, drop one on a tap and come back on Undo, and a deleted linked record leaves a Task's Links and comes back on Undo; that one whose save fails after Back comes back open with its name and the error, and Notes typed during its save are saved after it; that a name typed in a Block's panel, on the Calendar and in the Planner, saves once on Back, a drag down, a tap outside and the close button; that a Routine Block moved on the Calendar asks nothing, loses its Routine mark, leaves the Planner as it was and comes back on Undo; that the Calendar's Planner button opens the Planner and Back comes back to the Calendar; that a Planner drag to the next column moves that one weekday once and Undo puts it back, a rename in the Planner panel saves once and every copy shows it, and the phone weekday strip and a swipe change the day once; that a hand Goal's + in the Calendar side panel counts once, and two quick taps on a Custom Goal's trash delete one Goal; that a slow drag down of an eighth of a sheet closes it and a scroll in a tall sheet does not; that a repeating Block's draft shows its saved name from Save on, in the panel and the grid, for each scope; and that the mention list takes a tap and closes alone on Back or Escape. It writes to the dev database and undoes each change it made by change id, also when a flow fails, skipping one a flow undid itself. About ten minutes.
+
+```sh
+docker compose run --rm browser node scripts/ui-flows.mjs
+docker compose run --rm browser node scripts/ui-flows.mjs tick
+```
+
+- Arguments: parts of flow names. It needs `./start dev`; `UI_FLOWS_BASE` sets another app, `UI_FLOWS_THROTTLE=0` runs at full speed.
+- Run all flows after any UI change.
+- A new flow is an entry in `flows`: open a page, `f.watch(read)` with a function that returns the state to follow, act, then check what `await f.settle()` returns. Make its records with `f.make` so they are undone.
+
+### demo
+
+`scripts/demo.mjs` records the demo video of the app, 1920x1080, about two minutes. It clicks and types through one scene per entry in `scenes`, then undoes every change it made and puts the Notification it read back to unread, also when a scene fails.
+
+```sh
+docker compose run --rm browser node scripts/demo.mjs
+```
+
+- It needs `./start dev` and the dev database reset and seeded the same day (see "Dev data"): it opens seeded records by name, and the Tasks of today come from the day of the seed.
+- It runs on weekdays only, with the page's clock held at 10:47 of the real day.
+- Each run writes a new `.browser/demo-<date>.webm`. A step that cannot be done stops the run: no video, exit 1, the scene's name and a screenshot in `.browser/demo-<date>-failed.png`. An error in the browser console keeps the video and exits 1.
+- A run killed midway undoes nothing: reset and seed before the next one.
+- Pace is set once, in the constants at the top. `scripts/dev-changes.mjs`, shared with `ui-flows`, finds and undoes the changes.
+- Planned: the demo gets a fixed database of its own. (user)
 
 ### Changing data for a live check
 
@@ -97,7 +129,7 @@ api POST /api/changes/undo-latest '{}'
 
 ## Dev data
 
-Reset the dev database. This deletes all data, and the database may hold records the user entered: take a dump first (`docker compose exec backup /backup.sh`).
+Reset the dev database. Nothing in it is real.
 
 ```sh
 docker compose stop api api-dev
@@ -126,6 +158,7 @@ Drizzle. Schema in `apps/api/src/db/schema.ts`, one generated baseline in `apps/
 1. `docker compose stop api api-dev`
 2. `docker compose run --rm deps npm run db:generate -w @nextrole/api`
 3. Reset and seed (see "Dev data"). Seed the speed databases again when next needed.
+4. Say in the report that the tables changed, with the exact schema diff: the user's database is updated by hand from it (wiki `decisions` D6). Until then their next `./start` stops before it touches `app` and prints their steps: export in Settings, empty their database, `./start` again, import the file. The check is `scripts/baseline-check.sh`; prove a change to it by passing the dev database's name (`POSTGRES_DB` in `.env`), never with plain `./start`.
 
 `apps/api/src/db/schema.test.ts` fails while the schema differs from the baseline, on a second migration, and on a foreign key column with no index.
 

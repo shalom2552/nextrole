@@ -19,6 +19,7 @@ import {
   UrlControl,
 } from "./controls";
 import { sameIds, sameJson } from "./equals";
+import { RecordLinksControl } from "./record-links";
 import { RelationControl } from "./relation";
 
 interface WebKindPart<K extends DeclaredFieldKind> {
@@ -63,6 +64,7 @@ const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
   singleOption: { Control: SingleOptionControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameJson },
   multiOption: { Control: MultiOptionControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameIds },
   relation: { Control: RelationControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameIds },
+  recordLinks: { Control: RecordLinksControl, saveOn: "change", wide: false, equals: sameJson },
   salary: { Control: SalaryControl, saveOn: "commit", wide: false, equals: sameJson },
   followUp: { Control: FollowUpControl, saveOn: "commit", wide: false, equals: sameJson, loses: losesTimeOrNote },
   reminder: { Control: ReminderControl, saveOn: "commit", wide: false, equals: sameJson, loses: losesReminderPart },

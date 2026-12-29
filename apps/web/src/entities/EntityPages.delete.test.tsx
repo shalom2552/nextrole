@@ -1,6 +1,7 @@
-import { copy, count as countOf } from "@nextrole/shared";
+import { changeToast, copy, count as countOf } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
+import { holdToPick } from "../lists/bulk/row-selection";
 import { testId } from "../option-lists/fake-api";
 import {
   acme,
@@ -49,7 +50,7 @@ test("Delete goes at once when nothing points at the Organization, then a toast'
   await deleteFromMenu();
 
   await listShown();
-  const toast = toastOf(await screen.findByText(copy.changes.deleted(copy.terms.organization, "Acme")));
+  const toast = toastOf(await screen.findByText(changeToast({ kind: "deleted", thing: copy.terms.organization }) as string));
   expect(api.writes).toEqual([{ method: "DELETE", url: `/api/entities/organizations/${acme.id}`, body: undefined }]);
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/changes/change-1/undo", expect.objectContaining({ method: "POST" })));
@@ -77,7 +78,7 @@ test("a new toast replaces the last one", async () => {
 
   await deleteFromMenu();
 
-  expect(await screen.findByText(copy.changes.deleted(copy.terms.organization, "Acme"))).toBeDefined();
+  expect(await screen.findByText(changeToast({ kind: "deleted", thing: copy.terms.organization }) as string)).toBeDefined();
   await waitFor(() => expect(first.isConnected).toBe(false));
 });
 
@@ -106,6 +107,58 @@ test("Delete steps back to the list the record was opened from, so Back never la
   fireEvent.click(await screen.findByRole("link", { name: "Acme" }));
   await screen.findByRole("heading", { level: 1, name: "Acme" });
   await deleteFromMenu();
+
+  await listShown();
+  expect(historyIndex()).toBe(list);
+});
+
+test("Delete steps back to any page the record was opened from, not to the record's list", async () => {
+  await openAddress("/contacts");
+  await screen.findByRole("heading", { level: 1 });
+  const contacts = historyIndex();
+  act(() => {
+    window.history.pushState({ ...window.history.state, __TSR_index: contacts + 1, __TSR_key: "acme", key: "acme" }, "", `/organizations/${acme.id}`);
+    fireEvent.popState(window);
+  });
+  await screen.findByRole("heading", { level: 1, name: "Acme" });
+  await deleteFromMenu();
+
+  await waitFor(() => expect(window.location.pathname).toBe("/contacts"));
+  expect(historyIndex()).toBe(contacts);
+});
+
+test("Delete goes to the record's list when the page it was opened from is deleted with it", async () => {
+  setup([acme, bootcamp], { [acme.id]: { deleted: [{ type: "applications", count: 1 }] } });
+  await openAddress(`/applications/${testId(9)}`);
+  await screen.findByRole("heading", { level: 1 });
+  const application = historyIndex();
+  act(() => {
+    window.history.pushState({ ...window.history.state, __TSR_index: application + 1, __TSR_key: "acme", key: "acme" }, "", `/organizations/${acme.id}`);
+    fireEvent.popState(window);
+  });
+  await screen.findByRole("heading", { level: 1, name: "Acme" });
+  await deleteFromMenu();
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: copy.common.delete }));
+
+  await listShown();
+  expect(window.location.pathname).toBe("/organizations");
+});
+
+test("Delete steps back past a page deleted with the record, so Back never lands on it", async () => {
+  setup([acme, bootcamp], { [acme.id]: { deleted: [{ type: "applications", count: 1 }] } });
+  await openList();
+  const list = historyIndex();
+  const visit = (index: number, path: string) =>
+    act(() => {
+      window.history.pushState({ ...window.history.state, __TSR_index: index, __TSR_key: path, key: path }, "", path);
+      fireEvent.popState(window);
+    });
+  visit(list + 1, `/applications/${testId(9)}`);
+  await screen.findByRole("heading", { level: 1 });
+  visit(list + 2, `/organizations/${acme.id}`);
+  await screen.findByRole("heading", { level: 1, name: "Acme" });
+  await deleteFromMenu();
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: copy.common.delete }));
 
   await listShown();
   expect(historyIndex()).toBe(list);
@@ -196,6 +249,31 @@ test("when the type's custom fields fail to load, its pages say so instead of sh
 });
 
 describe("bulk actions", () => {
+  test("on a phone no Organization rests with a box; a hold on one picks it and opens the bar", async () => {
+    const width = window.innerWidth;
+    onTestFinished(() => {
+      window.innerWidth = width;
+    });
+    window.innerWidth = 400;
+    await openList();
+    const acmeLink = await screen.findByRole("link", { name: "Acme" });
+    expect(screen.queryByRole("checkbox", { name: copy.common.components.selectRow("Acme") })).toBeNull();
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.pointerDown(acmeLink, { pointerType: "touch", isPrimary: true, button: 0, clientX: 10, clientY: 10 });
+      act(() => vi.advanceTimersByTime(holdToPick));
+      fireEvent.pointerUp(acmeLink, { pointerType: "touch", isPrimary: true, button: 0 });
+      fireEvent.click(acmeLink);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await screen.findByRole("toolbar", { name: copy.lists.bulk.selected("1") })).toBeDefined();
+    expect(window.location.pathname).toBe("/organizations");
+    fireEvent.click(screen.getByRole("button", { name: copy.lists.bulk.clearSelection }));
+    await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
+  });
+
   async function pick(...names: string[]) {
     await openList();
     for (const name of names) fireEvent.click(await screen.findByRole("checkbox", { name: copy.common.components.selectRow(name) }));
@@ -211,11 +289,9 @@ describe("bulk actions", () => {
     fireEvent.click(await screen.findByRole("option", { name: copy.terms.kind.title.one }));
     fireEvent.click(await screen.findByRole("option", { name: "Course" }));
 
-    await waitFor(() =>
-      expect(api.writes).toEqual([{ method: "PATCH", url: "/api/entities/organizations", body: { ids: [acme.id, bootcamp.id], values: { kind: course.id } } }]),
-    );
+    await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: "/api/entities/organizations", body: { ids: [acme.id, bootcamp.id], values: { kind: course.id } } }]));
     const undo = await screen.findByRole("button", { name: copy.common.undo });
-    expect(toastOf(undo).textContent).toMatch(new RegExp(countOf(2, copy.terms.organization.sentence)));
+    expect(toastOf(undo).textContent).toMatch(new RegExp(countOf(2, copy.terms.organization.title)));
     await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
   });
 
@@ -257,7 +333,7 @@ describe("bulk actions", () => {
 
     await waitFor(() => expect(api.writes).toEqual([{ method: "POST", url: "/api/entities/organizations/delete", body: { ids: [acme.id, bootcamp.id] } }]));
     const undo = await screen.findByRole("button", { name: copy.common.undo });
-    expect(toastOf(undo).textContent).toMatch(new RegExp(countOf(2, copy.terms.organization.sentence)));
+    expect(toastOf(undo).textContent).toMatch(new RegExp(countOf(2, copy.terms.organization.title)));
     await waitFor(() => expect(screen.queryByRole("link", { name: "Acme" })).toBeNull());
     expect(screen.queryByRole("link", { name: "Bootcamp" })).toBeNull();
     expect(screen.queryByRole("toolbar")).toBeNull();
@@ -287,13 +363,31 @@ describe("bulk actions", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(api.writes).toEqual([]);
   });
+
+  test("bulk Archive hides the picked rows before the server answers, and restores them if the write fails", async () => {
+    let settle: (response: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => {
+      settle = resolve;
+    });
+    const fetchRest = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (url === "/api/entities/organizations/archive" ? pending : fetchRest(url, init)));
+    const bar = await pick("Acme");
+
+    fireEvent.click(within(bar).getByRole("button", { name: copy.common.archive }));
+
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Acme" })).toBeNull());
+    expect(screen.getByRole("link", { name: "Bootcamp" })).toBeDefined();
+
+    settle(Response.json({ message: copy.common.unexpectedError }, { status: 500 }));
+    expect(await screen.findByRole("link", { name: "Acme" })).toBeDefined();
+  });
 });
 
 test("Archive in the menu keeps the page and shows the banner and an Undo toast; the banner's Restore takes it away", async () => {
   await openAcme();
   fireEvent.click(within(await openMoreMenu()).getByRole("menuitem", { name: copy.records.archiving.archive(copy.terms.organization) }));
 
-  const toast = toastOf(await screen.findByText(copy.changes.archived(copy.terms.organization, "Acme")));
+  const toast = toastOf(await screen.findByText(changeToast({ kind: "archived", thing: copy.terms.organization }) as string));
   expect(within(toast).getByRole("button", { name: copy.common.undo })).toBeDefined();
   expect(api.writes).toEqual([{ method: "POST", url: `/api/entities/organizations/${acme.id}/archive`, body: undefined }]);
   expect(screen.getByRole("heading", { level: 1, name: "Acme" })).toBeDefined();
@@ -301,7 +395,7 @@ test("Archive in the menu keeps the page and shows the banner and an Undo toast;
   fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
 
   fireEvent.click(await screen.findByRole("button", { name: copy.common.restore }));
-  expect(await screen.findByText(copy.changes.restored(copy.terms.organization, "Acme"))).toBeDefined();
+  expect(await screen.findByText(changeToast({ kind: "restored", thing: copy.terms.organization }) as string)).toBeDefined();
   await waitFor(() => expect(screen.queryByRole("button", { name: copy.common.restore })).toBeNull());
   expect(api.writes.at(-1)).toEqual({ method: "POST", url: `/api/entities/organizations/${acme.id}/restore`, body: undefined });
 });

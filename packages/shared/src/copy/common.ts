@@ -20,6 +20,8 @@ const wentWrong = "Something went wrong.";
 const tookTooLong = "The server took too long.";
 const serverDown = "The server isn’t responding.";
 
+const leadForms = { minutes: { one: "minute", many: "minutes" }, hours: { one: "hour", many: "hours" }, days: dayForms };
+
 const newNamed = (thing: string, typed: string) => `New ${thing} ${quote(typed)}`;
 const offline = "You’re offline.";
 
@@ -51,7 +53,24 @@ export const common = {
   phone: "Phone",
   date: "Date",
   separator: " · ",
+  listSeparator: ", ",
   days: dayForms,
+  lead: {
+    off: "Off",
+    offHint: "Sends no notification.",
+    atStart: "At Start",
+    beforeStart: "Before",
+    unit: "Unit",
+    units: { minutes: "Minutes", hours: "Hours", days: "Days" },
+    atStartHint: "Notifies you when it starts.",
+    count: "Time Before",
+    unitOf: (n: number, unit: keyof typeof leadForms) => capitalized(plural(n, leadForms[unit])),
+    unitBefore: (n: number, unit: keyof typeof leadForms) => `${plural(n, leadForms[unit])} before`,
+    before: (n: number, unit: keyof typeof leadForms) => `${count(n, leadForms[unit])} before`,
+    fewer: (unit: keyof typeof leadForms) => `Fewer ${capitalized(leadForms[unit].many)}`,
+    more: (unit: keyof typeof leadForms) => `More ${capitalized(leadForms[unit].many)}`,
+    named: (label: string, lead: string) => `${label}, ${lead}`,
+  },
   when: { today: "Today", yesterday: "Yesterday", tomorrow: "Tomorrow" },
   near: { today: "today", yesterday: "yesterday", tomorrow: "tomorrow" },
   noMatches: "No results",
@@ -82,11 +101,14 @@ export const common = {
     },
     inlineField: { changedError: "Not saved. This was changed elsewhere while you typed." },
     sortDirection: { ascending: "Ascending", descending: "Descending" },
-    selectAll: "Select All",
     selectRow: (name: string) => `Select ${name}`,
     overflowList: { hidden: (joined: string) => `and ${joined}` },
     pageStatus: { saving: "Saving…", refreshError: "Couldn’t refresh", offline: "Offline" },
-    record: { empty: (things: Noun) => `No ${things.title.many}` },
+    record: {
+      empty: (things: Noun) => `No ${things.title.many}`,
+      showPanel: "Show Details",
+      hidePanel: "Hide Details",
+    },
     relationPicker: {
       searchOrCreate: "Search or add",
       searchError: "Couldn’t Search",
@@ -105,13 +127,31 @@ export const common = {
       moveTooltip: "Drag to Reorder",
     },
     picker: { showMore: "Show More" },
+    fileDrop: {
+      kinds: { json: "JSON file" },
+      dropPrompt: (many: boolean) => (many ? "Drop files here or" : "Drop a file here or"),
+      choose: (many: boolean) => (many ? "Choose Files" : "Choose File"),
+      chooseInline: (many: boolean) => (many ? "choose files" : "choose one"),
+      dropNow: (many: boolean) => (many ? "Drop the files to add them" : "Drop the file to add it"),
+      limit: (kind: string, megabytes: number) => `${capitalized(kind)}, up to ${megabytes} MB.`,
+      chosen: (many: boolean) => (many ? "Chosen Files" : "Chosen File"),
+      remove: (name: string) => `Remove ${quote(name)}`,
+      wrongKindError: (name: string, kind: string) => `${quote(name)} isn’t ${article(kind)} ${kind}.`,
+      tooLargeError: (name: string, megabytes: number) => `${quote(name)} is over ${megabytes} MB.`,
+      folderError: (name: string) => `${quote(name)} is a folder. Choose a file.`,
+      oneFileError: "Drop one file at a time.",
+    },
+    fold: { more: "Show More", less: "Show Less" },
     richText: {
       bold: "Bold",
       italic: "Italic",
       strikethrough: "Strikethrough",
       bulletList: "Bullet List",
       numberedList: "Numbered List",
+      checklist: "Checklist",
       quote: "Quote",
+      heading: "Heading",
+      divider: "Divider",
       toolbar: "Formatting",
     },
     breadcrumb: { label: "Breadcrumb", more: "More" },

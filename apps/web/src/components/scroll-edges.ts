@@ -7,6 +7,10 @@ export function scrollEdges(box: HTMLElement, axis: ScrollAxis = "x") {
   return [at > 1 && "start", size - view - at > 1 && "end"].filter(Boolean).join(" ");
 }
 
+export function letFadeMove(box: HTMLElement | null) {
+  if (box) box.dataset.fadeMoves = "";
+}
+
 export function useScrollEdges(row: RefObject<HTMLElement | null>, axis: ScrollAxis = "x") {
   const [more, setMore] = useState("");
   const measure = useCallback(() => {
@@ -18,8 +22,11 @@ export function useScrollEdges(row: RefObject<HTMLElement | null>, axis: ScrollA
     const box = row.current;
     const observer = box && typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
     if (box) observer?.observe(box);
+    const moves = () => letFadeMove(box);
+    box?.addEventListener("scroll", moves, { once: true, passive: true });
     return () => {
       window.removeEventListener("resize", measure);
+      box?.removeEventListener("scroll", moves);
       observer?.disconnect();
     };
   }, [measure, row]);
