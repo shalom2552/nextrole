@@ -1149,6 +1149,9 @@
 :where([data-slot="inline-field"]) :where([data-slot="line-input"], [data-slot="contact-input"], [data-slot="date-input"] > [data-slot="input"]):where(:not([data-field-look] *)) {
   --line-box: var(--spacing-choice);
 }
+:where([data-slot="inline-field"] [data-slot="date-input"]) > [data-slot="input"]:where(:not([data-field-look] *)) {
+  height: var(--line-size);
+}
 @media (pointer: coarse) {
   :is([data-slot="line-input"], [data-slot="contact-input"]) {
     position: relative;
@@ -2210,6 +2213,9 @@ fieldset > [data-slot="relation-chip"] {
   row-gap: var(--spacing-label);
 }
 @media (pointer: coarse) {
+  [data-slot="reminder-fields"]:where(:not([data-field-look] *)) {
+    --spacing-property: var(--spacing-button-hit);
+  }
   [data-slot="reminder-fields"] [data-slot="date-input"]:where(:not([data-field-look] *)) > [data-slot="input"] {
     --line-box: var(--spacing-button-hit);
   }
