@@ -2,7 +2,7 @@
 
 A single-user, self-hosted workspace for running a job search end to end: pipeline, network, documents and the week's plan in one place.
 
-https://github.com/user-attachments/assets/04b11830-83ec-4e11-8397-94bd4428c491
+https://github.com/user-attachments/assets/ea23e829-80e2-4755-805a-492bd6e0a41c
 
 ## Project
 
