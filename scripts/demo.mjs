@@ -8,7 +8,6 @@ const OUT = ".browser/demo";
 const FRAME_MS = 16;
 const LONGEST_FRAME_MS = 40;
 const KEY_MS = 25;
-const FAST_KEY_MS = 8;
 const PRESS_MS = 60;
 const SETTLE_MS = 200;
 const READ_MS = 1100;
@@ -16,6 +15,8 @@ const SCROLL_MS = 480;
 const MOVE_MS = 150;
 const MOVE_MS_PER_PX = 0.12;
 const DRAG_SLOWER = 1.8;
+const BRISK = 0.5;
+const BULK_PACE = 0.7;
 const BULK_ROWS = [1, 4, 5, 9, 12];
 
 const api = devApi(BASE);
@@ -35,6 +36,7 @@ page.on("console", (message) => message.type() === "error" && errors.push(messag
 
 let pointer = { x: SIZE.width / 2, y: SIZE.height / 2 };
 let marked = [];
+let pace = 1;
 
 function drawPointer() {
   const style = document.createElement("style");
@@ -63,7 +65,7 @@ function drawPointer() {
   );
 }
 
-const pause = (ms) => page.waitForTimeout(ms);
+const pause = (ms) => page.waitForTimeout(ms * pace);
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2);
 const shown = (target) => target.filter({ visible: true }).first();
 const slot = (name, within = page) => within.locator(`[data-slot="${name}"]`);
@@ -78,7 +80,7 @@ async function glide(ms, step) {
     t = Math.min(1, t + Math.min(now - last, LONGEST_FRAME_MS) / ms);
     last = now;
     await step(ease(t));
-    await pause(FRAME_MS);
+    await page.waitForTimeout(FRAME_MS);
   }
 }
 
@@ -86,7 +88,7 @@ async function moveTo({ x, y }, slower = 1) {
   const from = pointer;
   const far = Math.hypot(x - from.x, y - from.y);
   if (far < 1) return;
-  await glide((MOVE_MS + far * MOVE_MS_PER_PX) * slower, (t) => page.mouse.move(from.x + (x - from.x) * t, from.y + (y - from.y) * t));
+  await glide((MOVE_MS + far * MOVE_MS_PER_PX) * slower * pace, (t) => page.mouse.move(from.x + (x - from.x) * t, from.y + (y - from.y) * t));
   pointer = { x, y };
 }
 
@@ -101,6 +103,12 @@ async function spot(target, across = 0.5) {
   await shown(target).scrollIntoViewIfNeeded();
   const box = await boxOf(target);
   return { x: box.x + box.width * across, y: box.y + box.height / 2 };
+}
+
+async function atPace(faster, steps) {
+  pace = faster;
+  await steps();
+  pace = 1;
 }
 
 async function press(key) {
@@ -122,11 +130,11 @@ async function drag(from, to) {
   await moveTo(from);
   await pause(PRESS_MS);
   await page.mouse.down();
-  await pause(SETTLE_MS);
+  await pause(PRESS_MS);
   await moveTo(to, DRAG_SLOWER);
-  await pause(SETTLE_MS);
+  await pause(PRESS_MS);
   await page.mouse.up();
-  await pause(SETTLE_MS);
+  await pause(PRESS_MS);
 }
 
 async function scroll(target, fraction) {
@@ -136,12 +144,12 @@ async function scroll(target, fraction) {
 
 async function type(text) {
   await page.waitForFunction(() => document.activeElement?.matches("input, textarea, [contenteditable=true]"));
-  await page.keyboard.type(text, { delay: KEY_MS });
+  await page.keyboard.type(text, { delay: KEY_MS * pace });
   await pause(SETTLE_MS);
 }
 
 async function jot(...lines) {
-  await page.keyboard.type(lines.join("\n"), { delay: FAST_KEY_MS });
+  await page.keyboard.type(lines.join("\n"));
   await pause(SETTLE_MS);
 }
 
@@ -222,14 +230,16 @@ const scenes = {
   },
 
   async "New Application"() {
-    await command("New App", "New Application");
-    await arriveAt(/^\/applications\/new/);
-    await choose("Organization", "Paperplane Studio", "Pap");
-    await choose("Role", "Platform Engineering", "Plat");
-    await choose("Stage", "Interviewing");
-    await choose("Work Mode", "Remote");
-    await fill(slot("salary-input").locator("textarea"), "185000");
-    await saveRecord("applications");
+    await atPace(BRISK, async () => {
+      await command("New App", "New Application");
+      await arriveAt(/^\/applications\/new/);
+      await choose("Organization", "Paperplane Studio", "Pap");
+      await choose("Role", "Platform Engineering", "Plat");
+      await choose("Stage", "Interviewing");
+      await choose("Work Mode", "Remote");
+      await fill(slot("salary-input").locator("textarea"), "185000");
+      await saveRecord("applications");
+    });
 
     await click(button("Add Person"));
     await pick("Alex Rivera", { typed: "Alex Rivera" });
@@ -262,7 +272,7 @@ const scenes = {
     const column = (name) => slot("kanban-column").filter({ has: slot("kanban-head").filter({ hasText: name }) });
     const to = await boxOf(column("Interviewing"));
     await drag(await spot(slot("kanban-card", column("Applied"))), { x: to.x + to.width / 2, y: to.y + 150 });
-    await pause(READ_MS);
+    await pause(SETTLE_MS);
   },
 
   async "Fields and Views"() {
@@ -285,9 +295,11 @@ const scenes = {
     await press("Escape");
 
     await goTo("/applications");
-    for (const row of BULK_ROWS) await click(page.locator('[data-select="row"]').nth(row), 0.5, PRESS_MS);
-    await pause(SETTLE_MS);
+    await atPace(BULK_PACE, async () => {
+      for (const row of BULK_ROWS) await click(page.locator('[data-select="row"]').nth(row), 0.5, 0);
+    });
     await click(button("Set Field", slot("bulk-bar")));
+    await page.getByText("Option added", { exact: true }).waitFor({ state: "hidden" });
     await pick("Equity", { typed: "Equ", within: slot("option-picker") });
     await pick("Offered", { within: slot("option-picker") });
 
@@ -303,12 +315,17 @@ const scenes = {
     await appears(page.getByRole("tab", { name: "Equity Roles", exact: true }));
     await click(page.getByRole("button", { name: /^Edit Stage for Paperplane Studio/ }));
     await pick("Applied");
-    await pause(READ_MS);
 
     await goTo("/interactions");
-    await click(page.getByRole("radio", { name: "Calendar", exact: true }));
-    await loaded();
-    await pause(READ_MS);
+    for (const view of [
+      page.getByRole("radio", { name: "Board", exact: true }),
+      page.getByRole("radio", { name: "Calendar", exact: true }),
+      page.getByRole("tab", { name: "Interview Rounds", exact: true }),
+    ]) {
+      await click(view);
+      await loaded();
+      await pause(READ_MS / 2);
+    }
   },
 
   async "Edit Dashboard"() {
@@ -357,8 +374,6 @@ const scenes = {
     await click(repeat);
     await click(page.getByRole("radio", { name: "Weekly", exact: true }));
     await click(button("Friday", slot("toggle-chips")));
-    await click(page.getByRole("radiogroup", { name: "Ends" }).getByRole("radio", { name: "After", exact: true }));
-    await fill(slot("repeat-popover").locator('textarea[name$="-times"]'), "4");
     await click(repeat);
     await appears(block.nth(1));
     await slot("repeat-popover").waitFor({ state: "hidden" });
@@ -370,7 +385,6 @@ const scenes = {
     await click(button("Count One for Gym"));
     await click(page.getByRole("radio", { name: "Month", exact: true }));
     await loaded();
-    await pause(READ_MS / 2);
   },
 
   async Planner() {
@@ -383,13 +397,14 @@ const scenes = {
     await click(page.getByRole("radio", { name: "Reminders", exact: true }));
     await click(page.locator('a[href^="/notes/new"]'));
     await fill(page.locator('[name="notes-title"]'), "Prep architecture slides");
-    await fill(page.locator("main [contenteditable=true]"), "Review distributed cache notes for @Pap");
+    await click(page.locator("main [contenteditable=true]"));
+    await jot("Review distributed cache notes for @Pap");
     await appears(option("Paperplane Studio").and(page.locator('[aria-selected="true"]')));
     await press("Enter");
-    await jot("", "---## Talking points", "Keep it to ten minutes.", "- Cache invalidation", "Hot keys and sharding", "Failure modes", "", "[] Draw the diagram", "Time a dry run");
+    await jot("", "[] Draw the diagram", "Time a dry run", "", "---## Talking points", "Keep it to ten minutes.", "- Cache invalidation", "Hot keys and sharding", "Failure modes");
     await click(page.getByRole("checkbox", { name: "Draw the diagram", exact: true }));
     await saveRecord("notes");
-    await pause(READ_MS);
+    await pause(READ_MS / 2);
 
     await goTo("/tasks");
     await fill(page.locator('[name="tasks-add"]'), "Send portfolio link to Maya");
@@ -401,16 +416,16 @@ const scenes = {
   async "Profile and Theme"() {
     await command("profile", "Go to Settings, Profile", { enter: true });
     await arriveAt(/^\/settings\/profile/);
-    await pause(READ_MS);
+    await pause(READ_MS / 2);
     await command("theme", "Set Theme to Light");
     await pause(READ_MS);
-    await command("dark", "Set Theme to Dark", { shortcut: true });
-    await pause(SETTLE_MS);
   },
 
   async "Back to the Dashboard"() {
     await command("dash", "Go to Dashboard", { shortcut: true, enter: true });
     await arriveAt(/^\/$/);
+    await pause(READ_MS);
+    await command("dark", "Set Theme to Dark", { shortcut: true });
     await pause(READ_MS);
   },
 };

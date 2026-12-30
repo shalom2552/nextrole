@@ -103,7 +103,7 @@ docker compose run --rm browser node scripts/ui-flows.mjs tick
 
 ### demo
 
-`scripts/demo.mjs` records the demo video of the app, 1920x1080, about two and a half minutes. It clicks and types through one scene per entry in `scenes`, then undoes every change it made and puts the Notification it read back to unread, also when a scene fails.
+`scripts/demo.mjs` records the demo video of the app, 1920x1080, a little over two minutes. It clicks and types through one scene per entry in `scenes`, then undoes every change it made and puts the Notification it read back to unread, also when a scene fails.
 
 ```sh
 docker compose run --rm browser node scripts/demo.mjs
